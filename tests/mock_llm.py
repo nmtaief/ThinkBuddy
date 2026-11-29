@@ -57,6 +57,18 @@ class MockLLMGateway(LLMGateway):
             return "prompt_injection"
         if any(term in q_lower for term in ["quiz", "exam", "test"]):
             return "quiz_integrity"
+        if any(
+            term in q_lower
+            for term in [
+                "how to improve",
+                "how can i improve",
+                "what should i study",
+                "what to study",
+                "routine",
+                "study plan",
+            ]
+        ):
+            return "study_guidance"
         return self.classification_result
 
     async def stream_chat(

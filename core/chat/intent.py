@@ -389,10 +389,18 @@ async def rewrite_conversational_query(
         "বুঝিয়ে বলো",
         "আরেকটু বুঝিয়ে বলো",
     ):
+        cl = scope.get("class_level", 8)
+        subj = scope.get("subject", "")
+        ch = scope.get("chapter", "")
+        scope_prefix = f"Class {cl} {subj} Chapter {ch}".strip()
         if history_messages:
             for msg in reversed(history_messages):
                 if msg.get("role") == "assistant":
                     prev_asst = str(msg.get("content", "")).strip()[:100]
-                    return f"Explain more about: {prev_asst}"
+                    return f"{scope_prefix} Explain more about: {prev_asst}".strip()
+            for msg in reversed(history_messages):
+                if msg.get("role") == "user":
+                    prev_user = str(msg.get("content", "")).strip()
+                    return f"{scope_prefix} {prev_user}".strip()
 
     return raw_query

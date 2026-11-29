@@ -256,7 +256,7 @@ class BgeM3EmbeddingProvider(EmbeddingProvider):
     zero token cost, and complete student data privacy.
     """
 
-    _model = None
+    _model: Any = None
 
     def __init__(self, model_path: str | None = None, dimension: int = 1024) -> None:
         self._dimension = dimension

@@ -147,7 +147,7 @@ async def _async_regenerate_plan(
         completed = [
             CompletedTaskRecord(
                 task_id=t.id,
-                subject=t.subject,
+                subject=str(t.refs.get("subject") or t.refs.get("book_title") or ""),
                 chapter_id=t.chapter_id,
                 plan_date=p_date,
                 type=t.type,

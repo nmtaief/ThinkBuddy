@@ -434,7 +434,7 @@ async def dispatch_consent_suspension_warnings(
             data={
                 "student_id": str(link.student_id),
                 "family_id": str(link.family_id),
-                "revoked_at": link.revoked_at.isoformat(),
+                "revoked_at": link.revoked_at.isoformat() if link.revoked_at else None,
                 "action": "renew_consent",
             },
             created_at=now,

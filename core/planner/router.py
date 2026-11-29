@@ -2034,7 +2034,7 @@ async def approve_ai_suggestion(
                     detail=f"Subject priority for '{sub}' is locked by parent against AI suggestions (Rule V09)",
                 )
         old_prios = dict(settings_obj.subject_priorities) if settings_obj else {}
-        old_val = old_prios.get(sub, "normal")
+        old_val = old_prios.get(sub or "", "normal")
         new_val = sugg_level
         if settings_obj and sub and sugg_level:
             new_prios = dict(settings_obj.subject_priorities or {})

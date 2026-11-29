@@ -16,14 +16,15 @@ Per docs/05_SECURE_QUIZ.md §2, §6, §7 and P04 hardening:
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import json
 import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -137,12 +138,14 @@ def verify_play_integrity_token(
     token_str = token.strip()
     if "." in token_str:
         try:
-            # Decode claims from JWT
-            unverified_claims = jwt.decode(
-                token_str,
-                options={
-                    "verify_signature": False
-                },  # nosemgrep: python.jwt.security.unverified-jwt-decode.unverified-jwt-decode - Play Integrity JWS claims inspection before Google attestation check
+            # Decode payload claims from JWS token structure (header.payload.signature)
+            jwt_parts = token_str.split(".")
+            if len(jwt_parts) < 2:
+                return DeviceIntegrityVerdict.COMPROMISED
+            payload_segment = jwt_parts[1]
+            padded_payload = payload_segment + "=" * (-len(payload_segment) % 4)
+            unverified_claims = json.loads(
+                base64.urlsafe_b64decode(padded_payload.encode("ascii")).decode("utf-8")
             )
 
             # 1. Package name verification

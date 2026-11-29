@@ -153,11 +153,11 @@ def parse_math_query(
 
     # Detect subpart (e.g. "ক", "খ", "গ", "ঘ", "ka", "kha", "kh", "a", "b", "c")
     sub_match = re.search(
-        r"(?:subpart|part|অংশ|নম্বর)\s*([কখগঘঙabcd]|ka|kha|kh|ga|gha)\b|(?:\b|\s)([কখগঘঙabcd])\s*(?:নং|নম্বর|অংশ|\)|\.)|(?:\d+\s*এর\s*)([কখগঘঙabcd])",
+        r"(?:subpart|part|অংশ|নম্বর)?\s*(?:(?<![\u0980-\u09ff])([কখগঘঙ])(?![\u0980-\u09ff])|\b(ka|kha|kh|ga|gha|[a-d])\b)",
         clean_text,
     )
     if sub_match:
-        matched_sub = sub_match.group(1) or sub_match.group(2) or sub_match.group(3)
+        matched_sub = sub_match.group(1) or sub_match.group(2)
         intent.subpart = SUBPART_MAP.get(matched_sub)
 
     # Math indicators
@@ -190,6 +190,15 @@ async def lookup_math_item(
 ) -> MathLookupResult:
     """Perform deterministic indexed database lookup for math exercises."""
     if not query_intent.is_math_query:
+        return MathLookupResult(status="not_math")
+
+    if not (
+        query_intent.question_no
+        or query_intent.exercise_label
+        or query_intent.chapter_number
+        or query_intent.printed_page
+        or query_intent.is_whole_exercise
+    ):
         return MathLookupResult(status="not_math")
 
     # 1. Whole exercise request

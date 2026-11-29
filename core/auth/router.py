@@ -119,7 +119,15 @@ async def exchange_token(
     if not user:
         # Check if student is registering via parent invitation link code
         link: ParentStudentLink | None = None
-        if requested_role == "student" and payload.link_code:
+        if requested_role == "student":
+            if not payload.link_code:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail={
+                        "code": "LINK_CODE_REQUIRED",
+                        "message": "Student registration requires a valid parent invitation link code.",
+                    },
+                )
             code_hash = hash_link_code(payload.link_code)
             link_stmt = select(ParentStudentLink).where(
                 ParentStudentLink.link_code_hash == code_hash,
