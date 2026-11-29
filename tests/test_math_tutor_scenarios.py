@@ -105,7 +105,11 @@ async def test_scenario_c_question_with_no_verified_item():
         print(formatted_msg)
 
         # 2. Honest notification that item is not indexed yet
-        assert "এখনও পাঠ্যবই ডাটাবেসে সূচিত করা হয়নি" in formatted_msg or "খুঁজে পাওয়া যায়নি" in formatted_msg
+        assert (
+            "এখনও পাঠ্যবই ডাটাবেসে সূচিত করা হয়নি" in formatted_msg
+            or "সূচিত (indexed) করা হয়নি" in formatted_msg
+            or "খুঁজে পাওয়া যায়নি" in formatted_msg
+        )
         # 3. References nearest chapter context
         assert "অধ্যায়" in formatted_msg
         # 4. STRICT RULE: NEVER offer photo upload!

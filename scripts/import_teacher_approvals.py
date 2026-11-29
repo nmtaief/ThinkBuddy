@@ -20,8 +20,8 @@ from psycopg2.extras import RealDictCursor
 
 DB_URL = os.environ.get(
     "DATABASE_URL",
-    "postgresql://thinkbuddy:thinkbuddy_dev_password@127.0.0.1:5432/thinkbuddy"
-)
+    "postgresql://thinkbuddy:thinkbuddy_dev_password@127.0.0.1:5432/thinkbuddy",
+).replace("postgresql+asyncpg://", "postgresql://")
 
 
 def compute_solution_hash(steps: list | dict | str, final_answer: str, method: str | None) -> str:
