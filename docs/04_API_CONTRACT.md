@@ -118,6 +118,12 @@ Base: `https://api.thinkbuddy.<domain>/v1`. JSON over HTTPS. OpenAPI generated f
 - `POST /admin/questions/import` – bulk import questions and isolated question keys from JSONL (audit logged).
 - `GET /admin/questions?chapter_id=&review_status=` – list question bank items.
 
+### Quiz Bank & Mastery Routing (P04-Expanded)
+- `GET /v1/quiz-bank/daily` and `POST /v1/quiz-bank/daily` – generate 40/40/20 Daily Quiz (40% Mistake Recovery, 40% High-Yield Syllabus, 20% Related Topics) with Bengali UI badges (`"আগে ভুল হয়েছিল — আবার চেষ্টা করো"`, `"বোর্ডে বারবার এসেছে"`, `"সম্পর্কিত টপিক"`). Answer keys and explanations strictly redacted.
+- `POST /v1/quiz-bank/practice` – generate Practice Quiz filtered by class, subject, chapter, book topic, format (MCQ/CQ), cognitive tier, and focus mode (`all`, `mistakes_only`, `high_importance`, `unseen_only`). Answer keys strictly redacted.
+- `POST /v1/quiz-bank/attempt` – submit question attempt; executes deterministic state transition (`unseen` -> `weak` -> `recovering` -> `mastered`), schedules spaced review, recalculates weakness weights, and updates material rollups.
+- `GET /v1/quiz-bank/progress/hierarchical` – get nested student progress tree (`Class` -> `Subjects` -> `Chapters` -> `Book Topics` -> `Cognitive Tiers`) with `"ভালো অবস্থানে আছো"` vs `"আরও অনুশীলন দরকার"`.
+
 ### Broad questions
 - `POST /attempt-items/{id}/broad` (text or image upload refs), `GET /submissions/{id}`.
 
@@ -125,7 +131,12 @@ Base: `https://api.thinkbuddy.<domain>/v1`. JSON over HTTPS. OpenAPI generated f
 - `POST /chat/sessions` – create chat session (student only; locked during active assessed quiz with 403 `QUIZ_IN_PROGRESS_CHAT_LOCKED`).
 - `GET /chat/sessions` – list active chat sessions for the authenticated student.
 - `GET /chat/sessions/{id}` – get chat session details and message history with authoritative citations (ownership verified; 404 if not owned).
-- `POST /chat/sessions/{id}/messages` – send prompt to AI tutor.
+- `POST /chat/sessions/{id}/messages` – send prompt to AI tutor. Accepts optional `provider` (`"gemini"` | `"deepseek"` | `"claude"`) for decoupled multi-provider tool routing.
+
+### Decoupled RAG Tools (`/rag-tools/*`)
+- `POST /rag-tools/syllabus-scope` – query the Structural Syllabus Map (`syllabus_index`) for NCTB/HSC chapter boundaries, allowed subtopics, and formulas.
+- `POST /rag-tools/topic-concepts` – run filtered hybrid search (`content_type == "concept"`) in Qdrant using BGE-M3 dense + sparse vectors.
+- `POST /rag-tools/book-questions` – retrieve sample question stems/patterns (`content_type` in `["exercise_question", "worked_example"]`, optional `question_category`), with answer keys stripped.
   - Response Mode: SSE stream if `Accept: text/event-stream` or `stream: true`; full JSON fallback (`ChatMessageResponse`) if `stream: false`.
   - Safeguards & Integrity:
     - Active Assessed Quiz Lockout: Refused with 403 `QUIZ_IN_PROGRESS_CHAT_LOCKED` across all open attempt states (`created`, `active`, `warned`, `paused`); logs `chat_attempt` telemetry infraction.

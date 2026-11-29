@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -13,8 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.audit.models import AuditLog
 from core.auth.models import User
 from core.auth.tokens import decode_reauth_jwt, generate_secure_token, hash_token
-import logging
-logger = logging.getLogger(__name__)
 from core.families.models import Family, FamilyMember, ParentStudentLink, StudentProfile
 from core.notifications.models import Notification
 from core.planner.models import StudySetup
@@ -43,6 +42,8 @@ from core.privacy.schemas import (
 )
 from core.progress.models import Mastery, RevisionItem
 from core.quiz.models import QuizAttempt
+
+logger = logging.getLogger(__name__)
 
 
 def utcnow() -> datetime:
@@ -77,18 +78,21 @@ class PrivacyService:
             if payload.get("sub") != str(caller_id):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail={"code": "REAUTH_MISMATCH", "message": "Re-authentication token does not match active user."},
+                    detail={
+                        "code": "REAUTH_MISMATCH",
+                        "message": "Re-authentication token does not match active user.",
+                    },
                 )
 
             # Action binding check
             if expected_action is not None:
-                token_action = payload.get("action", "general")
-                if token_action != expected_action and token_action != "general":
+                action_name = payload.get("action", "general")
+                if action_name != expected_action and action_name != "general":
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
                         detail={
                             "code": "REAUTH_ACTION_MISMATCH",
-                            "message": f"Re-authentication token was issued for '{token_action}', but '{expected_action}' is required.",
+                            "message": f"Re-authentication token was issued for '{action_name}', but '{expected_action}' is required.",
                         },
                     )
 
@@ -99,6 +103,7 @@ class PrivacyService:
                 if r_client is None:
                     try:
                         from core.common.redis import get_redis_client
+
                         r_client = get_redis_client()
                     except Exception as exc:
                         logger.error(f"Cannot obtain Redis client for re-auth token check: {exc}")
@@ -108,7 +113,7 @@ class PrivacyService:
                                 "code": "REAUTH_CONFIRMATION_FAILED",
                                 "message": "Re-authentication verification service unavailable. Cannot confirm single-use token freshness.",
                             },
-                        )
+                        ) from exc
 
                 now_ts = int(utcnow().timestamp())
                 exp = payload.get("exp", now_ts + 600)
@@ -126,20 +131,26 @@ class PrivacyService:
                             "code": "REAUTH_CONFIRMATION_FAILED",
                             "message": "Re-authentication verification service unavailable. Cannot confirm single-use token freshness.",
                         },
-                    )
+                    ) from exc
 
                 if not is_set:
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
-                        detail={"code": "REAUTH_ALREADY_USED", "message": "Re-authentication token has already been consumed."},
+                        detail={
+                            "code": "REAUTH_ALREADY_USED",
+                            "message": "Re-authentication token has already been consumed.",
+                        },
                     )
         except HTTPException:
             raise
         except Exception as e:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail={"code": "REAUTH_INVALID", "message": f"Invalid or expired re-authentication token: {e}"},
-            )
+                detail={
+                    "code": "REAUTH_INVALID",
+                    "message": f"Invalid or expired re-authentication token: {e}",
+                },
+            ) from e
 
     @staticmethod
     def verify_recent_reauthentication(auth_iat: int | None, max_age_seconds: int = 900) -> None:
@@ -175,13 +186,19 @@ class PrivacyService:
         if parent.role not in ("parent", "admin"):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail={"code": "PARENT_ROLE_REQUIRED", "message": "Only parents can provide parental consent."},
+                detail={
+                    "code": "PARENT_ROLE_REQUIRED",
+                    "message": "Only parents can provide parental consent.",
+                },
             )
 
         if not payload.consented:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail={"code": "CONSENT_NOT_GRANTED", "message": "Explicit consent must be granted."},
+                detail={
+                    "code": "CONSENT_NOT_GRANTED",
+                    "message": "Explicit consent must be granted.",
+                },
             )
 
         terms_hash = payload.terms_hash or CURRENT_CONSENT_TEXT_HASH
@@ -190,7 +207,7 @@ class PrivacyService:
             id=uuid.uuid4(),
             parent_id=parent.id,
             consent_version=payload.version,
-            terms_hash=CURRENT_CONSENT_TEXT_HASH,
+            terms_hash=terms_hash,
             status="granted",
             consented_at=utcnow(),
             ip_address=client_ip,
@@ -220,7 +237,11 @@ class PrivacyService:
                 action="parent.consent_recorded",
                 target_type="user",
                 target_id=str(parent.id),
-                meta={"version": payload.version, "terms_hash": CURRENT_CONSENT_TEXT_HASH, "ip": client_ip},
+                meta={
+                    "version": payload.version,
+                    "terms_hash": CURRENT_CONSENT_TEXT_HASH,
+                    "ip": client_ip,
+                },
             )
         )
         await db.commit()
@@ -250,7 +271,10 @@ class PrivacyService:
         record = res.scalar_one_or_none()
 
         if record and record.status == "granted":
-            reconsent_req = (record.terms_hash != CURRENT_CONSENT_TEXT_HASH or parent.consent_terms_hash != CURRENT_CONSENT_TEXT_HASH)
+            reconsent_req = (
+                record.terms_hash != CURRENT_CONSENT_TEXT_HASH
+                or parent.consent_terms_hash != CURRENT_CONSENT_TEXT_HASH
+            )
             return ParentalConsentStatusResponse(
                 has_consent=(not reconsent_req),
                 version=record.consent_version,
@@ -323,11 +347,16 @@ class PrivacyService:
         if parent.role not in ("parent", "admin"):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail={"code": "PARENT_ROLE_REQUIRED", "message": "Only parents can withdraw parental consent."},
+                detail={
+                    "code": "PARENT_ROLE_REQUIRED",
+                    "message": "Only parents can withdraw parental consent.",
+                },
             )
 
         if reauth_token:
-            await cls.verify_reauth_token(reauth_token, parent.id, expected_action="consent_withdraw")
+            await cls.verify_reauth_token(
+                reauth_token, parent.id, expected_action="consent_withdraw"
+            )
         else:
             cls.verify_recent_reauthentication(auth_iat)
 
@@ -417,7 +446,10 @@ class PrivacyService:
         if caller.role not in ("parent", "admin"):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail={"code": "PARENT_ROLE_REQUIRED", "message": "Only parents can request family data export."},
+                detail={
+                    "code": "PARENT_ROLE_REQUIRED",
+                    "message": "Only parents can request family data export.",
+                },
             )
 
         # Re-auth verification
@@ -429,12 +461,9 @@ class PrivacyService:
         now_dt = utcnow()
 
         # Rate limiting: 1 export request per 24 hours per parent
-        stmt_recent = (
-            select(DataExport)
-            .where(
-                DataExport.requester_id == caller.id,
-                DataExport.created_at >= now_dt - timedelta(hours=24),
-            )
+        stmt_recent = select(DataExport).where(
+            DataExport.requester_id == caller.id,
+            DataExport.created_at >= now_dt - timedelta(hours=24),
         )
         recent_export = (await db.execute(stmt_recent)).scalar_one_or_none()
         if recent_export:
@@ -464,7 +493,10 @@ class PrivacyService:
         if not family:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail={"code": "FAMILY_NOT_FOUND", "message": "No family found associated with your account."},
+                detail={
+                    "code": "FAMILY_NOT_FOUND",
+                    "message": "No family found associated with your account.",
+                },
             )
 
         # Family members
@@ -476,13 +508,15 @@ class PrivacyService:
         res_m = await db.execute(stmt_m)
         members_data = []
         for fm, u in res_m.all():
-            members_data.append({
-                "user_id": str(u.id),
-                "display_name": u.display_name,
-                "role": u.role,
-                "relation": fm.relation,
-                "created_at": fm.created_at.isoformat(),
-            })
+            members_data.append(
+                {
+                    "user_id": str(u.id),
+                    "display_name": u.display_name,
+                    "role": u.role,
+                    "relation": fm.relation,
+                    "created_at": fm.created_at.isoformat(),
+                }
+            )
 
         # Linked students
         stmt_links = select(ParentStudentLink.student_id).where(
@@ -522,11 +556,10 @@ class PrivacyService:
             setups_list = [
                 {
                     "setup_id": str(st.id),
-                    "class_level": st.class_level,
-                    "target_exam_date": st.target_exam_date.isoformat() if st.target_exam_date else None,
-                    "daily_study_minutes": st.daily_study_minutes,
-                    "daily_revision_minutes": st.daily_revision_minutes,
-                    "priorities": st.priorities,
+                    "subject": st.subject,
+                    "exam_name": st.exam_name,
+                    "exam_date": st.exam_date.isoformat() if st.exam_date else None,
+                    "active_plan_version": st.active_plan_version,
                 }
                 for st in res_setups.scalars().all()
             ]
@@ -535,10 +568,10 @@ class PrivacyService:
             stmt_mastery = select(Mastery).where(Mastery.student_id == s_id)
             res_mastery = await db.execute(stmt_mastery)
             mastery_map = {
-                str(m.topic_id): {
+                str(m.chapter_id): {
                     "score": m.score,
-                    "band": m.band,
-                    "attempts_count": m.attempts_count,
+                    "confidence": m.confidence,
+                    "concept_id": str(m.concept_id) if m.concept_id else None,
                     "updated_at": m.updated_at.isoformat(),
                 }
                 for m in res_mastery.scalars().all()
@@ -549,17 +582,20 @@ class PrivacyService:
             rev_count = (await db.execute(stmt_rev)).scalar() or 0
 
             # Quiz attempts summary (sanitized, no answer keys)
-            stmt_att = select(QuizAttempt).where(QuizAttempt.student_id == s_id).order_by(QuizAttempt.started_at.desc())
+            stmt_att = (
+                select(QuizAttempt)
+                .where(QuizAttempt.student_id == s_id)
+                .order_by(QuizAttempt.started_at.desc())
+            )
             res_att = await db.execute(stmt_att)
             attempts_list = [
                 {
                     "attempt_id": str(att.id),
                     "quiz_id": str(att.quiz_id),
                     "mode": att.mode,
-                    "status": att.status,
-                    "score_percentage": att.score_percentage,
-                    "passed": att.passed,
-                    "started_at": att.started_at.isoformat(),
+                    "state": att.state,
+                    "score": att.score,
+                    "started_at": att.started_at.isoformat() if att.started_at else None,
                     "submitted_at": att.submitted_at.isoformat() if att.submitted_at else None,
                 }
                 for att in res_att.scalars().all()
@@ -567,6 +603,7 @@ class PrivacyService:
 
             # AI Chat topic summaries ONLY (Rule 15: Zero raw messages, prompts, or tokens)
             from core.chat.models import ChatCitation, ChatMessage, ChatSession
+
             stmt_chat = (
                 select(
                     ChatCitation.chapter_title.label("topic"),
@@ -722,7 +759,10 @@ class PrivacyService:
         if export.requester_id != caller.id and caller.role != "admin":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail={"code": "FORBIDDEN_EXPORT_ACCESS", "message": "You do not have access to this data export."},
+                detail={
+                    "code": "FORBIDDEN_EXPORT_ACCESS",
+                    "message": "You do not have access to this data export.",
+                },
             )
 
         # Token validation
@@ -826,7 +866,10 @@ class PrivacyService:
         if not deletion:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail={"code": "NO_PENDING_DELETION", "message": "No pending deletion request found for your account."},
+                detail={
+                    "code": "NO_PENDING_DELETION",
+                    "message": "No pending deletion request found for your account.",
+                },
             )
 
         deletion.status = "cancelled"
@@ -931,7 +974,9 @@ class PrivacyService:
         stmt_m = select(FamilyMember.user_id).where(FamilyMember.family_id == family.id)
         member_ids = list((await db.execute(stmt_m)).scalars().all())
 
-        stmt_l = select(ParentStudentLink.student_id).where(ParentStudentLink.family_id == family.id)
+        stmt_l = select(ParentStudentLink.student_id).where(
+            ParentStudentLink.family_id == family.id
+        )
         linked_ids = (await db.execute(stmt_l)).scalars().all()
         for lid in linked_ids:
             if lid not in member_ids:
@@ -939,9 +984,7 @@ class PrivacyService:
 
         if member_ids:
             await db.execute(
-                update(User)
-                .where(User.id.in_(member_ids))
-                .values(status="pending_deletion")
+                update(User).where(User.id.in_(member_ids)).values(status="pending_deletion")
             )
 
         # Notify other family members (Item 3)
@@ -956,7 +999,10 @@ class PrivacyService:
                         body=f"Family deletion was scheduled. Account will be purged in {grace_period_days} days unless cancelled.",
                         title_bn="পরিবার মুছে ফেলার অনুরোধ করা হয়েছে",
                         body_bn=f"পরিবারের অ্যাকাউন্ট আগামী {grace_period_days} দিনের মধ্যে স্থায়ীভাবে মুছে ফেলা হবে। অভিভাবক যে কোনো সময় বাতিল করতে পারবেন।",
-                        data={"family_id": str(family.id), "scheduled_purge_at": purge_at.isoformat()},
+                        data={
+                            "family_id": str(family.id),
+                            "scheduled_purge_at": purge_at.isoformat(),
+                        },
                     )
                 )
 
@@ -997,7 +1043,10 @@ class PrivacyService:
         if caller.role not in ("parent", "admin"):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail={"code": "PARENT_ROLE_REQUIRED", "message": "Only a parent can cancel family deletion."},
+                detail={
+                    "code": "PARENT_ROLE_REQUIRED",
+                    "message": "Only a parent can cancel family deletion.",
+                },
             )
 
         stmt_m = select(FamilyMember).where(
@@ -1008,10 +1057,15 @@ class PrivacyService:
         stmt_f = select(Family).where(Family.id == family_id)
         family = (await db.execute(stmt_f)).scalar_one_or_none()
 
-        if not family or (not fm and family.owner_parent_id != caller.id and caller.role != "admin"):
+        if not family or (
+            not fm and family.owner_parent_id != caller.id and caller.role != "admin"
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail={"code": "FORBIDDEN_FAMILY_ACCESS", "message": "You do not belong to this family."},
+                detail={
+                    "code": "FORBIDDEN_FAMILY_ACCESS",
+                    "message": "You do not belong to this family.",
+                },
             )
 
         stmt = select(AccountDeletion).where(
@@ -1025,7 +1079,10 @@ class PrivacyService:
         if not deletion:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail={"code": "NO_PENDING_DELETION", "message": "No pending deletion request found for this family."},
+                detail={
+                    "code": "NO_PENDING_DELETION",
+                    "message": "No pending deletion request found for this family.",
+                },
             )
 
         deletion.status = "cancelled"
@@ -1035,7 +1092,9 @@ class PrivacyService:
         stmt_members = select(FamilyMember.user_id).where(FamilyMember.family_id == family_id)
         m_ids = list((await db.execute(stmt_members)).scalars().all())
 
-        stmt_l = select(ParentStudentLink.student_id).where(ParentStudentLink.family_id == family_id)
+        stmt_l = select(ParentStudentLink.student_id).where(
+            ParentStudentLink.family_id == family_id
+        )
         linked_ids = (await db.execute(stmt_l)).scalars().all()
         for lid in linked_ids:
             if lid not in m_ids:

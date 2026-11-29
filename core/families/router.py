@@ -149,7 +149,7 @@ async def add_child_to_family(
     payload: AddChildRequest,
     current_user: Annotated[User, Depends(require_role("parent", "admin"))],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-    request: Request = None,
+    request: Request,
 ) -> AddChildResponse:
     """Parent adds a child profile, creating an expiring link code for the student to redeem."""
     # Verify parent owns or belongs to family

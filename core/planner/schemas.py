@@ -450,5 +450,3 @@ class ShadowMetricsResponse(BaseModel):
     avg_minute_delta: float
     total_warnings: int
     recent_runs: list[dict[str, Any]] = Field(default_factory=list)
-
-

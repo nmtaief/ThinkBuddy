@@ -58,7 +58,9 @@ engine: AsyncEngine = create_async_engine(
 )
 
 # Context variable for per-request database query tracking (mutable container for cross-task visibility)
-db_query_stats_ctx: contextvars.ContextVar[list[float]] = contextvars.ContextVar("db_query_stats", default=[0.0, 0.0])
+db_query_stats_ctx: contextvars.ContextVar[list[float] | None] = contextvars.ContextVar(
+    "db_query_stats", default=None
+)
 
 
 def reset_db_query_stats() -> None:
@@ -68,21 +70,28 @@ def reset_db_query_stats() -> None:
 
 def get_db_query_stats() -> tuple[int, float]:
     """Return (query_count, total_db_time_seconds) for the current request context."""
-    stats = db_query_stats_ctx.get()
+    stats = db_query_stats_ctx.get(None) or [0.0, 0.0]
     return int(stats[0]), stats[1]
 
 
 @event.listens_for(engine.sync_engine, "before_cursor_execute")
-def before_cursor_execute(conn: Any, cursor: Any, statement: Any, parameters: Any, context: Any, executemany: Any) -> None:
+def before_cursor_execute(
+    conn: Any, cursor: Any, statement: Any, parameters: Any, context: Any, executemany: Any
+) -> None:
     conn.info.setdefault("query_start_stack", []).append(time.perf_counter())
 
 
 @event.listens_for(engine.sync_engine, "after_cursor_execute")
-def after_cursor_execute(conn: Any, cursor: Any, statement: Any, parameters: Any, context: Any, executemany: Any) -> None:
+def after_cursor_execute(
+    conn: Any, cursor: Any, statement: Any, parameters: Any, context: Any, executemany: Any
+) -> None:
     stack = conn.info.get("query_start_stack")
     start_time = stack.pop() if stack else time.perf_counter()
     elapsed = max(0.0, time.perf_counter() - start_time)
     stats = db_query_stats_ctx.get()
+    if stats is None:
+        stats = [0.0, 0.0]
+        db_query_stats_ctx.set(stats)
     stats[0] += 1.0
     stats[1] += elapsed
 
@@ -95,6 +104,9 @@ def handle_error(exception_context: Any) -> None:
         start_time = stack.pop()
         elapsed = max(0.0, time.perf_counter() - start_time)
         stats = db_query_stats_ctx.get()
+        if stats is None:
+            stats = [0.0, 0.0]
+            db_query_stats_ctx.set(stats)
         stats[0] += 1.0
         stats[1] += elapsed
 

@@ -7,12 +7,9 @@ Conforms strictly to:
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import uuid
 from typing import Annotated, Any
-
-logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
@@ -35,6 +32,8 @@ from core.quiz.schemas import (
     SubmitAttemptResponse,
 )
 from core.quiz.service import QuizService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Quiz"])
 
@@ -271,7 +270,7 @@ async def answer_quiz_item(
         )
     except HTTPException:
         raise
-    except (TimeoutError, asyncio.TimeoutError) as exc:
+    except TimeoutError as exc:
         logger.warning(
             "Database timeout during quiz item answer (%s); returning retryable 503", exc
         )
@@ -356,7 +355,7 @@ async def submit_quiz_attempt(
         )
     except HTTPException:
         raise
-    except (TimeoutError, asyncio.TimeoutError) as exc:
+    except TimeoutError as exc:
         logger.warning("Database timeout during quiz submit (%s); returning retryable 503", exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

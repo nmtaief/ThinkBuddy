@@ -153,28 +153,28 @@ def parse_math_query(
 
     # Detect subpart (e.g. "ক", "খ", "গ", "ঘ", "ka", "kha", "kh", "a", "b", "c")
     sub_match = re.search(
-        r"(?:subpart|part|অংশ|নম্বর)?\s*\b([কখগঘঙabcd]|ka|kha|kh|ga|gha)\b", clean_text
+        r"(?:subpart|part|অংশ|নম্বর)\s*([কখগঘঙabcd]|ka|kha|kh|ga|gha)\b|(?:\b|\s)([কখগঘঙabcd])\s*(?:নং|নম্বর|অংশ|\)|\.)|(?:\d+\s*এর\s*)([কখগঘঙabcd])",
+        clean_text,
     )
     if sub_match:
-        intent.subpart = SUBPART_MAP.get(sub_match.group(1))
+        matched_sub = sub_match.group(1) or sub_match.group(2) or sub_match.group(3)
+        intent.subpart = SUBPART_MAP.get(matched_sub)
 
     # Math indicators
     math_indicators = [
         "math",
         "গণিত",
         "gonit",
-        "solve",
-        "kore",
-        "কর",
-        "করে",
+        "solve kore",
+        "সমাধান কর",
+        "সমাধান করো",
         "সমাধান",
+        "অংক",
         "প্যাটার্ন",
-        "সমষ্টি",
-        "মান",
-        "নির্ণয়",
-        "পার্থক্য",
-        "ধারা",
         "যোগফল",
+        "গুণফল",
+        "বীজগণিত",
+        "জ্যামিতি",
     ]
     if intent.question_no or intent.exercise_label or intent.chapter_number or intent.printed_page:
         intent.is_math_query = True
@@ -216,10 +216,16 @@ async def lookup_math_item(
         items = res.scalars().all()
         if items:
             serialized_items = [_serialize_item(item) for item in items]
+            ch_str = (
+                f"অধ্যায় {to_bangla_digits(query_intent.chapter_number)}"
+                if query_intent.chapter_number is not None
+                else "অধ্যায়"
+            )
+            label = query_intent.exercise_label or ch_str
             return MathLookupResult(
                 status="whole_exercise",
                 exercise_items=serialized_items,
-                message=f"{query_intent.exercise_label or f'অধ্যায় {to_bangla_digits(query_intent.chapter_number)}'}-এর মোট {to_bangla_digits(len(items))}টি প্রশ্ন পাওয়া গেছে। নিচে ১ম প্রশ্নটির সমাধান দেওয়া হলো।",
+                message=f"{label}-এর মোট {to_bangla_digits(len(items))}টি প্রশ্ন পাওয়া গেছে। নিচে ১ম প্রশ্নটির সমাধান দেওয়া হলো।",
             )
 
     # 2. Specific question lookup

@@ -201,6 +201,7 @@ def resolve_calendar_days(
                 if warn_msg not in warnings:
                     warnings.append(warn_msg)
 
+        zero_code: str | None = None
         if is_custom_blackout or holiday_blackout or observance_blackout:
             zero_code = "parent blackout" if is_custom_blackout else "calendar blackout"
             days.append(
@@ -238,7 +239,9 @@ def resolve_calendar_days(
 
         # 3. Check for Exam Day (zero study only for exam subject; budget remains for others)
         is_exam_day = curr_date in exam_lookup
-        effective_day_type = "exam_day" if is_exam_day else base_type
+        effective_day_type: Literal["school_day", "holiday", "buffer", "blackout", "exam_day"] = (
+            "exam_day" if is_exam_day else base_type
+        )
 
         # 4. Handle Today's remaining budget calculation (Requirement D.11)
         if curr_date == today_date:

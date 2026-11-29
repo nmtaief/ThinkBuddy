@@ -140,7 +140,9 @@ def verify_play_integrity_token(
             # Decode claims from JWT
             unverified_claims = jwt.decode(
                 token_str,
-                options={"verify_signature": False},  # nosemgrep: python.jwt.security.unverified-jwt-decode.unverified-jwt-decode - Play Integrity JWS claims inspection before Google attestation check
+                options={
+                    "verify_signature": False
+                },  # nosemgrep: python.jwt.security.unverified-jwt-decode.unverified-jwt-decode - Play Integrity JWS claims inspection before Google attestation check
             )
 
             # 1. Package name verification
@@ -457,7 +459,6 @@ class IntegrityEngine:
         total_events_stmt = select(AttemptEvent).where(AttemptEvent.attempt_id == attempt.id)
         total_res = await db.execute(total_events_stmt)
         existing_events = list(total_res.scalars().all())
-        total_events_count = len(existing_events)
 
         infraction_events = [
             e for e in existing_events if e.type in EVENT_PENALTIES or e.type.startswith("anomaly_")

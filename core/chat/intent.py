@@ -302,7 +302,7 @@ async def rewrite_conversational_query(
     if q_lower in retry_triggers and history_messages:
         for msg in reversed(history_messages):
             if msg.get("role") == "user":
-                prev_text = msg.get("content", "").strip()
+                prev_text = str(msg.get("content", "")).strip()
                 if prev_text.lower() not in retry_triggers:
                     logger.info("Rewrite retry query: '%s' -> '%s'", raw_query, prev_text)
                     return prev_text
@@ -376,5 +376,23 @@ async def rewrite_conversational_query(
         rewritten = f"{subj} অধ্যায় {ch or ''} এর প্রয়োজনীয় সূত্রাবলী ও সংজ্ঞা"
         logger.info("Rewrite pronoun query: '%s' -> '%s'", raw_query, rewritten)
         return rewritten
+
+    # Case 4: Follow-up conversational question ("what?", "explain more", "bujhlam na", "বুঝিয়ে বলো")
+    if q_lower in (
+        "what?",
+        "what",
+        "explain more",
+        "bujhlam na",
+        "explain",
+        "কী?",
+        "কি?",
+        "বুঝিয়ে বলো",
+        "আরেকটু বুঝিয়ে বলো",
+    ):
+        if history_messages:
+            for msg in reversed(history_messages):
+                if msg.get("role") == "assistant":
+                    prev_asst = str(msg.get("content", "")).strip()[:100]
+                    return f"Explain more about: {prev_asst}"
 
     return raw_query

@@ -24,7 +24,7 @@ def to_uuid(val: Any) -> uuid.UUID:
 
 
 class MasteryTracker:
-    def __init__(self, db_session=None):
+    def __init__(self, db_session: Any = None) -> None:
         self.db = db_session
         # In-memory storage structures for standalone and test execution
         self.history: List[Dict[str, Any]] = []
@@ -141,8 +141,8 @@ class MasteryTracker:
         question: Dict[str, Any],
         prev_status: str,
         new_status: str,
-        was_recovered: bool
-    ):
+        was_recovered: bool,
+    ) -> None:
         """Aggregates rollups across book_topic -> chapter -> subject -> class."""
         class_level = question.get("class_level", 8)
         subject = question.get("subject", "general")
@@ -207,7 +207,7 @@ class MasteryTracker:
 
     async def record_quiz_attempt_db(
         self,
-        db,
+        db: Any,
         user_id: str,
         question: Dict[str, Any],
         is_correct: bool,

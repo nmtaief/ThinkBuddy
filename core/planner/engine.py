@@ -631,7 +631,8 @@ def generate_student_plan(
         prio_mult = prio_mapping.get(prio, 1.0)
         est_study_minutes_needed = sum(ch.effort for ch in sorted_chapters) * 2.5 * prio_mult
         total_available_study_minutes = len(study_candidate_dates) * math.floor(
-            sub_daily_b * (time_shares.study_share + math.ceil(time_shares.weak_point_share * 0.67 * 100) / 100)
+            sub_daily_b
+            * (time_shares.study_share + math.ceil(time_shares.weak_point_share * 0.67 * 100) / 100)
         )
 
         compression_ratio = 1.0
@@ -721,12 +722,15 @@ def generate_student_plan(
             ]
 
         # Prioritize by Appearance Frequency Target & Fulfillment Ratio, with Exam Urgency
-        def subject_appearance_priority(t: SubjectStudyState) -> tuple[float, float, float]:
+        def subject_appearance_priority(
+            t: SubjectStudyState,
+            _cur_date: date = cur_date,
+        ) -> tuple[float, float, float]:
             p = sub_priorities.get(t.setup.subject, "normal")
             target_freq = appearance_targets.get(p, 0.38)
             fulfillment_ratio = t.days_scheduled / max(0.01, target_freq)
             pm = prio_mapping.get(p, 1.0)
-            days_to_exam = (t.setup.exam_date - cur_date).days
+            days_to_exam = (t.setup.exam_date - _cur_date).days
             urgency = 10.0 / max(1, days_to_exam) if days_to_exam <= 7 else 0.0
             return (urgency, -fulfillment_ratio, pm)
 
@@ -766,7 +770,11 @@ def generate_student_plan(
 
             yesterday = cur_date - timedelta(days=1)
             for rev_item in collapsed_revisions:
-                s_key = (rev_item.chapter_id, rev_item.printed_page_start, rev_item.printed_page_end)
+                s_key = (
+                    rev_item.chapter_id,
+                    rev_item.printed_page_start,
+                    rev_item.printed_page_end,
+                )
                 # Never repeat an identical task on consecutive days:
                 # If this slice was already revised yesterday, defer by 2 days so it doesn't repeat consecutively
                 if tracker.slice_last_revised_date.get(s_key) == yesterday:
@@ -837,14 +845,18 @@ def generate_student_plan(
             if tracker.finished_all_chapters:
                 # Practice review session rotating across chapters (oldest or weakest first)
                 candidates = [
-                    c for c in tracker.sorted_chapters
+                    c
+                    for c in tracker.sorted_chapters
                     if tracker.chapter_last_revised_date.get(c.id) != yesterday
                 ]
                 if not candidates:
                     candidates = list(tracker.sorted_chapters)
 
-                def ch_priority(c: ChapterPlanInput) -> tuple[float, date, int]:
-                    last_rev = tracker.chapter_last_revised_date.get(c.id, date.min)
+                def ch_priority(
+                    c: ChapterPlanInput,
+                    _tracker: SubjectStudyState = tracker,
+                ) -> tuple[float, date, int]:
+                    last_rev = _tracker.chapter_last_revised_date.get(c.id, date.min)
                     return (c.effective_mastery, last_rev, c.custom_order)
 
                 candidates.sort(key=ch_priority)
@@ -894,9 +906,10 @@ def generate_student_plan(
             target_f = appearance_targets.get(sub_prio, 0.38)
             est_sessions_left = max(1, math.floor(usable_days_left * target_f))
 
-            remaining_unstudied_pages = sum(
-                c.total_pages for c in tracker.sorted_chapters[tracker.chapter_idx :]
-            ) - tracker.pages_covered
+            remaining_unstudied_pages = (
+                sum(c.total_pages for c in tracker.sorted_chapters[tracker.chapter_idx :])
+                - tracker.pages_covered
+            )
             pace_pages = math.ceil(remaining_unstudied_pages / est_sessions_left)
 
             raw_ch_minutes = math.ceil(ch.effort * 2.5 * ch_prio_mult * tracker.compression_ratio)
@@ -1001,10 +1014,9 @@ def generate_student_plan(
 
         # Step D: Final Revision Window & Pre-Exam Spare Budget Fill (80% target)
         rev_active = [
-            t
-            for t in active_for_day
-            if (cur_date in t.rev_window_dates or t.finished_all_chapters)
+            t for t in active_for_day if (cur_date in t.rev_window_dates or t.finished_all_chapters)
         ]
+
         def rev_active_priority(t: SubjectStudyState) -> tuple[float, float, float, float]:
             p = sub_priorities.get(t.setup.subject, "normal")
             pm = prio_mapping.get(p, 1.0)
@@ -1024,7 +1036,10 @@ def generate_student_plan(
 
             # 1. Mock quiz capped at 1 per subject per 2 days (placeholder until P04)
             can_schedule_mock = False
-            if tracker.last_mock_quiz_date is None or (cur_date - tracker.last_mock_quiz_date).days >= mock_quiz_max_frequency_days:
+            if (
+                tracker.last_mock_quiz_date is None
+                or (cur_date - tracker.last_mock_quiz_date).days >= mock_quiz_max_frequency_days
+            ):
                 can_schedule_mock = True
 
             if can_schedule_mock and rem_fill >= min_study_block_minutes:
@@ -1068,8 +1083,11 @@ def generate_student_plan(
                 if not candidates:
                     candidates = list(tracker.sorted_chapters)
 
-                def chapter_rev_priority(c: ChapterPlanInput) -> tuple[float, date, int]:
-                    last_rev = tracker.chapter_last_revised_date.get(c.id, date.min)
+                def chapter_rev_priority(
+                    c: ChapterPlanInput,
+                    _tracker: SubjectStudyState = tracker,
+                ) -> tuple[float, date, int]:
+                    last_rev = _tracker.chapter_last_revised_date.get(c.id, date.min)
                     return (c.effective_mastery, last_rev, c.custom_order)
 
                 candidates.sort(key=chapter_rev_priority)

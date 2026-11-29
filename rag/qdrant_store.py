@@ -416,7 +416,7 @@ class QdrantBookStore:
         }
         return final_hits
 
-    def delete_points(self, point_ids: list[str]) -> int:
+    def delete_points(self, point_ids: list[Any]) -> int:
         """Delete points by deterministic ID (quarantine/soft-delete tombstoning)."""
         if not point_ids:
             return 0

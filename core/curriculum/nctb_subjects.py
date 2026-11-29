@@ -8,7 +8,7 @@ Every chapter has its official NCTB number and title in Bengali and English.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal
 
 SubjectGroup = Literal["general", "science", "humanities", "business_studies"]
 
@@ -58,7 +58,9 @@ C8_MATH_CHAPTERS = [
 C8_SCIENCE_CHAPTERS = [
     NCTBChapterMeta(1, "প্রাণিজগতের শ্রেণিবিন্যাস", "Classification of Animal Kingdom", 5.0, False),
     NCTBChapterMeta(2, "জীবের বৃদ্ধি ও বংশগতি", "Growth and Heredity", 6.0, True),
-    NCTBChapterMeta(3, "ব্যাপন, অভিস্রবণ ও প্রস্বেদন", "Diffusion, Osmosis and Transpiration", 5.0, True),
+    NCTBChapterMeta(
+        3, "ব্যাপন, অভিস্রবণ ও প্রস্বেদন", "Diffusion, Osmosis and Transpiration", 5.0, True
+    ),
     NCTBChapterMeta(4, "উদ্ভিদের বংশবৃদ্ধি", "Reproduction in Plants", 5.0, False),
     NCTBChapterMeta(5, "সমন্বয় ও নিঃসরণ", "Coordination and Secretion", 6.0, True),
     NCTBChapterMeta(6, "পরমাণুর গঠন", "Structure of Atoms", 7.0, True),
@@ -94,18 +96,28 @@ C8_ENGLISH_CHAPTERS = [
     NCTBChapterMeta(4, "Our Ethnic Friends", "Unit 4: Ethnic Friends", 4.0, False),
     NCTBChapterMeta(5, "Making a Difference", "Unit 5: Making a Difference", 4.0, False),
     NCTBChapterMeta(6, "Going on a Tour", "Unit 6: Tour", 4.0, False),
-    NCTBChapterMeta(7, "Different People, Different Occupations", "Unit 7: Occupations", 4.0, False),
+    NCTBChapterMeta(
+        7, "Different People, Different Occupations", "Unit 7: Occupations", 4.0, False
+    ),
     NCTBChapterMeta(8, "Grammar: Tenses & Voice", "Grammar: Tenses & Voice", 6.0, True),
     NCTBChapterMeta(9, "Grammar: Right Form of Verbs", "Right Form of Verbs", 6.0, True),
     NCTBChapterMeta(10, "Grammar: Narration & Speech", "Narration & Direct/Indirect", 6.0, True),
-    NCTBChapterMeta(11, "Grammar: Transformation of Sentences", "Transformation of Sentences", 6.0, True),
-    NCTBChapterMeta(12, "Writing: Paragraphs & Formal Letters", "Composition & Writing", 5.0, False),
+    NCTBChapterMeta(
+        11, "Grammar: Transformation of Sentences", "Transformation of Sentences", 6.0, True
+    ),
+    NCTBChapterMeta(
+        12, "Writing: Paragraphs & Formal Letters", "Composition & Writing", 5.0, False
+    ),
 ]
 
 C8_BGS_CHAPTERS = [
-    NCTBChapterMeta(1, "ঔপনিবেশিক যুগ ও বাংলার স্বাধীনতা সংগ্রাম", "Colonial Era & Freedom Struggle", 5.0, False),
+    NCTBChapterMeta(
+        1, "ঔপনিবেশিক যুগ ও বাংলার স্বাধীনতা সংগ্রাম", "Colonial Era & Freedom Struggle", 5.0, False
+    ),
     NCTBChapterMeta(2, "মুক্তিযুদ্ধ", "The Liberation War 1971", 5.0, False),
-    NCTBChapterMeta(3, "বাংলাদেশের সাংস্কৃতিক পরিবর্তন ও উন্নয়ন", "Cultural Change and Development", 4.0, False),
+    NCTBChapterMeta(
+        3, "বাংলাদেশের সাংস্কৃতিক পরিবর্তন ও উন্নয়ন", "Cultural Change and Development", 4.0, False
+    ),
     NCTBChapterMeta(4, "উপনিবেশিক যুগের প্রত্নতাত্ত্বিক ঐতিহ্য", "Archaeological Heritage", 3.0, False),
     NCTBChapterMeta(5, "সামাজিকীকরণ ও উন্নয়ন", "Socialization and Development", 4.0, False),
     NCTBChapterMeta(6, "বাংলাদেশের অর্থনীতি", "Economy of Bangladesh", 4.0, False),
@@ -118,9 +130,13 @@ C8_BGS_CHAPTERS = [
 C8_ICT_CHAPTERS = [
     NCTBChapterMeta(1, "তথ্য ও যোগাযোগ প্রযুক্তির গুরুত্ব", "Importance of ICT", 3.0, False),
     NCTBChapterMeta(2, "কম্পিউটার নেটওয়ার্ক", "Computer Networks", 5.0, True),
-    NCTBChapterMeta(3, "তথ্য ও যোগাযোগ প্রযুক্তির নিরাপদ ও নৈতিক ব্যবহার", "Safe & Ethical Use of ICT", 4.0, False),
+    NCTBChapterMeta(
+        3, "তথ্য ও যোগাযোগ প্রযুক্তির নিরাপদ ও নৈতিক ব্যবহার", "Safe & Ethical Use of ICT", 4.0, False
+    ),
     NCTBChapterMeta(4, "স্প্রেডশিটের ব্যবহার", "Using Spreadsheets (Excel)", 5.0, True),
-    NCTBChapterMeta(5, "শিক্ষা ও দৈনন্দিন জীবনে ইন্টারনেটের ব্যবহার", "Internet in Education & Life", 3.0, False),
+    NCTBChapterMeta(
+        5, "শিক্ষা ও দৈনন্দিন জীবনে ইন্টারনেটের ব্যবহার", "Internet in Education & Life", 3.0, False
+    ),
 ]
 
 C8_RELIGION_CHAPTERS = [
@@ -188,7 +204,9 @@ C9_GENERAL_MATH_CHAPTERS = [
     NCTBChapterMeta(9, "ত্রিকোণমিতিক অনুপাত", "Trigonometric Ratios", 8.0, True),
     NCTBChapterMeta(10, "দূরত্ব ও উচ্চতা", "Distance and Elevation", 6.0, True),
     NCTBChapterMeta(11, "বীজগণিতীয় অনুপাত ও সমানুপাত", "Algebraic Ratio & Proportion", 6.0, False),
-    NCTBChapterMeta(12, "দুই চলকবিশিষ্ট সরল সমীকরণ", "Simultaneous Equations in Two Variables", 6.0, True),
+    NCTBChapterMeta(
+        12, "দুই চলকবিশিষ্ট সরল সমীকরণ", "Simultaneous Equations in Two Variables", 6.0, True
+    ),
     NCTBChapterMeta(13, "সসীম ধারা", "Finite Series (Arithmetic & Geometric)", 7.0, True),
     NCTBChapterMeta(14, "অনুপাত, সদৃশতা ও প্রতিসমতা", "Similarity and Symmetry", 4.0, False),
     NCTBChapterMeta(15, "ক্ষেত্রফল সম্পর্কিত উপপাদ্য", "Theorems related to Area", 6.0, False),
@@ -240,8 +258,16 @@ C9_CHEMISTRY_CHAPTERS = [
     NCTBChapterMeta(7, "রাসায়নিক বিক্রিয়া", "Chemical Reactions & Le Chatelier", 8.0, True),
     NCTBChapterMeta(8, "রসায়ন ও শক্তি", "Chemistry and Energy (Electrochemical Cells)", 7.0, True),
     NCTBChapterMeta(9, "এসিড-ক্ষার সমতা", "Acid-Base Balance & pH Scale", 6.0, True),
-    NCTBChapterMeta(10, "খনিজ সম্পদ: ধাতু-অধাতু", "Mineral Resources: Metals and Non-metals", 6.0, False),
-    NCTBChapterMeta(11, "খনিজ সম্পদ: জীবাশ্ম (জৈব যৌগ)", "Mineral Resources: Fossils (Organic Chemistry)", 9.0, True),
+    NCTBChapterMeta(
+        10, "খনিজ সম্পদ: ধাতু-অধাতু", "Mineral Resources: Metals and Non-metals", 6.0, False
+    ),
+    NCTBChapterMeta(
+        11,
+        "খনিজ সম্পদ: জীবাশ্ম (জৈব যৌগ)",
+        "Mineral Resources: Fossils (Organic Chemistry)",
+        9.0,
+        True,
+    ),
     NCTBChapterMeta(12, "আমাদের জীবনে রসায়ন", "Chemistry in Our Lives", 5.0, False),
 ]
 
@@ -257,7 +283,9 @@ C9_BIOLOGY_CHAPTERS = [
     NCTBChapterMeta(9, "দৃঢ়তা প্রদান ও চলন", "Support and Movement (Bones & Muscles)", 5.0, False),
     NCTBChapterMeta(10, "সমন্বয়", "Coordination (Hormones & Nervous System)", 7.0, True),
     NCTBChapterMeta(11, "জীবের প্রজনন", "Reproduction in Organisms", 7.0, True),
-    NCTBChapterMeta(12, "জীবের বংশগতি ও বিবর্তন", "Heredity in Organisms and Evolution (DNA/RNA)", 8.0, True),
+    NCTBChapterMeta(
+        12, "জীবের বংশগতি ও বিবর্তন", "Heredity in Organisms and Evolution (DNA/RNA)", 8.0, True
+    ),
     NCTBChapterMeta(13, "জীবের পরিবেশ", "Environment of Organisms", 4.0, False),
     NCTBChapterMeta(14, "জীবপ্রযুক্তি", "Biotechnology (Tissue Culture & GMO)", 6.0, True),
 ]
@@ -283,66 +311,512 @@ def _build_generic_chapters(subject_name: str, count: int) -> list[NCTBChapterMe
 
 NCTB_SUBJECTS_CATALOG: list[NCTBSubjectMeta] = [
     # CLASS 6
-    NCTBSubjectMeta("c6_bangla", "বাংলা", "Bangla", 6, "general", 10, 1.0, False, 180, _build_generic_chapters("বাংলা", 10)),
-    NCTBSubjectMeta("c6_english", "English", "English", 6, "general", 12, 1.2, False, 180, _build_generic_chapters("English", 12)),
-    NCTBSubjectMeta("c6_math", "গণিত", "Mathematics", 6, "general", 8, 1.4, True, 240, C6_MATH_CHAPTERS),
-    NCTBSubjectMeta("c6_science", "বিজ্ঞান", "Science", 6, "general", 14, 1.3, True, 210, C6_SCIENCE_CHAPTERS),
-    NCTBSubjectMeta("c6_bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "Bangladesh & Global Studies", 6, "general", 10, 1.0, False, 150, _build_generic_chapters("বাংলাদেশ ও বিশ্বপরিচয়", 10)),
-    NCTBSubjectMeta("c6_ict", "তথ্য ও যোগাযোগ প্রযুক্তি", "ICT", 6, "general", 5, 1.0, True, 90, _build_generic_chapters("তথ্য ও যোগাযোগ প্রযুক্তি", 5)),
-    NCTBSubjectMeta("c6_religion", "ধর্ম ও নৈতিক শিক্ষা", "Religion & Moral Education", 6, "general", 5, 0.9, False, 90, C8_RELIGION_CHAPTERS),
-
+    NCTBSubjectMeta(
+        "c6_bangla",
+        "বাংলা",
+        "Bangla",
+        6,
+        "general",
+        10,
+        1.0,
+        False,
+        180,
+        _build_generic_chapters("বাংলা", 10),
+    ),
+    NCTBSubjectMeta(
+        "c6_english",
+        "English",
+        "English",
+        6,
+        "general",
+        12,
+        1.2,
+        False,
+        180,
+        _build_generic_chapters("English", 12),
+    ),
+    NCTBSubjectMeta(
+        "c6_math", "গণিত", "Mathematics", 6, "general", 8, 1.4, True, 240, C6_MATH_CHAPTERS
+    ),
+    NCTBSubjectMeta(
+        "c6_science", "বিজ্ঞান", "Science", 6, "general", 14, 1.3, True, 210, C6_SCIENCE_CHAPTERS
+    ),
+    NCTBSubjectMeta(
+        "c6_bgs",
+        "বাংলাদেশ ও বিশ্বপরিচয়",
+        "Bangladesh & Global Studies",
+        6,
+        "general",
+        10,
+        1.0,
+        False,
+        150,
+        _build_generic_chapters("বাংলাদেশ ও বিশ্বপরিচয়", 10),
+    ),
+    NCTBSubjectMeta(
+        "c6_ict",
+        "তথ্য ও যোগাযোগ প্রযুক্তি",
+        "ICT",
+        6,
+        "general",
+        5,
+        1.0,
+        True,
+        90,
+        _build_generic_chapters("তথ্য ও যোগাযোগ প্রযুক্তি", 5),
+    ),
+    NCTBSubjectMeta(
+        "c6_religion",
+        "ধর্ম ও নৈতিক শিক্ষা",
+        "Religion & Moral Education",
+        6,
+        "general",
+        5,
+        0.9,
+        False,
+        90,
+        C8_RELIGION_CHAPTERS,
+    ),
     # CLASS 7
-    NCTBSubjectMeta("c7_bangla", "বাংলা", "Bangla", 7, "general", 11, 1.0, False, 180, _build_generic_chapters("বাংলা", 11)),
-    NCTBSubjectMeta("c7_english", "English", "English", 7, "general", 12, 1.2, False, 180, _build_generic_chapters("English", 12)),
-    NCTBSubjectMeta("c7_math", "গণিত", "Mathematics", 7, "general", 11, 1.4, True, 240, C7_MATH_CHAPTERS),
-    NCTBSubjectMeta("c7_science", "বিজ্ঞান", "Science", 7, "general", 14, 1.3, True, 210, _build_generic_chapters("বিজ্ঞান", 14)),
-    NCTBSubjectMeta("c7_bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "Bangladesh & Global Studies", 7, "general", 10, 1.0, False, 150, _build_generic_chapters("বাংলাদেশ ও বিশ্বপরিচয়", 10)),
-    NCTBSubjectMeta("c7_ict", "তথ্য ও যোগাযোগ প্রযুক্তি", "ICT", 7, "general", 5, 1.0, True, 90, _build_generic_chapters("তথ্য ও যোগাযোগ প্রযুক্তি", 5)),
-    NCTBSubjectMeta("c7_religion", "ধর্ম ও নৈতিক শিক্ষা", "Religion & Moral Education", 7, "general", 5, 0.9, False, 90, C8_RELIGION_CHAPTERS),
-
+    NCTBSubjectMeta(
+        "c7_bangla",
+        "বাংলা",
+        "Bangla",
+        7,
+        "general",
+        11,
+        1.0,
+        False,
+        180,
+        _build_generic_chapters("বাংলা", 11),
+    ),
+    NCTBSubjectMeta(
+        "c7_english",
+        "English",
+        "English",
+        7,
+        "general",
+        12,
+        1.2,
+        False,
+        180,
+        _build_generic_chapters("English", 12),
+    ),
+    NCTBSubjectMeta(
+        "c7_math", "গণিত", "Mathematics", 7, "general", 11, 1.4, True, 240, C7_MATH_CHAPTERS
+    ),
+    NCTBSubjectMeta(
+        "c7_science",
+        "বিজ্ঞান",
+        "Science",
+        7,
+        "general",
+        14,
+        1.3,
+        True,
+        210,
+        _build_generic_chapters("বিজ্ঞান", 14),
+    ),
+    NCTBSubjectMeta(
+        "c7_bgs",
+        "বাংলাদেশ ও বিশ্বপরিচয়",
+        "Bangladesh & Global Studies",
+        7,
+        "general",
+        10,
+        1.0,
+        False,
+        150,
+        _build_generic_chapters("বাংলাদেশ ও বিশ্বপরিচয়", 10),
+    ),
+    NCTBSubjectMeta(
+        "c7_ict",
+        "তথ্য ও যোগাযোগ প্রযুক্তি",
+        "ICT",
+        7,
+        "general",
+        5,
+        1.0,
+        True,
+        90,
+        _build_generic_chapters("তথ্য ও যোগাযোগ প্রযুক্তি", 5),
+    ),
+    NCTBSubjectMeta(
+        "c7_religion",
+        "ধর্ম ও নৈতিক শিক্ষা",
+        "Religion & Moral Education",
+        7,
+        "general",
+        5,
+        0.9,
+        False,
+        90,
+        C8_RELIGION_CHAPTERS,
+    ),
     # CLASS 8
-    NCTBSubjectMeta("c8_bangla", "বাংলা", "Bangla", 8, "general", 12, 1.0, False, 180, C8_BANGLA_CHAPTERS),
-    NCTBSubjectMeta("c8_english", "English", "English", 8, "general", 12, 1.2, False, 180, C8_ENGLISH_CHAPTERS),
-    NCTBSubjectMeta("c8_math", "গণিত", "Mathematics", 8, "general", 11, 1.5, True, 270, C8_MATH_CHAPTERS),
-    NCTBSubjectMeta("c8_science", "বিজ্ঞান", "Science", 8, "general", 14, 1.4, True, 240, C8_SCIENCE_CHAPTERS),
-    NCTBSubjectMeta("c8_bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "Bangladesh & Global Studies", 8, "general", 10, 1.0, False, 150, C8_BGS_CHAPTERS),
-    NCTBSubjectMeta("c8_ict", "তথ্য ও যোগাযোগ প্রযুক্তি", "ICT", 8, "general", 5, 1.0, True, 90, C8_ICT_CHAPTERS),
-    NCTBSubjectMeta("c8_religion", "ধর্ম ও নৈতিক শিক্ষা", "Religion & Moral Education", 8, "general", 5, 0.9, False, 90, C8_RELIGION_CHAPTERS),
-
+    NCTBSubjectMeta(
+        "c8_bangla", "বাংলা", "Bangla", 8, "general", 12, 1.0, False, 180, C8_BANGLA_CHAPTERS
+    ),
+    NCTBSubjectMeta(
+        "c8_english", "English", "English", 8, "general", 12, 1.2, False, 180, C8_ENGLISH_CHAPTERS
+    ),
+    NCTBSubjectMeta(
+        "c8_math", "গণিত", "Mathematics", 8, "general", 11, 1.5, True, 270, C8_MATH_CHAPTERS
+    ),
+    NCTBSubjectMeta(
+        "c8_science", "বিজ্ঞান", "Science", 8, "general", 14, 1.4, True, 240, C8_SCIENCE_CHAPTERS
+    ),
+    NCTBSubjectMeta(
+        "c8_bgs",
+        "বাংলাদেশ ও বিশ্বপরিচয়",
+        "Bangladesh & Global Studies",
+        8,
+        "general",
+        10,
+        1.0,
+        False,
+        150,
+        C8_BGS_CHAPTERS,
+    ),
+    NCTBSubjectMeta(
+        "c8_ict", "তথ্য ও যোগাযোগ প্রযুক্তি", "ICT", 8, "general", 5, 1.0, True, 90, C8_ICT_CHAPTERS
+    ),
+    NCTBSubjectMeta(
+        "c8_religion",
+        "ধর্ম ও নৈতিক শিক্ষা",
+        "Religion & Moral Education",
+        8,
+        "general",
+        5,
+        0.9,
+        False,
+        90,
+        C8_RELIGION_CHAPTERS,
+    ),
     # CLASS 9 & 10 (SCIENCE)
-    NCTBSubjectMeta("c9_bangla", "বাংলা (১ম ও ২য় পত্র)", "Bangla", 9, "science", 12, 1.1, False, 180, _build_generic_chapters("বাংলা", 12)),
-    NCTBSubjectMeta("c9_english", "English (1st & 2nd)", "English", 9, "science", 12, 1.3, False, 200, _build_generic_chapters("English", 12)),
-    NCTBSubjectMeta("c9_general_math", "সাধারণ গণিত", "General Mathematics", 9, "science", 17, 1.5, True, 270, C9_GENERAL_MATH_CHAPTERS),
-    NCTBSubjectMeta("c9_higher_math", "উচ্চতর গণিত", "Higher Mathematics", 9, "science", 14, 1.6, True, 270, C9_HIGHER_MATH_CHAPTERS),
-    NCTBSubjectMeta("c9_physics", "পদার্থবিজ্ঞান", "Physics", 9, "science", 14, 1.5, True, 240, C9_PHYSICS_CHAPTERS),
-    NCTBSubjectMeta("c9_chemistry", "রসায়ন", "Chemistry", 9, "science", 12, 1.5, True, 240, C9_CHEMISTRY_CHAPTERS),
-    NCTBSubjectMeta("c9_biology", "জীববিজ্ঞান", "Biology", 9, "science", 14, 1.3, True, 210, C9_BIOLOGY_CHAPTERS),
-    NCTBSubjectMeta("c9_bgs_sci", "বাংলাদেশ ও বিশ্বপরিচয়", "Bangladesh & Global Studies", 9, "science", 10, 1.0, False, 120, _build_generic_chapters("বাংলাদেশ ও বিশ্বপরিচয়", 10)),
-    NCTBSubjectMeta("c9_ict_sci", "তথ্য ও যোগাযোগ প্রযুক্তি", "ICT", 9, "science", 5, 1.0, True, 90, _build_generic_chapters("তথ্য ও যোগাযোগ প্রযুক্তি", 5)),
-    NCTBSubjectMeta("c9_religion_sci", "ধর্ম ও নৈতিক শিক্ষা", "Religion & Moral Education", 9, "science", 5, 0.9, False, 90, C8_RELIGION_CHAPTERS),
-
+    NCTBSubjectMeta(
+        "c9_bangla",
+        "বাংলা (১ম ও ২য় পত্র)",
+        "Bangla",
+        9,
+        "science",
+        12,
+        1.1,
+        False,
+        180,
+        _build_generic_chapters("বাংলা", 12),
+    ),
+    NCTBSubjectMeta(
+        "c9_english",
+        "English (1st & 2nd)",
+        "English",
+        9,
+        "science",
+        12,
+        1.3,
+        False,
+        200,
+        _build_generic_chapters("English", 12),
+    ),
+    NCTBSubjectMeta(
+        "c9_general_math",
+        "সাধারণ গণিত",
+        "General Mathematics",
+        9,
+        "science",
+        17,
+        1.5,
+        True,
+        270,
+        C9_GENERAL_MATH_CHAPTERS,
+    ),
+    NCTBSubjectMeta(
+        "c9_higher_math",
+        "উচ্চতর গণিত",
+        "Higher Mathematics",
+        9,
+        "science",
+        14,
+        1.6,
+        True,
+        270,
+        C9_HIGHER_MATH_CHAPTERS,
+    ),
+    NCTBSubjectMeta(
+        "c9_physics", "পদার্থবিজ্ঞান", "Physics", 9, "science", 14, 1.5, True, 240, C9_PHYSICS_CHAPTERS
+    ),
+    NCTBSubjectMeta(
+        "c9_chemistry", "রসায়ন", "Chemistry", 9, "science", 12, 1.5, True, 240, C9_CHEMISTRY_CHAPTERS
+    ),
+    NCTBSubjectMeta(
+        "c9_biology", "জীববিজ্ঞান", "Biology", 9, "science", 14, 1.3, True, 210, C9_BIOLOGY_CHAPTERS
+    ),
+    NCTBSubjectMeta(
+        "c9_bgs_sci",
+        "বাংলাদেশ ও বিশ্বপরিচয়",
+        "Bangladesh & Global Studies",
+        9,
+        "science",
+        10,
+        1.0,
+        False,
+        120,
+        _build_generic_chapters("বাংলাদেশ ও বিশ্বপরিচয়", 10),
+    ),
+    NCTBSubjectMeta(
+        "c9_ict_sci",
+        "তথ্য ও যোগাযোগ প্রযুক্তি",
+        "ICT",
+        9,
+        "science",
+        5,
+        1.0,
+        True,
+        90,
+        _build_generic_chapters("তথ্য ও যোগাযোগ প্রযুক্তি", 5),
+    ),
+    NCTBSubjectMeta(
+        "c9_religion_sci",
+        "ধর্ম ও নৈতিক শিক্ষা",
+        "Religion & Moral Education",
+        9,
+        "science",
+        5,
+        0.9,
+        False,
+        90,
+        C8_RELIGION_CHAPTERS,
+    ),
     # CLASS 9 & 10 (HUMANITIES)
-    NCTBSubjectMeta("c9_bangla_hum", "বাংলা (১ম ও ২য় পত্র)", "Bangla", 9, "humanities", 12, 1.1, False, 180, _build_generic_chapters("বাংলা", 12)),
-    NCTBSubjectMeta("c9_english_hum", "English", "English", 9, "humanities", 12, 1.3, False, 200, _build_generic_chapters("English", 12)),
-    NCTBSubjectMeta("c9_math_hum", "সাধারণ গণিত", "General Mathematics", 9, "humanities", 17, 1.4, True, 240, C9_GENERAL_MATH_CHAPTERS),
-    NCTBSubjectMeta("c9_history", "বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা", "History of Bangladesh & World", 9, "humanities", 15, 1.2, False, 210, _build_generic_chapters("ইতিহাস", 15)),
-    NCTBSubjectMeta("c9_geography", "ভূগোল ও পরিবেশ", "Geography & Environment", 9, "humanities", 15, 1.2, False, 210, _build_generic_chapters("ভূগোল", 15)),
-    NCTBSubjectMeta("c9_civics", "পৌরনীতি ও নাগরিকতা", "Civics & Citizenship", 9, "humanities", 11, 1.1, False, 180, _build_generic_chapters("পৌরনীতি", 11)),
-    NCTBSubjectMeta("c9_economics", "অর্থনীতি", "Economics", 9, "humanities", 10, 1.3, False, 180, _build_generic_chapters("অর্থনীতি", 10)),
-    NCTBSubjectMeta("c9_general_science_hum", "সাধারণ বিজ্ঞান", "General Science", 9, "humanities", 14, 1.2, True, 180, _build_generic_chapters("সাধারণ বিজ্ঞান", 14)),
-    NCTBSubjectMeta("c9_ict_hum", "তথ্য ও যোগাযোগ প্রযুক্তি", "ICT", 9, "humanities", 5, 1.0, True, 90, _build_generic_chapters("তথ্য ও যোগাযোগ প্রযুক্তি", 5)),
-    NCTBSubjectMeta("c9_religion_hum", "ধর্ম ও নৈতিক শিক্ষা", "Religion & Moral Education", 9, "humanities", 5, 0.9, False, 90, C8_RELIGION_CHAPTERS),
-
+    NCTBSubjectMeta(
+        "c9_bangla_hum",
+        "বাংলা (১ম ও ২য় পত্র)",
+        "Bangla",
+        9,
+        "humanities",
+        12,
+        1.1,
+        False,
+        180,
+        _build_generic_chapters("বাংলা", 12),
+    ),
+    NCTBSubjectMeta(
+        "c9_english_hum",
+        "English",
+        "English",
+        9,
+        "humanities",
+        12,
+        1.3,
+        False,
+        200,
+        _build_generic_chapters("English", 12),
+    ),
+    NCTBSubjectMeta(
+        "c9_math_hum",
+        "সাধারণ গণিত",
+        "General Mathematics",
+        9,
+        "humanities",
+        17,
+        1.4,
+        True,
+        240,
+        C9_GENERAL_MATH_CHAPTERS,
+    ),
+    NCTBSubjectMeta(
+        "c9_history",
+        "বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা",
+        "History of Bangladesh & World",
+        9,
+        "humanities",
+        15,
+        1.2,
+        False,
+        210,
+        _build_generic_chapters("ইতিহাস", 15),
+    ),
+    NCTBSubjectMeta(
+        "c9_geography",
+        "ভূগোল ও পরিবেশ",
+        "Geography & Environment",
+        9,
+        "humanities",
+        15,
+        1.2,
+        False,
+        210,
+        _build_generic_chapters("ভূগোল", 15),
+    ),
+    NCTBSubjectMeta(
+        "c9_civics",
+        "পৌরনীতি ও নাগরিকতা",
+        "Civics & Citizenship",
+        9,
+        "humanities",
+        11,
+        1.1,
+        False,
+        180,
+        _build_generic_chapters("পৌরনীতি", 11),
+    ),
+    NCTBSubjectMeta(
+        "c9_economics",
+        "অর্থনীতি",
+        "Economics",
+        9,
+        "humanities",
+        10,
+        1.3,
+        False,
+        180,
+        _build_generic_chapters("অর্থনীতি", 10),
+    ),
+    NCTBSubjectMeta(
+        "c9_general_science_hum",
+        "সাধারণ বিজ্ঞান",
+        "General Science",
+        9,
+        "humanities",
+        14,
+        1.2,
+        True,
+        180,
+        _build_generic_chapters("সাধারণ বিজ্ঞান", 14),
+    ),
+    NCTBSubjectMeta(
+        "c9_ict_hum",
+        "তথ্য ও যোগাযোগ প্রযুক্তি",
+        "ICT",
+        9,
+        "humanities",
+        5,
+        1.0,
+        True,
+        90,
+        _build_generic_chapters("তথ্য ও যোগাযোগ প্রযুক্তি", 5),
+    ),
+    NCTBSubjectMeta(
+        "c9_religion_hum",
+        "ধর্ম ও নৈতিক শিক্ষা",
+        "Religion & Moral Education",
+        9,
+        "humanities",
+        5,
+        0.9,
+        False,
+        90,
+        C8_RELIGION_CHAPTERS,
+    ),
     # CLASS 9 & 10 (BUSINESS STUDIES)
-    NCTBSubjectMeta("c9_bangla_bus", "বাংলা (১ম ও ২য় পত্র)", "Bangla", 9, "business_studies", 12, 1.1, False, 180, _build_generic_chapters("বাংলা", 12)),
-    NCTBSubjectMeta("c9_english_bus", "English", "English", 9, "business_studies", 12, 1.3, False, 200, _build_generic_chapters("English", 12)),
-    NCTBSubjectMeta("c9_math_bus", "সাধারণ গণিত", "General Mathematics", 9, "business_studies", 17, 1.4, True, 240, C9_GENERAL_MATH_CHAPTERS),
-    NCTBSubjectMeta("c9_accounting", "হিসাববিজ্ঞান", "Accounting", 9, "business_studies", 12, 1.5, True, 240, _build_generic_chapters("হিসাববিজ্ঞান", 12)),
-    NCTBSubjectMeta("c9_business_ent", "ব্যবসায় উদ্যোগ", "Business Entrepreneurship", 9, "business_studies", 12, 1.1, False, 180, _build_generic_chapters("ব্যবসায় উদ্যোগ", 12)),
-    NCTBSubjectMeta("c9_finance", "ফিন্যান্স ও ব্যাংকিং", "Finance & Banking", 9, "business_studies", 11, 1.4, True, 210, _build_generic_chapters("ফিন্যান্স", 11)),
-    NCTBSubjectMeta("c9_general_science_bus", "সাধারণ বিজ্ঞান", "General Science", 9, "business_studies", 14, 1.2, True, 180, _build_generic_chapters("সাধারণ বিজ্ঞান", 14)),
-    NCTBSubjectMeta("c9_ict_bus", "তথ্য ও যোগাযোগ প্রযুক্তি", "ICT", 9, "business_studies", 5, 1.0, True, 90, _build_generic_chapters("তথ্য ও যোগাযোগ প্রযুক্তি", 5)),
-    NCTBSubjectMeta("c9_religion_bus", "ধর্ম ও নৈতিক শিক্ষা", "Religion & Moral Education", 9, "business_studies", 5, 0.9, False, 90, C8_RELIGION_CHAPTERS),
+    NCTBSubjectMeta(
+        "c9_bangla_bus",
+        "বাংলা (১ম ও ২য় পত্র)",
+        "Bangla",
+        9,
+        "business_studies",
+        12,
+        1.1,
+        False,
+        180,
+        _build_generic_chapters("বাংলা", 12),
+    ),
+    NCTBSubjectMeta(
+        "c9_english_bus",
+        "English",
+        "English",
+        9,
+        "business_studies",
+        12,
+        1.3,
+        False,
+        200,
+        _build_generic_chapters("English", 12),
+    ),
+    NCTBSubjectMeta(
+        "c9_math_bus",
+        "সাধারণ গণিত",
+        "General Mathematics",
+        9,
+        "business_studies",
+        17,
+        1.4,
+        True,
+        240,
+        C9_GENERAL_MATH_CHAPTERS,
+    ),
+    NCTBSubjectMeta(
+        "c9_accounting",
+        "হিসাববিজ্ঞান",
+        "Accounting",
+        9,
+        "business_studies",
+        12,
+        1.5,
+        True,
+        240,
+        _build_generic_chapters("হিসাববিজ্ঞান", 12),
+    ),
+    NCTBSubjectMeta(
+        "c9_business_ent",
+        "ব্যবসায় উদ্যোগ",
+        "Business Entrepreneurship",
+        9,
+        "business_studies",
+        12,
+        1.1,
+        False,
+        180,
+        _build_generic_chapters("ব্যবসায় উদ্যোগ", 12),
+    ),
+    NCTBSubjectMeta(
+        "c9_finance",
+        "ফিন্যান্স ও ব্যাংকিং",
+        "Finance & Banking",
+        9,
+        "business_studies",
+        11,
+        1.4,
+        True,
+        210,
+        _build_generic_chapters("ফিন্যান্স", 11),
+    ),
+    NCTBSubjectMeta(
+        "c9_general_science_bus",
+        "সাধারণ বিজ্ঞান",
+        "General Science",
+        9,
+        "business_studies",
+        14,
+        1.2,
+        True,
+        180,
+        _build_generic_chapters("সাধারণ বিজ্ঞান", 14),
+    ),
+    NCTBSubjectMeta(
+        "c9_ict_bus",
+        "তথ্য ও যোগাযোগ প্রযুক্তি",
+        "ICT",
+        9,
+        "business_studies",
+        5,
+        1.0,
+        True,
+        90,
+        _build_generic_chapters("তথ্য ও যোগাযোগ প্রযুক্তি", 5),
+    ),
+    NCTBSubjectMeta(
+        "c9_religion_bus",
+        "ধর্ম ও নৈতিক শিক্ষা",
+        "Religion & Moral Education",
+        9,
+        "business_studies",
+        5,
+        0.9,
+        False,
+        90,
+        C8_RELIGION_CHAPTERS,
+    ),
 ]
 
 
@@ -355,15 +829,13 @@ def get_subjects_for_class_and_group(
     target_group = group.lower() if class_level in (9, 10) else "general"
 
     matches = [
-        s for s in NCTB_SUBJECTS_CATALOG
+        s
+        for s in NCTB_SUBJECTS_CATALOG
         if s.class_level == effective_class and s.group == target_group
     ]
     if not matches and class_level in (9, 10):
         # Fallback to science if group not found
-        matches = [
-            s for s in NCTB_SUBJECTS_CATALOG
-            if s.class_level == 9 and s.group == "science"
-        ]
+        matches = [s for s in NCTB_SUBJECTS_CATALOG if s.class_level == 9 and s.group == "science"]
     return matches
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Annotated, Any
 
@@ -20,6 +21,8 @@ from core.parent.schemas import (
     StudentDashboardResponse,
 )
 from core.parent.service import ParentService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Parent Dashboard"])
 
@@ -57,8 +60,8 @@ async def get_my_parent_overview_dashboard(
         try:
             sd = await ParentService.get_student_dashboard(db, current_user.id, s_id)
             student_dashboards.append(sd)
-        except Exception:
-            pass
+        except Exception as ex:
+            logger.debug("Failed getting student dashboard for %s: %s", s_id, ex)
 
     return ParentOverviewResponse(
         parent_id=current_user.id,
@@ -182,7 +185,9 @@ async def get_parent_student_dashboard(
     db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> StudentDashboardResponse:
     """Retrieve growth-oriented dashboard for a student linked to requesting parent."""
-    if current_user.role != "admin" and (current_user.role != "parent" or current_user.id != parent_id):
+    if current_user.role != "admin" and (
+        current_user.role != "parent" or current_user.id != parent_id
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Parent ID mismatch - access denied",
@@ -205,7 +210,9 @@ async def get_parent_overview_dashboard(
     db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> ParentOverviewResponse:
     """Retrieve consolidated overview across all linked children for this parent."""
-    if current_user.role != "admin" and (current_user.role != "parent" or current_user.id != parent_id):
+    if current_user.role != "admin" and (
+        current_user.role != "parent" or current_user.id != parent_id
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Parent ID mismatch - access denied",
@@ -223,8 +230,8 @@ async def get_parent_overview_dashboard(
         try:
             sd = await ParentService.get_student_dashboard(db, parent_id, s_id)
             student_dashboards.append(sd)
-        except Exception:
-            pass
+        except Exception as ex:
+            logger.debug("Failed getting student dashboard for %s: %s", s_id, ex)
 
     return ParentOverviewResponse(
         parent_id=parent_id,
@@ -246,7 +253,9 @@ async def approve_student_change_request_explicit(
     body: ReviewStudentChangeRequestBody | None = None,
 ) -> ReviewStudentChangeRequestResponse:
     """Approve a student study schedule change request via explicit parent path."""
-    if current_user.role != "admin" and (current_user.role != "parent" or current_user.id != parent_id):
+    if current_user.role != "admin" and (
+        current_user.role != "parent" or current_user.id != parent_id
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Parent ID mismatch - access denied",
@@ -283,7 +292,9 @@ async def decline_student_change_request_explicit(
     body: ReviewStudentChangeRequestBody | None = None,
 ) -> ReviewStudentChangeRequestResponse:
     """Decline a student study schedule change request via explicit parent path."""
-    if current_user.role != "admin" and (current_user.role != "parent" or current_user.id != parent_id):
+    if current_user.role != "admin" and (
+        current_user.role != "parent" or current_user.id != parent_id
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Parent ID mismatch - access denied",

@@ -63,4 +63,3 @@ def is_suspension_retention_expired(
     now = reference_time or datetime.now(UTC)
     retention_cutoff = suspended_at + timedelta(days=CONSENT_SUSPENSION_RETENTION_DAYS)
     return now >= retention_cutoff
-

@@ -55,6 +55,7 @@ class LLMGateway(ABC):
         tool_executor: Any | None = None,
     ) -> AsyncIterator[str]:
         """Stream response tokens as an asynchronous generator."""
+        yield ""
 
     @abstractmethod
     async def generate_chat(
@@ -513,7 +514,8 @@ class OpenRouterGateway(LLMGateway):
                                             yield content_token
                                         if "model" in chunk_data:
                                             self.last_model_used = chunk_data["model"]
-                                    except Exception:
+                                    except Exception as ex:
+                                        logger.debug("Failed parsing chunk data: %s", ex)
                                         continue
 
                             if tokens_yielded > 0:
@@ -591,7 +593,7 @@ class OpenRouterGateway(LLMGateway):
                                     content=content,
                                     tokens_in=usage.get("prompt_tokens", 20),
                                     tokens_out=usage.get("completion_tokens", len(content.split())),
-                                    model=self.last_model_used,
+                                    model=self.last_model_used or target_model,
                                     latency_ms=lat,
                                     provider=self.last_provider,
                                 )
@@ -689,7 +691,7 @@ class OpenRouterGateway(LLMGateway):
                             content=content,
                             tokens_in=usage.get("prompt_tokens", 20),
                             tokens_out=usage.get("completion_tokens", len(content.split())),
-                            model=self.last_model_used,
+                            model=self.last_model_used or active_model,
                             latency_ms=lat,
                             provider=self.last_provider,
                         )

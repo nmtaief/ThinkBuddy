@@ -54,7 +54,10 @@ router = APIRouter(prefix="/admin", tags=["Admin"])
 # AI Tutor (Buddy) & LLM Provider Configuration
 # ============================================================================
 
-@router.get("/ai-tutor/config", response_model=AITutorConfigResponse, tags=["Admin - AI Tutor & RAG"])
+
+@router.get(
+    "/ai-tutor/config", response_model=AITutorConfigResponse, tags=["Admin - AI Tutor & RAG"]
+)
 async def get_ai_tutor_config_endpoint(
     _current_admin: Annotated[User, Depends(require_role("admin"))],
     db: Annotated[AsyncSession, Depends(get_db_session)],
@@ -64,7 +67,9 @@ async def get_ai_tutor_config_endpoint(
     return serialize_config_response(config)
 
 
-@router.put("/ai-tutor/config", response_model=AITutorConfigResponse, tags=["Admin - AI Tutor & RAG"])
+@router.put(
+    "/ai-tutor/config", response_model=AITutorConfigResponse, tags=["Admin - AI Tutor & RAG"]
+)
 async def update_ai_tutor_config_endpoint(
     payload: UpdateAITutorConfigRequest,
     current_admin: Annotated[User, Depends(require_role("admin"))],
@@ -139,8 +144,17 @@ async def get_ai_tutor_stats_endpoint(
 # Weakness / Strength Analytics & Data Pipeline Intelligence
 # ============================================================================
 
-@router.get("/analytics/overview", response_model=WeaknessStrengthOverviewResponse, tags=["Admin - Analytics"])
-@router.get("/analytics/weakness-strength", response_model=WeaknessStrengthOverviewResponse, tags=["Admin - Analytics"])
+
+@router.get(
+    "/analytics/overview",
+    response_model=WeaknessStrengthOverviewResponse,
+    tags=["Admin - Analytics"],
+)
+@router.get(
+    "/analytics/weakness-strength",
+    response_model=WeaknessStrengthOverviewResponse,
+    tags=["Admin - Analytics"],
+)
 async def get_weakness_strength_overview_endpoint(
     _current_admin: Annotated[User, Depends(require_role("admin"))],
     db: Annotated[AsyncSession, Depends(get_db_session)],
@@ -151,7 +165,9 @@ async def get_weakness_strength_overview_endpoint(
     return await get_weakness_strength_overview(db, class_level=class_level, subject_slug=subject)
 
 
-@router.get("/analytics/students", response_model=list[StudentAnalyticsListItem], tags=["Admin - Analytics"])
+@router.get(
+    "/analytics/students", response_model=list[StudentAnalyticsListItem], tags=["Admin - Analytics"]
+)
 async def list_students_analytics_endpoint(
     _current_admin: Annotated[User, Depends(require_role("admin"))],
     db: Annotated[AsyncSession, Depends(get_db_session)],
@@ -162,7 +178,11 @@ async def list_students_analytics_endpoint(
     return await list_students_analytics(db, limit=limit, offset=offset)
 
 
-@router.get("/analytics/students/{student_id}", response_model=StudentDetailAnalyticsResponse, tags=["Admin - Analytics"])
+@router.get(
+    "/analytics/students/{student_id}",
+    response_model=StudentDetailAnalyticsResponse,
+    tags=["Admin - Analytics"],
+)
 async def get_student_detail_analytics_endpoint(
     student_id: uuid.UUID,
     _current_admin: Annotated[User, Depends(require_role("admin"))],
@@ -178,7 +198,9 @@ async def get_student_detail_analytics_endpoint(
     return res
 
 
-@router.get("/analytics/usage", response_model=LLMUsageAnalyticsResponse, tags=["Admin - Analytics"])
+@router.get(
+    "/analytics/usage", response_model=LLMUsageAnalyticsResponse, tags=["Admin - Analytics"]
+)
 async def get_llm_usage_endpoint(
     _current_admin: Annotated[User, Depends(require_role("admin"))],
     db: Annotated[AsyncSession, Depends(get_db_session)],
@@ -188,7 +210,9 @@ async def get_llm_usage_endpoint(
     return await get_llm_usage_analytics(db, days=days)
 
 
-@router.get("/analytics/signals", response_model=LearningSignalsQueryResponse, tags=["Admin - Analytics"])
+@router.get(
+    "/analytics/signals", response_model=LearningSignalsQueryResponse, tags=["Admin - Analytics"]
+)
 async def query_signals_endpoint(
     _current_admin: Annotated[User, Depends(require_role("admin"))],
     db: Annotated[AsyncSession, Depends(get_db_session)],
@@ -198,14 +222,18 @@ async def query_signals_endpoint(
     offset: int = Query(0, ge=0),
 ) -> LearningSignalsQueryResponse:
     """Inspect raw learning signals stream with optional student or source filtering."""
-    return await query_learning_signals(db, student_id=student_id, source=source, limit=limit, offset=offset)
+    return await query_learning_signals(
+        db, student_id=student_id, source=source, limit=limit, offset=offset
+    )
 
 
 @router.post("/analytics/recompute", tags=["Admin - Analytics"])
 async def trigger_recompute_mastery_endpoint(
     _current_admin: Annotated[User, Depends(require_role("admin"))],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-    student_id: uuid.UUID | None = Query(None, description="Optional single student ID to recompute"),
+    student_id: uuid.UUID | None = Query(
+        None, description="Optional single student ID to recompute"
+    ),
 ) -> dict[str, Any]:
     """Trigger background recomputation of student mastery and recency decay."""
     service = ProgressService(db)

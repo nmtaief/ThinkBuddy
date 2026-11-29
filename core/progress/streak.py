@@ -67,10 +67,7 @@ async def calculate_streak(
 
     # 3. Load active plan and planned task counts per day (Requirement 5)
     active_plan_stmt = (
-        select(Plan.id)
-        .where(Plan.student_id == student_id)
-        .order_by(Plan.version.desc())
-        .limit(1)
+        select(Plan.id).where(Plan.student_id == student_id).order_by(Plan.version.desc()).limit(1)
     )
     active_plan_id = (await db.execute(active_plan_stmt)).scalar_one_or_none()
 
@@ -88,7 +85,7 @@ async def calculate_streak(
             .group_by(PlanDay.date)
         )
         res_tasks = await db.execute(stmt_tasks)
-        planned_task_counts = dict(res_tasks.all())
+        planned_task_counts = {r[0]: int(r[1]) for r in res_tasks.all()}
 
     streak = 0
     current_check_date = as_of_date

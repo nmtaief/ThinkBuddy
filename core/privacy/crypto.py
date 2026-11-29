@@ -28,10 +28,13 @@ def encrypt_export_payload(
     key_version: str = DEFAULT_KEY_VERSION,
 ) -> str:
     """Encrypt family data export JSON with AES-256-GCM and prepend key version."""
-    raw_key = key_str or getattr(
-        settings,
-        "EXPORT_ENCRYPTION_KEY",
-        "dev_export_aes_gcm_32bytes_encryption_key!",
+    raw_key = str(
+        key_str
+        or getattr(
+            settings,
+            "EXPORT_ENCRYPTION_KEY",
+            "dev_export_aes_gcm_32bytes_encryption_key!",
+        )
     )
     key = _derive_key(raw_key)
     aesgcm = AESGCM(key)
@@ -47,10 +50,13 @@ def decrypt_export_payload(
     key_str: str | None = None,
 ) -> Any:
     """Decrypt AES-256-GCM encrypted family data export payload."""
-    raw_key = key_str or getattr(
-        settings,
-        "EXPORT_ENCRYPTION_KEY",
-        "dev_export_aes_gcm_32bytes_encryption_key!",
+    raw_key = str(
+        key_str
+        or getattr(
+            settings,
+            "EXPORT_ENCRYPTION_KEY",
+            "dev_export_aes_gcm_32bytes_encryption_key!",
+        )
     )
     key = _derive_key(raw_key)
     aesgcm = AESGCM(key)
@@ -67,4 +73,3 @@ def decrypt_export_payload(
     nonce, ciphertext = raw[:12], raw[12:]
     decrypted_bytes = aesgcm.decrypt(nonce, ciphertext, None)
     return json.loads(decrypted_bytes.decode("utf-8"))
-

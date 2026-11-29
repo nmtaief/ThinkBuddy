@@ -6,11 +6,12 @@ Enforces:
 - Standing Rule 13: Bangla and English everywhere (UI Badges).
 """
 
-import re
+import json
 import math
 import random
+import re
 from datetime import datetime, timezone
-from typing import Dict, List, Any, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from services.mastery_tracker import MasteryTracker
 
 
@@ -126,7 +127,7 @@ class QuizGenerator:
             w_importance = q.get("importance_score", 1.0)
             w_rep = q.get("repetitiveness_score", 1.0)
             boost = self.tracker.topic_boosts.get(str(q.get("book_topic_id")), 1.0)
-            return w_weakness * w_importance * (1.0 + 0.2 * w_rep) * boost
+            return float(w_weakness * w_importance * (1.0 + 0.2 * w_rep) * boost)
 
         candidates.sort(key=compute_weight, reverse=True)
         return candidates[:limit]
@@ -191,7 +192,7 @@ class QuizGenerator:
                 return True
             return subject_counts.get(get_subj(q), 0) < max_per_subject
 
-        def record_add(q: Dict[str, Any]):
+        def record_add(q: Dict[str, Any]) -> None:
             s = get_subj(q)
             subject_counts[s] = subject_counts.get(s, 0) + 1
             t = get_topic(q)
@@ -214,7 +215,7 @@ class QuizGenerator:
                     recovery_pool.append((q, st.get("weakness_weight", 1.0)))
 
         recovery_pool.sort(key=lambda x: x[1], reverse=True)
-        selected_recovery = []
+        selected_recovery: List[Dict[str, Any]] = []
         selected_ids = set()
         for q, w in recovery_pool:
             if len(selected_recovery) >= n_recovery:
@@ -241,7 +242,7 @@ class QuizGenerator:
         for s in yield_by_sub:
             yield_by_sub[s].sort(key=lambda x: x[1], reverse=True)
 
-        selected_yield = []
+        selected_yield: List[Dict[str, Any]] = []
         sub_keys = list(yield_by_sub.keys())
         while len(selected_yield) < n_yield and any(yield_by_sub[s] for s in sub_keys):
             added_in_round = False
@@ -286,16 +287,16 @@ class QuizGenerator:
         for q in related_pool:
             related_by_sub.setdefault(get_subj(q), []).append(q)
 
-        selected_related = []
+        selected_related: List[Dict[str, Any]] = []
         r_sub_keys = list(related_by_sub.keys())
         while len(selected_related) < n_related and any(related_by_sub[s] for s in r_sub_keys):
             added_in_round = False
             for s in r_sub_keys:
                 if len(selected_related) >= n_related:
                     break
-                queue = related_by_sub[s]
-                while queue:
-                    candidate = queue.pop(0)
+                rel_queue = related_by_sub[s]
+                while rel_queue:
+                    candidate = rel_queue.pop(0)
                     if candidate["id"] not in selected_ids and can_add(candidate):
                         candidate["ui_badge"] = "সম্পর্কিত টপিক"
                         selected_related.append(candidate)

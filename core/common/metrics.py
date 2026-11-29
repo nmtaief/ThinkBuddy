@@ -12,7 +12,8 @@ Tracks:
 from __future__ import annotations
 
 import time
-from typing import Callable
+from collections.abc import Callable
+
 from fastapi import Request, Response
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
@@ -119,7 +120,11 @@ async def metrics_middleware(request: Request, call_next: Callable) -> Response:
             # Normalize variable UUIDs or numeric IDs in endpoint path to avoid metric cardinality explosion
             norm_parts = []
             for part in endpoint.split("/"):
-                if len(part) in (32, 36) and ("-" in part or any(c.isdigit() for c in part)) or part.isdigit():
+                if (
+                    len(part) in (32, 36)
+                    and ("-" in part or any(c.isdigit() for c in part))
+                    or part.isdigit()
+                ):
                     norm_parts.append(":id")
                 else:
                     norm_parts.append(part)
@@ -128,11 +133,12 @@ async def metrics_middleware(request: Request, call_next: Callable) -> Response:
         HTTP_REQUESTS_TOTAL.labels(
             method=method, endpoint=normalized_path, status_code=status_code
         ).inc()
-        HTTP_REQUEST_DURATION_SECONDS.labels(
-            method=method, endpoint=normalized_path
-        ).observe(duration)
+        HTTP_REQUEST_DURATION_SECONDS.labels(method=method, endpoint=normalized_path).observe(
+            duration
+        )
 
         from core.common.database import get_db_query_stats
+
         query_count, db_time_s = get_db_query_stats()
         ROUTE_DB_QUERIES.labels(method=method, endpoint=normalized_path).observe(query_count)
         ROUTE_DB_DURATION_SECONDS.labels(method=method, endpoint=normalized_path).observe(db_time_s)
@@ -143,4 +149,3 @@ async def metrics_middleware(request: Request, call_next: Callable) -> Response:
 def metrics_endpoint() -> Response:
     """Handler returning Prometheus-formatted text metrics."""
     return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
-

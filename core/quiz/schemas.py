@@ -152,7 +152,9 @@ class AttemptReviewResponse(BaseModel):
 
 
 class AllowAttemptRequest(BaseModel):
-    reason: str = Field(min_length=3, max_length=500, description="Parent or admin reason for allowing the attempt")
+    reason: str = Field(
+        min_length=3, max_length=500, description="Parent or admin reason for allowing the attempt"
+    )
 
 
 # ---------------------------------------------------------------------------

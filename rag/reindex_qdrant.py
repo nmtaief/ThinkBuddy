@@ -154,7 +154,9 @@ async def reindex_postgres_to_qdrant(
                 concept_map = {c.id: c.title for c in concepts}
                 for chk in chunks:
                     c_type, q_cat = classify_content_and_category(chk.chunk_type, chk.text)
-                    topic_name = concept_map.get(chk.concept_id) or chapter.title
+                    topic_name = (
+                        concept_map.get(chk.concept_id) if chk.concept_id else None
+                    ) or chapter.title
                     lang = chk.language if chk.language in ("bn", "en") else "bn"
                     header_prefix = (
                         f"{book.title} | Ch {chapter.number} | {topic_name} / {en_title}\n"

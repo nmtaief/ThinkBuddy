@@ -55,17 +55,25 @@ def verify_internal_service_token(token: str) -> dict[str, Any]:
     except jwt.ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "SERVICE_TOKEN_EXPIRED", "message": "Internal service token has expired."},
+            detail={
+                "code": "SERVICE_TOKEN_EXPIRED",
+                "message": "Internal service token has expired.",
+            },
         ) from None
     except jwt.PyJWTError:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "SERVICE_TOKEN_INVALID", "message": "Invalid internal service token signature."},
+            detail={
+                "code": "SERVICE_TOKEN_INVALID",
+                "message": "Invalid internal service token signature.",
+            },
         ) from None
 
 
 async def require_internal_service_token(
-    x_internal_service_token: Annotated[str | None, Header(alias="X-Internal-Service-Token")] = None,
+    x_internal_service_token: Annotated[
+        str | None, Header(alias="X-Internal-Service-Token")
+    ] = None,
     authorization: Annotated[str | None, Header(alias="Authorization")] = None,
 ) -> dict[str, Any]:
     """FastAPI dependency enforcing signed internal service token authentication."""
@@ -76,7 +84,10 @@ async def require_internal_service_token(
     if not token:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "MISSING_SERVICE_TOKEN", "message": "Missing internal service authorization token."},
+            detail={
+                "code": "MISSING_SERVICE_TOKEN",
+                "message": "Missing internal service authorization token.",
+            },
         )
 
     return verify_internal_service_token(token)

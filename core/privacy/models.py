@@ -28,7 +28,9 @@ class ParentalConsent(Base):
     )
     consent_version: Mapped[str] = mapped_column(String(20), nullable=False)
     terms_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    status: Mapped[str] = mapped_column(String(20), default="granted", nullable=False)  # granted, withdrawn
+    status: Mapped[str] = mapped_column(
+        String(20), default="granted", nullable=False
+    )  # granted, withdrawn
     consented_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False, index=True
     )
@@ -45,7 +47,10 @@ class DataExport(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     family_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True
+        UUID(as_uuid=True),
+        ForeignKey("families.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     requester_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
@@ -56,7 +61,9 @@ class DataExport(Base):
     encrypted_payload: Mapped[str | None] = mapped_column(Text, nullable=True)
     download_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     download_url: Mapped[str | None] = mapped_column(Text, nullable=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
@@ -127,5 +134,6 @@ class AccountDeletion(Base):
     meta: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
 
 
-Index("ix_account_deletions_purge_queue", AccountDeletion.status, AccountDeletion.scheduled_purge_at)
-
+Index(
+    "ix_account_deletions_purge_queue", AccountDeletion.status, AccountDeletion.scheduled_purge_at
+)

@@ -261,10 +261,14 @@ class ToolExecutor:
 
         elif name == "search_textbook":
             query = str(args.get("query", ""))
-            subject = normalize_subject_name(args.get("subject")) if args.get("subject") else None
+            search_subject = (
+                normalize_subject_name(args.get("subject")) if args.get("subject") else None
+            )
             chapter = str(args.get("chapter")) if args.get("chapter") is not None else None
             top_k = min(5, max(1, int(args.get("top_k", 3))))
-            return await self._search_textbook(query, class_level, medium, subject, chapter, top_k)
+            return await self._search_textbook(
+                query, class_level, medium, search_subject, chapter, top_k
+            )
 
         elif name == "get_page":
             subject = normalize_subject_name(args.get("subject"))
@@ -395,16 +399,16 @@ class ToolExecutor:
             bn_q = str(question_no).translate(ascii_to_bn)
 
             # 1. Resolve chapter number
-            ch_num = None
+            target_ch_num: int | None = None
             if chapter:
                 try:
-                    ch_num = int(chapter)
+                    target_ch_num = int(chapter)
                 except ValueError:
                     pass
             elif exercise_label:
                 m = re.search(r"(\d+)(?:\.\d+)?", exercise_label.translate(bn_to_ascii))
                 if m:
-                    ch_num = int(m.group(1))
+                    target_ch_num = int(m.group(1))
 
             stmt_chunks = (
                 select(Chunk, Chapter, Book)
@@ -413,11 +417,11 @@ class ToolExecutor:
                 .where(
                     Book.class_level == class_level,
                     Book.subject == subject,
-                    Chunk.retrievable == True,
+                    Chunk.retrievable.is_(True),
                 )
             )
-            if ch_num is not None:
-                stmt_chunks = stmt_chunks.where(Chapter.number == ch_num)
+            if target_ch_num is not None:
+                stmt_chunks = stmt_chunks.where(Chapter.number == target_ch_num)
             elif chapter:
                 stmt_chunks = stmt_chunks.where(Chapter.title.ilike(f"%{chapter}%"))
 
@@ -434,7 +438,7 @@ class ToolExecutor:
                     clean_lbl = exercise_label.translate(bn_to_ascii).lower()
                     ex_num_match = re.search(r"(\d+(?:\.\d+)?)", clean_lbl)
                     target_ex_num = ex_num_match.group(1) if ex_num_match else None
-                    for idx, (c, ch, b) in enumerate(all_chunks):
+                    for idx, (c, _ch, _b) in enumerate(all_chunks):
                         text_ascii = c.text.translate(bn_to_ascii)
                         found_exs = re.findall(
                             r"(?:অনুশীলনী|exercise)\s*(\d+(?:\.\d+)?)", text_ascii, re.IGNORECASE
@@ -454,7 +458,7 @@ class ToolExecutor:
                             break
 
                 if target_start_page is None:
-                    for c, ch, b in all_chunks:
+                    for c, _ch, _b in all_chunks:
                         if re.search(r"(?:অনুশীলনী|exercise)", c.text, re.IGNORECASE):
                             target_start_page = c.printed_page
                             break
@@ -468,7 +472,7 @@ class ToolExecutor:
                         if target_start_page <= c.printed_page <= end_p
                     ]
                 else:
-                    candidate_chunks = all_chunks
+                    candidate_chunks = [(c, ch, b) for c, ch, b in all_chunks]
 
                 best_hit = None
                 best_snippet = ""
@@ -714,17 +718,25 @@ class ToolExecutor:
                 filters=filters,
             )
         except Exception as ex:
-            logger.critical(
-                "Embedding model or vector retrieval failed: %s. Never falling back to mock.",
+            logger.warning(
+                "Embedding model or vector retrieval failed: %s. Attempting lexical fallback.",
                 ex,
-                exc_info=True,
             )
-            return {
-                "found": False,
-                "status": "error",
-                "error": f"Vector search failure: {str(ex)}",
-                "message": "পাঠ্যবই অনুসন্ধানে কারিগরি ত্রুটি হয়েছে। বইটি সরাসরি যাচাই করা সম্ভব হয়নি।",
-            }
+            try:
+                hits = await store.search_lexical(
+                    query_text=query,
+                    limit=top_k,
+                    filters=filters,
+                )
+            except Exception as lex_ex:
+                logger.critical("Lexical search fallback also failed: %s", lex_ex)
+                return {
+                    "found": False,
+                    "status": "error",
+                    "error": f"Vector search failure: {str(ex)}",
+                    "message": "পাঠ্যবই অনুসন্ধানে কারিগরি ত্রুটি হয়েছে। বইটি সরাসরি যাচাই করা সম্ভব হয়নি।",
+                    "passages": [],
+                }
 
         results = []
         for h in hits:
@@ -800,9 +812,18 @@ class ToolExecutor:
             "class_level": class_level,
             "book_title": book.title,
             "chapter_title": chapter.title,
+            "chapter_number": chapter.number,
             "printed_page": chunk.printed_page,
             "found": True,
             "text": chunk.text,
+            "passages": [
+                {
+                    "chapter_number": chapter.number,
+                    "chapter_title": chapter.title,
+                    "printed_page": chunk.printed_page,
+                    "text": chunk.text,
+                }
+            ],
         }
 
     async def _get_concepts(

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import time
 from typing import TYPE_CHECKING
 
 from core.common.config import settings
@@ -32,6 +33,7 @@ def is_peer_trusted_proxy(peer_ip: str, trusted_list: list[str] | None = None) -
     if trusted_list is None:
         try:
             from gateway.config import settings as gw_settings
+
             trusted_list = list(gw_settings.GATEWAY_TRUSTED_PROXIES)
         except Exception:
             trusted_list = list(settings.TRUSTED_PROXIES)
@@ -93,8 +95,6 @@ def build_rate_limit_key(action: str, client_ip: str, identifier: str | None = N
     return f"rl:{action}:{client_ip}:{ident}"
 
 
-import time
-
 _mem_counters: dict[str, tuple[int, float]] = {}
 _mem_lockouts: dict[str, float] = {}
 _mem_failures: dict[str, tuple[int, float]] = {}
@@ -138,7 +138,6 @@ class RateLimiter:
         """
         global _redis_down_until
         now = time.monotonic()
-        redis_error = False
 
         if now > _redis_down_until:
             try:
@@ -162,10 +161,9 @@ class RateLimiter:
                 return True, 0
             except Exception as e:
                 _redis_down_until = now + 10.0
-                redis_error = True
-                logger.warning("Redis rate limiter connection error (%s). Engaging outage policy.", e)
-        else:
-            redis_error = True
+                logger.warning(
+                    "Redis rate limiter connection error (%s). Engaging outage policy.", e
+                )
 
         # Redis outage handling (Deliverable 3):
         # 1. Explicit fail-closed policy
@@ -254,8 +252,8 @@ class RateLimiter:
         try:
             redis = get_redis_client()
             await redis.delete(f"failures:{key}")
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug("Could not clear Redis failures for key %s: %s", key, e)
         _mem_failures.pop(key, None)
 
     @classmethod

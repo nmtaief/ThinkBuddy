@@ -68,8 +68,12 @@ class CoreSettings(BaseSettings):
         description="Async PostgreSQL connection URL with pgvector",
     )
     DB_POOL_SIZE: int = Field(default=25, description="Database pool size per Core worker process")
-    DB_MAX_OVERFLOW: int = Field(default=15, description="Database pool max overflow per Core worker process")
-    DB_POOL_TIMEOUT: float = Field(default=15.0, description="Database pool checkout timeout in seconds")
+    DB_MAX_OVERFLOW: int = Field(
+        default=15, description="Database pool max overflow per Core worker process"
+    )
+    DB_POOL_TIMEOUT: float = Field(
+        default=15.0, description="Database pool checkout timeout in seconds"
+    )
     WORKER_DB_POOL_SIZE: int = Field(
         default=5,
         description="Database pool size for Celery worker processes",

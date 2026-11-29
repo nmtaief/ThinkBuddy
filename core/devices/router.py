@@ -55,9 +55,7 @@ async def register_device(
     if payload.push_token:
         # Reassign push token: nullify on any other device across users (Item 3 & 4: shared devices)
         await db.execute(
-            update(Device)
-            .where(Device.push_token == payload.push_token)
-            .values(push_token=None)
+            update(Device).where(Device.push_token == payload.push_token).values(push_token=None)
         )
 
     device = Device(

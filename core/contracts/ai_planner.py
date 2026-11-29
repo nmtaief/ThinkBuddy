@@ -9,6 +9,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 from typing import Any, Literal
+
 from pydantic import BaseModel, Field
 
 CONTRACT_VERSION_V1_0 = "ai-planner/v1.0"
@@ -19,8 +20,10 @@ ALLOWED_CONTRACT_VERSIONS = {CONTRACT_VERSION_V1_0, "ai-planner/v1"}
 # Envelope & Common Structures
 # ---------------------------------------------------------------------------
 
+
 class CommonEnvelope(BaseModel):
     """Common request envelope required on all AI Planner calls."""
+
     contract_version: str = Field(default=CONTRACT_VERSION_V1_0)
     request_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     idempotency_key: str
@@ -34,6 +37,7 @@ class CommonEnvelope(BaseModel):
 # ---------------------------------------------------------------------------
 # 1. Plans Propose Models
 # ---------------------------------------------------------------------------
+
 
 class PlanProposeProfile(BaseModel):
     class_level: str
@@ -55,8 +59,8 @@ class PlanProposeLimits(BaseModel):
 
 class UnavailableBlock(BaseModel):
     day_of_week: str  # "mon", "tue", etc.
-    start_time: str   # "18:00"
-    end_time: str     # "19:00"
+    start_time: str  # "18:00"
+    end_time: str  # "19:00"
     label: str = "unavailable"
 
 
@@ -151,7 +155,9 @@ class QuizRequestSpec(BaseModel):
     kind: Literal["diagnostic", "daily", "review", "chapter"] = "daily"
     target_concepts: list[str] = Field(default_factory=list)
     item_count: int = 5
-    difficulty_mix: dict[str, float] = Field(default_factory=lambda: {"easy": 0.2, "medium": 0.6, "hard": 0.2})
+    difficulty_mix: dict[str, float] = Field(
+        default_factory=lambda: {"easy": 0.2, "medium": 0.6, "hard": 0.2}
+    )
     item_types: list[str] = Field(default_factory=lambda: ["mcq", "short"])
     mode: Literal["practice", "assessed"] = "practice"
     time_limit_s: int = 600
@@ -168,7 +174,9 @@ class PrioritySuggestion(BaseModel):
 class PlanProposeResponse(BaseModel):
     proposal_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     contract_version: str = CONTRACT_VERSION_V1_0
-    model_info: dict[str, Any] = Field(default_factory=lambda: {"model_id": "ai-planner-v1.0", "version": "1.0"})
+    model_info: dict[str, Any] = Field(
+        default_factory=lambda: {"model_id": "ai-planner-v1.0", "version": "1.0"}
+    )
     confidence: float = 0.95
     data_sufficiency: Literal["low", "ok"] = "ok"
     days: list[ProposedDay]
@@ -181,6 +189,7 @@ class PlanProposeResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # 2. Quizzes Propose Models
 # ---------------------------------------------------------------------------
+
 
 class QuizProposeRequest(CommonEnvelope):
     target_date: date
@@ -199,6 +208,7 @@ class QuizProposeResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # 3. Revision Propose Models
 # ---------------------------------------------------------------------------
+
 
 class RevisionProposeRequest(CommonEnvelope):
     revision_state: dict[str, Any]
@@ -224,6 +234,7 @@ class RevisionProposeResponse(BaseModel):
 # 4. Questions Draft Models
 # ---------------------------------------------------------------------------
 
+
 class QuestionChunkRef(BaseModel):
     chunk_id: str
     book_title: str
@@ -234,7 +245,7 @@ class QuestionChunkRef(BaseModel):
 
 class QuestionDraftRequest(CommonEnvelope):
     source_chunks: list[QuestionChunkRef]
-    type_mix: list[Literal["mcq", "short", "broad"]] = Field(default_factory=lambda: ["mcq"])
+    type_mix: list[Literal["mcq", "short", "broad"]] = Field(default=["mcq"])
     difficulty: float = 0.5
     language: Literal["bn", "en"] = "bn"
     count: int = 3
@@ -261,6 +272,7 @@ class QuestionDraftResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # 5. Insights Explain Models
 # ---------------------------------------------------------------------------
+
 
 class InsightExplainRequest(CommonEnvelope):
     mastery_trends: dict[str, Any]

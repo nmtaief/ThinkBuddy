@@ -22,14 +22,14 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-logger = logging.getLogger("thinkbuddy.quiz.builder")
-
 from core.quiz.models import (
     AttemptItem,
     Question,
     Quiz,
     QuizAttempt,
 )
+
+logger = logging.getLogger("thinkbuddy.quiz.builder")
 
 
 class QuizBuilderService:
@@ -156,7 +156,7 @@ class QuizBuilderService:
                 if unseen_in_group:
                     # Prefer unseen variant!
                     chosen = rng.choice(unseen_in_group)
-                    setattr(chosen, "_is_recycled", False)
+                    chosen._is_recycled = False
                     primary_unseen.append(chosen)
                 else:
                     # All variants seen: least recently answered variant candidate
@@ -165,15 +165,15 @@ class QuizBuilderService:
                         key=lambda q: earliest_answered.get(q.id, datetime.min),
                     )
                     chosen_seen = group_questions_sorted[0]
-                    setattr(chosen_seen, "_is_recycled", True)
+                    chosen_seen._is_recycled = True
                     recycled_pool.append(chosen_seen)
 
             for q in standalones:
                 if q.id not in answered_q_ids:
-                    setattr(q, "_is_recycled", False)
+                    q._is_recycled = False
                     primary_unseen.append(q)
                 else:
-                    setattr(q, "_is_recycled", True)
+                    q._is_recycled = True
                     recycled_pool.append(q)
 
             rng.shuffle(primary_unseen)
@@ -194,14 +194,14 @@ class QuizBuilderService:
                 recycled_pool.sort(key=lambda q: earliest_answered.get(q.id, datetime.min))
                 recycled = recycled_pool[:needed]
                 for r in recycled:
-                    setattr(r, "_is_recycled", True)
+                    r._is_recycled = True
                 selected_pool = primary_unseen + recycled
         else:
             # Practice mode or no student context: normal variant group deduplication
             variant_groups_dict: dict[uuid.UUID, list[Question]] = {}
             standalones_list: list[Question] = []
             for q in candidates:
-                setattr(q, "_is_recycled", False)
+                q._is_recycled = False
                 if q.variant_group_id:
                     variant_groups_dict.setdefault(q.variant_group_id, []).append(q)
                 else:
@@ -228,7 +228,9 @@ class QuizBuilderService:
 
         for pos, q in enumerate(questions, start=1):
             nonce = secrets.token_hex(16)
-            is_recycled = getattr(q, "_is_recycled", False) or (recycled_ids is not None and q.id in recycled_ids)
+            is_recycled = getattr(q, "_is_recycled", False) or (
+                recycled_ids is not None and q.id in recycled_ids
+            )
             # Recycled questions are weighted lower (0.7 points vs 1.0)
             item_points = 0.7 if is_recycled else 1.0
 

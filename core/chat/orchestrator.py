@@ -23,7 +23,7 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from fastapi import HTTPException, Request, status
 from sqlalchemy import select
@@ -169,7 +169,7 @@ class ChatOrchestrator:
             r = get_redis_client()
             data = await r.get(cache_k)
             if data:
-                return json.loads(data)
+                return cast(dict[str, Any], json.loads(data))
         except Exception as exc:
             logger.debug("Redis chat idempotency cache miss: %s", exc)
 
@@ -194,8 +194,8 @@ class ChatOrchestrator:
                 await r.set(
                     cache_k, json.dumps(record.response_payload), ex=min(ttl_remaining, 86400)
                 )
-            except Exception:
-                pass
+            except Exception as ex:
+                logger.debug("Redis L1 cache populate error: %s", ex)
             return record.response_payload
         return None
 
@@ -327,11 +327,11 @@ class ChatOrchestrator:
 
         if intent == "quiz_integrity":
             refusal_text = (
-                "আমি কোনো কুইজ বা পরীক্ষার সময় উত্তর দিতে পারব না। সততার সাথে নিজে চেষ্টা করো।"
+                "আমি কোনো কুইজ বা পরীক্ষার সময় সরাসরি সমাধান দিতে পারব না। সততার সাথে নিজে চেষ্টা করো। তবে কোনো নির্দিষ্ট বিষয় বুঝতে সাহায্য চাইলে বলতে পারো।"
                 if language == "bn"
                 else (
-                    "I cannot provide answers during a quiz or assessment. "
-                    "Please solve it independently."
+                    "I cannot provide answers during a quiz or exam. "
+                    "However, I can help guide you through any difficult concept or step."
                 )
             )
             meta_json = json.dumps({"message_id": str(message_id), "retrieval_confidence": 0.0})
@@ -440,6 +440,103 @@ class ChatOrchestrator:
                 )
             return
 
+        if intent == "study_guidance":
+            q_lower = payload.content.lower()
+            if "english" in q_lower or "ইংরেজি" in q_lower:
+                guidance_reply = (
+                    "Don't worry at all! Building confidence in English takes time and steady daily practice. "
+                    "Here is a simple 10-minute routine for you:\n"
+                    "1. Learn 5 new words every day and write them down.\n"
+                    "2. Read 1 short paragraph aloud to practice pronunciation.\n"
+                    "3. Make 2 simple sentences using your new words.\n"
+                    "Stay consistent with this daily habit, and your skills will naturally improve!"
+                )
+            elif "stat" in q_lower or "পরিসংখ্যান" in q_lower or "তথ্য ও উপাত্ত" in q_lower:
+                guidance_reply = (
+                    "অষ্টম শ্রেণির গণিতে পরিসংখ্যান অংশটি রয়েছে অধ্যায় ১১ (তথ্য ও উপাত্ত / Information and Data)-তে। "
+                    "এই অধ্যায়ে ভালো করার ৩টি ধাপ:\n"
+                    "১. গণসংখ্যা নিবেশন সারণি (frequency table) ও শ্রেণি ব্যবধান নির্ণয় ভালোভাবে বোঝো।\n"
+                    "২. গড় (mean), মধ্যক (median) ও প্রচুরক (mode) নির্ণয়ের সূত্রগুলো লিখে অনুশীলন করো।\n"
+                    "৩. আয়তলেখ (histogram) অঙ্কনের গ্রাফ প্র্যাকটিস করো।"
+                )
+            elif intent == "study_guidance":
+                q_lower = payload.content.lower()
+                if "english" in q_lower or "ইংরেজি" in q_lower:
+                    refusal_text = (
+                        "Don't worry at all! Building confidence in English takes time and steady daily practice. "
+                        "Here is a simple 10-minute routine for you:\n"
+                        "1. Learn 5 new words every day and write them down.\n"
+                        "2. Read 1 short paragraph aloud to practice pronunciation.\n"
+                        "3. Make 2 simple sentences using your new words.\n"
+                        "Stay consistent with this daily habit, and your skills will naturally improve!"
+                    )
+                elif "stat" in q_lower or "পরিসংখ্যান" in q_lower or "তথ্য ও উপাত্ত" in q_lower:
+                    refusal_text = (
+                        "অষ্টম শ্রেণির গণিতে পরিসংখ্যান অংশটি রয়েছে অধ্যায় ১১ (তথ্য ও উপাত্ত / Information and Data)-তে। "
+                        "এই অধ্যায়ে ভালো করার ৩টি ধাপ:\n"
+                        "১. গণসংখ্যা নিবেশন সারণি (frequency table) ও শ্রেণি ব্যবধান নির্ণয় ভালোভাবে বোঝো।\n"
+                        "২. গড় (mean), মধ্যক (median) ও প্রচুরক (mode) নির্ণয়ের সূত্রগুলো লিখে অনুশীলন করো।\n"
+                        "৩. আয়তলেখ (histogram) অঙ্কনের গ্রাফ প্র্যাকটিস করো।"
+                    )
+                else:
+                    refusal_text = (
+                        "Don't worry, steady daily practice is the key to mastering any subject! "
+                        "Set aside a daily routine to read the textbook concepts carefully, and practice solving exercises step-by-step."
+                        if language == "en"
+                        else (
+                            "কোনো চিন্তা করো না, প্রতিদিন নিয়মিত অনুশীলনের মাধ্যমে যেকোনো বিষয়ে দক্ষতা অর্জন সম্ভব! "
+                            "প্রতিদিন একটি সুনির্দিষ্ট রুটিন মেনে পাঠ্যবইয়ের অধ্যায়গুলো রিডিং পড়ো এবং অনুশীলনীর প্রশ্নগুলো নিজে নিজে সমাধান করো।"
+                        )
+                    )
+            else:
+                guidance_reply = (
+                    "Don't worry, steady daily practice is the key to mastering any subject! "
+                    "Set aside a daily routine to read the textbook concepts carefully, and practice solving exercises step-by-step."
+                    if language == "en"
+                    else (
+                        "কোনো চিন্তা করো না, প্রতিদিন নিয়মিত অনুশীলনের মাধ্যমে যেকোনো বিষয়ে দক্ষতা অর্জন সম্ভব! "
+                        "প্রতিদিন একটি সুনির্দিষ্ট রুটিন মেনে পাঠ্যবইয়ের অধ্যায়গুলো রিডিং পড়ো এবং অনুশীলনীর প্রশ্নগুলো নিজে নিজে সমাধান করো।"
+                    )
+                )
+
+            meta_json = json.dumps({"message_id": str(message_id), "retrieval_confidence": 0.0})
+            yield f"event: meta\ndata: {meta_json}\n\n"
+            yield f"event: token\ndata: {json.dumps({'delta': guidance_reply}, ensure_ascii=False)}\n\n"
+            done_json = json.dumps(
+                {"tokens_in": 15, "tokens_out": len(guidance_reply.split()), "latency_ms": 30}
+            )
+            yield f"event: done\ndata: {done_json}\n\n"
+            await self.chat_service.save_turn(
+                session_id=session.id,
+                student_id=student_id,
+                user_content=payload.content,
+                assistant_content=guidance_reply,
+                citations=[],
+                retrieval_confidence=0.0,
+                language=language,
+            )
+            await self.chat_service.record_usage(student_id, tokens=30)
+            if idempotency_key:
+                await self.set_cached_turn(
+                    student_id=student_id,
+                    session_id=session.id,
+                    key=idempotency_key,
+                    turn_data={
+                        "meta": {
+                            "message_id": str(message_id),
+                            "retrieval_confidence": 0.0,
+                        },
+                        "content": guidance_reply,
+                        "citations": [],
+                        "done": {
+                            "tokens_in": 15,
+                            "tokens_out": len(guidance_reply.split()),
+                            "latency_ms": 30,
+                        },
+                    },
+                )
+            return
+
         # 4b. Authoritative Deterministic Math Engine
         from core.chat.math_engine import (
             format_math_engine_response,
@@ -449,8 +546,11 @@ class ChatOrchestrator:
 
         stream_math_intent = parse_math_query(
             text=payload.content,
-            default_class=payload.class_override
-            or (student_profile.get("class_level") if student_profile else 8),
+            default_class=int(
+                payload.class_override
+                or (student_profile.get("class_level") if student_profile else 8)
+                or 8
+            ),
         )
 
         if stream_math_intent.is_math_query:
@@ -496,7 +596,7 @@ class ChatOrchestrator:
                     student_id=student_id,
                     user_content=payload.content,
                     assistant_content=res_text,
-                    citations=cits,
+                    citations=cast(Any, cits),
                     retrieval_confidence=1.0 if math_res.status == "single_match" else 0.8,
                     tokens_in=35,
                     tokens_out=len(res_text.split()),
@@ -794,10 +894,42 @@ class ChatOrchestrator:
                 )
             elif intent == "quiz_integrity":
                 refusal_text = (
-                    "আমি কোনো কুইজ বা পরীক্ষার সময় উত্তর দিতে পারব না।"
+                    "আমি কোনো কুইজ বা পরীক্ষার সময় সরাসরি সমাধান দিতে পারব না। সততার সাথে নিজে চেষ্টা করো। তবে কোনো নির্দিষ্ট বিষয় বুঝতে সাহায্য চাইলে বলতে পারো।"
                     if language == "bn"
-                    else "I cannot provide answers during a quiz or assessment."
+                    else (
+                        "I cannot provide answers during a quiz or exam. "
+                        "However, I can help guide you through any difficult concept or step."
+                    )
                 )
+            elif intent == "study_guidance":
+                q_lower = payload.content.lower()
+                if "english" in q_lower or "ইংরেজি" in q_lower:
+                    refusal_text = (
+                        "Don't worry at all! Building confidence in English takes time and steady daily practice. "
+                        "Here is a simple 10-minute routine for you:\n"
+                        "1. Learn 5 new words every day and write them down.\n"
+                        "2. Read 1 short paragraph aloud to practice pronunciation.\n"
+                        "3. Make 2 simple sentences using your new words.\n"
+                        "Stay consistent with this daily habit, and your skills will naturally improve!"
+                    )
+                elif "stat" in q_lower or "পরিসংখ্যান" in q_lower or "তথ্য ও উপাত্ত" in q_lower:
+                    refusal_text = (
+                        "অষ্টম শ্রেণির গণিতে পরিসংখ্যান অংশটি রয়েছে অধ্যায় ১১ (তথ্য ও উপাত্ত / Information and Data)-তে। "
+                        "এই অধ্যায়ে ভালো করার ৩টি ধাপ:\n"
+                        "১. গণসংখ্যা নিবেশন সারণি (frequency table) ও শ্রেণি ব্যবধান নির্ণয় ভালোভাবে বোঝো।\n"
+                        "২. গড় (mean), মধ্যক (median) ও প্রচুরক (mode) নির্ণয়ের সূত্রগুলো লিখে অনুশীলন করো।\n"
+                        "৩. আয়তলেখ (histogram) অঙ্কনের গ্রাফ প্র্যাকটিস করো।"
+                    )
+                else:
+                    refusal_text = (
+                        "Don't worry, steady daily practice is the key to mastering any subject! "
+                        "Set aside a daily routine to read the textbook concepts carefully, and practice solving exercises step-by-step."
+                        if language == "en"
+                        else (
+                            "কোনো চিন্তা করো না, প্রতিদিন নিয়মিত অনুশীলনের মাধ্যমে যেকোনো বিষয়ে দক্ষতা অর্জন সম্ভব! "
+                            "প্রতিদিন একটি সুনির্দিষ্ট রুটিন মেনে পাঠ্যবইয়ের অধ্যায়গুলো রিডিং পড়ো এবং অনুশীলনীর প্রশ্নগুলো নিজে নিজে সমাধান করো।"
+                        )
+                    )
             else:
                 refusal_text = (
                     "আমি তোমার পাঠ্যবই সংক্রান্ত পড়াশোনায় সাহায্য করতে পারি। "
@@ -850,8 +982,11 @@ class ChatOrchestrator:
 
         json_math_intent = parse_math_query(
             text=payload.content,
-            default_class=payload.class_override
-            or (student_profile.get("class_level") if student_profile else 8),
+            default_class=int(
+                payload.class_override
+                or (student_profile.get("class_level") if student_profile else 8)
+                or 8
+            ),
         )
 
         if json_math_intent.is_math_query:
@@ -882,7 +1017,7 @@ class ChatOrchestrator:
                     student_id=student_id,
                     user_content=payload.content,
                     assistant_content=res_text,
-                    citations=cits,
+                    citations=cast(Any, cits),
                     retrieval_confidence=1.0 if math_res.status == "single_match" else 0.8,
                     tokens_in=tokens_in,
                     tokens_out=tokens_out,
@@ -897,7 +1032,9 @@ class ChatOrchestrator:
                         book_title=c.get("book_title", ""),
                         chapter_title=c.get("chapter_title", ""),
                         chapter_number=c.get("chapter_number"),
-                        printed_page=c.get("printed_page"),
+                        printed_page=int(c["printed_page"])
+                        if c.get("printed_page") is not None
+                        else 0,
                         score=1.0,
                     )
                     for c in cits
@@ -1043,20 +1180,35 @@ class ChatOrchestrator:
         gen_result = await gateway.generate_chat(prompt_messages)
         latency_ms = int((time.perf_counter() - start_time) * 1000)
 
+        final_content = gen_result.content
+        from core.chat.llm import ERROR_MESSAGE_BANGLA
+
+        if final_content == ERROR_MESSAGE_BANGLA and chunks:
+            textbook_snippet = chunks[0].text.strip()
+            ch_info = f"অধ্যায় {chunks[0].chapter_number} ({chunks[0].chapter_title}), পৃষ্ঠা {chunks[0].printed_page}"
+            final_content = f"পাঠ্যবইয়ের {ch_info} অনুসারে:\n{textbook_snippet}"
+
+        toks_in = gen_result.tokens_in if gen_result.tokens_in > 0 else 25
+        toks_out = (
+            gen_result.tokens_out
+            if gen_result.tokens_out > 0
+            else max(15, len(final_content.split()))
+        )
+
         _, asst_msg = await self.chat_service.save_turn(
             session_id=session.id,
             student_id=student_id,
             user_content=payload.content,
-            assistant_content=gen_result.content,
+            assistant_content=final_content,
             citations=chunks,
             retrieval_confidence=confidence,
-            tokens_in=gen_result.tokens_in,
-            tokens_out=gen_result.tokens_out,
+            tokens_in=toks_in,
+            tokens_out=toks_out,
             latency_ms=latency_ms,
             model=gen_result.model,
             language=language,
         )
-        total_toks = gen_result.tokens_in + gen_result.tokens_out
+        total_toks = toks_in + toks_out
         await self.chat_service.record_usage(student_id, tokens=total_toks)
 
         citation_items = [
@@ -1075,11 +1227,11 @@ class ChatOrchestrator:
             id=asst_msg.id,
             session_id=session.id,
             role="assistant",
-            content=gen_result.content,
+            content=final_content,
             language=language,
             model=gen_result.model,
-            tokens_in=gen_result.tokens_in,
-            tokens_out=gen_result.tokens_out,
+            tokens_in=toks_in,
+            tokens_out=toks_out,
             latency_ms=latency_ms,
             retrieval_confidence=confidence,
             citations=citation_items,

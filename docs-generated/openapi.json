@@ -224,6 +224,48 @@
         }
       }
     },
+    "/v1/auth/google": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Exchange Google Token",
+        "description": "Exchange Google OAuth2 ID token credential for ThinkBuddy session tokens.",
+        "operationId": "exchange_google_token_v1_auth_google_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleAuthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/auth/refresh": {
       "post": {
         "tags": [
@@ -688,6 +730,86 @@
                 "schema": {
                   "$ref": "#/components/schemas/BookListResponse"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/curriculum/subjects": {
+      "get": {
+        "tags": [
+          "Curriculum"
+        ],
+        "summary": "Get Curriculum Subjects",
+        "description": "Retrieve NCTB curriculum subject catalog with chapter and difficulty metadata.",
+        "operationId": "get_curriculum_subjects_v1_curriculum_subjects_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/planner/calculate-allocation": {
+      "post": {
+        "tags": [
+          "Planner"
+        ],
+        "summary": "Calculate Planner Allocation",
+        "description": "Calculate balanced study and revision dataset preview.",
+        "operationId": "calculate_planner_allocation_v1_planner_calculate_allocation_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/planner/ai-review-and-plan": {
+      "post": {
+        "tags": [
+          "Planner"
+        ],
+        "summary": "Ai Review And Plan Gateway",
+        "description": "Review student study setup with LLM, parse natural text, and generate balanced plan.",
+        "operationId": "ai_review_and_plan_gateway_v1_planner_ai_review_and_plan_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/students/onboarding": {
+      "post": {
+        "tags": [
+          "Planner"
+        ],
+        "summary": "Submit Student Onboarding",
+        "description": "Submit student self-onboarding: configure syllabus, exams, study budget, weak/focus subjects.",
+        "operationId": "submit_student_onboarding_v1_students_onboarding_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }
@@ -4198,9 +4320,9 @@
           "content": {
             "type": "string",
             "maxLength": 4000,
-            "minLength": 1,
             "title": "Content",
-            "description": "Student's query text"
+            "description": "Student's query text",
+            "default": ""
           },
           "document_context": {
             "anyOf": [
@@ -4242,12 +4364,63 @@
             ],
             "title": "Client Turn Id",
             "description": "Optional client-generated turn ID for idempotent retries"
+          },
+          "class_override": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class Override",
+            "description": "Optional class level override from client UI (e.g. 6, 7, 8, 9, 10)"
+          },
+          "retry_message_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Message Id",
+            "description": "Optional ID of previously failed user message to retry with original prompt"
+          },
+          "image_data": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Data",
+            "description": "Optional base64 JPEG/PNG data of student question photo"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "gemini",
+                  "deepseek",
+                  "claude"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider",
+            "description": "Optional decoupled tool-calling LLM provider ('gemini', 'deepseek', or 'claude')"
           }
         },
         "type": "object",
-        "required": [
-          "content"
-        ],
         "title": "ChatMessageCreateRequest",
         "description": "Incoming user message payload."
       },
@@ -4810,6 +4983,86 @@
           "topic_id"
         ],
         "title": "FlagTopicRequest"
+      },
+      "GoogleAuthRequest": {
+        "properties": {
+          "id_token": {
+            "type": "string",
+            "title": "Id Token",
+            "description": "Google OAuth2 ID token credential from Google Sign-In"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "Role: student or parent",
+            "default": "student"
+          },
+          "link_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Code",
+            "description": "Optional invitation link code from parent"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name",
+            "description": "User full name (Bangla/English)"
+          },
+          "locale": {
+            "type": "string",
+            "title": "Locale",
+            "description": "Preferred locale: bn or en",
+            "default": "bn"
+          },
+          "class_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class Level",
+            "description": "Class level (6-12) for students"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group",
+            "description": "Group for 9-12 (science, humanities, business_studies)"
+          },
+          "medium": {
+            "type": "string",
+            "title": "Medium",
+            "description": "Medium: bn or en",
+            "default": "bn"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_token"
+        ],
+        "title": "GoogleAuthRequest"
       },
       "HTTPValidationError": {
         "properties": {

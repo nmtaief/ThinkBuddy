@@ -85,9 +85,13 @@ class FakeNotificationSender(NotificationSender):
             or environment in ("production", "staging", "prod")
             or (env != "local" and environment != "local")
         ):
-            raise RuntimeError("FAIL-CLOSED: FakeNotificationSender is forbidden in non-local environment")
+            raise RuntimeError(
+                "FAIL-CLOSED: FakeNotificationSender is forbidden in non-local environment"
+            )
 
-        if message.device_token in self.invalid_tokens or message.device_token.startswith("invalid_token"):
+        if message.device_token in self.invalid_tokens or message.device_token.startswith(
+            "invalid_token"
+        ):
             logger.warning("[FakePushSender] Device push address reported invalid")
             raise InvalidPushTokenError(token=message.device_token)
 

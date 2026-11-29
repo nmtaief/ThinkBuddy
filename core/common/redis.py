@@ -1,5 +1,6 @@
 """Redis client management and readiness checks."""
 
+import asyncio
 import logging
 
 import redis.asyncio as aioredis
@@ -10,8 +11,6 @@ logger = logging.getLogger(__name__)
 
 _redis_client: aioredis.Redis | None = None
 
-
-import asyncio
 
 def get_redis_client() -> aioredis.Redis:
     """Return a singleton async Redis client instance, refreshing if the event loop changed."""

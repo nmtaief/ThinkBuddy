@@ -10,8 +10,6 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
 
-logger = logging.getLogger(__name__)
-
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
@@ -71,6 +69,8 @@ from core.planner.settings_resolver import (
     resolve_student_settings,
 )
 from core.progress.models import ProgressDaily, RevisionItem
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="", tags=["Planner & Study Setup"])
 
@@ -279,7 +279,7 @@ async def execute_student_plan_regeneration(
                 "concept_id": str(m.concept_id) if m.concept_id else None,
                 "score": m.score,
                 "confidence": m.confidence,
-                "last_seen": m.last_signal_at.isoformat() if m.last_signal_at else None,
+                "last_seen": m.last_seen_at.isoformat() if m.last_seen_at else None,
             }
             for m in all_mastery_rows
         ]
@@ -421,9 +421,9 @@ async def execute_student_plan_regeneration(
         # Minute-change suggestion if exam is within 14 days or skipped tasks
         if resolved_settings.adaptive_mode in ("suggest", "auto_within_limits"):
             exam_proximity = exam_dates and min((ed - today_dhaka).days for ed in exam_dates) < 14
-            if (
-                exam_proximity or learning_signals.get("skipped_tasks_count", 0) > 3
-            ) and resolved_settings.school_day_minutes < 240:
+            skipped_cnt = learning_signals.get("skipped_tasks_count")
+            has_many_skips = isinstance(skipped_cnt, int) and skipped_cnt > 3
+            if (exam_proximity or has_many_skips) and resolved_settings.school_day_minutes < 240:
                 suggestions_to_process.append(
                     {
                         "type": "ai_minute_suggestion",
@@ -496,7 +496,7 @@ async def execute_student_plan_regeneration(
                     summary_bn = ""
 
                     if sugg_type == "ai_priority_suggestion":
-                        sub = ps.get("subject")
+                        sub = str(ps.get("subject") or "")
                         raw_lvl = ps.get("suggested_level", "main")
                         # Rule: At most one priority level step per cycle (Item 5)
                         prio_map = {"normal": 0, "main": 1, "difficult": 2}
@@ -515,7 +515,8 @@ async def execute_student_plan_regeneration(
                             settings_record.subject_priorities or {}
                         )
                         new_prios = dict(settings_record.subject_priorities or {})
-                        new_prios[sub] = new_lvl
+                        if sub:
+                            new_prios[str(sub)] = new_lvl
                         settings_record.subject_priorities = new_prios
                         summary_en = f"Adjusted study priority for {sub} to {new_lvl} to build foundational mastery."
                         summary_bn = f"{sub}-এর পড়ার গুরুত্ব সমন্বয় করা হয়েছে।"
@@ -536,11 +537,16 @@ async def execute_student_plan_regeneration(
                         # Rule: Ceilings per class band and day type from admin_policies table
                         # Auto mode never lowers a parent setting, never raises above the ceiling,
                         # and leaves a parent value that is already above the ceiling unchanged.
-                        stmt_prof = select(StudentProfile.class_level).where(
+                        stmt_cls = select(StudentProfile.class_level).where(
                             StudentProfile.user_id == student_id
                         )
-                        res_prof = await db.execute(stmt_prof)
-                        cls_lvl = res_prof.scalar_one_or_none() or 10
+                        res_prof = await db.execute(stmt_cls)
+                        cls_raw = res_prof.scalar_one_or_none()
+                        cls_lvl = 10
+                        if isinstance(cls_raw, int):
+                            cls_lvl = cls_raw
+                        elif hasattr(cls_raw, "class_level"):
+                            cls_lvl = int(getattr(cls_raw, "class_level", 10))
                         band = "6-8" if cls_lvl <= 8 else ("9-10" if cls_lvl <= 10 else "11-12")
 
                         stmt_pol = (
@@ -2284,10 +2290,9 @@ async def submit_student_onboarding(
         settings_obj.study_window_end = payload.study_window_end
         settings_obj.subject_priorities = payload.subject_priorities
         settings_obj.version = (settings_obj.version or 1) + 1
-        settings_obj.updated_by_user_id = current_user.id
 
     # 3. Create or update StudySetup for primary exam
-    exam_target_date = None
+    exam_target_date: date = date.today() + timedelta(days=60)
     if payload.exam_date:
         try:
             exam_target_date = datetime.strptime(payload.exam_date[:10], "%Y-%m-%d").date()

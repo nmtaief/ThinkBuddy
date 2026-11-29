@@ -15,6 +15,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from core.auth.router import (
     AuthExchangeRequest,
     GoogleAuthRequest,
+    ReauthenticateRequest,
+    ReauthenticateResponse,
     RefreshTokenRequest,
     TokenResponse,
     UserResponse,
@@ -64,12 +66,24 @@ from core.planner.schemas import (
     UpdateTaskStatusRequest,
     UpsertStudySetupRequest,
 )
-from core.reviews.router import FlagTopicRequest, ReviewSubmissionRequest
 from core.privacy.schemas import (
     ConsentVersionDetailResponse,
     WithdrawConsentResponse,
 )
-from core.auth.router import ReauthenticateRequest, ReauthenticateResponse
+from core.quiz.schemas import (
+    AllowAttemptRequest,
+    AnswerItemRequest,
+    AnswerItemResponse,
+    AttemptEventRequest,
+    AttemptEventResponse,
+    AttemptReviewResponse,
+    CreateAttemptRequest,
+    CreateAttemptResponse,
+    StartAttemptRequest,
+    StartAttemptResponse,
+    SubmitAttemptResponse,
+)
+from core.reviews.router import FlagTopicRequest, ReviewSubmissionRequest
 from gateway.client import core_client
 
 router = APIRouter(prefix="/v1")
@@ -292,6 +306,7 @@ async def reauthenticate_auth_token(payload: ReauthenticateRequest, request: Req
             },
         )
     return await forward_to_core(request)
+
 
 @router.post("/auth/exchange", response_model=TokenResponse, tags=["Auth"])
 async def exchange_auth_token(payload: AuthExchangeRequest, request: Request) -> Response:
@@ -793,19 +808,6 @@ async def submit_student_settings_change_request(
 # -------------------------------------------------------------------------
 # Quiz Engine (docs/04_API_CONTRACT.md §2, docs/05_SECURE_QUIZ.md)
 # -------------------------------------------------------------------------
-from core.quiz.schemas import (
-    AllowAttemptRequest,
-    AnswerItemRequest,
-    AnswerItemResponse,
-    AttemptEventRequest,
-    AttemptEventResponse,
-    AttemptReviewResponse,
-    CreateAttemptRequest,
-    CreateAttemptResponse,
-    StartAttemptRequest,
-    StartAttemptResponse,
-    SubmitAttemptResponse,
-)
 
 
 def _get_authenticated_user_id(request: Request) -> str | None:
@@ -1378,6 +1380,7 @@ async def gateway_notification_preferences_put(request: Request) -> Response:
     """Forward notification preferences PUT requests downstream to Core Service."""
     return await forward_to_core(request)
 
+
 # -------------------------------------------------------------------------
 # Privacy, Parental Consent & Data Lifecycle (docs/04_API_CONTRACT.md / P07b)
 # -------------------------------------------------------------------------
@@ -1400,6 +1403,7 @@ async def gateway_get_parental_consent_status(request: Request) -> Response:
     """Forward parental consent status GET request downstream to Core Service."""
     return await forward_to_core(request)
 
+
 @router.get(
     "/parents/consent/current",
     response_model=ConsentVersionDetailResponse,
@@ -1410,6 +1414,7 @@ async def gateway_get_current_consent_version(request: Request) -> Response:
     """Forward active parental consent version terms GET request downstream to Core Service."""
     return await forward_to_core(request)
 
+
 @router.post(
     "/parents/consent/withdraw",
     response_model=WithdrawConsentResponse,
@@ -1419,7 +1424,6 @@ async def gateway_get_current_consent_version(request: Request) -> Response:
 async def gateway_withdraw_parental_consent(request: Request) -> Response:
     """Forward parental consent withdrawal downstream to Core Service."""
     return await forward_to_core(request)
-
 
 
 @router.get(
@@ -1441,6 +1445,7 @@ async def gateway_export_family_data_post(request: Request) -> Response:
     """Forward family data export POST request downstream to Core Service."""
     return await forward_to_core(request)
 
+
 @router.get(
     "/parents/me/export/{export_id}/download",
     tags=["Privacy & Data Management"],
@@ -1449,7 +1454,6 @@ async def gateway_export_family_data_post(request: Request) -> Response:
 async def gateway_download_family_export(export_id: uuid.UUID, request: Request) -> Response:
     """Forward family data export download GET request downstream to Core Service."""
     return await forward_to_core(request)
-
 
 
 @router.post(

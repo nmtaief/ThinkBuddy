@@ -334,7 +334,11 @@ async def google_auth_exchange(
             db.add(profile)
     else:
         # Update user auth_uid / auth_provider if previously unlinked or registered via email
-        if user.auth_provider != "google" and verified_user.email and user.email == verified_user.email:
+        if (
+            user.auth_provider != "google"
+            and verified_user.email
+            and user.email == verified_user.email
+        ):
             user.auth_provider = "google"
             user.auth_uid = verified_user.uid
 
@@ -410,10 +414,9 @@ async def refresh_session(
         await db.execute(revoke_all_stmt)
         # Token cleanup on session revocation (Item 3)
         from core.devices.models import Device
+
         await db.execute(
-            update(Device)
-            .where(Device.user_id == old_session.user_id)
-            .values(push_token=None)
+            update(Device).where(Device.user_id == old_session.user_id).values(push_token=None)
         )
 
         audit = AuditLog(
@@ -515,6 +518,7 @@ async def logout_session(
         # Item 3: Logout affects ONLY that specific device
         if sess.device_id:
             from core.devices.models import Device
+
             await db.execute(
                 update(Device)
                 .where(Device.id == sess.device_id, Device.user_id == sess.user_id)
@@ -578,7 +582,7 @@ async def reauthenticate_user(
     - Family data export
     - Parental consent withdrawal
     """
-    from core.auth.provider import get_auth_provider, get_google_auth_provider
+    from core.auth.provider import get_auth_provider
     from core.auth.tokens import create_reauth_jwt
 
     provider = get_auth_provider()
@@ -587,18 +591,33 @@ async def reauthenticate_user(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "INVALID_PROVIDER_CREDENTIAL", "message": f"Could not verify credential: {e}"},
-        )
+            detail={
+                "code": "INVALID_PROVIDER_CREDENTIAL",
+                "message": f"Could not verify credential: {e}",
+            },
+        ) from e
 
     # 1. Identity match check: Provider identity must match authenticated user
     identity_matched = False
-    if current_user.auth_uid and auth_user.uid == current_user.auth_uid or current_user.phone and auth_user.phone and auth_user.phone == current_user.phone or current_user.email and auth_user.email and auth_user.email == current_user.email:
+    if (
+        current_user.auth_uid
+        and auth_user.uid == current_user.auth_uid
+        or current_user.phone
+        and auth_user.phone
+        and auth_user.phone == current_user.phone
+        or current_user.email
+        and auth_user.email
+        and auth_user.email == current_user.email
+    ):
         identity_matched = True
 
     if not identity_matched:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "IDENTITY_MISMATCH", "message": "Provider credential does not match the active session user."},
+            detail={
+                "code": "IDENTITY_MISMATCH",
+                "message": "Provider credential does not match the active session user.",
+            },
         )
 
     # 2. Freshness check: auth_time must be within 300 seconds (5 minutes)
@@ -607,7 +626,10 @@ async def reauthenticate_user(
         if (now_epoch - auth_user.auth_time) > 300:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail={"code": "REAUTH_STALE", "message": "Authentication is too old. Fresh sign-in required within 5 minutes."},
+                detail={
+                    "code": "REAUTH_STALE",
+                    "message": "Authentication is too old. Fresh sign-in required within 5 minutes.",
+                },
             )
 
     # 3. Mint short-lived re-auth JWT (10 min TTL) bound to requested action

@@ -67,6 +67,7 @@ async def get_metrics() -> Any:
     """Prometheus metrics scrape endpoint."""
     return metrics_endpoint()
 
+
 # Client headers enforcement middleware
 app.add_middleware(ClientHeadersMiddleware)
 
@@ -132,7 +133,11 @@ async def readyz() -> JSONResponse:
     return JSONResponse(status_code=status_code, content=payload)
 
 
-@app.api_route("/internal/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
+@app.api_route(
+    "/internal/{path:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    include_in_schema=False,
+)
 async def block_gateway_internal_direct(path: str) -> JSONResponse:
     """Public gateway strictly refuses to expose internal routes."""
     return JSONResponse(

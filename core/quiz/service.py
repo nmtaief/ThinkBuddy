@@ -492,7 +492,7 @@ class QuizService:
                     "message": "You already have an active assessed attempt in progress.",
                 },
             ) from None
-        first_item_public: AttemptItemPublic | None = None
+        first_item_public = None
         if items and questions:
             q_first = questions[0]
             first_item_public = AttemptItemPublic(
@@ -685,7 +685,7 @@ class QuizService:
         next_res = await self.db.execute(next_stmt)
         next_item = next_res.scalar_one_or_none()
 
-        next_item_public: AttemptItemPublic | None = None
+        next_item_public = None
         if next_item:
             q_res = await self.db.execute(
                 select(Question).where(Question.id == next_item.question_id)

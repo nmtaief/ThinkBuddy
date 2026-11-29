@@ -16,6 +16,7 @@ import logging
 import math
 import os
 from abc import ABC, abstractmethod
+from typing import Any, cast
 
 import httpx
 
@@ -274,7 +275,9 @@ class BgeM3EmbeddingProvider(EmbeddingProvider):
             if not resolved_path:
                 resolved_path = "BAAI/bge-m3"
         self._model_path = resolved_path
+        self._ensure_model()
 
+    def _ensure_model(self) -> None:
         if BgeM3EmbeddingProvider._model is None:
             try:
                 from sentence_transformers import SentenceTransformer
@@ -300,15 +303,21 @@ class BgeM3EmbeddingProvider(EmbeddingProvider):
         return self._model_name
 
     async def embed_query(self, text: str) -> list[float]:
+        self._ensure_model()
+        if BgeM3EmbeddingProvider._model is None:
+            raise RuntimeError("BgeM3EmbeddingProvider model is not initialized")
         emb = BgeM3EmbeddingProvider._model.encode(
             text, normalize_embeddings=True, show_progress_bar=False
         ).tolist()
         EmbeddingStats.record(num_texts=1, estimated_tokens=len(text.split()), cost_usd=0.0)
-        return emb
+        return cast(list[float], emb)
 
     async def embed_documents(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
+        self._ensure_model()
+        if BgeM3EmbeddingProvider._model is None:
+            raise RuntimeError("BgeM3EmbeddingProvider model is not initialized")
         batch_size = settings.EMBEDDING_BATCH_SIZE or 32
         all_embs: list[list[float]] = []
         for i in range(0, len(texts), batch_size):
@@ -316,7 +325,7 @@ class BgeM3EmbeddingProvider(EmbeddingProvider):
             batch_embs = BgeM3EmbeddingProvider._model.encode(
                 batch, normalize_embeddings=True, show_progress_bar=False
             ).tolist()
-            all_embs.extend(batch_embs)
+            all_embs.extend(cast(list[list[float]], batch_embs))
         EmbeddingStats.record(
             num_texts=len(texts),
             estimated_tokens=sum(len(t.split()) for t in texts),
@@ -350,7 +359,7 @@ def get_embedding_provider() -> EmbeddingProvider:
     )
 
 
-async def verify_embedding_compatibility(session) -> None:
+async def verify_embedding_compatibility(session: Any) -> None:
     """Fail-loud startup check verifying database column dimension, config, and provider."""
     from sqlalchemy import text
 

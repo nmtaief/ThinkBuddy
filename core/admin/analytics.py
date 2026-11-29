@@ -17,11 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from core.auth.models import User
-from core.families.models import StudentProfile
-from core.chat.models import ChatMessage, ChatSession
-from core.curriculum.models import Chapter, Book
+from core.chat.models import ChatMessage
+from core.curriculum.models import Chapter
 from core.progress.models import Mastery, RevisionItem
-from core.progress.service import ProgressService
 from core.progress.weights import DEFAULT_MASTERY_CONFIG
 from core.quiz.models import LearningSignal
 
@@ -31,6 +29,7 @@ logger = logging.getLogger("thinkbuddy.admin.analytics")
 # ============================================================================
 # Pydantic Schemas for Admin Analytics
 # ============================================================================
+
 
 class SubjectWeaknessSummary(BaseModel):
     subject_slug: str
@@ -140,6 +139,7 @@ class LearningSignalsQueryResponse(BaseModel):
 # ============================================================================
 # Service Functions
 # ============================================================================
+
 
 async def get_weakness_strength_overview(
     db: AsyncSession,
@@ -262,7 +262,11 @@ async def get_weakness_strength_overview(
     top_chapters: list[StrugglingChapterSummary] = []
     for c in sorted_chapters[:8]:
         avg_chap_score = round(sum(c["scores"]) / max(1, len(c["scores"])), 4)
-        status_text = "needs_practice" if avg_chap_score < 0.6 else ("mastered" if avg_chap_score >= 0.8 else "in_progress")
+        status_text = (
+            "needs_practice"
+            if avg_chap_score < 0.6
+            else ("mastered" if avg_chap_score >= 0.8 else "in_progress")
+        )
         top_chapters.append(
             StrugglingChapterSummary(
                 chapter_id=c["id"],
@@ -281,16 +285,15 @@ async def get_weakness_strength_overview(
     sig_stmt = (
         select(LearningSignal.concept_id, func.count(LearningSignal.id).label("cnt"))
         .where(LearningSignal.concept_id.isnot(None))
-        .where(LearningSignal.source.in_(["quiz_wrong", "practice_wrong", "quiz_slow", "ai_repeat"]))
+        .where(
+            LearningSignal.source.in_(["quiz_wrong", "practice_wrong", "quiz_slow", "ai_repeat"])
+        )
         .group_by(LearningSignal.concept_id)
         .order_by(desc("cnt"))
         .limit(6)
     )
     sig_res = await db.execute(sig_stmt)
-    top_concepts = [
-        {"concept": row[0], "negative_signals_count": row[1]}
-        for row in sig_res.all()
-    ]
+    top_concepts = [{"concept": row[0], "negative_signals_count": row[1]} for row in sig_res.all()]
 
     return WeaknessStrengthOverviewResponse(
         total_students=total_students,
@@ -331,7 +334,9 @@ async def list_students_analytics(
 
         if student_masteries:
             avg_score = round(sum(m.score for m in student_masteries) / len(student_masteries), 4)
-            avg_conf = round(sum(m.confidence for m in student_masteries) / len(student_masteries), 4)
+            avg_conf = round(
+                sum(m.confidence for m in student_masteries) / len(student_masteries), 4
+            )
         else:
             avg_score = 0.5
             avg_conf = 0.0
@@ -344,7 +349,9 @@ async def list_students_analytics(
             status_text = "needs_practice"
 
         # Signal count
-        sig_cnt_stmt = select(func.count(LearningSignal.id)).where(LearningSignal.student_id == s.id)
+        sig_cnt_stmt = select(func.count(LearningSignal.id)).where(
+            LearningSignal.student_id == s.id
+        )
         sig_cnt_res = await db.execute(sig_cnt_stmt)
         sig_cnt = sig_cnt_res.scalar() or 0
 
@@ -352,7 +359,7 @@ async def list_students_analytics(
         now_dt = datetime.now(UTC)
         rev_cnt_stmt = select(func.count(RevisionItem.id)).where(
             RevisionItem.student_id == s.id,
-            RevisionItem.next_review_at <= now_dt,
+            RevisionItem.due_at <= now_dt,
         )
         rev_cnt_res = await db.execute(rev_cnt_stmt)
         rev_cnt = rev_cnt_res.scalar() or 0
@@ -360,14 +367,14 @@ async def list_students_analytics(
         output.append(
             StudentAnalyticsListItem(
                 id=s.id,
-                name=s.name or "Student",
+                name=s.display_name or "Student",
                 role=s.role,
                 class_level=prof.class_level if prof else 8,
                 medium=prof.medium if prof else "bangla",
                 group=prof.group if prof else "general",
-                weak_subjects=prof.weak_subjects if prof and prof.weak_subjects else [],
-                focus_subjects=prof.focus_subjects if prof and prof.focus_subjects else [],
-                onboarding_completed=prof.onboarding_completed if prof else False,
+                weak_subjects=getattr(prof, "weak_subjects", None) or [],
+                focus_subjects=getattr(prof, "focus_subjects", None) or [],
+                onboarding_completed=bool(getattr(prof, "onboarding_completed", prof is not None)),
                 overall_mastery=avg_score,
                 confidence=avg_conf,
                 status=status_text,
@@ -385,9 +392,7 @@ async def get_student_detail_analytics(
 ) -> StudentDetailAnalyticsResponse | None:
     """Retrieve fine-grained mastery, top strengths & weaknesses, and recent signals for a student."""
     user_stmt = (
-        select(User)
-        .where(User.id == student_id)
-        .options(selectinload(User.student_profile))
+        select(User).where(User.id == student_id).options(selectinload(User.student_profile))
     )
     user_res = await db.execute(user_stmt)
     student = user_res.scalar_one_or_none()
@@ -426,7 +431,9 @@ async def get_student_detail_analytics(
             "subject": sub_name,
             "score": round(m.score, 4),
             "confidence": round(m.confidence, 4),
-            "status": "mastered" if m.score >= 0.8 else ("needs_practice" if m.score < 0.6 else "in_progress"),
+            "status": "mastered"
+            if m.score >= 0.8
+            else ("needs_practice" if m.score < 0.6 else "in_progress"),
             "last_seen_at": m.last_seen_at.isoformat() if m.last_seen_at else None,
         }
         chapters_data.append(item)
@@ -439,13 +446,15 @@ async def get_student_detail_analytics(
     for m in strong_candidates:
         if m.score >= 0.75 and len(top_strong) < 5:
             c = m.chapter
-            top_strong.append({
-                "chapter_id": str(m.chapter_id),
-                "chapter_name": c.title if c else "অধ্যায়",
-                "subject": c.book.title if c and c.book else "সাধারণ",
-                "score": round(m.score, 4),
-                "confidence": round(m.confidence, 4),
-            })
+            top_strong.append(
+                {
+                    "chapter_id": str(m.chapter_id),
+                    "chapter_name": c.title if c else "অধ্যায়",
+                    "subject": c.book.title if c and c.book else "সাধারণ",
+                    "score": round(m.score, 4),
+                    "confidence": round(m.confidence, 4),
+                }
+            )
 
     overall_score = round(total_score / max(1, len(masteries)), 4) if masteries else 0.5
     overall_conf = round(total_conf / max(1, len(masteries)), 4) if masteries else 0.0
@@ -471,12 +480,12 @@ async def get_student_detail_analytics(
 
     return StudentDetailAnalyticsResponse(
         student_id=student.id,
-        name=student.name or "Student",
+        name=student.display_name or "Student",
         class_level=prof.class_level if prof else 8,
         medium=prof.medium if prof else "bangla",
         group=prof.group if prof else "general",
-        weak_subjects=prof.weak_subjects if prof and prof.weak_subjects else [],
-        focus_subjects=prof.focus_subjects if prof and prof.focus_subjects else [],
+        weak_subjects=getattr(prof, "weak_subjects", None) or [],
+        focus_subjects=getattr(prof, "focus_subjects", None) or [],
         overall_mastery=overall_score,
         overall_confidence=overall_conf,
         chapters=chapters_data,
@@ -518,7 +527,7 @@ async def get_llm_usage_analytics(
         by_model[mod]["messages"] += 1
         by_model[mod]["tokens_in"] += m.tokens_in
         by_model[mod]["tokens_out"] += m.tokens_out
-        by_model[mod]["total_tokens"] += (m.tokens_in + m.tokens_out)
+        by_model[mod]["total_tokens"] += m.tokens_in + m.tokens_out
 
     # Cost calculation: benchmark standard blended $0.15 / 1M input, $0.60 / 1M output (Flash 2.5 rates)
     cost_usd = (total_tokens_in * 0.15 / 1_000_000.0) + (total_tokens_out * 0.60 / 1_000_000.0)

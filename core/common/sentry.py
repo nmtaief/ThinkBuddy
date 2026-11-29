@@ -28,7 +28,7 @@ SENSITIVE_KEYS = {
 
 def scrub_sensitive_dict(d: dict[str, Any]) -> dict[str, Any]:
     """Recursively scrub sensitive keys and tokens from event dictionaries."""
-    clean = {}
+    clean: dict[str, Any] = {}
     for k, v in d.items():
         k_lower = str(k).lower()
         if any(s in k_lower for s in SENSITIVE_KEYS):
@@ -37,15 +37,14 @@ def scrub_sensitive_dict(d: dict[str, Any]) -> dict[str, Any]:
             clean[k] = scrub_sensitive_dict(v)
         elif isinstance(v, list):
             clean[k] = [
-                scrub_sensitive_dict(item) if isinstance(item, dict) else item
-                for item in v
+                scrub_sensitive_dict(item) if isinstance(item, dict) else item for item in v
             ]
         else:
             clean[k] = v
     return clean
 
 
-def sentry_before_send(event: dict[str, Any], hint: dict[str, Any]) -> dict[str, Any] | None:
+def sentry_before_send(event: Any, hint: dict[str, Any]) -> Any | None:
     """Filter hook called before every Sentry event is transmitted."""
     # 1. Scrub HTTP request headers and body
     req = event.get("request", {})
@@ -92,4 +91,3 @@ def init_sentry(dsn: str | None, environment: str = "production", release: str =
         logger.warning("sentry_sdk is not installed. Skipping Sentry initialization.")
     except Exception as e:
         logger.error(f"Failed to initialize Sentry: {e}")
-

@@ -47,17 +47,10 @@ def resolve_exercise_candidates(
             ]
             if nomuna_items:
                 matched_exercises = nomuna_items
-    else:
-        # If user didn't specify, prefer actual 'অনুশীলনী' over 'নমুনা প্রশ্ন' (sample questions)
-        onushiloni_items = [
-            e for e in matched_exercises if "অনুশীলনী" in (e.get("exercise_label") or "")
-        ]
-        if onushiloni_items:
-            matched_exercises = onushiloni_items
 
     # Group by distinct exercise_label (e.g. 'অনুশীলনী ২.১', 'অনুশীলনী ২.২')
     distinct_labels = sorted(
-        list(set(e.get("exercise_label") for e in matched_exercises if e.get("exercise_label")))
+        {str(e.get("exercise_label")) for e in matched_exercises if e.get("exercise_label")}
     )
 
     # If the user specified a decimal in the query (e.g. '2.1', '২.১', '9.1')

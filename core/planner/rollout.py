@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import logging
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import text
 
@@ -38,7 +38,7 @@ async def get_ai_planner_rollout_config() -> dict[str, Any]:
         if raw:
             if isinstance(raw, bytes):
                 raw = raw.decode("utf-8")
-            return json.loads(raw)
+            return cast(dict[str, Any], json.loads(raw))
     except Exception as exc:
         logger.warning("Redis cache read failed for AI planner rollout: %s", exc)
 
@@ -57,13 +57,17 @@ async def get_ai_planner_rollout_config() -> dict[str, Any]:
                     "shadow_mode": app_settings.AI_PLANNER_SHADOW_MODE,
                     "enabled_class_bands": list(row[1] or []),
                     "version": int(row[2]),
-                    "updated_at": row[3].isoformat() if hasattr(row[3], "isoformat") else str(row[3]),
+                    "updated_at": row[3].isoformat()
+                    if hasattr(row[3], "isoformat")
+                    else str(row[3]),
                     "updated_by": "postgres_durable",
                 }
                 # Populate Redis cache
                 try:
                     redis = get_redis_client()
-                    await redis.set(REDIS_ROLLOUT_KEY, json.dumps(config_data), ex=REDIS_CACHE_TTL_SECONDS)
+                    await redis.set(
+                        REDIS_ROLLOUT_KEY, json.dumps(config_data), ex=REDIS_CACHE_TTL_SECONDS
+                    )
                 except Exception as r_err:
                     logger.debug("Failed to populate Redis cache: %s", r_err)
                 return config_data
@@ -95,7 +99,9 @@ async def set_ai_planner_rollout_config(
     updated = {
         "enabled": enabled if enabled is not None else current.get("enabled", False),
         "shadow_mode": (
-            shadow_mode if shadow_mode is not None else current.get("shadow_mode", app_settings.AI_PLANNER_SHADOW_MODE)
+            shadow_mode
+            if shadow_mode is not None
+            else current.get("shadow_mode", app_settings.AI_PLANNER_SHADOW_MODE)
         ),
         "enabled_class_bands": (
             enabled_class_bands

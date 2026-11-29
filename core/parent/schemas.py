@@ -131,4 +131,3 @@ class ReviewStudentChangeRequestResponse(BaseModel):
     reviewed_at: datetime
     new_plan_version: int | None = None
     comment: str | None = None
-

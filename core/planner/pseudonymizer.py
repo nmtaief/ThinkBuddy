@@ -16,7 +16,7 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from core.planner.engine import SubjectSetupInput
+    from core.planner.engine import CompletedTaskRecord, SubjectSetupInput
     from core.planner.models import Task
     from core.planner.settings_resolver import DayScheduleInfo, ResolvedPlannerSettings
 
@@ -38,7 +38,7 @@ def build_pseudonymous_snapshot(
     resolved_settings: ResolvedPlannerSettings,
     day_calendar: list[DayScheduleInfo],
     setups: list[SubjectSetupInput],
-    completed_tasks: list[Task] | None = None,
+    completed_tasks: list[CompletedTaskRecord] | list[Task] | None = None,
     idempotency_key: uuid.UUID | str | None = None,
     request_id: uuid.UUID | str | None = None,
     mode: str | None = None,
@@ -140,7 +140,11 @@ def build_pseudonymous_snapshot(
             task_identifier = getattr(t, "task_id", getattr(t, "id", None))
             if task_identifier is not None:
                 pinned_block.append(str(task_identifier))
-            if getattr(t, "refs", None) and "printed_page_start" in t.refs and "printed_page_end" in t.refs:
+            if (
+                getattr(t, "refs", None)
+                and "printed_page_start" in t.refs
+                and "printed_page_end" in t.refs
+            ):
                 completed_at = getattr(t, "completed_at", None)
                 progress_block.append(
                     {
