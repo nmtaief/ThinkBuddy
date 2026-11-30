@@ -6,6 +6,7 @@ import { Language, translations, toBengaliDigits } from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import { MathRenderer } from "@/components/MathRenderer";
 import { getCQQuestions, evaluateCQAnswer, CQQuestionItem, CQEvaluationResult } from "@/lib/cq-topic-mapping";
+import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
 import { AlertCircle, CheckCircle, XCircle, ArrowRight, Smartphone, BookOpen, Sparkles, Check, HelpCircle } from "lucide-react";
 
 interface PracticeQuizRunnerProps {
@@ -404,6 +405,13 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
         <div>
           {!attempt && !review && (
             <div className="card" style={{ textAlign: "center", padding: "var(--space-8)" }}>
+              <div style={{ display: "flex", justifyContent: "center", marginBottom: "var(--space-4)" }}>
+                <ThinkBuddyMascot
+                  state="idle"
+                  size={100}
+                  customBubble={lang === "bn" ? "চলো কুইজ দিয়ে পড়া ঝালাই করে নিই! 🎯" : "Let's test our knowledge with a quiz! 🎯"}
+                />
+              </div>
               <h3 style={{ fontSize: "var(--text-xl)", fontWeight: 700, marginBottom: "var(--space-2)" }}>
                 {t.student.practiceQuizTitle}
               </h3>
@@ -426,17 +434,64 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
           {/* Active Question Item */}
           {attempt && (
             <div className="card" style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span className="badge badge-success">
-                  প্রশ্ন {lang === "bn" ? toBengaliDigits(attempt.current_item.position) : attempt.current_item.position}
-                </span>
-                <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                  অনুশীলনী মোড
-                </span>
-              </div>
-
-              <div style={{ fontSize: "var(--text-lg)", fontWeight: 600 }}>
-                <MathRenderer content={attempt.current_item.question_text} />
+              {/* Duolingo Mascot Question Coaching Banner */}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--space-4)",
+                  padding: "var(--space-3) var(--space-4)",
+                  borderRadius: "var(--radius-lg)",
+                  backgroundColor: feedback
+                    ? feedback.isCorrect
+                      ? "rgba(16, 185, 129, 0.1)"
+                      : "rgba(239, 68, 68, 0.08)"
+                    : "rgba(16, 185, 129, 0.05)",
+                  border: feedback
+                    ? feedback.isCorrect
+                      ? "1px solid rgba(16, 185, 129, 0.3)"
+                      : "1px solid rgba(239, 68, 68, 0.2)"
+                    : "1px solid rgba(16, 185, 129, 0.15)",
+                }}
+              >
+                <ThinkBuddyMascot
+                  state={
+                    loading
+                      ? "thinking"
+                      : feedback
+                      ? feedback.isCorrect
+                        ? "happy"
+                        : "confused"
+                      : selectedOption
+                      ? "thinking"
+                      : "idle"
+                  }
+                  size={76}
+                  customBubble={
+                    loading
+                      ? (lang === "bn" ? "উত্তর যাচাই করছি... ⏳" : "Checking answer...")
+                      : feedback
+                      ? feedback.isCorrect
+                        ? (lang === "bn" ? "🎉 দারুণ! সঠিক উত্তর! +১০" : "🎉 Awesome! Correct! +10")
+                        : (lang === "bn" ? "💡 মন খারাপ কোরো না, আবার চেষ্টা করো!" : "💡 Keep going, try again!")
+                      : selectedOption
+                      ? (lang === "bn" ? "নিশ্চিত? উত্তর জমা দাও! 🚀" : "Confident? Submit answer! 🚀")
+                      : (lang === "bn" ? "সঠিক উত্তরটি বাছাই করো 🎯" : "Choose the right option 🎯")
+                  }
+                />
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                    <span className="badge badge-success">
+                      প্রশ্ন {lang === "bn" ? toBengaliDigits(attempt.current_item.position) : attempt.current_item.position}
+                    </span>
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
+                      অনুশীলনী মোড
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "var(--text-lg)", fontWeight: 600 }}>
+                    <MathRenderer content={attempt.current_item.question_text} />
+                  </div>
+                </div>
               </div>
 
               {/* Options */}
@@ -480,7 +535,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                   }}
                 >
                   {feedback.isCorrect ? <CheckCircle size={20} /> : <XCircle size={20} />}
-                  <span>{feedback.isCorrect ? "সঠিক উত্তর!" : "পুনরায় চেষ্টা করুন।"}</span>
+                  <span>{feedback.isCorrect ? "সঠিক উত্তর! অভিনন্দন!" : "ভুল হয়েছে, সঠিক ব্যাখ্যাটি পর্যালোচনা করো।"}</span>
                 </div>
               )}
 
@@ -511,7 +566,13 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                   padding: "var(--space-6)",
                 }}
               >
-                <CheckCircle size={40} style={{ color: "var(--color-success)", margin: "0 auto" }} />
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: "var(--space-3)" }}>
+                  <ThinkBuddyMascot
+                    state="happy"
+                    size={110}
+                    customBubble={lang === "bn" ? "অভিনন্দন! সম্পূর্ণ কুইজ শেষ করেছো! 🏆" : "Congratulations! Quiz completed! 🏆"}
+                  />
+                </div>
                 <h3 style={{ fontSize: "var(--text-xl)", fontWeight: 700, marginTop: "var(--space-2)" }}>
                   অনুশীলনী কুইজ সমাপ্ত!
                 </h3>
