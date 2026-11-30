@@ -86,6 +86,7 @@ export async function POST(req: NextRequest) {
           "Accept-Language": "bn",
           "X-Real-IP": clientIp,
           "X-Forwarded-For": rawXff ? `${rawXff}, 127.0.0.1` : clientIp,
+          "ngrok-skip-browser-warning": "1",
         },
         body: JSON.stringify({
           auth_provider: "firebase",
@@ -124,6 +125,7 @@ export async function POST(req: NextRequest) {
             "X-App-Version": "1.0.0",
             "X-Device-Id": deviceId,
             "Accept-Language": "bn",
+            "ngrok-skip-browser-warning": "1",
           },
           body: JSON.stringify({
             auth_provider: "fake",

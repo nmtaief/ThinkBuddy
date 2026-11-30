@@ -192,6 +192,7 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     "Accept-Language": acceptLang,
     "X-Real-IP": clientIp,
     "X-Forwarded-For": rawXff ? `${rawXff}, 127.0.0.1` : clientIp,
+    "ngrok-skip-browser-warning": "1",
   };
 
   if (session?.accessToken) {
