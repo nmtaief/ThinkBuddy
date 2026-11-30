@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useId, useCallback } from "react";
 
 /** Easy-to-change placeholder name shown under the mascot. */
 export const MASCOT_NAME = "বাডি (Buddy)";
@@ -19,21 +19,31 @@ export interface ThinkBuddyMascotProps {
   mouthLevel?: number;
   /** Normalized 0..1 mic volume for the listening pulse ring */
   micLevel?: number;
-  /** Optional size in px (default 140) */
+  /** Optional size in px (default 88) */
   size?: number;
   /** Show Bangla status caption & AI-voice disclaimer under the mascot */
   showCaption?: boolean;
   className?: string;
+  onClick?: () => void;
 }
 
 const STATE_CAPTIONS: Record<MascotState, { bn: string; bubble?: string }> = {
   idle: { bn: "প্রস্তুত আছি", bubble: "কী জানতে চাও?" },
-  listening: { bn: "শুনছি..." },
-  thinking: { bn: "ভাবছি..." },
-  speaking: { bn: "বলছি..." },
-  happy: { bn: "দারুণ!" },
-  confused: { bn: "আবার বলো?" },
+  listening: { bn: "মন দিয়ে শুনছি...", bubble: "বলো, শুনছি..." },
+  thinking: { bn: "উত্তর ভাবছি...", bubble: "একটু ভাবছি..." },
+  speaking: { bn: "বুঝিয়ে বলছি...", bubble: "শোনো মন দিয়ে!" },
+  happy: { bn: "দারুণ হয়েছে!", bubble: "দারুণ! 🌟" },
+  confused: { bn: "আবার বলবে?", bubble: "ঠিক বুঝিনি 🤔" },
 };
+
+const INTERACTIVE_BUBBLES = [
+  "কী জানতে চাও? আমি প্রস্তুত! 💡",
+  "যেকোনো কঠিন অঙ্ক আমাকে বলো! 📐",
+  "আজ নতুন কী শিখতে চাও? 🚀",
+  "মাইক চেপে সরাসরি কথা বলতে পারো! 🎙️",
+  "তুমি খুব ভালো পড়ছো, এগিয়ে চলো! 🌟",
+  "বইয়ের অধ্যায় বা পৃষ্ঠা নম্বর জানাও! 📚",
+];
 
 const REDUCED_MOTION_ICONS: Record<MascotState, string> = {
   idle: "😊",
@@ -45,21 +55,32 @@ const REDUCED_MOTION_ICONS: Record<MascotState, string> = {
 };
 
 /**
- * Isolated ThinkBuddyMascot component.
- * To swap in custom SVG, Lottie, or sprite art later, replace only the
- * `<svg>...</svg>` block inside `ThinkBuddyMascot` without touching voice logic.
+ * 3D Duolingo-style Interactive Mascot for ThinkBuddy.
+ * Features:
+ * - 3D Volumetric claymorphic styling with rich radial gradients & specular highlights
+ * - Expressive glossy 3D eyes with natural blinking and state reactions
+ * - Reactive mouth opening dynamically driven by AnalyserNode (voice output)
+ * - Sound wave pulse aura driven by micLevel (voice input)
+ * - Interactive tap/click animations with rotating encouraging Bangla study tips
+ * - Pure SVG + GPU-accelerated CSS animations for 60 FPS performance on all mobile phones
  */
 export function ThinkBuddyMascot({
   state,
   mouthLevel = 0,
   micLevel = 0,
-  size = 140,
-  showCaption = true,
+  size = 84,
+  showCaption = false,
   className = "",
+  onClick,
 }: ThinkBuddyMascotProps) {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
+  const [isBlinking, setIsBlinking] = useState(false);
+  const [isTapped, setIsTapped] = useState(false);
+  const [bubbleIndex, setBubbleIndex] = useState(0);
+  const gradientId = useId().replace(/:/g, "");
 
+  // Prefers-reduced-motion & visibility handling
   useEffect(() => {
     if (typeof window === "undefined") return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -76,148 +97,452 @@ export function ThinkBuddyMascot({
     };
   }, []);
 
+  // Natural spontaneous blinking loop
+  useEffect(() => {
+    if (reducedMotion || tabHidden) return;
+    const interval = setInterval(() => {
+      setIsBlinking(true);
+      setTimeout(() => setIsBlinking(false), 160);
+    }, 3800);
+    return () => clearInterval(interval);
+  }, [reducedMotion, tabHidden]);
+
+  // Click handler: bounce & cycle inspiring study phrases
+  const handleMascotClick = useCallback(() => {
+    setIsTapped(true);
+    setBubbleIndex((prev) => (prev + 1) % INTERACTIVE_BUBBLES.length);
+    setTimeout(() => setIsTapped(false), 450);
+    if (onClick) onClick();
+  }, [onClick]);
+
   const clampedMouth = Math.max(0, Math.min(1, mouthLevel));
   const clampedMic = Math.max(0, Math.min(1, micLevel));
   const caption = STATE_CAPTIONS[state];
   const pauseAnim = reducedMotion || tabHidden;
 
-  // Mouth vertical radius (2px closed -> 11px wide open)
-  const mouthRy = state === "speaking" ? 2 + clampedMouth * 9 : state === "happy" ? 6 : 2.5;
-  const ringScale = state === "listening" && !pauseAnim ? 1 + clampedMic * 0.25 : 1;
+  // Mouth openness: closed 2px -> wide open 14px
+  const mouthHeight = state === "speaking" ? 2 + clampedMouth * 12 : state === "happy" ? 7 : 2.5;
+  const mouthWidth = state === "speaking" ? 14 + clampedMouth * 6 : 14;
+  const ringScale = state === "listening" && !pauseAnim ? 1 + clampedMic * 0.35 : 1;
 
-  const headTransform =
-    state === "listening"
-      ? "rotate(-4deg)"
-      : state === "confused"
-        ? "rotate(10deg)"
-        : state === "happy"
-          ? "translateY(-4px)"
-          : "none";
+  // Dynamic speech bubble text
+  const currentBubbleText =
+    state === "idle"
+      ? INTERACTIVE_BUBBLES[bubbleIndex]
+      : caption.bubble || caption.bn;
 
   return (
     <div
-      className={`flex flex-col items-center select-none ${className}`}
+      className={`group relative flex flex-col items-center select-none ${className}`}
       aria-label={`${MASCOT_NAME} - ${caption.bn}`}
+      style={{ minWidth: size }}
     >
-      {/* Idle Bangla greeting bubble */}
-      {state === "idle" && caption.bubble && (
-        <div className="mb-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-0.5 text-xs font-medium text-emerald-800 shadow-sm">
-          {caption.bubble}
-        </div>
-      )}
-
-      {/* Mascot Artwork Container (200-300ms smooth CSS transitions) */}
+      {/* 3D Duolingo-style Floating Speech Bubble */}
       <div
-        className="relative flex items-center justify-center transition-transform duration-300 ease-out"
+        onClick={handleMascotClick}
+        className={`mb-1.5 cursor-pointer rounded-2xl bg-white/95 px-3 py-1 text-center shadow-md border border-emerald-100 backdrop-blur-sm transition-all duration-300 ${
+          isTapped ? "scale-105" : "hover:scale-102"
+        }`}
+        style={{
+          boxShadow: "0 4px 14px -2px rgba(16, 185, 129, 0.18), 0 2px 6px -1px rgba(0, 0, 0, 0.06)",
+        }}
+        title="বাডিকে স্পর্শ করো!"
+      >
+        <span className="text-[11px] font-bold tracking-tight text-emerald-800 leading-tight block">
+          {currentBubbleText}
+        </span>
+        {/* Triangle pointer */}
+        <div
+          className="absolute left-1/2 -bottom-1.5 h-0 w-0 -translate-x-1/2 border-x-[5px] border-x-transparent border-t-[6px] border-t-white drop-shadow-sm"
+        />
+      </div>
+
+      {/* Mascot Artwork Container */}
+      <div
+        onClick={handleMascotClick}
+        className={`relative flex items-center justify-center cursor-pointer transition-transform duration-300 ease-out ${
+          isTapped
+            ? "scale-110 -translate-y-2"
+            : pauseAnim
+              ? ""
+              : "hover:scale-105"
+        }`}
         style={{
           width: size,
           height: size,
-          transform: reducedMotion ? "none" : headTransform,
         }}
+        title="বাডি (Buddy) – স্পর্শ করতে ট্যাপ করো"
       >
-        {/* Listening mic pulse ring */}
-        {state === "listening" && (
-          <div
-            className="absolute inset-0 rounded-full bg-emerald-400/25 transition-transform duration-150"
-            style={{ transform: `scale(${ringScale})` }}
-          />
+        {/* Listening Sound-wave Aura Rings */}
+        {state === "listening" && !pauseAnim && (
+          <>
+            <div
+              className="absolute inset-0 rounded-full bg-emerald-400/20 transition-transform duration-150 animate-ping"
+              style={{ transform: `scale(${ringScale * 1.15})` }}
+            />
+            <div
+              className="absolute inset-1 rounded-full bg-emerald-500/25 transition-transform duration-100"
+              style={{ transform: `scale(${ringScale})` }}
+            />
+          </>
         )}
 
         {reducedMotion ? (
-          /* Reduced-motion static state icon */
+          /* Accessibility Fallback */
           <div
-            className="flex items-center justify-center rounded-full bg-emerald-100 border-2 border-emerald-500 text-4xl shadow-inner"
-            style={{ width: size * 0.8, height: size * 0.8 }}
+            className="flex items-center justify-center rounded-full bg-gradient-to-br from-emerald-100 to-teal-200 border-2 border-emerald-500 text-3xl shadow-lg"
+            style={{ width: size * 0.85, height: size * 0.85 }}
             role="img"
             aria-label={caption.bn}
           >
             {REDUCED_MOTION_ICONS[state]}
           </div>
         ) : (
-          /* === SWAPPABLE INLINE SVG ARTWORK === */
+          /* === 3D VOLUMETRIC DUOLINGO-STYLE SVG === */
           <svg
             viewBox="0 0 120 120"
             width={size}
             height={size}
-            className={pauseAnim ? "" : state === "idle" ? "animate-[pulse_3.5s_ease-in-out_infinite]" : ""}
+            className={`overflow-visible transition-all duration-300 ${
+              pauseAnim
+                ? ""
+                : state === "speaking"
+                  ? "animate-[bounce_1.2s_infinite]"
+                  : state === "happy"
+                    ? "animate-[bounce_0.6s_infinite]"
+                    : "animate-[pulse_4s_ease-in-out_infinite]"
+            }`}
           >
-            {/* Thinking lightbulb accessory */}
-            <g
-              className="transition-opacity duration-300"
-              style={{ opacity: state === "thinking" ? 1 : 0.35 }}
-            >
-              <circle
-                cx="60"
-                cy="14"
-                r="7"
-                fill={state === "thinking" ? "#FACC15" : "#E5E7EB"}
-                stroke="#0F766E"
-                strokeWidth="2"
+            <defs>
+              {/* 3D Volumetric Body Gradient (Light from Top-Left) */}
+              <radialGradient
+                id={`body3D-${gradientId}`}
+                cx="38%"
+                cy="32%"
+                r="68%"
+                fx="32%"
+                fy="25%"
+              >
+                <stop offset="0%" stopColor="#6EE7B7" />
+                <stop offset="28%" stopColor="#10B981" />
+                <stop offset="72%" stopColor="#059669" />
+                <stop offset="100%" stopColor="#047857" />
+              </radialGradient>
+
+              {/* 3D Volumetric Belly Patch Gradient */}
+              <radialGradient
+                id={`belly3D-${gradientId}`}
+                cx="50%"
+                cy="28%"
+                r="72%"
+              >
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="55%" stopColor="#F0FDF4" />
+                <stop offset="100%" stopColor="#D1FAE5" />
+              </radialGradient>
+
+              {/* Rosy Cheek Blush */}
+              <radialGradient
+                id={`cheek3D-${gradientId}`}
+                cx="50%"
+                cy="50%"
+                r="50%"
+              >
+                <stop offset="0%" stopColor="#FB7185" stopOpacity="0.55" />
+                <stop offset="100%" stopColor="#FB7185" stopOpacity="0" />
+              </radialGradient>
+
+              {/* 3D Glossy Forehead Highlight */}
+              <linearGradient
+                id={`glossHighlight-${gradientId}`}
+                x1="0%"
+                y1="0%"
+                x2="0%"
+                y2="100%"
+              >
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.75" />
+                <stop offset="70%" stopColor="#FFFFFF" stopOpacity="0.15" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              </linearGradient>
+
+              {/* 3D Beak / Mouth Gradient */}
+              <radialGradient
+                id={`beak3D-${gradientId}`}
+                cx="40%"
+                cy="30%"
+                r="70%"
+              >
+                <stop offset="0%" stopColor="#FDE68A" />
+                <stop offset="45%" stopColor="#F59E0B" />
+                <stop offset="100%" stopColor="#B45309" />
+              </radialGradient>
+
+              {/* 3D Deep Pupil Gradient */}
+              <radialGradient
+                id={`pupil3D-${gradientId}`}
+                cx="35%"
+                cy="35%"
+                r="65%"
+              >
+                <stop offset="0%" stopColor="#065F46" />
+                <stop offset="70%" stopColor="#064E3B" />
+                <stop offset="100%" stopColor="#022C22" />
+              </radialGradient>
+
+              {/* Thinking Lightbulb Glow */}
+              <radialGradient
+                id={`bulbGlow-${gradientId}`}
+                cx="50%"
+                cy="50%"
+                r="50%"
+              >
+                <stop offset="0%" stopColor="#FEF08A" />
+                <stop offset="60%" stopColor="#FACC15" />
+                <stop offset="100%" stopColor="#EAB308" />
+              </radialGradient>
+
+              {/* Soft Ambient Ground Shadow */}
+              <radialGradient
+                id={`groundShadow-${gradientId}`}
+                cx="50%"
+                cy="50%"
+                r="50%"
+              >
+                <stop offset="0%" stopColor="rgba(4, 120, 87, 0.35)" />
+                <stop offset="100%" stopColor="rgba(4, 120, 87, 0)" />
+              </radialGradient>
+
+              {/* 3D Drop Filter */}
+              <filter id={`drop3D-${gradientId}`} x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="4" stdDeviation="3" floodColor="#064E3B" floodOpacity="0.25" />
+              </filter>
+            </defs>
+
+            {/* Ground Contact Shadow (Squashes with jump) */}
+            <ellipse
+              cx="60"
+              cy="114"
+              rx={state === "happy" || isTapped ? 24 : 32}
+              ry="5"
+              fill={`url(#groundShadow-${gradientId})`}
+            />
+
+            {/* Little 3D Rounded Orange Feet */}
+            <ellipse cx="46" cy="110" rx="9" ry="4.5" fill={`url(#beak3D-${gradientId})`} />
+            <ellipse cx="74" cy="110" rx="9" ry="4.5" fill={`url(#beak3D-${gradientId})`} />
+
+            {/* Cute 3D Side Wings (Flippers) */}
+            <g>
+              {/* Left Wing */}
+              <path
+                d={
+                  state === "happy" || isTapped
+                    ? "M24 54 C12 40, 8 62, 22 74 C26 76, 28 66, 24 54 Z"
+                    : state === "listening"
+                      ? "M22 62 C10 60, 12 78, 24 82 C28 82, 28 72, 22 62 Z"
+                      : "M24 64 C14 66, 15 82, 26 84 C28 84, 28 76, 24 64 Z"
+                }
+                fill={`url(#body3D-${gradientId})`}
+                filter={`url(#drop3D-${gradientId})`}
+                className="transition-all duration-300"
               />
-              <line x1="60" y1="21" x2="60" y2="26" stroke="#0F766E" strokeWidth="2.5" />
+              {/* Right Wing */}
+              <path
+                d={
+                  state === "happy" || isTapped
+                    ? "M96 54 C108 40, 112 62, 98 74 C94 76, 92 66, 96 54 Z"
+                    : state === "thinking"
+                      ? "M96 66 C106 58, 102 46, 88 56 C86 58, 92 64, 96 66 Z"
+                      : "M96 64 C106 66, 105 82, 94 84 C92 84, 92 76, 96 64 Z"
+                }
+                fill={`url(#body3D-${gradientId})`}
+                filter={`url(#drop3D-${gradientId})`}
+                className="transition-all duration-300"
+              />
             </g>
 
-            {/* Round head in ThinkBuddy brand emerald/teal */}
-            <circle cx="60" cy="66" r="40" fill="#10B981" stroke="#065F46" strokeWidth="3" />
-            {/* Inner face */}
-            <ellipse cx="60" cy="70" rx="31" ry="26" fill="#ECFDF5" />
-
-            {/* Eyebrows */}
+            {/* Main 3D Chubby Body Shape */}
             <path
-              d={state === "confused" ? "M38 52 Q44 48 50 53" : "M38 52 Q44 49 50 52"}
-              fill="none"
-              stroke="#065F46"
-              strokeWidth="2.5"
-              strokeLinecap="round"
+              d="M60 18 C86 18, 102 38, 102 70 C102 96, 85 108, 60 108 C35 108, 18 96, 18 70 C18 38, 34 18, 60 18 Z"
+              fill={`url(#body3D-${gradientId})`}
+              filter={`url(#drop3D-${gradientId})`}
             />
+
+            {/* 3D Glossy Forehead Dome Highlight (Clay Sheen) */}
             <path
-              d={state === "confused" ? "M70 50 Q76 45 82 49" : "M70 52 Q76 49 82 52"}
-              fill="none"
-              stroke="#065F46"
-              strokeWidth="2.5"
-              strokeLinecap="round"
+              d="M38 24 C46 20, 74 20, 82 24 C72 32, 48 32, 38 24 Z"
+              fill={`url(#glossHighlight-${gradientId})`}
             />
 
-            {/* Eyes */}
-            <circle
-              cx="45"
-              cy={state === "thinking" ? 58 : 62}
-              r={state === "listening" ? 6.5 : 5.5}
-              fill="#064E3B"
+            {/* 3D Creamy Belly Patch */}
+            <ellipse
+              cx="60"
+              cy="76"
+              rx="32"
+              ry="26"
+              fill={`url(#belly3D-${gradientId})`}
             />
-            <circle
-              cx="75"
-              cy={state === "thinking" ? 58 : 62}
-              r={state === "listening" ? 6.5 : 5.5}
-              fill="#064E3B"
-            />
-            {/* Eye sparkles */}
-            <circle cx="43.5" cy={state === "thinking" ? 56 : 60} r="1.8" fill="#FFFFFF" />
-            <circle cx="73.5" cy={state === "thinking" ? 56 : 60} r="1.8" fill="#FFFFFF" />
 
-            {/* Mouth */}
-            {state === "happy" ? (
+            {/* Rosy 3D Cheek Blushes */}
+            <circle cx="34" cy="74" r="8" fill={`url(#cheek3D-${gradientId})`} />
+            <circle cx="86" cy="74" r="8" fill={`url(#cheek3D-${gradientId})`} />
+
+            {/* Thinking State: 3D Glowing Lightbulb Antenna */}
+            {state === "thinking" && (
+              <g className="animate-pulse">
+                <circle cx="60" cy="8" r="8" fill={`url(#bulbGlow-${gradientId})`} />
+                <path d="M57 14 L63 14 L61 18 L59 18 Z" fill="#92400E" />
+                {/* Glow rays */}
+                <line x1="60" y1="-2" x2="60" y2="1" stroke="#FBBF24" strokeWidth="2" strokeLinecap="round" />
+                <line x1="51" y1="2" x2="53" y2="4" stroke="#FBBF24" strokeWidth="2" strokeLinecap="round" />
+                <line x1="69" y1="2" x2="67" y2="4" stroke="#FBBF24" strokeWidth="2" strokeLinecap="round" />
+              </g>
+            )}
+
+            {/* Head Crest / Little Cute Antenna (When not thinking) */}
+            {state !== "thinking" && (
               <path
-                d="M48 78 Q60 90 72 78"
-                fill="#065F46"
-                stroke="#065F46"
-                strokeWidth="2.5"
-                strokeLinecap="round"
+                d="M58 18 C58 11, 62 11, 62 18 Z"
+                fill="#059669"
+                stroke="#047857"
+                strokeWidth="1.5"
               />
+            )}
+
+            {/* === 3D BIG EXPRESSIVE EYES === */}
+            {state === "happy" ? (
+              /* Joyful Arch Eyes (^_^) */
+              <g stroke="#064E3B" strokeWidth="3.5" strokeLinecap="round" fill="none">
+                <path d="M35 56 Q45 44 55 56" />
+                <path d="M65 56 Q75 44 85 56" />
+              </g>
             ) : (
-              <ellipse
-                cx="60"
-                cy="80"
-                rx={state === "speaking" ? 8 + clampedMouth * 4 : 7}
-                ry={mouthRy}
-                fill="#065F46"
+              <g>
+                {/* Left Eye Sclera (White) */}
+                <ellipse
+                  cx="45"
+                  cy={state === "listening" ? 56 : 58}
+                  rx="12"
+                  ry={isBlinking ? "1" : "14"}
+                  fill="#FFFFFF"
+                  filter={`url(#drop3D-${gradientId})`}
+                  className="transition-all duration-100"
+                />
+                {/* Right Eye Sclera (White) */}
+                <ellipse
+                  cx="75"
+                  cy={state === "confused" ? 55 : state === "listening" ? 56 : 58}
+                  rx="12"
+                  ry={isBlinking ? "1" : "14"}
+                  fill="#FFFFFF"
+                  filter={`url(#drop3D-${gradientId})`}
+                  className="transition-all duration-100"
+                />
+
+                {!isBlinking && (
+                  <>
+                    {/* Left 3D Pupil */}
+                    <circle
+                      cx={state === "thinking" ? 47 : 45}
+                      cy={state === "thinking" ? 54 : 58}
+                      r={state === "listening" ? 7.5 : 6.5}
+                      fill={`url(#pupil3D-${gradientId})`}
+                    />
+                    {/* Right 3D Pupil */}
+                    <circle
+                      cx={state === "thinking" ? 77 : 75}
+                      cy={state === "thinking" ? 54 : 58}
+                      r={state === "listening" ? 7.5 : 6.5}
+                      fill={`url(#pupil3D-${gradientId})`}
+                    />
+
+                    {/* Left Eye Glossy Highlights (Signature Pixar/Duolingo Shine) */}
+                    <circle
+                      cx={state === "thinking" ? 45 : 43}
+                      cy={state === "thinking" ? 52 : 55}
+                      r="2.6"
+                      fill="#FFFFFF"
+                    />
+                    <circle
+                      cx={state === "thinking" ? 48.5 : 47.5}
+                      cy={state === "thinking" ? 55.5 : 59.5}
+                      r="1.2"
+                      fill="#FFFFFF"
+                    />
+
+                    {/* Right Eye Glossy Highlights */}
+                    <circle
+                      cx={state === "thinking" ? 75 : 73}
+                      cy={state === "thinking" ? 52 : 55}
+                      r="2.6"
+                      fill="#FFFFFF"
+                    />
+                    <circle
+                      cx={state === "thinking" ? 78.5 : 77.5}
+                      cy={state === "thinking" ? 55.5 : 59.5}
+                      r="1.2"
+                      fill="#FFFFFF"
+                    />
+                  </>
+                )}
+              </g>
+            )}
+
+            {/* Expressive Eyebrows */}
+            {state === "confused" ? (
+              <g stroke="#065F46" strokeWidth="2.5" strokeLinecap="round" fill="none">
+                <path d="M36 46 Q44 49 52 47" />
+                <path d="M68 44 Q76 39 84 43" />
+              </g>
+            ) : (
+              <g stroke="#065F46" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.6">
+                <path d="M37 46 Q44 43 51 46" />
+                <path d="M69 46 Q76 43 83 46" />
+              </g>
+            )}
+
+            {/* === 3D BEAK & DYNAMIC TALKING MOUTH === */}
+            {state === "speaking" ? (
+              /* Talking Mouth with Open Beak & Tongue */
+              <g>
+                {/* Upper Beak */}
+                <path
+                  d="M50 72 Q60 66 70 72 L60 68 Z"
+                  fill={`url(#beak3D-${gradientId})`}
+                  filter={`url(#drop3D-${gradientId})`}
+                />
+                {/* Open Mouth Cavity (height scaled with clampedMouth) */}
+                <ellipse
+                  cx="60"
+                  cy="75"
+                  rx={mouthWidth / 2}
+                  ry={mouthHeight / 2}
+                  fill="#881337"
+                />
+                {/* Cute Pink Tongue */}
+                <path
+                  d={`M54 ${75 + mouthHeight * 0.15} Q60 ${76 + mouthHeight * 0.45} 66 ${75 + mouthHeight * 0.15} Z`}
+                  fill="#FB7185"
+                />
+                {/* Lower Beak Edge */}
+                <path
+                  d={`M52 ${74 + mouthHeight * 0.3} Q60 ${78 + mouthHeight * 0.5} 68 ${74 + mouthHeight * 0.3} Z`}
+                  fill={`url(#beak3D-${gradientId})`}
+                />
+              </g>
+            ) : (
+              /* Closed Cute 3D Golden Beak / Smile */
+              <path
+                d="M50 71 Q60 66 70 71 Q60 81 50 71 Z"
+                fill={`url(#beak3D-${gradientId})`}
+                filter={`url(#drop3D-${gradientId})`}
               />
             )}
           </svg>
         )}
       </div>
 
-      {/* Name, Bangla Status Caption, and AI-voice label */}
+      {/* Optional Bangla Status Caption & AI-voice Label */}
       {showCaption && (
         <div className="mt-1 flex flex-col items-center text-center">
           <span className="text-xs font-semibold text-slate-800">{MASCOT_NAME}</span>
@@ -230,22 +555,58 @@ export function ThinkBuddyMascot({
 }
 
 /**
- * Static, zero-animation mini avatar for normal chat answers.
+ * 3D Duolingo-style Mini Mascot Avatar for assistant chat responses.
  */
-export function StaticMascotAvatar({ size = 28 }: { size?: number }) {
+export function StaticMascotAvatar({ size = 32 }: { size?: number }) {
+  const gradientId = useId().replace(/:/g, "");
+
   return (
     <svg
       viewBox="0 0 120 120"
       width={size}
       height={size}
-      className="shrink-0 rounded-full"
+      className="shrink-0 overflow-visible rounded-full"
       aria-hidden="true"
     >
-      <circle cx="60" cy="60" r="54" fill="#10B981" stroke="#065F46" strokeWidth="4" />
-      <ellipse cx="60" cy="64" rx="40" ry="34" fill="#ECFDF5" />
-      <circle cx="44" cy="56" r="6" fill="#064E3B" />
-      <circle cx="76" cy="56" r="6" fill="#064E3B" />
-      <path d="M48 76 Q60 85 72 76" fill="none" stroke="#065F46" strokeWidth="4" strokeLinecap="round" />
+      <defs>
+        <radialGradient id={`miniBody3D-${gradientId}`} cx="38%" cy="32%" r="68%">
+          <stop offset="0%" stopColor="#6EE7B7" />
+          <stop offset="35%" stopColor="#10B981" />
+          <stop offset="100%" stopColor="#047857" />
+        </radialGradient>
+        <radialGradient id={`miniBelly3D-${gradientId}`} cx="50%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor="#D1FAE5" />
+        </radialGradient>
+        <radialGradient id={`miniBeak3D-${gradientId}`} cx="40%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#FDE68A" />
+          <stop offset="60%" stopColor="#F59E0B" />
+          <stop offset="100%" stopColor="#B45309" />
+        </radialGradient>
+        <radialGradient id={`miniPupil3D-${gradientId}`} cx="35%" cy="35%" r="65%">
+          <stop offset="0%" stopColor="#065F46" />
+          <stop offset="100%" stopColor="#022C22" />
+        </radialGradient>
+      </defs>
+
+      {/* 3D Round Body */}
+      <circle cx="60" cy="60" r="54" fill={`url(#miniBody3D-${gradientId})`} />
+      {/* 3D Belly */}
+      <ellipse cx="60" cy="74" rx="34" ry="24" fill={`url(#miniBelly3D-${gradientId})`} />
+      {/* Cheeks */}
+      <circle cx="32" cy="68" r="6" fill="#FB7185" opacity="0.45" />
+      <circle cx="88" cy="68" r="6" fill="#FB7185" opacity="0.45" />
+
+      {/* Eyes */}
+      <ellipse cx="44" cy="54" rx="10" ry="12" fill="#FFFFFF" />
+      <ellipse cx="76" cy="54" rx="10" ry="12" fill="#FFFFFF" />
+      <circle cx="44" cy="54" r="5.5" fill={`url(#miniPupil3D-${gradientId})`} />
+      <circle cx="76" cy="54" r="5.5" fill={`url(#miniPupil3D-${gradientId})`} />
+      <circle cx="42" cy="51.5" r="2.2" fill="#FFFFFF" />
+      <circle cx="74" cy="51.5" r="2.2" fill="#FFFFFF" />
+
+      {/* Cute Beak */}
+      <path d="M52 66 Q60 62 68 66 Q60 74 52 66 Z" fill={`url(#miniBeak3D-${gradientId})`} />
     </svg>
   );
 }

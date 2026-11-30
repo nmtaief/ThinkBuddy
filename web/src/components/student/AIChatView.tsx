@@ -31,7 +31,6 @@ import {
   Mic,
   Square,
   Volume2,
-  VolumeX,
 } from "lucide-react";
 
 interface AIChatViewProps {
@@ -69,7 +68,6 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
   const [selectedProvider, setSelectedProvider] = useState<"gemini" | "deepseek" | "claude">("gemini");
   const [toolStatus, setToolStatus] = useState<string | null>(null);
   const [buddyVoiceEnabled, setBuddyVoiceEnabled] = useState<boolean>(true);
-  const [showMascot, setShowMascot] = useState<boolean>(true);
   const [autoSendVoice, setAutoSendVoice] = useState<boolean>(false);
   const [conversationMode, setConversationMode] = useState<boolean>(false);
   const [justCompleted, setJustCompleted] = useState<boolean>(false);
@@ -441,16 +439,13 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
               justifyContent: "center",
             }}
           >
-            <Bot size={18} />
+            <StaticMascotAvatar size={34} />
           </div>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <h2 style={{ fontSize: "var(--text-base)", fontWeight: 600, color: "var(--color-text-primary)" }}>
+              <h2 style={{ fontSize: "var(--text-base)", fontWeight: 700, margin: 0, color: "var(--color-text-primary)" }}>
                 {lang === "bn" ? "সহায়ক এআই (বাডি)" : "AI Tutor (Buddy)"}
               </h2>
-              <span style={{ fontSize: "10px", color: "var(--color-text-muted)", padding: "1px 6px", borderRadius: 4, backgroundColor: "var(--color-border)" }}>
-                v1.0.0 (Math Engine v2)
-              </span>
             </div>
             <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
               {lang === "bn" ? "এনসিটিবি পাঠ্যবই সহায়ক" : "NCTB Curriculum Study Companion"}
@@ -458,9 +453,9 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
           </div>
         </div>
 
-        {/* Mode Switcher & Class Selector */}
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap" }}>
-          {/* Mode Switcher */}
+        {/* Mode Switcher, Class Selector & 3D Interactive Mascot */}
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", flexWrap: "wrap" }}>
+          {/* Mode Switcher (Chat option) */}
           <div
             style={{
               display: "flex",
@@ -473,39 +468,39 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
             <button
               onClick={() => setChatMode("curriculum")}
               style={{
-                padding: "4px 10px",
+                padding: "6px 12px",
                 borderRadius: 4,
                 border: "none",
-                fontSize: "11px",
+                fontSize: "12px",
                 fontWeight: 600,
                 cursor: "pointer",
                 backgroundColor: chatMode === "curriculum" ? "var(--color-primary)" : "transparent",
                 color: chatMode === "curriculum" ? "#fff" : "var(--color-text-secondary)",
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 4,
+                gap: 5,
               }}
             >
-              <Bot size={13} />
+              <Bot size={14} />
               <span>{lang === "bn" ? "পাঠ্যবই বাডি" : "Curriculum Buddy"}</span>
             </button>
             <button
               onClick={() => setChatMode("english_writing")}
               style={{
-                padding: "4px 10px",
+                padding: "6px 12px",
                 borderRadius: 4,
                 border: "none",
-                fontSize: "11px",
+                fontSize: "12px",
                 fontWeight: 600,
                 cursor: "pointer",
                 backgroundColor: chatMode === "english_writing" ? "var(--color-primary)" : "transparent",
                 color: chatMode === "english_writing" ? "#fff" : "var(--color-text-secondary)",
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 4,
+                gap: 5,
               }}
             >
-              <PenTool size={13} />
+              <PenTool size={14} />
               <span>{lang === "bn" ? "English Writing & Vocab" : "Writing & Vocab"}</span>
             </button>
           </div>
@@ -520,106 +515,33 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
               onChange={(e) => setSelectedClass(parseInt(e.target.value, 10))}
               style={{
                 fontSize: "var(--text-xs)",
-                padding: "4px 8px",
+                padding: "6px 10px",
                 borderRadius: "var(--radius-md)",
                 border: "1px solid var(--color-border)",
                 backgroundColor: "var(--color-surface)",
-              color: "var(--color-text-primary)",
-              cursor: "pointer",
-            }}
-          >
-            <option value={6}>{lang === "bn" ? "৬ষ্ঠ শ্রেণি" : "Class 6"}</option>
-            <option value={7}>{lang === "bn" ? "৭ম শ্রেণি" : "Class 7"}</option>
-            <option value={8}>{lang === "bn" ? "৮ম শ্রেণি" : "Class 8"}</option>
-            <option value={9}>{lang === "bn" ? "৯ম শ্রেণি (SSC)" : "Class 9 (SSC)"}</option>
-            <option value={10}>{lang === "bn" ? "১০ম শ্রেণি (SSC)" : "Class 10 (SSC)"}</option>
-          </select>
+                color: "var(--color-text-primary)",
+                cursor: "pointer",
+                fontWeight: 500,
+              }}
+            >
+              <option value={6}>{lang === "bn" ? "৬ষ্ঠ শ্রেণি" : "Class 6"}</option>
+              <option value={7}>{lang === "bn" ? "৭ম শ্রেণি" : "Class 7"}</option>
+              <option value={8}>{lang === "bn" ? "৮ম শ্রেণি" : "Class 8"}</option>
+              <option value={9}>{lang === "bn" ? "৯ম শ্রেণি (SSC)" : "Class 9 (SSC)"}</option>
+              <option value={10}>{lang === "bn" ? "১০ম শ্রেণি (SSC)" : "Class 10 (SSC)"}</option>
+            </select>
+          </div>
 
-          {/* Multi-Provider LLM Selector */}
-          <select
-            aria-label="LLM Provider"
-            value={selectedProvider}
-            onChange={(e) => setSelectedProvider(e.target.value as "gemini" | "deepseek" | "claude")}
-            style={{
-              fontSize: "var(--text-xs)",
-              padding: "4px 8px",
-              borderRadius: "var(--radius-md)",
-              border: "1px solid var(--color-border)",
-              backgroundColor: "var(--color-surface)",
-              color: "var(--color-text-primary)",
-              cursor: "pointer",
-            }}
-          >
-            <option value="gemini">Gemini</option>
-            <option value="deepseek">DeepSeek</option>
-            <option value="claude">Claude</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (voice.isSpeaking) voice.stopSpeaking();
-              setBuddyVoiceEnabled((v) => !v);
-            }}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-              fontSize: "var(--text-xs)",
-              padding: "4px 8px",
-              borderRadius: "var(--radius-md)",
-              border: "1px solid var(--color-border)",
-              backgroundColor: buddyVoiceEnabled ? "rgba(16, 185, 129, 0.12)" : "var(--color-surface)",
-              color: "var(--color-text-primary)",
-              cursor: "pointer",
-            }}
-            title="Toggle Buddy Voice"
-          >
-            {buddyVoiceEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-            <span>{buddyVoiceEnabled ? "Voice On" : "Voice Off"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setConversationMode((v) => !v)}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-              fontSize: "var(--text-xs)",
-              padding: "4px 8px",
-              borderRadius: "var(--radius-md)",
-              border: "1px solid var(--color-border)",
-              backgroundColor: conversationMode ? "rgba(16, 185, 129, 0.12)" : "var(--color-surface)",
-              color: "var(--color-text-primary)",
-              cursor: "pointer",
-            }}
-            title="কথোপকথন মোড (স্বয়ংক্রিয় কথোপকথন)"
-          >
-            <span>{conversationMode ? "কথোপকথন চালু" : "কথোপকথন"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowMascot((v) => !v)}
-            className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
-            title="মাস্কট চালু/বন্ধ করুন"
-          >
-            {showMascot ? "মাস্কট চালু" : "মাস্কট বন্ধ"}
-          </button>
-
-          {showMascot && (
-            <ThinkBuddyMascot
-              state={voice.deriveMascotState(isStreaming, toolStatus, justCompleted)}
-              mouthLevel={voice.mouthLevel}
-              micLevel={voice.micLevel}
-              size={44}
-              showCaption={false}
-            />
-          )}
+          {/* 3D Duolingo-style Interactive Mascot */}
+          <ThinkBuddyMascot
+            state={voice.deriveMascotState(isStreaming, toolStatus, justCompleted)}
+            mouthLevel={voice.mouthLevel}
+            micLevel={voice.micLevel}
+            size={76}
+            showCaption={false}
+          />
         </div>
       </div>
-    </div>
 
       {voice.voiceError && (
         <div
