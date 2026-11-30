@@ -346,12 +346,29 @@ async def rewrite_conversational_query(
                     SELECT c.number, c.title
                     FROM chapters c
                     JOIN books b ON c.book_id = b.id
-                    WHERE b.class_level = :cl AND b.subject = :subj
+                    WHERE b.class_level = :cl AND (b.subject ILIKE :subj OR b.title ILIKE :subj_pat)
                     ORDER BY c.number DESC
                     LIMIT 1
                 """)
-                res = await db.execute(q_sql, {"cl": cl, "subj": subj})
+                res = await db.execute(
+                    q_sql,
+                    {
+                        "cl": cl,
+                        "subj": f"%{subj}%",
+                        "subj_pat": "%গণিত%" if subj == "math" else f"%{subj}%",
+                    },
+                )
                 row = res.first()
+                if not row:
+                    q_sql2 = text("""
+                        SELECT chapter_number, title
+                        FROM math_chapters
+                        WHERE class_level = :cl
+                        ORDER BY chapter_number DESC
+                        LIMIT 1
+                    """)
+                    res2 = await db.execute(q_sql2, {"cl": cl})
+                    row = res2.first()
                 if row:
                     rewritten = f"{subj} শ্রেণি {cl} অধ্যায় {row[0]} {row[1]}"
                     logger.info(
