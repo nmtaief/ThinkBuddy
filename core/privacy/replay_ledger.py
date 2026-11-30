@@ -82,7 +82,7 @@ async def replay_deletion_ledger(db: AsyncSession) -> dict[str, int]:
 
 if __name__ == "__main__":
 
-    async def _main():
+    async def _main() -> None:
         async for session in get_db_session():
             res = await replay_deletion_ledger(session)
             print(f"Deletion ledger replay complete: {res}")

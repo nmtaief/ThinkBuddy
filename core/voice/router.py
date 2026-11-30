@@ -163,12 +163,21 @@ async def transcribe_voice(
         )
 
     service = get_voice_service()
-    return await service.transcribe_audio(
-        audio_bytes=audio_bytes,
-        mime_type=raw_mime,
-        subject=subject,
-        topic_hint=topic_hint,
-    )
+    try:
+        return await service.transcribe_audio(
+            audio_bytes=audio_bytes,
+            mime_type=raw_mime,
+            subject=subject,
+            topic_hint=topic_hint,
+        )
+    except VoiceTTSUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "STT_UNAVAILABLE",
+                "message": "ভয়েস রূপান্তর পরিষেবা এই মুহূর্তে অনুপলব্ধ।",
+            },
+        ) from exc
 
 
 @router.post(

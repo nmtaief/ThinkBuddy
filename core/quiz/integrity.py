@@ -394,8 +394,6 @@ class IntegrityEngine:
             q_type = question.type
             if isinstance(question.stem, dict):
                 stem_text = question.stem.get("text", "")
-            else:
-                stem_text = str(question.stem)
 
         min_time_ms = compute_min_answer_time_ms(q_type, stem_text)
         if 0 < time_spent_ms < min_time_ms:

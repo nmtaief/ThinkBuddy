@@ -20,7 +20,7 @@ tracker_instance = MasteryTracker()
 sample_catalog: list[dict[str, Any]] = []
 
 
-def get_tracker():
+def get_tracker() -> MasteryTracker:
     return tracker_instance
 
 
@@ -201,7 +201,7 @@ async def get_daily_quiz_endpoint(
     subject: str | None = Query(default=None),
     tracker: MasteryTracker = Depends(get_tracker),
     catalog: list[dict[str, Any]] = Depends(get_catalog),
-):
+) -> dict[str, Any]:
     """Generates a 40/40/20 Daily Quiz with answer keys redacted (GET)."""
     pool = await fetch_matching_questions(class_level=class_level, subject=subject, limit=100)
     gen = QuizGenerator(pool or catalog, tracker)
@@ -220,7 +220,7 @@ async def generate_daily_quiz_endpoint(
     req: DailyQuizRequest,
     tracker: MasteryTracker = Depends(get_tracker),
     catalog: list[dict[str, Any]] = Depends(get_catalog),
-):
+) -> dict[str, Any]:
     """Generates a 40/40/20 Daily Quiz with answer keys redacted (POST)."""
     pool = await fetch_matching_questions(
         class_level=req.class_level, subject=req.subject, limit=100
@@ -241,7 +241,7 @@ async def generate_practice_quiz_endpoint(
     req: PracticeQuizRequest,
     tracker: MasteryTracker = Depends(get_tracker),
     catalog: list[dict[str, Any]] = Depends(get_catalog),
-):
+) -> dict[str, Any]:
     """Generates a multi-filtered Practice Quiz with answer keys redacted."""
     active_filters = dict(req.filters)
     if req.class_level:
@@ -267,7 +267,7 @@ async def record_quiz_attempt_endpoint(
     req: QuizAttemptRequest,
     tracker: MasteryTracker = Depends(get_tracker),
     catalog: list[dict[str, Any]] = Depends(get_catalog),
-):
+) -> dict[str, Any]:
     """Submits a single question attempt and updates state machine & rollups."""
     # Lookup question
     q = None
@@ -312,7 +312,7 @@ async def get_hierarchical_progress_endpoint(
     class_level: int = Query(default=8, ge=6, le=12),
     tracker: MasteryTracker = Depends(get_tracker),
     catalog: list[dict[str, Any]] = Depends(get_catalog),
-):
+) -> dict[str, Any]:
     """Returns the nested tree: Class -> Subjects -> Chapters -> Topics -> Cognitive Tiers."""
     analytics = ProgressAnalytics(tracker, catalog)
     return analytics.get_hierarchical_progress(user_id, class_level)

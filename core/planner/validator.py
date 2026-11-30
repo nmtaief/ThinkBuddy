@@ -169,7 +169,7 @@ class AiProposalValidator:
 
         return sanitized, repaired
 
-    def validate(self, payload: dict[str, Any]) -> ValidationResult:
+    def validate(self, payload: Any) -> ValidationResult:
         """Run all hard and soft rule checks (V01-V15) on the raw AI proposal dictionary."""
         # 1. V01: Contract version and schema checks
         if not isinstance(payload, dict):

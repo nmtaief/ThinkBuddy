@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select, update
@@ -773,7 +773,7 @@ class PrivacyService:
             )
 
         if export.encrypted_payload:
-            return decrypt_export_payload(export.encrypted_payload)
+            return cast(dict[str, Any], decrypt_export_payload(export.encrypted_payload))
         return export.data_payload or {}
 
     @classmethod
