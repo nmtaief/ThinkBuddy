@@ -23,6 +23,10 @@ export interface ThinkBuddyMascotProps {
   size?: number;
   /** Show Bangla status caption & AI-voice disclaimer under the mascot */
   showCaption?: boolean;
+  /** Show speech bubble above mascot (default true) */
+  showBubble?: boolean;
+  /** Optional custom text to display in speech bubble */
+  customBubble?: string;
   className?: string;
   onClick?: () => void;
 }
@@ -70,6 +74,8 @@ export function ThinkBuddyMascot({
   micLevel = 0,
   size = 84,
   showCaption = false,
+  showBubble = true,
+  customBubble,
   className = "",
   onClick,
 }: ThinkBuddyMascotProps) {
@@ -127,9 +133,10 @@ export function ThinkBuddyMascot({
 
   // Dynamic speech bubble text
   const currentBubbleText =
-    state === "idle"
+    customBubble ||
+    (state === "idle"
       ? INTERACTIVE_BUBBLES[bubbleIndex]
-      : caption.bubble || caption.bn;
+      : caption.bubble || caption.bn);
 
   return (
     <div
@@ -138,24 +145,26 @@ export function ThinkBuddyMascot({
       style={{ minWidth: size }}
     >
       {/* 3D Duolingo-style Floating Speech Bubble */}
-      <div
-        onClick={handleMascotClick}
-        className={`mb-1.5 cursor-pointer rounded-2xl bg-white/95 px-3 py-1 text-center shadow-md border border-emerald-100 backdrop-blur-sm transition-all duration-300 ${
-          isTapped ? "scale-105" : "hover:scale-102"
-        }`}
-        style={{
-          boxShadow: "0 4px 14px -2px rgba(16, 185, 129, 0.18), 0 2px 6px -1px rgba(0, 0, 0, 0.06)",
-        }}
-        title="বাডিকে স্পর্শ করো!"
-      >
-        <span className="text-[11px] font-bold tracking-tight text-emerald-800 leading-tight block">
-          {currentBubbleText}
-        </span>
-        {/* Triangle pointer */}
+      {showBubble && (
         <div
-          className="absolute left-1/2 -bottom-1.5 h-0 w-0 -translate-x-1/2 border-x-[5px] border-x-transparent border-t-[6px] border-t-white drop-shadow-sm"
-        />
-      </div>
+          onClick={handleMascotClick}
+          className={`mb-1.5 cursor-pointer rounded-2xl bg-white/95 px-3 py-1 text-center shadow-md border border-emerald-100 backdrop-blur-sm transition-all duration-300 ${
+            isTapped ? "scale-105" : "hover:scale-102"
+          }`}
+          style={{
+            boxShadow: "0 4px 14px -2px rgba(16, 185, 129, 0.18), 0 2px 6px -1px rgba(0, 0, 0, 0.06)",
+          }}
+          title="বাডিকে স্পর্শ করো!"
+        >
+          <span className="text-[11px] font-bold tracking-tight text-emerald-800 leading-tight block">
+            {currentBubbleText}
+          </span>
+          {/* Triangle pointer */}
+          <div
+            className="absolute left-1/2 -bottom-1.5 h-0 w-0 -translate-x-1/2 border-x-[5px] border-x-transparent border-t-[6px] border-t-white drop-shadow-sm"
+          />
+        </div>
+      )}
 
       {/* Mascot Artwork Container */}
       <div

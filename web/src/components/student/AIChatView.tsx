@@ -95,6 +95,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
   const [isStreaming, setIsStreaming] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
+  const hasUserStartedChat = messages.some((m) => m.sender === "user") || isStreaming;
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -426,21 +427,31 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
           backgroundColor: "var(--color-surface-hover)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-          <div
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: "var(--radius-full)",
-              backgroundColor: "var(--color-primary-surface)",
-              color: "var(--color-primary)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <StaticMascotAvatar size={34} />
-          </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
+          {hasUserStartedChat ? (
+            <ThinkBuddyMascot
+              state={voice.deriveMascotState(isStreaming, toolStatus, justCompleted)}
+              mouthLevel={voice.mouthLevel}
+              micLevel={voice.micLevel}
+              size={64}
+              showCaption={false}
+            />
+          ) : (
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: "var(--radius-lg)",
+                backgroundColor: "rgba(16, 185, 129, 0.12)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              <StaticMascotAvatar size={32} />
+            </div>
+          )}
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <h2 style={{ fontSize: "var(--text-base)", fontWeight: 700, margin: 0, color: "var(--color-text-primary)" }}>
@@ -453,8 +464,8 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
           </div>
         </div>
 
-        {/* Mode Switcher, Class Selector & 3D Interactive Mascot */}
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", flexWrap: "wrap" }}>
+        {/* Mode Switcher & Class Selector */}
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap" }}>
           {/* Mode Switcher (Chat option) */}
           <div
             style={{
@@ -531,15 +542,6 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
               <option value={10}>{lang === "bn" ? "১০ম শ্রেণি (SSC)" : "Class 10 (SSC)"}</option>
             </select>
           </div>
-
-          {/* 3D Duolingo-style Interactive Mascot */}
-          <ThinkBuddyMascot
-            state={voice.deriveMascotState(isStreaming, toolStatus, justCompleted)}
-            mouthLevel={voice.mouthLevel}
-            micLevel={voice.micLevel}
-            size={76}
-            showCaption={false}
-          />
         </div>
       </div>
 
@@ -587,7 +589,145 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
           padding: "var(--space-3) var(--space-4)",
         }}
       >
-        {messages.map((msg, idx) => {
+        {!hasUserStartedChat ? (
+          /* Center Welcome Stage (Duolingo-style Center Mascot) */
+          <div
+            style={{
+              margin: "auto",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: "var(--space-6) var(--space-4)",
+              textAlign: "center",
+              maxWidth: 580,
+              width: "100%",
+            }}
+          >
+            {/* 3D Duolingo Mascot at Center */}
+            <div style={{ marginBottom: "var(--space-3)" }}>
+              <ThinkBuddyMascot
+                state={voice.deriveMascotState(isStreaming, toolStatus, justCompleted)}
+                mouthLevel={voice.mouthLevel}
+                micLevel={voice.micLevel}
+                size={124}
+                customBubble={
+                  voice.isRecording
+                    ? "🎙️ শুনছি... বলো!"
+                    : "কী জানতে চাও? আমি প্রস্তুত! 💡"
+                }
+              />
+            </div>
+
+            <h2
+              style={{
+                fontSize: "var(--text-lg)",
+                fontWeight: 800,
+                color: "var(--color-text-primary)",
+                margin: "0 0 var(--space-2) 0",
+              }}
+            >
+              {lang === "bn" ? "নমস্কার! আমি বাডি (Buddy)" : "Hello! I'm Buddy"}
+            </h2>
+            <p
+              style={{
+                fontSize: "var(--text-xs)",
+                color: "var(--color-text-secondary)",
+                margin: "0 0 var(--space-5) 0",
+                lineHeight: 1.6,
+                maxWidth: 440,
+              }}
+            >
+              {lang === "bn"
+                ? "তোমার পাঠ্যবইয়ের যেকোনো অঙ্ক বা অধ্যায় নিয়ে প্রশ্ন করো — লিখে অথবা সরাসরি মুখে বলে!"
+                : "Ask me any question about your curriculum textbook, chapters, or exercises — type or speak directly!"}
+            </p>
+
+            {/* Fun Voice CTA Button */}
+            <div style={{ marginBottom: "var(--space-5)" }}>
+              <button
+                type="button"
+                onClick={() => (voice.isRecording ? voice.stopRecording() : voice.startRecording())}
+                disabled={!voice.cloudVoiceAvailable && !voice.speechRecognitionSupported}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 10,
+                  padding: "11px 24px",
+                  borderRadius: "var(--radius-full)",
+                  background: voice.isRecording
+                    ? "linear-gradient(135deg, #EF4444, #DC2626)"
+                    : "linear-gradient(135deg, #10B981, #059669)",
+                  color: "#ffffff",
+                  fontWeight: 700,
+                  fontSize: "13px",
+                  border: "none",
+                  boxShadow: voice.isRecording
+                    ? "0 0 0 6px rgba(239, 68, 68, 0.25), 0 4px 14px rgba(220, 38, 38, 0.4)"
+                    : "0 0 0 4px rgba(16, 185, 129, 0.18), 0 4px 12px rgba(16, 185, 129, 0.3)",
+                  cursor: "pointer",
+                  transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+                  transform: voice.isRecording ? "scale(1.05)" : "scale(1)",
+                }}
+                title="মাইক চেপে মুখে বলো"
+              >
+                <Mic size={18} />
+                <span>
+                  {voice.isRecording
+                    ? lang === "bn"
+                      ? "শুনছি... কথা শেষ হলে চাপ দাও"
+                      : "Listening... click when done"
+                    : lang === "bn"
+                      ? "মুখে বলো — আমি শুনে সমাধান দেবো! 🎙️"
+                      : "Speak to Buddy — I'll solve it! 🎙️"}
+                </span>
+              </button>
+            </div>
+
+            {/* Quick Suggestions Centered */}
+            <div style={{ width: "100%", maxWidth: 520 }}>
+              <div
+                style={{
+                  fontSize: "var(--text-xs)",
+                  color: "var(--color-text-muted)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 6,
+                  marginBottom: "var(--space-2)",
+                  fontWeight: 600,
+                }}
+              >
+                <Sparkles size={13} color="#10B981" />
+                <span>{lang === "bn" ? "অথবা যেকোনো একটি বিষয় দিয়ে শুরু করো:" : "Or pick a topic to start:"}</span>
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "var(--space-2)" }}>
+                {(chatMode === "english_writing" ? ENGLISH_STARTER_CHIPS : STARTER_CHIPS).map((chip, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => handleSend(chip.query)}
+                    style={{
+                      fontSize: "11px",
+                      padding: "6px 12px",
+                      borderRadius: "var(--radius-full)",
+                      border: "1px solid var(--color-border)",
+                      backgroundColor: "var(--color-surface)",
+                      color: "var(--color-text-primary)",
+                      cursor: "pointer",
+                      fontWeight: 500,
+                      boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
+                      transition: "all 0.15s ease",
+                    }}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            {messages.map((msg, idx) => {
           const isUser = msg.sender === "user";
           const isErrorMsg =
             !isUser && (msg.text.includes("সমস্যা হয়েছে") || msg.text.includes("failed"));
@@ -976,42 +1116,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
             </div>
           );
         })}
-
-        {/* Starter Chips on Initial State */}
-        {messages.length === 1 && (
-          <div
-            style={{
-              marginTop: "var(--space-2)",
-              display: "flex",
-              flexDirection: "column",
-              gap: "var(--space-2)",
-            }}
-          >
-            <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)", display: "flex", alignItems: "center", gap: 4 }}>
-              <Sparkles size={14} />
-              <span>{lang === "bn" ? "শুরু করতে যেকোনো একটি চাপুন:" : "Quick suggestions:"}</span>
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
-              {(chatMode === "english_writing" ? ENGLISH_STARTER_CHIPS : STARTER_CHIPS).map((chip, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleSend(chip.query)}
-                  style={{
-                    fontSize: "var(--text-xs)",
-                    padding: "6px 12px",
-                    borderRadius: "var(--radius-full)",
-                    border: "1px solid var(--color-border)",
-                    backgroundColor: "var(--color-surface-hover)",
-                    color: "var(--color-text-primary)",
-                    cursor: "pointer",
-                    transition: "all 0.15s ease",
-                  }}
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          </>
         )}
 
         <div ref={messagesEndRef} />
@@ -1130,11 +1235,11 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
                 : "Speak to Buddy"
             }
             style={{
-              padding: "8px",
-              borderRadius: "var(--radius-md)",
-              border: "1px solid var(--color-border)",
-              backgroundColor: "var(--color-surface-hover)",
-              color: "var(--color-text-primary)",
+              padding: "7px 12px",
+              borderRadius: "var(--radius-full)",
+              border: "1px solid rgba(16, 185, 129, 0.3)",
+              backgroundColor: "rgba(16, 185, 129, 0.08)",
+              color: "#059669",
               cursor:
                 !voice.cloudVoiceAvailable && !voice.speechRecognitionSupported
                   ? "not-allowed"
@@ -1143,10 +1248,16 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
                 !voice.cloudVoiceAvailable && !voice.speechRecognitionSupported ? 0.5 : 1,
               display: "inline-flex",
               alignItems: "center",
-              justifyContent: "center",
+              gap: 6,
+              fontWeight: 600,
+              fontSize: "12px",
+              transition: "all 0.15s ease",
             }}
           >
             <Mic size={16} />
+            <span style={{ fontSize: "11px", fontWeight: 700 }}>
+              {lang === "bn" ? "মুখে বলো" : "Voice"}
+            </span>
           </button>
         )}
         {/* Hidden Camera/Photo Input */}
