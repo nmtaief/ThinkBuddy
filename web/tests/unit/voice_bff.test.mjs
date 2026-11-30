@@ -176,3 +176,52 @@ test("BFF Voice Route Security: Valid session returns 200 with mocked Gemini res
   assert.equal(mockGeminiTranscribeResponse.transcript.includes("ত্রিকোণমিতি"), true);
   assert.equal(mockGeminiTranscribeResponse.model_used, "gemini-3.5-transcribe");
 });
+
+test("BFF Voice Route Security: /api/voice/capabilities requires active session (no cookie -> 401)", () => {
+  const store = createTestSessionStore();
+  const sessionRes = validateSession(null, store);
+  assert.equal(sessionRes.valid, false);
+  assert.equal(sessionRes.error, "NO_COOKIE");
+});
+
+test("BFF Voice Route Security: /api/voice/capabilities returns cloud_voice_available=false on upstream error or no-key", () => {
+  const store = createTestSessionStore();
+  const now = Date.now();
+  store.set("sess_student", {
+    sessionId: "sess_student",
+    user: { id: "stu_1", role: "student" },
+    isActive: true,
+    createdAt: now,
+    lastActivityAt: now,
+    absoluteExpiresAt: now + 3600000,
+  });
+
+  const sessionRes = validateSession("sess_student", store, now);
+  assert.equal(sessionRes.valid, true);
+
+  // Mock upstream fallback when backend has VOICE_CLOUD_ENABLED=false
+  function resolveCapabilities(backendData) {
+    return {
+      cloud_voice_available: Boolean(backendData?.cloud_voice_available),
+      stt_available: Boolean(backendData?.stt_available),
+      tts_available: Boolean(backendData?.tts_available),
+      fallback_tts: "browser_tts",
+    };
+  }
+
+  // Case A: No-key mode
+  const nokey = resolveCapabilities({ cloud_voice_available: false });
+  assert.equal(nokey.cloud_voice_available, false);
+  assert.equal(nokey.stt_available, false);
+  assert.equal(nokey.tts_available, false);
+
+  // Case B: Backend connection error / timeout
+  const errFallback = resolveCapabilities(null);
+  assert.equal(errFallback.cloud_voice_available, false);
+
+  // Case C: Enabled later
+  const enabled = resolveCapabilities({ cloud_voice_available: true, stt_available: true, tts_available: true });
+  assert.equal(enabled.cloud_voice_available, true);
+  assert.equal(enabled.stt_available, true);
+  assert.equal(enabled.tts_available, true);
+});

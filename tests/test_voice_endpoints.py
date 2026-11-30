@@ -264,3 +264,38 @@ async def test_voice_input_limits_return_400(monkeypatch: pytest.MonkeyPatch) ->
         )
         assert r_text_huge.status_code == 400
 
+
+@pytest.mark.asyncio
+async def test_voice_capabilities_and_no_key_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verifies /v1/voice/capabilities returns cloud_voice_available=False in no-key mode and True when enabled."""
+    headers = {"X-Internal-Service-Token": settings.INTERNAL_SERVICE_TOKEN}
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        # 1. Missing token -> 403
+        r_unauth = await client.get("/v1/voice/capabilities")
+        assert r_unauth.status_code == 403
+
+        # 2. No-key mode (default): VOICE_CLOUD_ENABLED=False or GEMINI_API_KEY=""
+        monkeypatch.setattr(settings, "VOICE_CLOUD_ENABLED", False)
+        monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+        r_nokey = await client.get("/v1/voice/capabilities", headers=headers)
+        assert r_nokey.status_code == 200
+        data_nokey = r_nokey.json()
+        assert data_nokey["cloud_voice_available"] is False
+        assert data_nokey["stt_available"] is False
+        assert data_nokey["tts_available"] is False
+        assert data_nokey["fallback_tts"] == "browser_tts"
+
+        # 3. Enabled later: VOICE_CLOUD_ENABLED=True with valid key
+        monkeypatch.setattr(settings, "VOICE_CLOUD_ENABLED", True)
+        monkeypatch.setattr(settings, "GEMINI_API_KEY", "valid-paid-gemini-key")
+        r_enabled = await client.get("/v1/voice/capabilities", headers=headers)
+        assert r_enabled.status_code == 200
+        data_enabled = r_enabled.json()
+        assert data_enabled["cloud_voice_available"] is True
+        assert data_enabled["stt_available"] is True
+        assert data_enabled["tts_available"] is True
+
+

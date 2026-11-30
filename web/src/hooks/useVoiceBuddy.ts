@@ -11,7 +11,27 @@ export const VOICE_ERROR_MESSAGES: Record<string, string> = {
   server_error: "সার্ভারে সমস্যা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
   unauthorized: "আপনার লগইন মেয়াদ শেষ হয়েছে। অনুগ্রহ করে আবার লগইন করুন।",
   no_bangla_voice: "এই ব্রাউজারে বাংলা কণ্ঠ সমর্থন করে না। টেক্সট পড়ুন।",
+  unsupported_browser: "এই ব্রাউজারে ভয়েস সমর্থিত নয়। অনুগ্রহ করে লিখে প্রশ্ন করুন।",
 };
+
+export function prepareTextForSpeech(text: string, maxChars: number = 800): string {
+  if (!text) return "";
+  let cleaned = text.replace(/```[\s\S]*?```/g, " ");
+  cleaned = cleaned.replace(/`([^`]+)`/g, "$1");
+  cleaned = cleaned.replace(/\$\$|\$/g, " ");
+  cleaned = cleaned.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "$1 by $2");
+  cleaned = cleaned.replace(/\\sqrt\{([^{}]+)\}/g, "square root of $1");
+  cleaned = cleaned.replace(/\^2/g, " squared").replace(/\^3/g, " cubed");
+  cleaned = cleaned.replace(/\\pi/g, "pi").replace(/\\rightarrow/g, "gives");
+  cleaned = cleaned.replace(/\\[a-zA-Z]+/g, " ");
+  cleaned = cleaned.replace(/[*_#>~\[\]]+/g, " ");
+  cleaned = cleaned.replace(/\s+/g, " ").trim();
+  if (cleaned.length > maxChars) {
+    const lastSpace = cleaned.slice(0, maxChars).lastIndexOf(" ");
+    cleaned = (lastSpace > 0 ? cleaned.slice(0, lastSpace) : cleaned.slice(0, maxChars)) + "...";
+  }
+  return cleaned;
+}
 
 interface UseVoiceBuddyOptions {
   onTranscriptUpdate: (text: string) => void;
@@ -37,6 +57,8 @@ export function useVoiceBuddy({
   const [micLevel, setMicLevel] = useState(0);
   const [mouthLevel, setMouthLevel] = useState(0);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [cloudVoiceAvailable, setCloudVoiceAvailable] = useState<boolean>(false);
+  const [speechRecognitionSupported, setSpeechRecognitionSupported] = useState<boolean>(true);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -58,6 +80,30 @@ export function useVoiceBuddy({
   useEffect(() => {
     conversationModeRef.current = conversationMode;
   }, [conversationMode]);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (typeof window !== "undefined") {
+      const SpeechRec =
+        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      setSpeechRecognitionSupported(Boolean(SpeechRec));
+    }
+
+    fetch("/api/voice/capabilities")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (isMounted && data) {
+          setCloudVoiceAvailable(Boolean(data.cloud_voice_available));
+        }
+      })
+      .catch(() => {
+        if (isMounted) setCloudVoiceAvailable(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const getAudioContext = useCallback((): AudioContext | null => {
     if (typeof window === "undefined") return null;
@@ -104,6 +150,11 @@ export function useVoiceBuddy({
     livePreviewRef.current = "";
     chunksRef.current = [];
 
+    if (!cloudVoiceAvailable && !speechRecognitionSupported) {
+      setVoiceError("unsupported_browser");
+      return;
+    }
+
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       setVoiceError("offline");
       return;
@@ -144,6 +195,19 @@ export function useVoiceBuddy({
         }
 
         if (cancelledRef.current || chunksRef.current.length === 0) {
+          return;
+        }
+
+        // In No-Key mode (cloudVoiceAvailable === false):
+        // Do NOT call /api/voice/transcribe at all. No network request, no console errors.
+        if (!cloudVoiceAvailable) {
+          const text = livePreviewRef.current.trim();
+          if (text) {
+            onTranscriptUpdate(text);
+            if (autoSend && onAutoSend) onAutoSend(text);
+          } else {
+            setVoiceError("empty_audio");
+          }
           return;
         }
 
@@ -284,7 +348,8 @@ export function useVoiceBuddy({
       mood: "friendly" | "encouraging" | "curious" | "celebrating" = "friendly",
       language: "bn" | "en" | "mixed" = "bn"
     ) => {
-      if (!text.trim()) return;
+      const speakableText = prepareTextForSpeech(text);
+      if (!speakableText) return;
       stopSpeaking();
       setIsSpeaking(true);
       setVoiceError(null);
@@ -296,62 +361,66 @@ export function useVoiceBuddy({
         return;
       }
 
-      try {
-        const res = await fetch("/api/voice/speak", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text, mood, language }),
-        });
+      // If cloud voice is available (GEMINI_API_KEY set & VOICE_CLOUD_ENABLED=true), call backend
+      if (cloudVoiceAvailable) {
+        try {
+          const res = await fetch("/api/voice/speak", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: speakableText, mood, language }),
+          });
 
-        if (res.ok) {
-          const arrayBuf = await res.arrayBuffer();
-          const ctx = getAudioContext();
-          if (ctx) {
-            const audioBuf = await ctx.decodeAudioData(arrayBuf);
-            const src = ctx.createBufferSource();
-            src.buffer = audioBuf;
-            const analyser = ctx.createAnalyser();
-            analyser.fftSize = 256;
-            src.connect(analyser);
-            analyser.connect(ctx.destination);
+          if (res.ok) {
+            const arrayBuf = await res.arrayBuffer();
+            const ctx = getAudioContext();
+            if (ctx) {
+              const audioBuf = await ctx.decodeAudioData(arrayBuf);
+              const src = ctx.createBufferSource();
+              src.buffer = audioBuf;
+              const analyser = ctx.createAnalyser();
+              analyser.fftSize = 256;
+              src.connect(analyser);
+              analyser.connect(ctx.destination);
 
-            const buf = new Uint8Array(analyser.frequencyBinCount);
-            const tick = () => {
-              analyser.getByteFrequencyData(buf);
-              const avg = buf.reduce((a, b) => a + b, 0) / buf.length;
-              setMouthLevel(Math.min(1, avg / 90));
-              rafRef.current = requestAnimationFrame(tick);
-            };
-            tick();
+              const buf = new Uint8Array(analyser.frequencyBinCount);
+              const tick = () => {
+                analyser.getByteFrequencyData(buf);
+                const avg = buf.reduce((a, b) => a + b, 0) / buf.length;
+                setMouthLevel(Math.min(1, avg / 90));
+                rafRef.current = requestAnimationFrame(tick);
+              };
+              tick();
 
-            src.onended = () => {
-              stopAudioMeter();
-              setIsSpeaking(false);
-              playbackSourceRef.current = null;
-              if (conversationModeRef.current) {
-                setTimeout(() => {
-                  if (conversationModeRef.current) {
-                    startRecording();
-                  }
-                }, 400);
-              }
-            };
-            playbackSourceRef.current = src;
-            src.start(0);
+              src.onended = () => {
+                stopAudioMeter();
+                setIsSpeaking(false);
+                playbackSourceRef.current = null;
+                if (conversationModeRef.current) {
+                  setTimeout(() => {
+                    if (conversationModeRef.current) {
+                      startRecording();
+                    }
+                  }, 400);
+                }
+              };
+              playbackSourceRef.current = src;
+              src.start(0);
+              return;
+            }
+          } else if (res.status === 401) {
+            setVoiceError("unauthorized");
+            setIsSpeaking(false);
             return;
+          } else if (res.status === 429) {
+            setVoiceError("rate_limited");
           }
-        } else if (res.status === 401) {
-          setVoiceError("unauthorized");
-          setIsSpeaking(false);
-          return;
-        } else if (res.status === 429) {
-          setVoiceError("rate_limited");
+        } catch {
+          // Fall through to browser speechSynthesis
         }
-      } catch {
-        // Fall through to browser speechSynthesis
       }
 
-      // Browser SpeechSynthesis fallback
+      // Browser SpeechSynthesis (No-Key mode and fallback):
+      // Clean speech-friendly text, simulated mouth loop, and Bangla voice detection
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         const voices = window.speechSynthesis.getVoices();
         const hasBanglaVoice = voices.some((v) => v.lang.toLowerCase().includes("bn"));
@@ -361,7 +430,7 @@ export function useVoiceBuddy({
           return;
         }
 
-        const utter = new SpeechSynthesisUtterance(text.slice(0, 600));
+        const utter = new SpeechSynthesisUtterance(speakableText.slice(0, 800));
         utter.lang = language === "en" ? "en-US" : "bn-BD";
         const simTimer = setInterval(() => {
           setMouthLevel(0.25 + Math.random() * 0.55);
@@ -388,7 +457,7 @@ export function useVoiceBuddy({
         setIsSpeaking(false);
       }
     },
-    [getAudioContext, startRecording, stopAudioMeter, stopSpeaking]
+    [cloudVoiceAvailable, getAudioContext, startRecording, stopAudioMeter, stopSpeaking]
   );
 
   const replayLastText = useCallback(() => {
@@ -438,6 +507,8 @@ export function useVoiceBuddy({
     mouthLevel,
     audioLevel: isRecording ? micLevel : mouthLevel,
     voiceError,
+    cloudVoiceAvailable,
+    speechRecognitionSupported,
     startRecording,
     stopRecording,
     cancelRecording,

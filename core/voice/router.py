@@ -209,5 +209,31 @@ async def speak_voice(payload: SpeakRequest) -> Response:
     except VoiceTTSUnavailableError:
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            content={"fallback": "browser_tts"},
+            content={
+                "error": {
+                    "code": "TTS_UNAVAILABLE",
+                    "message": "ভয়েস রূপান্তর পরিষেবা এই মুহূর্তে অনুপলব্ধ।",
+                },
+                "fallback": "browser_tts",
+            },
         )
+
+
+@router.get(
+    "/capabilities",
+    summary="Get voice subsystem capabilities",
+    dependencies=[Depends(_require_internal_token)],
+)
+async def get_voice_capabilities() -> dict[str, object]:
+    """Reports whether cloud voice (Gemini STT/TTS) is available."""
+    cloud_ok = bool(
+        settings.VOICE_CLOUD_ENABLED and settings.GEMINI_API_KEY and settings.GEMINI_API_KEY.strip()
+    )
+    return {
+        "cloud_voice_available": cloud_ok,
+        "stt_available": cloud_ok,
+        "tts_available": cloud_ok,
+        "fallback_tts": "browser_tts",
+        "primary_transcribe_model": settings.GEMINI_TRANSCRIBE_MODEL if cloud_ok else None,
+        "primary_tts_model": settings.GEMINI_TTS_MODEL if cloud_ok else None,
+    }

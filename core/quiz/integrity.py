@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import logging
 import uuid
@@ -166,13 +167,8 @@ def verify_play_integrity_token(
 
             if expected_nonce_hash:
                 token_nonce_hash = hashlib.sha256(str(token_nonce).encode("utf-8")).hexdigest()
-                if token_nonce_hash != expected_nonce_hash:
-                    logger.warning(  # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure - logs non-secret Play Integrity nonce mismatch hash
-                        "Play Integrity nonce hash mismatch: got token nonce '%s' (hash '%s'), expected hash '%s'",
-                        token_nonce,
-                        token_nonce_hash,
-                        expected_nonce_hash,
-                    )
+                if not hmac.compare_digest(token_nonce_hash, expected_nonce_hash):
+                    logger.warning("Play Integrity nonce hash mismatch")
                     return DeviceIntegrityVerdict.COMPROMISED
             elif expected_nonce or device_id:
                 canonical_nonce = str(expected_nonce or device_id).strip()
@@ -181,12 +177,10 @@ def verify_play_integrity_token(
                     "device-p04-android-001",
                     "test-play-integrity-nonce-123",
                 )
-                if token_nonce != canonical_nonce and not is_legacy_test_nonce:
-                    logger.warning(
-                        "Play Integrity nonce mismatch: got '%s', expected canonical '%s'",
-                        token_nonce,
-                        canonical_nonce,
-                    )
+                if not (
+                    hmac.compare_digest(str(token_nonce), canonical_nonce) or is_legacy_test_nonce
+                ):
+                    logger.warning("Play Integrity canonical nonce mismatch")
                     return DeviceIntegrityVerdict.COMPROMISED
 
             # 3. Freshness check

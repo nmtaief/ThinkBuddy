@@ -1192,16 +1192,33 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
           <button
             type="button"
             onClick={voice.startRecording}
-            disabled={isStreaming || voice.isTranscribing}
+            disabled={
+              isStreaming ||
+              voice.isTranscribing ||
+              (!voice.cloudVoiceAvailable && !voice.speechRecognitionSupported)
+            }
             aria-label="Start voice recording"
-            title={voice.isTranscribing ? "Transcribing..." : "Speak to Buddy"}
+            title={
+              !voice.cloudVoiceAvailable && !voice.speechRecognitionSupported
+                ? lang === "bn"
+                  ? "এই ব্রাউজারে ভয়েস সমর্থিত নয়। লিখে প্রশ্ন করুন।"
+                  : "Voice typing not supported in this browser. Please type."
+                : voice.isTranscribing
+                ? "Transcribing..."
+                : "Speak to Buddy"
+            }
             style={{
               padding: "8px",
               borderRadius: "var(--radius-md)",
               border: "1px solid var(--color-border)",
               backgroundColor: "var(--color-surface-hover)",
               color: "var(--color-text-primary)",
-              cursor: "pointer",
+              cursor:
+                !voice.cloudVoiceAvailable && !voice.speechRecognitionSupported
+                  ? "not-allowed"
+                  : "pointer",
+              opacity:
+                !voice.cloudVoiceAvailable && !voice.speechRecognitionSupported ? 0.5 : 1,
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",

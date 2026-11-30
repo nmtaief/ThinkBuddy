@@ -313,6 +313,10 @@ class CoreSettings(BaseSettings):
         default=None,
         description="Anthropic Claude API key for anthropic SDK",
     )
+    VOICE_CLOUD_ENABLED: bool = Field(
+        default=False,
+        description="Whether cloud voice (Gemini STT/TTS) is enabled. True only when GEMINI_API_KEY is provided and VOICE_CLOUD_ENABLED=true",
+    )
     DEFAULT_LLM_PROVIDER: str = Field(
         default="gemini",
         description="Default decoupled tool-calling LLM provider (gemini, deepseek, claude)",
