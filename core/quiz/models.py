@@ -72,6 +72,15 @@ class Question(Base):
     variant_group_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), nullable=True, index=True
     )
+
+    @property
+    def _is_recycled(self) -> bool:
+        return getattr(self, "_recycled_flag", False)
+
+    @_is_recycled.setter
+    def _is_recycled(self, value: bool) -> None:
+        self._recycled_flag = value
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
@@ -175,12 +184,23 @@ class QuizAttempt(Base):
     integrity_score: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
     invalid_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    pause_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    pause_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     unverified_device: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     nonce_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     mastery_weight: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
     parent_flag: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     parent_flag_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    @property
+    def _raw_nonce(self) -> str | None:
+        return getattr(self, "_raw_nonce_val", None)
+
+    @_raw_nonce.setter
+    def _raw_nonce(self, value: str | None) -> None:
+        self._raw_nonce_val = value
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
@@ -204,7 +224,9 @@ Index(
     "uq_quiz_attempts_active_student_assessed",
     QuizAttempt.student_id,
     unique=True,
-    postgresql_where=text("state IN ('created', 'active', 'warned', 'paused') AND mode = 'assessed'"),
+    postgresql_where=text(
+        "state IN ('created', 'active', 'warned', 'paused') AND mode = 'assessed'"
+    ),
 )
 
 
@@ -322,5 +344,7 @@ class LearningSignal(Base):
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     __table_args__ = (
-        UniqueConstraint("student_id", "source", "ref_id", name="uq_learning_signals_student_source_ref"),
+        UniqueConstraint(
+            "student_id", "source", "ref_id", name="uq_learning_signals_student_source_ref"
+        ),
     )

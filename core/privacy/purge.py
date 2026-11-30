@@ -13,7 +13,8 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.audit.models import AuditLog
-from core.auth.models import Session as UserSession, User
+from core.auth.models import Session as UserSession
+from core.auth.models import User
 from core.chat.models import (
     ChatCitation,
     ChatIdempotencyRecord,
@@ -27,6 +28,8 @@ from core.families.models import Family, FamilyMember, ParentStudentLink, Studen
 from core.notifications.models import Notification, NotificationDelivery, NotificationPreference
 from core.planner.models import (
     AiPlannerShadowRun as AIPlannerShadowRun,
+)
+from core.planner.models import (
     Plan,
     PlanDay,
     StudentChangeRequest,
@@ -38,7 +41,14 @@ from core.privacy.constants import CONSENT_SUSPENSION_RETENTION_DAYS
 from core.privacy.models import AccountDeletion, DataExport, DeletionLedger, ParentalConsent
 from core.privacy.schemas import PurgeJobReport
 from core.progress.models import Mastery, ProgressDaily, RevisionItem
-from core.quiz.models import AttemptEvent, AttemptItem, BroadSubmission, LearningSignal, Quiz, QuizAttempt
+from core.quiz.models import (
+    AttemptEvent,
+    AttemptItem,
+    BroadSubmission,
+    LearningSignal,
+    Quiz,
+    QuizAttempt,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -158,37 +168,61 @@ async def execute_data_purge(
             try:
                 async with db.begin_nested():
                     # 1. Learning signals & Shadow runs
-                    del_ls = await db.execute(delete(LearningSignal).where(LearningSignal.student_id == u_id))
-                    report.deleted_learning_signals += del_ls.rowcount or 0
+                    del_ls = await db.execute(
+                        delete(LearningSignal).where(LearningSignal.student_id == u_id)
+                    )
+                    report.deleted_learning_signals += getattr(del_ls, "rowcount", 0) or 0
 
-                    del_sr = await db.execute(delete(AIPlannerShadowRun).where(AIPlannerShadowRun.student_id == u_id))
-                    report.deleted_shadow_runs += del_sr.rowcount or 0
+                    del_sr = await db.execute(
+                        delete(AIPlannerShadowRun).where(AIPlannerShadowRun.student_id == u_id)
+                    )
+                    report.deleted_shadow_runs += getattr(del_sr, "rowcount", 0) or 0
 
                     # 2. Notifications, deliveries, and preferences
                     stmt_n = select(Notification.id).where(Notification.user_id == u_id)
                     n_ids = (await db.execute(stmt_n)).scalars().all()
                     if n_ids:
-                        await db.execute(delete(NotificationDelivery).where(NotificationDelivery.notification_id.in_(n_ids)))
-                    del_n = await db.execute(delete(Notification).where(Notification.user_id == u_id))
-                    report.deleted_notifications += del_n.rowcount or 0
-                    await db.execute(delete(NotificationPreference).where(NotificationPreference.user_id == u_id))
+                        await db.execute(
+                            delete(NotificationDelivery).where(
+                                NotificationDelivery.notification_id.in_(n_ids)
+                            )
+                        )
+                    del_n = await db.execute(
+                        delete(Notification).where(Notification.user_id == u_id)
+                    )
+                    report.deleted_notifications += getattr(del_n, "rowcount", 0) or 0
+                    await db.execute(
+                        delete(NotificationPreference).where(NotificationPreference.user_id == u_id)
+                    )
 
                     # 3. Object-storage submissions and quiz attempts
                     stmt_att = select(QuizAttempt.id).where(QuizAttempt.student_id == u_id)
                     att_ids = (await db.execute(stmt_att)).scalars().all()
                     if att_ids:
-                        stmt_items = select(AttemptItem.id).where(AttemptItem.attempt_id.in_(att_ids))
+                        stmt_items = select(AttemptItem.id).where(
+                            AttemptItem.attempt_id.in_(att_ids)
+                        )
                         item_ids = (await db.execute(stmt_items)).scalars().all()
                         if item_ids:
-                            stmt_bs = select(BroadSubmission).where(BroadSubmission.attempt_item_id.in_(item_ids))
+                            stmt_bs = select(BroadSubmission).where(
+                                BroadSubmission.attempt_item_id.in_(item_ids)
+                            )
                             bs_items = (await db.execute(stmt_bs)).scalars().all()
                             for bs in bs_items:
-                                for uri in (bs.image_uris or []):
+                                for uri in bs.image_uris or []:
                                     if await delete_s3_media(uri):
                                         report.deleted_s3_objects += 1
-                            await db.execute(delete(BroadSubmission).where(BroadSubmission.attempt_item_id.in_(item_ids)))
-                            await db.execute(delete(AttemptItem).where(AttemptItem.id.in_(item_ids)))
-                        await db.execute(delete(AttemptEvent).where(AttemptEvent.attempt_id.in_(att_ids)))
+                            await db.execute(
+                                delete(BroadSubmission).where(
+                                    BroadSubmission.attempt_item_id.in_(item_ids)
+                                )
+                            )
+                            await db.execute(
+                                delete(AttemptItem).where(AttemptItem.id.in_(item_ids))
+                            )
+                        await db.execute(
+                            delete(AttemptEvent).where(AttemptEvent.attempt_id.in_(att_ids))
+                        )
                         await db.execute(delete(QuizAttempt).where(QuizAttempt.id.in_(att_ids)))
                     await db.execute(delete(Quiz).where(Quiz.student_id == u_id))
 
@@ -200,8 +234,12 @@ async def execute_data_purge(
                         await db.execute(delete(PlanDay).where(PlanDay.plan_id.in_(plan_ids)))
                     await db.execute(delete(Plan).where(Plan.student_id == u_id))
                     await db.execute(delete(StudySetup).where(StudySetup.student_id == u_id))
-                    await db.execute(delete(StudentChangeRequest).where(StudentChangeRequest.student_id == u_id))
-                    await db.execute(delete(StudentStudySettings).where(StudentStudySettings.student_id == u_id))
+                    await db.execute(
+                        delete(StudentChangeRequest).where(StudentChangeRequest.student_id == u_id)
+                    )
+                    await db.execute(
+                        delete(StudentStudySettings).where(StudentStudySettings.student_id == u_id)
+                    )
 
                     # 5. Progress, mastery, and revision items
                     await db.execute(delete(ProgressDaily).where(ProgressDaily.student_id == u_id))
@@ -215,31 +253,45 @@ async def execute_data_purge(
                         stmt_cm = select(ChatMessage.id).where(ChatMessage.session_id.in_(cs_ids))
                         cm_ids = (await db.execute(stmt_cm)).scalars().all()
                         if cm_ids:
-                            await db.execute(delete(ChatCitation).where(ChatCitation.message_id.in_(cm_ids)))
-                        await db.execute(delete(ChatMessage).where(ChatMessage.session_id.in_(cs_ids)))
+                            await db.execute(
+                                delete(ChatCitation).where(ChatCitation.message_id.in_(cm_ids))
+                            )
+                        await db.execute(
+                            delete(ChatMessage).where(ChatMessage.session_id.in_(cs_ids))
+                        )
                     await db.execute(delete(ChatSession).where(ChatSession.student_id == u_id))
-                    await db.execute(delete(ChatIdempotencyRecord).where(ChatIdempotencyRecord.student_id == u_id))
+                    await db.execute(
+                        delete(ChatIdempotencyRecord).where(
+                            ChatIdempotencyRecord.student_id == u_id
+                        )
+                    )
                     await db.execute(delete(UsageCounter).where(UsageCounter.student_id == u_id))
 
                     # 7. Student Profile, Parent-Student Links (clearing invitation codes)
                     await db.execute(delete(StudentProfile).where(StudentProfile.user_id == u_id))
                     await db.execute(
                         delete(ParentStudentLink).where(
-                            (ParentStudentLink.parent_id == u_id) | (ParentStudentLink.student_id == u_id)
+                            (ParentStudentLink.parent_id == u_id)
+                            | (ParentStudentLink.student_id == u_id)
                         )
                     )
-                    await db.execute(delete(ParentalConsent).where(ParentalConsent.parent_id == u_id))
+                    await db.execute(
+                        delete(ParentalConsent).where(ParentalConsent.parent_id == u_id)
+                    )
                     await db.execute(delete(DataExport).where(DataExport.requester_id == u_id))
 
                     # 8. Revoke sessions and device tokens
-                    del_sess = await db.execute(delete(UserSession).where(UserSession.user_id == u_id))
-                    report.revoked_sessions += del_sess.rowcount or 0
+                    del_sess = await db.execute(
+                        delete(UserSession).where(UserSession.user_id == u_id)
+                    )
+                    report.revoked_sessions += getattr(del_sess, "rowcount", 0) or 0
                     del_dev = await db.execute(delete(Device).where(Device.user_id == u_id))
-                    report.revoked_push_tokens += del_dev.rowcount or 0
+                    report.revoked_push_tokens += getattr(del_dev, "rowcount", 0) or 0
 
                     # 9. Volatile Redis cache clearance
                     try:
                         from core.common.redis import get_redis_client
+
                         redis_conn = get_redis_client()
                         if redis_conn:
                             keys = await redis_conn.keys(f"*{u_id}*")
@@ -265,7 +317,9 @@ async def execute_data_purge(
                         .where(AuditLog.target_id == str(u_id))
                         .values(meta=anon_meta)
                     )
-                    report.anonymized_audit_records += (res_anon_actor.rowcount or 0) + (res_anon_target.rowcount or 0)
+                    report.anonymized_audit_records += (
+                        getattr(res_anon_actor, "rowcount", 0) or 0
+                    ) + (getattr(res_anon_target, "rowcount", 0) or 0)
 
                     # 11. Scrub User record
                     await db.execute(
@@ -299,7 +353,9 @@ async def execute_data_purge(
 
         # If family deletion, delete family entity
         if deletion.target_type == "family" and deletion.family_id:
-            await db.execute(delete(FamilyMember).where(FamilyMember.family_id == deletion.family_id))
+            await db.execute(
+                delete(FamilyMember).where(FamilyMember.family_id == deletion.family_id)
+            )
             await db.execute(delete(Family).where(Family.id == deletion.family_id))
             fam_hash = hashlib.sha256(str(deletion.family_id).encode("utf-8")).hexdigest()
             db.add(
@@ -378,7 +434,7 @@ async def dispatch_consent_suspension_warnings(
             data={
                 "student_id": str(link.student_id),
                 "family_id": str(link.family_id),
-                "revoked_at": link.revoked_at.isoformat(),
+                "revoked_at": link.revoked_at.isoformat() if link.revoked_at else None,
                 "action": "renew_consent",
             },
             created_at=now,
@@ -389,4 +445,3 @@ async def dispatch_consent_suspension_warnings(
     if dispatched_count > 0:
         await db.commit()
     return dispatched_count
-

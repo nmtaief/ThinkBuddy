@@ -43,11 +43,14 @@ async def _async_regenerate_plan(
     async with AsyncSessionLocal() as session:
         # 1. Central Consent Guard: Check if student has active parental consent
         from core.auth.models import User
+
         stmt_user = select(User).where(User.id == student_id)
         res_user = await session.execute(stmt_user)
         student_user = res_user.scalar_one_or_none()
         if not student_user or not student_user.has_parental_consent:
-            logger.info("Student %s lacks active parental consent; skipping plan regeneration.", student_id)
+            logger.info(
+                "Student %s lacks active parental consent; skipping plan regeneration.", student_id
+            )
             return {"status": "skipped", "reason": "consent_withdrawn"}
 
         # 1b. Idempotency check: if plan for this setup and version already exists and is active
@@ -144,7 +147,7 @@ async def _async_regenerate_plan(
         completed = [
             CompletedTaskRecord(
                 task_id=t.id,
-                subject=t.subject,
+                subject=str(t.refs.get("subject") or t.refs.get("book_title") or ""),
                 chapter_id=t.chapter_id,
                 plan_date=p_date,
                 type=t.type,
@@ -243,6 +246,7 @@ async def _async_extend_rolling_plans() -> dict[str, Any]:
         for prof in profiles:
             # Check consent before processing
             from core.auth.models import User
+
             stmt_user = select(User).where(User.id == prof.user_id)
             res_user = await session.execute(stmt_user)
             student_user = res_user.scalar_one_or_none()
@@ -299,4 +303,3 @@ async def _async_dispatch_deferred_pushes() -> dict[str, Any]:
 def dispatch_deferred_pushes_task() -> dict[str, Any]:
     """Scheduled periodic task every minute to dispatch deferred pushes whose quiet hours have ended."""
     return asyncio.run(_async_dispatch_deferred_pushes())
-

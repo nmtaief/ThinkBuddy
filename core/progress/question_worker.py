@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,6 +56,7 @@ class QuestionGenerationWorker:
         chunk_text_preview = chunk.text[:80].strip()
 
         # Generate template stem and options grounded in chunk
+        correct_key: dict[str, Any]
         if q_type == "mcq":
             stem = {
                 "blocks": [

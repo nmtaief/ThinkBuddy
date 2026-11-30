@@ -2,6 +2,7 @@ package com.thinkbuddy.app
 
 import com.thinkbuddy.app.core.network.ChatCitationItem
 import com.thinkbuddy.app.core.network.ChatRepository
+import com.thinkbuddy.app.core.network.ChatSessionDetailResponse
 import com.thinkbuddy.app.core.network.ChatSessionResponse
 import com.thinkbuddy.app.core.network.ChatStreamEvent
 import com.thinkbuddy.app.ui.chat.ChapterContext
@@ -73,6 +74,10 @@ class AiChatLogicTest {
 
         override suspend fun listSessions(limit: Int): Result<List<ChatSessionResponse>> {
             return Result.success(initialSessions)
+        }
+
+        override suspend fun getSessionHistory(sessionId: String): Result<ChatSessionDetailResponse> {
+            return Result.success(ChatSessionDetailResponse(id = sessionId, title = "Mock", messages = emptyList()))
         }
 
         override suspend fun createSession(subject: String?, title: String?): Result<ChatSessionResponse> {

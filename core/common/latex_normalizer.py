@@ -22,7 +22,7 @@ def normalize_latex(text_val: str) -> str:
     # 1. OCR-corrupted chemistry arrows:
     # Look for chemical formulas (e.g. Ca, O_2, CO_2, H_2O, CH_3COOH, HCl, NaOH, etc.)
     # or reaction patterns with \geq, \leq, >=
-    def fix_chem_reaction(m):
+    def fix_chem_reaction(m: re.Match[str]) -> str:
         chunk = m.group(0)
         # Replace \geq, \leq, >= with \rightarrow when between chemical compounds
         return re.sub(r"(\s*)(?:\\geq|\\leq|>=)(\s*)", r"\1\\rightarrow\2", chunk)
@@ -42,7 +42,7 @@ def normalize_latex(text_val: str) -> str:
     text = re.sub(r"\b([3৩])\s*,\s*([1১][4৪](?:[1১][6৬])?)\b", r"\1.\2", text)
 
     # 3. Triple-dollar delimiter replacement
-    def replace_triple_dollar(m):
+    def replace_triple_dollar(m: re.Match[str]) -> str:
         inner = m.group(1).strip()
         if "\n" in inner:
             return f"$$ {inner} $$"
@@ -51,7 +51,7 @@ def normalize_latex(text_val: str) -> str:
     text = re.sub(r"\${3,}(.*?)\${3,}", replace_triple_dollar, text, flags=re.DOTALL)
 
     # 4. Unescaped set braces inside math delimiters ($...$ or $$...$$)
-    def escape_set_braces_in_math(m):
+    def escape_set_braces_in_math(m: re.Match[str]) -> str:
         delim = m.group(1)  # $ or $$
         inner = m.group(2)
         inner_fixed = SET_BRACE_PATTERN.sub(r"\\{\1\\}", inner)

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from core.common.config import settings
 
@@ -173,11 +173,12 @@ class GoogleAuthProvider:
 
     def __init__(self, client_id: str | None = None) -> None:
         self.client_id = client_id or getattr(settings, "GOOGLE_CLIENT_ID", None)
-        self._jwks_client = None
+        self._jwks_client: Any = None
 
-    def _get_jwks_client(self):
+    def _get_jwks_client(self) -> Any:
         if self._jwks_client is None:
             import jwt
+
             self._jwks_client = jwt.PyJWKClient(self.GOOGLE_JWKS_URL)
         return self._jwks_client
 
@@ -197,7 +198,7 @@ class GoogleAuthProvider:
 
             jwks_client = self._get_jwks_client()
             signing_key = jwks_client.get_signing_key_from_jwt(token)
-            options = {"verify_aud": bool(self.client_id)}
+            options: Any = {"verify_aud": bool(self.client_id)}
             decoded = jwt.decode(
                 token,
                 signing_key.key,

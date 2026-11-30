@@ -1,12 +1,10 @@
 """ThinkBuddy Core Service application entrypoint."""
 
-import os
 import logging
+import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
-
-logger = logging.getLogger(__name__)
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,14 +12,15 @@ from fastapi.responses import JSONResponse
 
 from core.common.auth import verify_internal_service_token
 from core.common.config import settings
-from core.common.database import check_database_ready
+from core.common.database import check_database_ready, get_db_session
 from core.common.logging import RequestIDMiddleware, request_id_ctx, setup_logging
 from core.common.metrics import metrics_endpoint, metrics_middleware
 from core.common.redis import check_redis_ready, close_redis
 from core.common.sentry import init_sentry
 from core.common.telemetry import setup_telemetry
-from core.common.database import get_db_session
 from rag.embedding import verify_embedding_compatibility
+
+logger = logging.getLogger(__name__)
 
 # Setup structured logging
 setup_logging(service_name=settings.OTEL_SERVICE_NAME, log_level=settings.LOG_LEVEL)
@@ -193,17 +192,22 @@ async def comprehensive_health() -> JSONResponse:
     llm_detail = "unconfigured"
     try:
         from core.chat.llm import get_active_llm_gateway
+
         async for session in get_db_session():
             gw = await get_active_llm_gateway(session)
             if gw:
                 import httpx
-                headers = {"Authorization": f"Bearer {gw.api_key}"} if getattr(gw, "api_key", None) else {}
-                async with httpx.AsyncClient(timeout=3.0) as client:
-                    # Check Ollama / local or OpenRouter
-                    if "11434" in str(gw.api_base) or "ollama" in str(gw.api_base):
-                        resp = await client.get(f"{gw.api_base}/models", headers=headers)
-                    else:
-                        resp = await client.get(f"{gw.api_base}/auth/key", headers=headers)
+
+                gw_key = getattr(gw, "api_key", None)
+                gw_base = getattr(gw, "api_base", None)
+                headers = {"Authorization": f"Bearer {gw_key}"} if gw_key else {}
+                if gw_base:
+                    async with httpx.AsyncClient(timeout=3.0) as client:
+                        # Check Ollama / local or OpenRouter
+                        if "11434" in str(gw_base) or "ollama" in str(gw_base):
+                            resp = await client.get(f"{gw_base}/models", headers=headers)
+                        else:
+                            resp = await client.get(f"{gw_base}/auth/key", headers=headers)
                     if resp.status_code == 200:
                         llm_reachable = True
                         llm_detail = "reachable"
@@ -246,14 +250,14 @@ from core.entitlements.router import router as entitlements_router  # noqa: E402
 from core.families.router import router as families_router  # noqa: E402
 from core.notifications.router import router as notifications_router  # noqa: E402
 from core.parent.router import router as parent_router  # noqa: E402
-from core.privacy.router import router as privacy_router  # noqa: E402
 from core.planner.admin_router import router as planner_admin_router  # noqa: E402
 from core.planner.router import router as planner_router  # noqa: E402
+from core.privacy.router import router as privacy_router  # noqa: E402
 from core.progress.router import router as progress_router  # noqa: E402
 from core.questions.router import router as questions_router  # noqa: E402
 from core.quiz.admin_router import router as quiz_admin_router  # noqa: E402
-from core.quiz.router import router as quiz_router  # noqa: E402
 from core.quiz.question_bank_router import router as question_bank_router  # noqa: E402
+from core.quiz.router import router as quiz_router  # noqa: E402
 from core.rag_tools.router import router as rag_tools_router  # noqa: E402
 from core.reviews.router import router as reviews_router  # noqa: E402
 from core.revision.router import router as revision_router  # noqa: E402

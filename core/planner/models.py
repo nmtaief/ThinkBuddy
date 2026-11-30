@@ -419,17 +419,19 @@ class AiPlannerShadowRun(Base):
     student_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False, index=True
+    )
     recommendation: Mapped[str] = mapped_column(String(32), nullable=False)
     coverage_parity_met: Mapped[bool] = mapped_column(Boolean, nullable=False)
     churn_rate_pct: Mapped[float] = mapped_column(Float, nullable=False)
     minutes_delta: Mapped[int] = mapped_column(Integer, nullable=False)
     ai_warnings_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     metrics: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
 
     student: Mapped[User] = relationship("User")
 
-    __table_args__ = (
-        Index("ix_ai_planner_shadow_runs_student_at", "student_id", "at"),
-    )
+    __table_args__ = (Index("ix_ai_planner_shadow_runs_student_at", "student_id", "at"),)

@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,7 +38,9 @@ async def replay_deletion_ledger(db: AsyncSession) -> dict[str, int]:
     for user in users:
         u_hash = hashlib.sha256(str(user.id).encode("utf-8")).hexdigest()
         if u_hash in user_hashes:
-            logger.warning(f"Replay ledger detected resurrected user {user.id}; executing immediate purge.")
+            logger.warning(
+                f"Replay ledger detected resurrected user {user.id}; executing immediate purge."
+            )
             # Create synthetic immediate deletion record to execute purge
             deletion = AccountDeletion(
                 user_id=user.id,
@@ -55,7 +58,9 @@ async def replay_deletion_ledger(db: AsyncSession) -> dict[str, int]:
     for fam in families:
         f_hash = hashlib.sha256(str(fam.id).encode("utf-8")).hexdigest()
         if f_hash in family_hashes:
-            logger.warning(f"Replay ledger detected resurrected family {fam.id}; executing immediate purge.")
+            logger.warning(
+                f"Replay ledger detected resurrected family {fam.id}; executing immediate purge."
+            )
             deletion = AccountDeletion(
                 user_id=fam.owner_parent_id,
                 family_id=fam.id,
@@ -76,6 +81,7 @@ async def replay_deletion_ledger(db: AsyncSession) -> dict[str, int]:
 
 
 if __name__ == "__main__":
+
     async def _main():
         async for session in get_db_session():
             res = await replay_deletion_ledger(session)
@@ -83,4 +89,3 @@ if __name__ == "__main__":
             break
 
     asyncio.run(_main())
-

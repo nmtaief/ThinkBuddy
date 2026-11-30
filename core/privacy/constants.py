@@ -32,6 +32,3 @@ CURRENT_CONSENT_TEXT_HASH: str = hashlib.sha256(
 
 # Retention period for suspended data following parental consent withdrawal (30 days)
 CONSENT_SUSPENSION_RETENTION_DAYS: int = 30
-
-
-

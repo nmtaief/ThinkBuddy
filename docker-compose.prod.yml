@@ -1,154 +1,107 @@
 services:
   caddy:
-    image: caddy:2.9.1-alpine
+    image: caddy:2-alpine
     container_name: thinkbuddy-caddy-prod
     restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
     environment:
-      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Error: PUBLIC_DOMAIN must be explicitly set for production}
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN required}
+      ACME_EMAIL: ${ACME_EMAIL:-ops@thinkbuddy.app}
     volumes:
-      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      gateway:
+      backend:
         condition: service_healthy
     networks:
       - thinkbuddy-net
 
   postgres:
-    image: pgvector/pgvector:0.8.7-pg16
+    image: postgres:16-alpine
     container_name: thinkbuddy-postgres-prod
     restart: unless-stopped
-    command: postgres -c max_connections=250 -c shared_buffers=256MB
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-thinkbuddy}
       POSTGRES_USER: ${POSTGRES_USER:-thinkbuddy}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Database password required}
     volumes:
-      - postgres_data_prod:/var/lib/postgresql/data
+      - pg_data_prod:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-thinkbuddy} -d ${POSTGRES_DB:-thinkbuddy}"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
       - thinkbuddy-net
 
-  redis:
-    image: redis:7.4.11-alpine
-    container_name: thinkbuddy-redis-prod
+  qdrant:
+    image: qdrant/qdrant:v1.13.4
+    container_name: thinkbuddy-qdrant-prod
     restart: unless-stopped
-    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:?Redis password required}
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY required}
     volumes:
-      - redis_data_prod:/data
+      - qdrant_data_prod:/qdrant/storage
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333' || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
       - thinkbuddy-net
 
-  core:
+  backend:
     build:
       context: .
-      dockerfile: infra/docker/Dockerfile.core
-    container_name: thinkbuddy-core-prod
+      dockerfile: Dockerfile.backend
+    container_name: thinkbuddy-backend-prod
     restart: unless-stopped
+    command: ["uvicorn", "core.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
     environment:
       ENVIRONMENT: production
       LOG_LEVEL: INFO
-      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Error: PUBLIC_DOMAIN must be explicitly set for production}
-      CORE_HOST: 0.0.0.0
-      CORE_PORT: 8001
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      DB_POOL_SIZE: 50
-      DB_MAX_OVERFLOW: 50
-      DB_POOL_TIMEOUT: 15.0
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      PUBLIC_DOMAIN: ${API_DOMAIN:?API_DOMAIN required}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-thinkbuddy}:${POSTGRES_PASSWORD:?Database password required}@postgres:5432/${POSTGRES_DB:-thinkbuddy}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?Internal service token required}
-      SENTRY_DSN: ${SENTRY_DSN:-}
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://prometheus:9090}
-      FEATURE_ANDROID_APP: "true"
-      FEATURE_AI_PLANNER: ${FEATURE_AI_PLANNER:-false}
+      HF_HOME: /cache/huggingface
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY required}
+      RAG_RERANKER_ENABLED: ${RAG_RERANKER_ENABLED:-auto}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CORS_ORIGINS: '["https://thinkbuddy-web.vercel.app","http://localhost:3000"]'
+    volumes:
+      - hf_cache_prod:/cache/huggingface
+      - ./data/syllabus_index.json:/app/data/syllabus_index.json:ro
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
+      qdrant:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8001/healthz"]
-      interval: 10s
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health/rag"]
+      interval: 15s
       timeout: 5s
       retries: 3
-    networks:
-      - thinkbuddy-net
-
-  gateway:
-    build:
-      context: .
-      dockerfile: infra/docker/Dockerfile.gateway
-    container_name: thinkbuddy-gateway-prod
-    restart: unless-stopped
-    environment:
-      ENVIRONMENT: production
-      LOG_LEVEL: INFO
-      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Error: PUBLIC_DOMAIN must be explicitly set for production}
-      GATEWAY_HOST: 0.0.0.0
-      GATEWAY_PORT: 8000
-      CORE_INTERNAL_URL: http://core:8001
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
-      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
-      SENTRY_DSN: ${SENTRY_DSN:-}
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT secret required}
-      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-thinkbuddy-prod}
-    depends_on:
-      core:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/healthz"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-    networks:
-      - thinkbuddy-net
-
-  workers:
-    build:
-      context: .
-      dockerfile: infra/docker/Dockerfile.workers
-    container_name: thinkbuddy-workers-prod
-    restart: unless-stopped
-    environment:
-      ENVIRONMENT: production
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
-      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "celery -A workers.celery_app inspect ping -d celery@$$HOSTNAME || exit 1"]
-      interval: 20s
-      timeout: 10s
-      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
     networks:
       - thinkbuddy-net
 
 volumes:
+  pg_data_prod:
+  qdrant_data_prod:
+  hf_cache_prod:
   caddy_data:
   caddy_config:
-  postgres_data_prod:
-  redis_data_prod:
 
 networks:
   thinkbuddy-net:
     driver: bridge
-

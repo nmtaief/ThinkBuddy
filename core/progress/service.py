@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import UTC, date, datetime
+from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -87,7 +88,13 @@ class ProgressService:
         for s in all_signals:
             if not s.chapter_id:
                 continue
-            key = (s.chapter_id, s.concept_id)
+            concept_uuid: uuid.UUID | None = None
+            if s.concept_id:
+                try:
+                    concept_uuid = uuid.UUID(s.concept_id)
+                except ValueError:
+                    concept_uuid = None
+            key = (s.chapter_id, concept_uuid)
             signals_by_target.setdefault(key, []).append(
                 SignalInput(
                     source=s.source,
@@ -202,6 +209,7 @@ class ProgressService:
             avg_score = 0.50
             avg_conf = 0.0
 
+        status: Literal["mastered", "in_progress", "needs_practice", "not_enough_data"]
         if avg_conf < 0.35:
             status = "not_enough_data"
             label_bn = "পর্যাপ্ত তথ্য নেই"
@@ -262,6 +270,7 @@ class ProgressService:
             ch_num = r.chapter.number if r.chapter else None
             subj = r.chapter.book.subject if r.chapter and r.chapter.book else "General"
 
+            status: Literal["mastered", "in_progress", "needs_practice", "not_enough_data"]
             if r.confidence < 0.35:
                 status = "not_enough_data"
                 label_bn = "পর্যাপ্ত তথ্য নেই"

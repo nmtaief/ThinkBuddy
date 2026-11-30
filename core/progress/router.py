@@ -46,13 +46,19 @@ async def resolve_student_access(
         if not requested_student_id:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail={"code": "STUDENT_ID_REQUIRED", "message": "student_id is required for parent access."},
+                detail={
+                    "code": "STUDENT_ID_REQUIRED",
+                    "message": "student_id is required for parent access.",
+                },
             )
         is_linked = await can_access_student(current_user, requested_student_id, db)
         if not is_linked:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail={"code": "UNLINKED_STUDENT_ACCESS", "message": "Parent is not linked to this student."},
+                detail={
+                    "code": "UNLINKED_STUDENT_ACCESS",
+                    "message": "Parent is not linked to this student.",
+                },
             )
         return requested_student_id
 
@@ -60,7 +66,10 @@ async def resolve_student_access(
         if not requested_student_id:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail={"code": "STUDENT_ID_REQUIRED", "message": "student_id is required for admin view."},
+                detail={
+                    "code": "STUDENT_ID_REQUIRED",
+                    "message": "student_id is required for admin view.",
+                },
             )
         return requested_student_id
 

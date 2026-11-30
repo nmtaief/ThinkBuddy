@@ -49,7 +49,7 @@ class GatewaySettings(BaseSettings):
         default=[
             "127.0.0.1",
             "::1",
-            "172.28.0.3",     # Web container fixed address
+            "172.28.0.3",  # Web container fixed address
             "172.28.0.0/29",  # Dedicated edge network for web container
         ],
         description="Gateway trusted reverse proxy IP addresses (Web container & production edge proxy only, no hostnames)",

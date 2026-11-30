@@ -10,28 +10,31 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any
 
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.admin.service import get_or_create_ai_tutor_config
-from core.curriculum.nctb_subjects import get_subjects_for_class_and_group
-from core.planner.dataset import PlanDatasetSummary, calculate_study_and_revision_dataset
+from core.planner.dataset import calculate_study_and_revision_dataset
 
 logger = logging.getLogger("thinkbuddy.planner.ai_planner")
 
 
 class AIPlanReviewRequest(BaseModel):
-    freeform_text: str | None = Field(default=None, description="Free-form student description of goals and weaknesses")
+    freeform_text: str | None = Field(
+        default=None, description="Free-form student description of goals and weaknesses"
+    )
     class_level: int = Field(default=8, ge=6, le=10)
     medium: str = Field(default="bangla")
     group: str = Field(default="general")
     exam_name: str | None = Field(default="অর্ধ-বার্ষিক পরীক্ষা (Half-Yearly Exam)")
     exam_date: str | None = Field(default=None)
     daily_study_hours: float = Field(default=3.0, ge=0.5, le=10.0)
-    routine_strategy: str = Field(default="core_weak_daily", description="'all_daily', 'core_weak_daily', or 'importance_weighted_rotation'")
+    routine_strategy: str = Field(
+        default="core_weak_daily",
+        description="'all_daily', 'core_weak_daily', or 'importance_weighted_rotation'",
+    )
     selected_subjects: list[str] = Field(default_factory=list)
     weak_subjects: list[str] = Field(default_factory=list)
     focus_subjects: list[str] = Field(default_factory=list)
@@ -70,7 +73,18 @@ def parse_freeform_student_text(text: str) -> dict[str, Any]:
         r"(?:class|শ্রেণি|ক্লাস)\s*[:=]?\s*([6-9]|10|৬|৭|৮|৯|১০)",
         r"([6-9]|10|৬|৭|৮|৯|১০)\s*(?:th|তম|ম|ষ্ঠ|ম|র্থ)?\s*(?:class|শ্রেণি|ক্লাস|গ্রেড)",
     ]
-    bn_num_map = {"৬": 6, "৭": 7, "৮": 8, "৯": 9, "১০": 10, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10}
+    bn_num_map = {
+        "৬": 6,
+        "৭": 7,
+        "৮": 8,
+        "৯": 9,
+        "১০": 10,
+        "6": 6,
+        "7": 7,
+        "8": 8,
+        "9": 9,
+        "10": 10,
+    }
     for pat in class_patterns:
         m = re.search(pat, lower_text)
         if m:
@@ -93,7 +107,17 @@ def parse_freeform_student_text(text: str) -> dict[str, Any]:
     hour_match = re.search(r"(\d+(?:\.\d+)?|[১-৯]+)\s*(?:hour|hours|ঘণ্টা|ঘন্টা|hr|hrs)", lower_text)
     if hour_match:
         h_str = hour_match.group(1)
-        bn_digit_map = {"১": "1", "২": "2", "৩": "3", "৪": "4", "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9"}
+        bn_digit_map = {
+            "১": "1",
+            "২": "2",
+            "৩": "3",
+            "৪": "4",
+            "৫": "5",
+            "৬": "6",
+            "৭": "7",
+            "৮": "8",
+            "৯": "9",
+        }
         normalized_h = "".join(bn_digit_map.get(c, c) for c in h_str)
         try:
             extracted["daily_study_hours"] = min(8.0, max(1.0, float(normalized_h)))
@@ -117,7 +141,19 @@ def parse_freeform_student_text(text: str) -> dict[str, Any]:
     }
 
     # Context indicators for weakness
-    negative_cues = ["weak", "দুর্বল", "কঠিন", "পারি না", "ভয়", "ভয়", "সমস্যা", "struggle", "bad at", "hard", "বাকি"]
+    negative_cues = [
+        "weak",
+        "দুর্বল",
+        "কঠিন",
+        "পারি না",
+        "ভয়",
+        "ভয়",
+        "সমস্যা",
+        "struggle",
+        "bad at",
+        "hard",
+        "বাকি",
+    ]
 
     for sub_key, kws in subject_keywords.items():
         has_sub = any(kw in lower_text for kw in kws)
@@ -131,9 +167,22 @@ def parse_freeform_student_text(text: str) -> dict[str, Any]:
 
     # 4. Detect Exam Date or timeframe
     days_match = re.search(r"(\d+|[১-৯]+)\s*(?:দিন|days)\s*(?:পর|বাকি|left|remaining)", lower_text)
-    months_match = re.search(r"(\d+|[১-৯]+)\s*(?:মাস|month|months)\s*(?:পর|বাকি|left|remaining)", lower_text)
-    
-    bn_digit_map = {"১": "1", "২": "2", "৩": "3", "৪": "4", "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9", "০": "0"}
+    months_match = re.search(
+        r"(\d+|[১-৯]+)\s*(?:মাস|month|months)\s*(?:পর|বাকি|left|remaining)", lower_text
+    )
+
+    bn_digit_map = {
+        "১": "1",
+        "২": "2",
+        "৩": "3",
+        "৪": "4",
+        "৫": "5",
+        "৬": "6",
+        "৭": "7",
+        "৮": "8",
+        "৯": "9",
+        "০": "0",
+    }
     if days_match:
         d_str = days_match.group(1)
         normalized_d = "".join(bn_digit_map.get(c, c) for c in d_str)
@@ -277,6 +326,7 @@ async def review_and_generate_ai_plan(
 
     # Serialize dataset
     from dataclasses import asdict
+
     plan_dict = asdict(dataset_summary)
 
     return AIPlanReviewResponse(

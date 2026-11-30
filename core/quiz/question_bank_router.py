@@ -1,6 +1,7 @@
 """FastAPI Router for Question Bank, Quiz Routing, and Mastery Tracking."""
 
 import json
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
@@ -9,6 +10,8 @@ from pydantic import BaseModel, Field
 from api.progress_analytics import ProgressAnalytics
 from api.quiz_modes import QuizGenerator
 from services.mastery_tracker import MasteryTracker
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1/quiz-bank", tags=["Question Bank & Mastery"])
 
@@ -51,14 +54,14 @@ async def get_catalog() -> list[dict[str, Any]]:
                 if isinstance(d.get("options_json"), str):
                     try:
                         d["options_json"] = json.loads(d["options_json"])
-                    except Exception:
-                        pass
+                    except Exception as ex:
+                        logger.debug("Failed parsing options_json: %s", ex)
                 d["options"] = d.get("options_json")
                 if isinstance(d.get("appearance_tags"), str):
                     try:
                         d["appearance_tags"] = json.loads(d["appearance_tags"])
-                    except Exception:
-                        pass
+                    except Exception as ex:
+                        logger.debug("Failed parsing appearance_tags: %s", ex)
                 items.append(d)
             return items
     except Exception as e:
@@ -150,14 +153,14 @@ async def fetch_matching_questions(
                 if isinstance(d.get("options_json"), str):
                     try:
                         d["options_json"] = json.loads(d["options_json"])
-                    except Exception:
-                        pass
+                    except Exception as ex:
+                        logger.debug("Failed parsing options_json: %s", ex)
                 d["options"] = d.get("options_json")
                 if isinstance(d.get("appearance_tags"), str):
                     try:
                         d["appearance_tags"] = json.loads(d["appearance_tags"])
-                    except Exception:
-                        pass
+                    except Exception as ex:
+                        logger.debug("Failed parsing appearance_tags: %s", ex)
                 items.append(d)
             if items:
                 return items
@@ -289,8 +292,8 @@ async def record_quiz_attempt_endpoint(
         async for db in get_db_session():
             db_conn = db
             break
-    except Exception:
-        pass
+    except Exception as ex:
+        logger.debug("Failed acquiring db session for quiz attempt: %s", ex)
 
     res = await tracker.record_quiz_attempt_db(
         db=db_conn,

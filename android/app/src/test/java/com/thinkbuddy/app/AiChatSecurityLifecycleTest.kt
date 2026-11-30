@@ -70,7 +70,7 @@ class AiChatSecurityLifecycleTest {
     // 1. Chat blocked during assessed attempts
     // -------------------------------------------------------------------------
     @Test
-    fun testChatBlockedDuringAssessedAttemptReturnsQuizLockout() = runTest {
+    fun testChatBlockedDuringAssessedAttemptReturnsQuizLockout() = runTest(testDispatcher) {
         val fakeRepo = object : ChatRepository() {
             override fun streamMessage(
                 sessionId: String,
@@ -83,6 +83,10 @@ class AiChatSecurityLifecycleTest {
 
             override suspend fun listSessions(limit: Int): Result<List<ChatSessionResponse>> {
                 return Result.success(listOf(ChatSessionResponse(id = "sess_1", title = "পদার্থবিজ্ঞান")))
+            }
+
+            override suspend fun getSessionHistory(sessionId: String): Result<ChatSessionDetailResponse> {
+                return Result.success(ChatSessionDetailResponse(id = sessionId, title = "Mock", messages = emptyList()))
             }
         }
 
@@ -102,7 +106,7 @@ class AiChatSecurityLifecycleTest {
     // 2. Stream cancellation when an assessed attempt starts
     // -------------------------------------------------------------------------
     @Test
-    fun testStreamCancellationWhenAssessedAttemptStarts() = runTest {
+    fun testStreamCancellationWhenAssessedAttemptStarts() = runTest(testDispatcher) {
         var cancellationObserved = false
 
         val fakeRepo = object : ChatRepository() {
@@ -125,6 +129,10 @@ class AiChatSecurityLifecycleTest {
             override suspend fun listSessions(limit: Int): Result<List<ChatSessionResponse>> {
                 return Result.success(listOf(ChatSessionResponse(id = "sess_1", title = "পদার্থবিজ্ঞান")))
             }
+
+            override suspend fun getSessionHistory(sessionId: String): Result<ChatSessionDetailResponse> {
+                return Result.success(ChatSessionDetailResponse(id = sessionId, title = "Mock", messages = emptyList()))
+            }
         }
 
         val viewModel = ChatViewModel(fakeRepo)
@@ -146,7 +154,7 @@ class AiChatSecurityLifecycleTest {
     // 3. Real network cancellation (call.cancel() on disposal)
     // -------------------------------------------------------------------------
     @Test
-    fun testRealNetworkCallCancelledOnFlowTermination() = runTest {
+    fun testRealNetworkCallCancelledOnFlowTermination() {
         val callCancelled = AtomicBoolean(false)
 
         val fakeCall = object : Call {
@@ -276,7 +284,7 @@ class AiChatSecurityLifecycleTest {
     // 8. Low-Confidence fallback Bengali wording
     // -------------------------------------------------------------------------
     @Test
-    fun testLowConfidenceAnswersSayPlainlyNotFoundAndSuggestLikelyChapter() = runTest {
+    fun testLowConfidenceAnswersSayPlainlyNotFoundAndSuggestLikelyChapter() = runTest(testDispatcher) {
         val fakeRepo = object : ChatRepository() {
             override fun streamMessage(
                 sessionId: String,
@@ -292,6 +300,10 @@ class AiChatSecurityLifecycleTest {
 
             override suspend fun listSessions(limit: Int): Result<List<ChatSessionResponse>> {
                 return Result.success(listOf(ChatSessionResponse(id = "sess_1", title = "রসায়ন")))
+            }
+
+            override suspend fun getSessionHistory(sessionId: String): Result<ChatSessionDetailResponse> {
+                return Result.success(ChatSessionDetailResponse(id = sessionId, title = "Mock", messages = emptyList()))
             }
         }
 

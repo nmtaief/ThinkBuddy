@@ -119,7 +119,16 @@ class PgVectorStore(VectorStore):
         results: list[SearchResult] = []
         for cid in sorted_chunk_ids[:limit]:
             item = all_hits[cid]
-            item.score = round(rrf_scores[cid] * 100.0, 4)  # scale for readability
+            raw_dense = item.dense_score if item.dense_score is not None else 0.0
+            raw_lex = item.lexical_score if item.lexical_score is not None else 0.0
+            if raw_dense > 0 and raw_lex > 0:
+                item.score = round(max(raw_dense, min(1.0, raw_lex * 0.8)), 4)
+            elif raw_dense > 0:
+                item.score = round(raw_dense, 4)
+            elif raw_lex > 0:
+                item.score = round(min(1.0, raw_lex), 4)
+            else:
+                item.score = round(min(1.0, rrf_scores[cid]), 4)
             results.append(item)
 
         return results

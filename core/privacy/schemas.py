@@ -10,9 +10,15 @@ from pydantic import BaseModel, Field
 
 
 class ParentalConsentRequest(BaseModel):
-    version: str = Field(default="1.0", description="Terms and Privacy Policy consent version (e.g. '1.0')")
-    consented: bool = Field(default=True, description="Explicit affirmative parental consent granted")
-    terms_hash: str | None = Field(default=None, description="SHA-256 fingerprint of the presented consent terms")
+    version: str = Field(
+        default="1.0", description="Terms and Privacy Policy consent version (e.g. '1.0')"
+    )
+    consented: bool = Field(
+        default=True, description="Explicit affirmative parental consent granted"
+    )
+    terms_hash: str | None = Field(
+        default=None, description="SHA-256 fingerprint of the presented consent terms"
+    )
 
 
 class ParentalConsentResponse(BaseModel):
@@ -24,25 +30,35 @@ class ParentalConsentResponse(BaseModel):
 
 
 class ParentalConsentStatusResponse(BaseModel):
-    has_consent: bool = Field(..., description="Whether valid parental consent is currently recorded")
+    has_consent: bool = Field(
+        ..., description="Whether valid parental consent is currently recorded"
+    )
     version: str | None = Field(default=None, description="Current recorded consent version")
     terms_hash: str | None = Field(default=None, description="Recorded consent terms hash")
     current_terms_hash: str = Field(..., description="Active system consent terms hash")
-    reconsent_required: bool = Field(default=False, description="True if legal text updated and re-consent needed")
+    reconsent_required: bool = Field(
+        default=False, description="True if legal text updated and re-consent needed"
+    )
     consented_at: datetime | None = Field(default=None, description="Timestamp of recorded consent")
-    withdrawn_at: datetime | None = Field(default=None, description="Timestamp of consent withdrawal if applicable")
+    withdrawn_at: datetime | None = Field(
+        default=None, description="Timestamp of consent withdrawal if applicable"
+    )
 
 
 class ConsentVersionDetailResponse(BaseModel):
     version: str = Field(..., description="Consent legal terms version (e.g. 'v1.0')")
     text_bn: str = Field(..., description="Full legal disclosure text in Bengali")
     text_en: str = Field(..., description="Full legal disclosure text in English")
-    terms_hash: str = Field(..., description="Cryptographic SHA-256 fingerprint of full composite terms")
+    terms_hash: str = Field(
+        ..., description="Cryptographic SHA-256 fingerprint of full composite terms"
+    )
     effective_at: datetime = Field(..., description="Timestamp when version became effective")
 
 
 class WithdrawConsentRequest(BaseModel):
-    reason: str | None = Field(default=None, description="Optional explanation for withdrawing consent")
+    reason: str | None = Field(
+        default=None, description="Optional explanation for withdrawing consent"
+    )
 
 
 class WithdrawConsentResponse(BaseModel):
@@ -96,7 +112,9 @@ class FamilyDataExportResponse(BaseModel):
     export_id: uuid.UUID
     family_id: uuid.UUID
     download_url: str = Field(..., description="Short-lived signed download URL (15 minutes TTL)")
-    expires_at: datetime = Field(..., description="Export availability expiration timestamp (7 days)")
+    expires_at: datetime = Field(
+        ..., description="Export availability expiration timestamp (7 days)"
+    )
     exported_at: datetime
     data: FamilyDataExportPayload
 

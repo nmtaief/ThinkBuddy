@@ -7,13 +7,11 @@ Distinguishes between new study chapters (unread) and revision chapters (already
 
 from __future__ import annotations
 
-import math
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
 from core.curriculum.nctb_subjects import (
-    NCTBSubjectMeta,
     get_subjects_for_class_and_group,
 )
 
@@ -74,7 +72,7 @@ def calculate_study_and_revision_dataset(
     weak_subject_slugs: list[str] | None = None,
     focus_subject_slugs: list[str] | None = None,
     subject_priorities: dict[str, str] | None = None,
-    chapter_statuses: dict[str, dict[str | int, str]] | None = None,
+    chapter_statuses: dict[str, dict[Any, str]] | None = None,
     daily_study_hours: float = 3.0,
     routine_strategy: str = "core_weak_daily",
     exam_date_val: date | str | None = None,
@@ -226,14 +224,18 @@ def calculate_study_and_revision_dataset(
             if is_ch_weak:
                 weak_ch_count += 1
 
-            chapter_breakdown.append({
-                "number": ch.number,
-                "title_bn": ch.title_bn,
-                "title_en": ch.title_en,
-                "status": "excluded" if is_excluded else ("completed" if st == "completed" else "new"),
-                "is_weak": is_ch_weak,
-                "estimated_hours": 0.0 if is_excluded else ch.estimated_study_hours,
-            })
+            chapter_breakdown.append(
+                {
+                    "number": ch.number,
+                    "title_bn": ch.title_bn,
+                    "title_en": ch.title_en,
+                    "status": "excluded"
+                    if is_excluded
+                    else ("completed" if st == "completed" else "new"),
+                    "is_weak": is_ch_weak,
+                    "estimated_hours": 0.0 if is_excluded else ch.estimated_study_hours,
+                }
+            )
 
         grand_unread_chapters += new_count
         grand_completed_chapters += completed_count
@@ -314,13 +316,21 @@ def calculate_study_and_revision_dataset(
         if is_wk:
             # Weekend (Sat & Fri): 2 subjects + 2 hr revision
             c = core_subs[d_idx % len(core_subs)]
-            s = sec_subs[d_idx % len(sec_subs)] if sec_subs else core_subs[(d_idx + 1) % len(core_subs)]
-            day_subs = [c, s]
+            sec_sub = (
+                sec_subs[d_idx % len(sec_subs)]
+                if sec_subs
+                else core_subs[(d_idx + 1) % len(core_subs)]
+            )
+            day_subs = [c, sec_sub]
         else:
             # Weekday: Exactly 3 subjects (NEVER all subjects!)
             c1 = core_subs[d_idx % len(core_subs)]
             c2 = core_subs[(d_idx + 1) % len(core_subs)]
-            s1 = sec_subs[d_idx % len(sec_subs)] if sec_subs else core_subs[(d_idx + 2) % len(core_subs)]
+            s1 = (
+                sec_subs[d_idx % len(sec_subs)]
+                if sec_subs
+                else core_subs[(d_idx + 2) % len(core_subs)]
+            )
             seen = set()
             day_subs = []
             for sub in [c1, s1, c2]:
@@ -352,30 +362,34 @@ def calculate_study_and_revision_dataset(
             day_study_total += study_m
             day_rev_total += rev_m
 
-            day_items.append({
-                "subject_slug": sub.slug,
-                "subject_name_bn": sub.name_bn,
-                "subject_name_en": sub.name_en,
-                "is_weak": sub.is_weak,
-                "is_focus": sub.is_focus,
-                "total_minutes": study_m + rev_m,
-                "study_minutes": study_m,
-                "revision_minutes": rev_m,
-            })
+            day_items.append(
+                {
+                    "subject_slug": sub.slug,
+                    "subject_name_bn": sub.name_bn,
+                    "subject_name_en": sub.name_en,
+                    "is_weak": sub.is_weak,
+                    "is_focus": sub.is_focus,
+                    "total_minutes": study_m + rev_m,
+                    "study_minutes": study_m,
+                    "revision_minutes": rev_m,
+                }
+            )
 
-        weekly_schedule.append({
-            "day_id": d["day_id"],
-            "day_name_bn": d["name_bn"],
-            "day_name_en": d["name_en"],
-            "is_weekend": is_wk,
-            "is_school_day": not is_wk,
-            "school_status_label_bn": "স্কুল বন্ধ (ছুটির দিন)" if is_wk else "স্কুল ডে",
-            "special_revision_block_minutes": spec_rev,
-            "daily_total_minutes": day_study_total + day_rev_total,
-            "daily_study_minutes": day_study_total,
-            "daily_revision_minutes": day_rev_total,
-            "items": day_items,
-        })
+        weekly_schedule.append(
+            {
+                "day_id": d["day_id"],
+                "day_name_bn": d["name_bn"],
+                "day_name_en": d["name_en"],
+                "is_weekend": is_wk,
+                "is_school_day": not is_wk,
+                "school_status_label_bn": "স্কুল বন্ধ (ছুটির দিন)" if is_wk else "স্কুল ডে",
+                "special_revision_block_minutes": spec_rev,
+                "daily_total_minutes": day_study_total + day_rev_total,
+                "daily_study_minutes": day_study_total,
+                "daily_revision_minutes": day_rev_total,
+                "items": day_items,
+            }
+        )
 
     return PlanDatasetSummary(
         class_level=class_level,

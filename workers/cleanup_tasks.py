@@ -36,14 +36,14 @@ async def cleanup_expired_idempotency_records(db: AsyncSession | None = None) ->
     if db is not None:
         result = await db.execute(stmt)
         await db.commit()
-        deleted_count = result.rowcount or 0
+        deleted_count = getattr(result, "rowcount", 0) or 0
         logger.info("Purged %d expired idempotency records", deleted_count)
         return deleted_count
 
     async with AsyncSessionLocal() as session:
         result = await session.execute(stmt)
         await session.commit()
-        deleted_count = result.rowcount or 0
+        deleted_count = getattr(result, "rowcount", 0) or 0
         logger.info("Purged %d expired idempotency records", deleted_count)
         return deleted_count
 
@@ -53,4 +53,3 @@ def cleanup_expired_idempotency_records_task() -> dict[str, Any]:
     """Celery scheduled task to automatically purge expired idempotency records."""
     count = asyncio.run(cleanup_expired_idempotency_records())
     return {"cleaned_records": count, "status": "success"}
-

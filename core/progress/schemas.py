@@ -21,7 +21,9 @@ class ProgressSummaryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     student_id: uuid.UUID
-    overall_mastery: float = Field(ge=0.0, le=1.0, description="Overall average mastery (0.0 - 1.0)")
+    overall_mastery: float = Field(
+        ge=0.0, le=1.0, description="Overall average mastery (0.0 - 1.0)"
+    )
     confidence: float = Field(ge=0.0, le=1.0, description="Confidence in overall mastery score")
     status: MasteryStatus = Field(description="Parent-safe mastery status: never uses 'weak'")
     status_label_bn: str = Field(description="Bangla label for dashboard display")
@@ -42,7 +44,9 @@ class ChapterMasteryItem(BaseModel):
     subject: str
     score: float = Field(ge=0.0, le=1.0)
     confidence: float = Field(ge=0.0, le=1.0)
-    status: MasteryStatus = Field(description="'mastered', 'in_progress', 'needs_practice', or 'not_enough_data'")
+    status: MasteryStatus = Field(
+        description="'mastered', 'in_progress', 'needs_practice', or 'not_enough_data'"
+    )
     status_label_bn: str
     last_seen_at: datetime | None = None
 

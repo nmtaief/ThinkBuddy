@@ -8,13 +8,13 @@ from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    JSON,
     Boolean,
     DateTime,
     Float,
     ForeignKey,
     Index,
     Integer,
-    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -245,9 +245,13 @@ class MathBook(Base):
     title: Mapped[str] = mapped_column(String(150), nullable=False)
     version_year: Mapped[int] = mapped_column(Integer, nullable=False, default=2026)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
 
-    chapters: Mapped[list["MathChapter"]] = relationship("MathChapter", back_populates="book", cascade="all, delete-orphan")
+    chapters: Mapped[list[MathChapter]] = relationship(
+        "MathChapter", back_populates="book", cascade="all, delete-orphan"
+    )
 
 
 class MathChapter(Base):
@@ -256,7 +260,9 @@ class MathChapter(Base):
     __tablename__ = "math_chapters"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("math_books.id", ondelete="CASCADE"), nullable=False, index=True)
+    book_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("math_books.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     class_level: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     medium: Mapped[str] = mapped_column(String(20), nullable=False, default="bangla")
     chapter_number: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
@@ -265,12 +271,20 @@ class MathChapter(Base):
     printed_page_start: Mapped[int] = mapped_column(Integer, nullable=False)
     printed_page_end: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
 
-    book: Mapped["MathBook"] = relationship("MathBook", back_populates="chapters")
-    theories: Mapped[list["MathTheory"]] = relationship("MathTheory", back_populates="chapter", cascade="all, delete-orphan")
-    exercises: Mapped[list["MathExercise"]] = relationship("MathExercise", back_populates="chapter", cascade="all, delete-orphan")
-    items: Mapped[list["MathItemV2"]] = relationship("MathItemV2", back_populates="chapter", cascade="all, delete-orphan")
+    book: Mapped[MathBook] = relationship("MathBook", back_populates="chapters")
+    theories: Mapped[list[MathTheory]] = relationship(
+        "MathTheory", back_populates="chapter", cascade="all, delete-orphan"
+    )
+    exercises: Mapped[list[MathExercise]] = relationship(
+        "MathExercise", back_populates="chapter", cascade="all, delete-orphan"
+    )
+    items: Mapped[list[MathItemV2]] = relationship(
+        "MathItemV2", back_populates="chapter", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         UniqueConstraint("book_id", "chapter_number", name="uq_math_chapters_book_number"),
@@ -283,15 +297,21 @@ class MathTheory(Base):
     __tablename__ = "math_theory"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    chapter_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("math_chapters.id", ondelete="CASCADE"), nullable=False, index=True)
-    theory_type: Mapped[str] = mapped_column(String(30), nullable=False)  # definition, formula, worked_example, rule
+    chapter_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("math_chapters.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    theory_type: Mapped[str] = mapped_column(
+        String(30), nullable=False
+    )  # definition, formula, worked_example, rule
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     printed_page: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
 
-    chapter: Mapped["MathChapter"] = relationship("MathChapter", back_populates="theories")
+    chapter: Mapped[MathChapter] = relationship("MathChapter", back_populates="theories")
 
 
 class MathExercise(Base):
@@ -300,16 +320,22 @@ class MathExercise(Base):
     __tablename__ = "math_exercises"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    chapter_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("math_chapters.id", ondelete="CASCADE"), nullable=False, index=True)
+    chapter_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("math_chapters.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     exercise_label: Mapped[str] = mapped_column(String(50), nullable=False)
     exercise_label_ascii: Mapped[str] = mapped_column(String(50), nullable=False)
     printed_page_start: Mapped[int] = mapped_column(Integer, nullable=False)
     printed_page_end: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
 
-    chapter: Mapped["MathChapter"] = relationship("MathChapter", back_populates="exercises")
-    items: Mapped[list["MathItemV2"]] = relationship("MathItemV2", back_populates="exercise", cascade="all, delete-orphan")
+    chapter: Mapped[MathChapter] = relationship("MathChapter", back_populates="exercises")
+    items: Mapped[list[MathItemV2]] = relationship(
+        "MathItemV2", back_populates="exercise", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         UniqueConstraint("chapter_id", "exercise_label", name="uq_math_exercises_chap_label"),
@@ -322,9 +348,15 @@ class MathItemV2(Base):
     __tablename__ = "math_items_v2"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("math_books.id", ondelete="CASCADE"), nullable=False, index=True)
-    chapter_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("math_chapters.id", ondelete="CASCADE"), nullable=False, index=True)
-    exercise_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("math_exercises.id", ondelete="CASCADE"), nullable=True, index=True)
+    book_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("math_books.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    chapter_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("math_chapters.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    exercise_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("math_exercises.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     class_level: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     chapter_number: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     exercise_label: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
@@ -346,13 +378,21 @@ class MathItemV2(Base):
     read_2_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     diff_disagreement: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
 
-    chapter: Mapped["MathChapter"] = relationship("MathChapter", back_populates="items")
-    exercise: Mapped["MathExercise | None"] = relationship("MathExercise", back_populates="items")
-    solution: Mapped["MathSolution | None"] = relationship("MathSolution", back_populates="item", uselist=False, cascade="all, delete-orphan")
-    figures: Mapped[list["MathFigure"]] = relationship("MathFigure", back_populates="item", cascade="all, delete-orphan")
-    hints: Mapped[list["MathHint"]] = relationship("MathHint", back_populates="item", cascade="all, delete-orphan")
+    chapter: Mapped[MathChapter] = relationship("MathChapter", back_populates="items")
+    exercise: Mapped[MathExercise | None] = relationship("MathExercise", back_populates="items")
+    solution: Mapped[MathSolution | None] = relationship(
+        "MathSolution", back_populates="item", uselist=False, cascade="all, delete-orphan"
+    )
+    figures: Mapped[list[MathFigure]] = relationship(
+        "MathFigure", back_populates="item", cascade="all, delete-orphan"
+    )
+    hints: Mapped[list[MathHint]] = relationship(
+        "MathHint", back_populates="item", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         UniqueConstraint(
@@ -362,7 +402,13 @@ class MathItemV2(Base):
             "subpart",
             name="uq_math_items_v2_chap_label_qno_subpart",
         ),
-        Index("idx_math_items_v2_lookup", "class_level", "chapter_number", "exercise_label", "question_no"),
+        Index(
+            "idx_math_items_v2_lookup",
+            "class_level",
+            "chapter_number",
+            "exercise_label",
+            "question_no",
+        ),
         Index("idx_math_items_v2_page_lookup", "class_level", "printed_page", "question_no"),
     )
 
@@ -373,13 +419,15 @@ class MathFigure(Base):
     __tablename__ = "math_figures"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("math_items_v2.id", ondelete="CASCADE"), nullable=False, index=True)
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("math_items_v2.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     crop_path: Mapped[str] = mapped_column(String(255), nullable=False)
     structured_description: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     needs_teacher_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
-    item: Mapped["MathItemV2"] = relationship("MathItemV2", back_populates="figures")
+    item: Mapped[MathItemV2] = relationship("MathItemV2", back_populates="figures")
 
 
 class MathSolution(Base):
@@ -388,22 +436,30 @@ class MathSolution(Base):
     __tablename__ = "math_solutions"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("math_items_v2.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("math_items_v2.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
+    )
     steps: Mapped[list[str]] = mapped_column(JSON, nullable=False)
     final_answer: Mapped[str] = mapped_column(Text, nullable=False)
     final_answer_ascii: Mapped[str | None] = mapped_column(Text, nullable=True)
     method: Mapped[str] = mapped_column(Text, nullable=False)
     theory_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    model_version: Mapped[str] = mapped_column(String(50), nullable=False, default="gemini-agent-v1")
+    model_version: Mapped[str] = mapped_column(
+        String(50), nullable=False, default="gemini-agent-v1"
+    )
     prompt_version: Mapped[str] = mapped_column(String(50), nullable=False, default="p15-tutor-v1")
-    verification_status: Mapped[str] = mapped_column(String(30), nullable=False, default="unverified", index=True)
+    verification_status: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="unverified", index=True
+    )
     verifier_details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     reviewed_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
     review_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
 
-    item: Mapped["MathItemV2"] = relationship("MathItemV2", back_populates="solution")
+    item: Mapped[MathItemV2] = relationship("MathItemV2", back_populates="solution")
 
 
 class MathHint(Base):
@@ -412,16 +468,16 @@ class MathHint(Base):
     __tablename__ = "math_hints"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("math_items_v2.id", ondelete="CASCADE"), nullable=False, index=True)
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("math_items_v2.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     level: Mapped[int] = mapped_column(Integer, nullable=False)
     hint_text: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
-    item: Mapped["MathItemV2"] = relationship("MathItemV2", back_populates="hints")
+    item: Mapped[MathItemV2] = relationship("MathItemV2", back_populates="hints")
 
-    __table_args__ = (
-        UniqueConstraint("item_id", "level", name="uq_math_hints_item_level"),
-    )
+    __table_args__ = (UniqueConstraint("item_id", "level", name="uq_math_hints_item_level"),)
 
 
 class MathConcept(Base):
@@ -440,7 +496,9 @@ class MathItemConcept(Base):
 
     __tablename__ = "math_item_concepts"
 
-    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("math_items_v2.id", ondelete="CASCADE"), primary_key=True)
-    concept_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("math_concepts.id", ondelete="CASCADE"), primary_key=True)
-
-
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("math_items_v2.id", ondelete="CASCADE"), primary_key=True
+    )
+    concept_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("math_concepts.id", ondelete="CASCADE"), primary_key=True
+    )

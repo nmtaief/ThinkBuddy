@@ -128,16 +128,20 @@ class AiProposalValidator:
                     b_s_h, b_s_m = map(int, block.get("start_time", "00:00").split(":"))
                     b_e_h, b_e_m = map(int, block.get("end_time", "00:00").split(":"))
                     unavail_mins += max(0, (b_e_h * 60 + b_e_m) - (b_s_h * 60 + b_s_m))
-                except Exception:
-                    pass
+                except Exception as ex:
+                    logger.debug("Failed parsing unavailable block time: %s", ex)
 
         return max(0, total_window - unavail_mins)
 
-    def _sanitize_rationale(self, raw_rationale: dict[str, Any], warnings: list[str]) -> tuple[dict[str, str], bool]:
+    def _sanitize_rationale(
+        self, raw_rationale: dict[str, Any], warnings: list[str]
+    ) -> tuple[dict[str, str], bool]:
         """V14: Sanitize rationale text: length-cap, HTML escape, strip PII."""
         sanitized: dict[str, str] = {}
         repaired = False
-        default_safe_text = "Study routine prioritized for balanced syllabus coverage and spaced retention."
+        default_safe_text = (
+            "Study routine prioritized for balanced syllabus coverage and spaced retention."
+        )
 
         for sub, text in raw_rationale.items():
             if not isinstance(text, str):
@@ -147,7 +151,9 @@ class AiProposalValidator:
 
             # Check PII
             if EMAIL_REGEX.search(text) or PHONE_REGEX.search(text):
-                logger.warning("V14: PII detected in rationale for %s. Replacing with safe template.", sub)
+                logger.warning(
+                    "V14: PII detected in rationale for %s. Replacing with safe template.", sub
+                )
                 sanitized[sub] = default_safe_text
                 warnings.append(f"V14_PII_REPLACED_RATIONALE_{sub}")
                 repaired = True
@@ -212,7 +218,9 @@ class AiProposalValidator:
         was_repaired = False
 
         # V14: Rationale sanitization
-        sanitized_rationale, rat_rep = self._sanitize_rationale(payload.get("rationale", {}), warnings)
+        sanitized_rationale, rat_rep = self._sanitize_rationale(
+            payload.get("rationale", {}), warnings
+        )
         if rat_rep:
             was_repaired = True
 
@@ -227,7 +235,9 @@ class AiProposalValidator:
 
             # Check if parent locked
             if sub in locked_fields or f"priority_{sub}" in locked_fields:
-                logger.warning("V09: AI attempted to modify parent-locked priority for %s. Dropping.", sub)
+                logger.warning(
+                    "V09: AI attempted to modify parent-locked priority for %s. Dropping.", sub
+                )
                 warnings.append(f"V09_LOCKED_FIELD_IGNORED_{sub}")
                 was_repaired = True
                 continue
@@ -236,7 +246,12 @@ class AiProposalValidator:
             curr_idx = PRIORITY_ORDER.get(curr_lvl, 0)
             sugg_idx = PRIORITY_ORDER.get(sugg_lvl, 1)
             if abs(sugg_idx - curr_idx) > 1:
-                logger.warning("V09: AI suggested priority jump > 1 level for %s (%s -> %s). Dropping.", sub, curr_lvl, sugg_lvl)
+                logger.warning(
+                    "V09: AI suggested priority jump > 1 level for %s (%s -> %s). Dropping.",
+                    sub,
+                    curr_lvl,
+                    sugg_lvl,
+                )
                 warnings.append(f"V09_EXCESSIVE_PRIORITY_JUMP_DROPPED_{sub}")
                 was_repaired = True
                 continue
@@ -245,7 +260,9 @@ class AiProposalValidator:
 
         repaired_plan_days: list[GeneratedPlanDay] = []
         subject_scheduled_pages: dict[str, set[int]] = {s.subject: set() for s in self.setups}
-        subject_scheduled_chapters: dict[str, set[uuid.UUID | str]] = {s.subject: set() for s in self.setups}
+        subject_scheduled_chapters: dict[str, set[uuid.UUID | str]] = {
+            s.subject: set() for s in self.setups
+        }
         subject_last_seen_custom_order: dict[str, int] = {s.subject: -1 for s in self.setups}
         subject_consecutive_days: dict[str, int] = {s.subject: 0 for s in self.setups}
         subject_last_quiz_date: dict[str, date] = {}
@@ -335,7 +352,11 @@ class AiProposalValidator:
                         pt.get("date") == plan_date
                         and pt.get("subject") == sub_name
                         and pt.get("type") == t_type
-                        and (str(pt.get("chapter_id")) == str(ch_id) if pt.get("chapter_id") else True)
+                        and (
+                            str(pt.get("chapter_id")) == str(ch_id)
+                            if pt.get("chapter_id")
+                            else True
+                        )
                         and (pt.get("page_start") == p_start if pt.get("page_start") else True)
                     )
                     if matches_id or matches_content:
@@ -420,7 +441,11 @@ class AiProposalValidator:
                 if t_type == "quiz":
                     last_q = subject_last_quiz_date.get(sub_name)
                     if last_q and (plan_date - last_q).days < 2:
-                        logger.warning("V10: Mock quiz cap violated for %s on %s. Trivial repair: dropping.", sub_name, plan_date)
+                        logger.warning(
+                            "V10: Mock quiz cap violated for %s on %s. Trivial repair: dropping.",
+                            sub_name,
+                            plan_date,
+                        )
                         warnings.append(f"V10_MOCK_QUIZ_CAP_DROPPED_{sub_name}_{plan_date}")
                         was_repaired = True
                         continue
@@ -463,7 +488,11 @@ class AiProposalValidator:
                 excess_tasks = len(sanitized_tasks) - 6
                 if excess_tasks <= 2:
                     # Trivial repair: drop excess tasks from end
-                    logger.warning("V10: Max tasks per day exceeded on %s. Trimming %s tasks.", plan_date, excess_tasks)
+                    logger.warning(
+                        "V10: Max tasks per day exceeded on %s. Trimming %s tasks.",
+                        plan_date,
+                        excess_tasks,
+                    )
                     sanitized_tasks = sanitized_tasks[:6]
                     was_repaired = True
                     warnings.append(f"V10_MAX_TASKS_TRIMMED_{plan_date}")
@@ -536,7 +565,9 @@ class AiProposalValidator:
             cov_pct = round((covered_pgs / total_pages * 100.0), 1) if total_pages > 0 else 100.0
             shortfall = max(0, total_pages - covered_pgs)
             shortfall_warn = (
-                f"COVERAGE_SHORTFALL_{s.subject.upper().replace(' ', '_')}" if shortfall > 0 else None
+                f"COVERAGE_SHORTFALL_{s.subject.upper().replace(' ', '_')}"
+                if shortfall > 0
+                else None
             )
 
             # V12: Soft warning for zero coverage

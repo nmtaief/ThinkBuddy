@@ -57,4 +57,3 @@ def daily_privacy_purge_task() -> dict[str, int]:
         asyncio.set_event_loop(loop)
 
     return loop.run_until_complete(_run())
-

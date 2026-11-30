@@ -43,7 +43,9 @@ class NotificationService:
     """Handles notification dispatch, localization, push delivery, quiet hours, and reading."""
 
     @staticmethod
-    def is_in_quiet_hours(pref: NotificationPreference, current_dhaka_dt: datetime | None = None) -> bool:
+    def is_in_quiet_hours(
+        pref: NotificationPreference, current_dhaka_dt: datetime | None = None
+    ) -> bool:
         """Check if current time in Asia/Dhaka falls within user's configured quiet hours."""
         if not pref.quiet_hours_start or not pref.quiet_hours_end:
             return False
@@ -79,15 +81,21 @@ class NotificationService:
         cur_t = dhaka_now.time()
         if t_start <= t_end:
             # Daytime quiet hours
-            end_dhaka = dhaka_now.replace(hour=t_end.hour, minute=t_end.minute, second=0, microsecond=0)
+            end_dhaka = dhaka_now.replace(
+                hour=t_end.hour, minute=t_end.minute, second=0, microsecond=0
+            )
         else:
             # Overnight quiet hours (e.g. 22:00 to 07:00)
             if cur_t >= t_start:
                 # Before midnight Dhaka: ends tomorrow morning
-                end_dhaka = (dhaka_now + timedelta(days=1)).replace(hour=t_end.hour, minute=t_end.minute, second=0, microsecond=0)
+                end_dhaka = (dhaka_now + timedelta(days=1)).replace(
+                    hour=t_end.hour, minute=t_end.minute, second=0, microsecond=0
+                )
             else:
                 # After midnight Dhaka: ends today morning
-                end_dhaka = dhaka_now.replace(hour=t_end.hour, minute=t_end.minute, second=0, microsecond=0)
+                end_dhaka = dhaka_now.replace(
+                    hour=t_end.hour, minute=t_end.minute, second=0, microsecond=0
+                )
         return end_dhaka.astimezone(UTC)
 
     @staticmethod
@@ -169,6 +177,7 @@ class NotificationService:
 
         # Check if recipient user is pending deletion (Item 3: grace period processing suspension)
         from core.auth.models import User
+
         user_res = await db.get(User, user_id)
         if user_res and user_res.status == "pending_deletion":
             logger.info("Push suppressed for user %s: account pending deletion", user_id)
@@ -188,7 +197,9 @@ class NotificationService:
 
         # Check if parental consent is suspended or withdrawn (Item 5: Central consent guard)
         if user_res and not user_res.has_parental_consent:
-            logger.info("Push suppressed for user %s: parental consent suspended/withdrawn", user_id)
+            logger.info(
+                "Push suppressed for user %s: parental consent suspended/withdrawn", user_id
+            )
             suspended_consent_delivery = NotificationDelivery(
                 notification_id=notif.id,
                 user_id=user_id,
@@ -205,7 +216,9 @@ class NotificationService:
 
         # 3. Check Quiet Hours (Asia/Dhaka) - Defer push until quiet hours end (Item 2)
         if NotificationService.is_in_quiet_hours(pref, dhaka_now):
-            logger.info("Push suppressed for user %s during quiet hours (Asia/Dhaka); deferred", user_id)
+            logger.info(
+                "Push suppressed for user %s during quiet hours (Asia/Dhaka); deferred", user_id
+            )
             deferred_until_utc = NotificationService.get_quiet_hours_end_utc(pref, dhaka_now)
             quiet_delivery = NotificationDelivery(
                 notification_id=notif.id,
@@ -229,15 +242,12 @@ class NotificationService:
 
         # 4. Check Coalescing (keyed by user, type, AND student; Item 3)
         window_start = current_utc - timedelta(minutes=COALESCE_WINDOW_MINUTES)
-        stmt_recent = (
-            select(func.count(NotificationDelivery.id))
-            .where(
-                NotificationDelivery.user_id == user_id,
-                NotificationDelivery.channel == "push",
-                NotificationDelivery.status == "delivered",
-                NotificationDelivery.sent_at >= window_start,
-                NotificationDelivery.payload["type"].astext == type,
-            )
+        stmt_recent = select(func.count(NotificationDelivery.id)).where(
+            NotificationDelivery.user_id == user_id,
+            NotificationDelivery.channel == "push",
+            NotificationDelivery.status == "delivered",
+            NotificationDelivery.sent_at >= window_start,
+            NotificationDelivery.payload["type"].astext == type,
         )
         if student_id:
             stmt_recent = stmt_recent.where(
@@ -252,7 +262,12 @@ class NotificationService:
 
         recent_count = (await db.execute(stmt_recent)).scalar() or 0
         if recent_count > 0:
-            logger.info("Push for user %s coalesced (type=%s, student=%s in past 30m)", user_id, type, student_id)
+            logger.info(
+                "Push for user %s coalesced (type=%s, student=%s in past 30m)",
+                user_id,
+                type,
+                student_id,
+            )
             coalesce_delivery = NotificationDelivery(
                 notification_id=notif.id,
                 user_id=user_id,
@@ -275,18 +290,17 @@ class NotificationService:
         # 5. Check Per-User Daily Push Cap (Asia/Dhaka start of day)
         today_start_dhaka = dhaka_now.replace(hour=0, minute=0, second=0, microsecond=0)
         today_start_utc = today_start_dhaka.astimezone(UTC)
-        stmt_cap = (
-            select(func.count(NotificationDelivery.id))
-            .where(
-                NotificationDelivery.user_id == user_id,
-                NotificationDelivery.channel == "push",
-                NotificationDelivery.status == "delivered",
-                NotificationDelivery.sent_at >= today_start_utc,
-            )
+        stmt_cap = select(func.count(NotificationDelivery.id)).where(
+            NotificationDelivery.user_id == user_id,
+            NotificationDelivery.channel == "push",
+            NotificationDelivery.status == "delivered",
+            NotificationDelivery.sent_at >= today_start_utc,
         )
         today_sent = (await db.execute(stmt_cap)).scalar() or 0
         if today_sent >= MAX_DAILY_PUSH_CAP:
-            logger.info("Push suppressed for user %s (daily cap %d reached)", user_id, MAX_DAILY_PUSH_CAP)
+            logger.info(
+                "Push suppressed for user %s (daily cap %d reached)", user_id, MAX_DAILY_PUSH_CAP
+            )
             cap_delivery = NotificationDelivery(
                 notification_id=notif.id,
                 user_id=user_id,
@@ -307,7 +321,9 @@ class NotificationService:
             return notif, deliveries
 
         # 6. Fetch devices with push tokens
-        stmt_devices = select(Device).where(Device.user_id == user_id, Device.push_token.is_not(None))
+        stmt_devices = select(Device).where(
+            Device.user_id == user_id, Device.push_token.is_not(None)
+        )
         res_devices = await db.execute(stmt_devices)
         devices = res_devices.scalars().all()
 
@@ -320,6 +336,8 @@ class NotificationService:
         push_sender = get_notification_sender()
 
         for d in devices:
+            if not d.push_token:
+                continue
             msg = PushMessage(
                 device_token=d.push_token,
                 title=generic_title,
@@ -335,7 +353,9 @@ class NotificationService:
             try:
                 success = await push_sender.send_push(msg)
             except InvalidPushTokenError as ex:
-                logger.warning("Push delivery reported unparseable address; removing device %s", d.id)
+                logger.warning(
+                    "Push delivery reported unparseable address; removing device %s", d.id
+                )
                 await db.execute(
                     update(Device).where(Device.push_token == ex.token).values(push_token=None)
                 )
@@ -392,6 +412,7 @@ class NotificationService:
 
         # 2. Group by user_id
         from collections import defaultdict
+
         user_items: dict[uuid.UUID, list[NotificationDelivery]] = defaultdict(list)
         stale_threshold = now_utc - timedelta(hours=24)
 
@@ -466,11 +487,15 @@ class NotificationService:
 
             success = False
             for dev in devices:
+                if not dev.push_token:
+                    continue
                 msg = PushMessage(
                     device_token=dev.push_token,
                     title=push_title,
                     body=push_body,
-                    notification_type="merged_deferred" if n_items > 1 else items[0].payload.get("type", "deferred_push"),
+                    notification_type="merged_deferred"
+                    if n_items > 1
+                    else items[0].payload.get("type", "deferred_push"),
                     data={"count": str(n_items)},
                 )
                 try:
@@ -478,7 +503,9 @@ class NotificationService:
                     if res_push:
                         success = True
                 except InvalidPushTokenError as ex:
-                    logger.warning("Push delivery reported unparseable address; removing device %s", dev.id)
+                    logger.warning(
+                        "Push delivery reported unparseable address; removing device %s", dev.id
+                    )
                     await db.execute(
                         update(Device).where(Device.push_token == ex.token).values(push_token=None)
                     )
@@ -692,9 +719,8 @@ class NotificationService:
         items = list(res.scalars().all())
 
         total_stmt = select(func.count(Notification.id)).where(Notification.user_id == user_id)
-        unread_stmt = (
-            select(func.count(Notification.id))
-            .where(Notification.user_id == user_id, Notification.read_at.is_(None))
+        unread_stmt = select(func.count(Notification.id)).where(
+            Notification.user_id == user_id, Notification.read_at.is_(None)
         )
         total_count = (await db.execute(total_stmt)).scalar() or 0
         unread_count = (await db.execute(unread_stmt)).scalar() or 0

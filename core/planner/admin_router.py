@@ -873,7 +873,12 @@ async def update_ai_planner_config(
         action="ai_planner.config_update",
         target_type="system_config",
         target_id=str(current_user.id),
-        meta={"old": old_meta, "new": new_meta, "version": updated_cfg["version"], "at": datetime.now(UTC).isoformat()},
+        meta={
+            "old": old_meta,
+            "new": new_meta,
+            "version": updated_cfg["version"],
+            "at": datetime.now(UTC).isoformat(),
+        },
     )
     db.add(audit)
     await db.commit()
@@ -908,11 +913,7 @@ async def get_ai_planner_shadow_metrics(
     from core.planner.models import AiPlannerShadowRun
 
     # Query dedicated shadow runs table
-    stmt = (
-        select(AiPlannerShadowRun)
-        .order_by(AiPlannerShadowRun.at.desc())
-        .limit(100)
-    )
+    stmt = select(AiPlannerShadowRun).order_by(AiPlannerShadowRun.at.desc()).limit(100)
     res = await db.execute(stmt)
     shadow_runs = res.scalars().all()
 
@@ -943,8 +944,8 @@ async def get_ai_planner_shadow_metrics(
         total_warns = 0
         recent_runs: list[dict[str, Any]] = []
 
-        for l in logs:
-            meta = l.meta or {}
+        for log_item in logs:
+            meta = log_item.meta or {}
             metrics = meta.get("metrics", {})
             parity = metrics.get("coverage_parity_met", True)
             if parity:
@@ -960,7 +961,7 @@ async def get_ai_planner_shadow_metrics(
                 recent_runs.append(
                     {
                         "student_id": meta.get("student_id"),
-                        "at": meta.get("at") or l.at.isoformat(),
+                        "at": meta.get("at") or log_item.at.isoformat(),
                         "recommendation": meta.get("recommendation", "PASS"),
                         "parity_met": parity,
                         "churn_rate_pct": churn,
@@ -1036,7 +1037,9 @@ async def cleanup_shadow_metrics_retention(
 ) -> dict[str, Any]:
     """Purge shadow-mode comparison records older than retention_days (Item 5)."""
     from datetime import timedelta
+
     from sqlalchemy import delete
+
     from core.planner.models import AiPlannerShadowRun
 
     cutoff = datetime.now(UTC) - timedelta(days=retention_days)
@@ -1045,5 +1048,3 @@ async def cleanup_shadow_metrics_retention(
     await db.commit()
     purged = getattr(res, "rowcount", 0)
     return {"status": "ok", "purged_count": purged, "retention_days": retention_days}
-
-

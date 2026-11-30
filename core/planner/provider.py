@@ -39,6 +39,7 @@ from core.contracts.ai_planner import (
 )
 from core.planner.auth import create_ai_service_token
 from core.planner.engine import (
+    CompletedTaskRecord,
     MultiSubjectPlanOutput,
     generate_student_plan,
 )
@@ -47,7 +48,6 @@ from core.planner.validator import AiProposalValidator
 
 if TYPE_CHECKING:
     from core.planner.engine import SubjectSetupInput
-    from core.planner.models import Task
     from core.planner.settings_resolver import DayScheduleInfo, ResolvedPlannerSettings
 
 logger = logging.getLogger("thinkbuddy.planner.provider")
@@ -81,6 +81,7 @@ class _AsyncSyncAction:
                 except Exception:
                     return self.value
             return self.value
+
         return _runner().__await__()
 
 
@@ -138,7 +139,11 @@ class CircuitBreaker:
                         return True
                     self._mem_state = CircuitBreakerState.OPEN
                     return False
-                self._mem_state = state
+                self._mem_state = (
+                    state.decode("utf-8")
+                    if isinstance(state, bytes)
+                    else (state or CircuitBreakerState.CLOSED)
+                )
                 return True
             except Exception:
                 return sync_result
@@ -159,8 +164,8 @@ class CircuitBreaker:
                 redis = get_redis_client()
                 await redis.set(f"{self.key_prefix}:state", CircuitBreakerState.CLOSED)
                 await redis.delete(f"{self.key_prefix}:failures")
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug("Redis circuit record success error: %s", e)
 
         try:
             loop = asyncio.get_running_loop()
@@ -187,8 +192,8 @@ class CircuitBreaker:
                 if fails >= self.failure_threshold:
                     logger.warning("Circuit breaker tripped to OPEN in Redis (%d failures).", fails)
                     await redis.set(f"{self.key_prefix}:state", CircuitBreakerState.OPEN)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug("Redis circuit record failure error: %s", e)
 
         try:
             loop = asyncio.get_running_loop()
@@ -210,8 +215,8 @@ class CircuitBreaker:
                 await redis.set(f"{self.key_prefix}:state", CircuitBreakerState.CLOSED)
                 await redis.delete(f"{self.key_prefix}:failures")
                 await redis.delete(f"{self.key_prefix}:last_failure")
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug("Redis circuit reset error: %s", e)
 
         try:
             loop = asyncio.get_running_loop()
@@ -240,9 +245,9 @@ class PlanProviderContext:
     daily_study_minutes: int
     setups: list[SubjectSetupInput]
     available_days: list[str] | list[int] | set[int]
-    completed_tasks: list[Task] | None
     resolved_settings: ResolvedPlannerSettings
     day_calendar: list[DayScheduleInfo]
+    completed_tasks: list[CompletedTaskRecord] | None = None
     idempotency_key: uuid.UUID | str = field(default_factory=uuid.uuid4)
     request_id: uuid.UUID | str = field(default_factory=uuid.uuid4)
     pinned_tasks: list[dict[str, Any]] | None = None
@@ -408,7 +413,9 @@ class AiPlannerProvider(PlanProvider):
                     )
                 else:
                     last_error_code = f"HTTP_{resp.status_code}"
-                    logger.warning("AI Planner returned client error %d. Not retrying.", resp.status_code)
+                    logger.warning(
+                        "AI Planner returned client error %d. Not retrying.", resp.status_code
+                    )
                     break
 
             except (httpx.TimeoutException, httpx.RequestError) as exc:
@@ -461,9 +468,7 @@ class AiPlannerProvider(PlanProvider):
 
         # 5. Success
         await self.circuit_breaker.record_success()
-        gen_reason = (
-            "ai_adaptive_routine_repaired" if val_res.repaired else "ai_adaptive_routine"
-        )
+        gen_reason = "ai_adaptive_routine_repaired" if val_res.repaired else "ai_adaptive_routine"
         return PlanProviderResult(
             plan_out=val_res.repaired_plan_out,  # type: ignore[arg-type]
             provider="ai",
@@ -489,7 +494,9 @@ class AiPlannerProvider(PlanProvider):
         """Execute POST call with circuit breaker checks, timeouts, and retries."""
         can_run = await self.circuit_breaker.can_execute()
         if not can_run:
-            raise RuntimeError("CIRCUIT_BREAKER_OPEN: Cannot execute request while circuit breaker is OPEN")
+            raise RuntimeError(
+                "CIRCUIT_BREAKER_OPEN: Cannot execute request while circuit breaker is OPEN"
+            )
 
         last_exc: Exception | None = None
         for attempt in range(self.max_retries + 1):

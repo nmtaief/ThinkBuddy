@@ -25,14 +25,12 @@ import logging
 import math
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.progress.models import Mastery, RevisionItem
 from core.progress.revision import LEITNER_INTERVALS
-from core.progress.weights import DEFAULT_MASTERY_CONFIG
 from core.quiz.models import LearningSignal
 
 logger = logging.getLogger("thinkbuddy.progress.signal_collector")
@@ -259,12 +257,11 @@ class SignalCollector:
         res = await self.db.execute(stmt)
         item = res.scalar_one_or_none()
 
-        due_date = now_dt + timedelta(days=LEITNER_INTERVALS.get(1, 1))
+        due_date = now_dt + LEITNER_INTERVALS.get(1, timedelta(days=1))
 
         if item:
             item.box = 1  # Reset to Box 1 on error
-            item.next_review_at = due_date
-            item.last_reviewed_at = now_dt
+            item.due_at = due_date
         else:
             item = RevisionItem(
                 id=uuid.uuid4(),
@@ -272,8 +269,7 @@ class SignalCollector:
                 chapter_id=chapter_id,
                 question_id=question_id,
                 box=1,
-                next_review_at=due_date,
-                last_reviewed_at=now_dt,
+                due_at=due_date,
             )
             self.db.add(item)
 

@@ -125,7 +125,7 @@ class RevisionScheduler:
             Mastery.chapter_id.in_(chapter_ids),
         )
         m_res = await self.db.execute(m_stmt)
-        mastery_map = dict(m_res.all())
+        mastery_map: dict[uuid.UUID, float] = {r[0]: float(r[1]) for r in m_res.all()}
 
         def get_priority(it: RevisionItem) -> float:
             score = mastery_map.get(it.chapter_id, 0.5)

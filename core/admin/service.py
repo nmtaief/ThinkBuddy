@@ -37,6 +37,7 @@ async def get_or_create_ai_tutor_config(db: AsyncSession) -> AITutorConfig:
 
     if config is None:
         import os
+
         env_openrouter = os.getenv("OPENROUTER_API_KEY")
         config = AITutorConfig(
             llm_provider="openrouter" if env_openrouter else "gemini",
@@ -46,8 +47,8 @@ async def get_or_create_ai_tutor_config(db: AsyncSession) -> AITutorConfig:
             fallback_model="openrouter/free" if env_openrouter else "openai/gpt-4o-mini",
             temperature=0.3,
             system_prompt="You are Buddy, the friendly and encouraging AI study tutor for ThinkBuddy. "
-                          "You teach students according to the NCTB curriculum in Bangla and English. "
-                          "Always cite specific textbooks and printed pages when answering.",
+            "You teach students according to the NCTB curriculum in Bangla and English. "
+            "Always cite specific textbooks and printed pages when answering.",
             embedding_provider=settings.EMBEDDING_PROVIDER or "bge-m3",
             embedding_api_key=None,
             embedding_model="bge-m3",
@@ -144,9 +145,7 @@ async def update_ai_tutor_config(
     return config
 
 
-async def test_llm_connection(
-    config: AITutorConfig, req: TestLLMRequest
-) -> TestLLMResponse:
+async def test_llm_connection(config: AITutorConfig, req: TestLLMRequest) -> TestLLMResponse:
     """Diagnostic check to ping the configured LLM API and measure latency."""
     start_time = time.perf_counter()
     target_provider = req.provider or config.llm_provider
@@ -161,7 +160,7 @@ async def test_llm_connection(
         return TestLLMResponse(
             success=True,
             content="[Simulation Mode: Mock/Preview] Hello! I am Buddy, your AI tutor for ThinkBuddy. "
-                    "আসসালামু আলাইকুম! আমি থিঙ্কবাডি এআই শিক্ষক। জাতীয় শিক্ষাক্রম ও পাঠ্যপুস্তকের আলোকে তোমাকে সাহায্য করতে প্রস্তুত।",
+            "আসসালামু আলাইকুম! আমি থিঙ্কবাডি এআই শিক্ষক। জাতীয় শিক্ষাক্রম ও পাঠ্যপুস্তকের আলোকে তোমাকে সাহায্য করতে প্রস্তুত।",
             tokens_in=len(req.prompt.split()),
             tokens_out=42,
             latency_ms=latency_ms,
@@ -170,13 +169,19 @@ async def test_llm_connection(
         )
 
     # 1. Direct OpenAI-compatible / OpenRouter HTTP execution
-    if target_key and (target_provider in ("openrouter", "openai", "groq", "ollama", "custom") or target_base):
+    if target_key and (
+        target_provider in ("openrouter", "openai", "groq", "ollama", "custom") or target_base
+    ):
         base_url = target_base or (
-            "https://openrouter.ai/api/v1" if target_provider == "openrouter" else
-            "https://api.groq.com/openai/v1" if target_provider == "groq" else
-            "https://api.openai.com/v1" if target_provider == "openai" else
-            "http://localhost:11434/v1" if target_provider == "ollama" else
-            None
+            "https://openrouter.ai/api/v1"
+            if target_provider == "openrouter"
+            else "https://api.groq.com/openai/v1"
+            if target_provider == "groq"
+            else "https://api.openai.com/v1"
+            if target_provider == "openai"
+            else "http://localhost:11434/v1"
+            if target_provider == "ollama"
+            else None
         )
         if base_url:
             chat_url = base_url.rstrip("/") + "/chat/completions"
@@ -197,7 +202,11 @@ async def test_llm_connection(
             payload = {
                 "model": clean_model,
                 "messages": [
-                    {"role": "system", "content": config.system_prompt or "You are Buddy, the friendly AI tutor for ThinkBuddy."},
+                    {
+                        "role": "system",
+                        "content": config.system_prompt
+                        or "You are Buddy, the friendly AI tutor for ThinkBuddy.",
+                    },
                     {"role": "user", "content": req.prompt},
                 ],
                 "temperature": config.temperature,
@@ -206,18 +215,32 @@ async def test_llm_connection(
 
             try:
                 import httpx
+
                 async with httpx.AsyncClient(timeout=25.0) as client:
                     http_res = await client.post(chat_url, headers=headers, json=payload)
                     latency_ms = int((time.perf_counter() - start_time) * 1000)
 
                     # Auto-fallback to openrouter/free if paid credit/rate limit error
-                    if not http_res.is_success and http_res.status_code in (402, 403, 429) and clean_model != "openrouter/free" and (target_provider == "openrouter" or "openrouter" in base_url):
-                        logger.info("OpenRouter returned %s on %s; trying openrouter/free fallback", http_res.status_code, clean_model)
+                    if (
+                        not http_res.is_success
+                        and http_res.status_code in (402, 403, 429)
+                        and clean_model != "openrouter/free"
+                        and (target_provider == "openrouter" or "openrouter" in base_url)
+                    ):
+                        logger.info(
+                            "OpenRouter returned %s on %s; trying openrouter/free fallback",
+                            http_res.status_code,
+                            clean_model,
+                        )
                         payload["model"] = "openrouter/free"
                         fb_res = await client.post(chat_url, headers=headers, json=payload)
                         if fb_res.is_success:
                             res_json = fb_res.json()
-                            content = res_json.get("choices", [{}])[0].get("message", {}).get("content", "")
+                            content = (
+                                res_json.get("choices", [{}])[0]
+                                .get("message", {})
+                                .get("content", "")
+                            )
                             usage = res_json.get("usage", {})
                             latency_ms = int((time.perf_counter() - start_time) * 1000)
                             return TestLLMResponse(
@@ -232,7 +255,9 @@ async def test_llm_connection(
 
                     if http_res.is_success:
                         res_json = http_res.json()
-                        content = res_json.get("choices", [{}])[0].get("message", {}).get("content", "")
+                        content = (
+                            res_json.get("choices", [{}])[0].get("message", {}).get("content", "")
+                        )
                         usage = res_json.get("usage", {})
                         return TestLLMResponse(
                             success=True,
@@ -245,7 +270,12 @@ async def test_llm_connection(
                         )
                     else:
                         err_text = http_res.text
-                        logger.error("API error from %s: %s %s", target_provider, http_res.status_code, err_text)
+                        logger.error(
+                            "API error from %s: %s %s",
+                            target_provider,
+                            http_res.status_code,
+                            err_text,
+                        )
                         return TestLLMResponse(
                             success=False,
                             content="",
@@ -272,7 +302,10 @@ async def test_llm_connection(
         import litellm
 
         messages = [
-            {"role": "system", "content": config.system_prompt or "You are Buddy, the AI tutor for ThinkBuddy."},
+            {
+                "role": "system",
+                "content": config.system_prompt or "You are Buddy, the AI tutor for ThinkBuddy.",
+            },
             {"role": "user", "content": req.prompt},
         ]
 
@@ -358,9 +391,7 @@ async def test_rag_retrieval(
     )
 
 
-async def get_rag_stats(
-    db: AsyncSession, config: AITutorConfig
-) -> AITutorStatsResponse:
+async def get_rag_stats(db: AsyncSession, config: AITutorConfig) -> AITutorStatsResponse:
     """Compute knowledge base counts and active tutor metrics."""
     res_books = await db.execute(select(func.count(Book.id)))
     total_books = res_books.scalar() or 0

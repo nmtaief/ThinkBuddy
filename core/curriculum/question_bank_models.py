@@ -2,7 +2,9 @@
 
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Column,
     DateTime,
@@ -15,19 +17,6 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-
-try:
-    from pgvector.sqlalchemy import Vector
-except ImportError:
-    from sqlalchemy.types import UserDefinedType
-
-    class Vector(UserDefinedType):
-        def __init__(self, dim):
-            self.dim = dim
-
-        def get_col_spec(self, **kw):
-            return f"vector({self.dim})"
-
 
 from core.common.database import Base
 
@@ -51,7 +40,7 @@ class BookTopic(Base):
     )
     page_start = Column(Integer, nullable=False)
     page_end = Column(Integer, nullable=False)
-    topic_embedding = Column(Vector(1024), nullable=True)
+    topic_embedding: Any = Column(Vector(1024), nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
     updated_at = Column(
         DateTime(timezone=True),
@@ -122,7 +111,7 @@ class Question(Base):
     repetitiveness_score = Column(Float, default=1.0, nullable=False)
     importance_score = Column(Float, default=1.0, nullable=False)
     related_topic_ids = Column(JSONB, default=list)  # List of prerequisite book_topic_ids
-    embedding = Column(Vector(1024), nullable=True)
+    embedding: Any = Column(Vector(1024), nullable=True)
 
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
     updated_at = Column(

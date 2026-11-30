@@ -17,13 +17,13 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
-from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from core.audit.models import AuditLog
 from core.auth.models import User
-from core.common.redis import get_redis_client
 from core.chat.models import ChatCitation, ChatMessage, ChatSession
+from core.common.redis import get_redis_client
 from core.curriculum.models import Book, Chapter
 from core.families.models import ParentStudentLink, StudentProfile
 from core.notifications.service import NotificationService
@@ -246,7 +246,7 @@ class ParentService:
         profile = res_prof.scalars().first()
         class_level = profile.class_level if profile else 10
         class_band = "6-8" if class_level <= 8 else ("9-10" if class_level <= 10 else "11-12")
-        group = profile.group if profile else "general"
+        group = (profile.group if profile else None) or "general"
         student_summary = ParentStudentSummary(
             student_id=student_id,
             name=user.display_name or "Student",
@@ -366,8 +366,8 @@ class ParentService:
         res_sugg = await db.execute(stmt_sugg)
         sugg_records = res_sugg.scalars().all()
         ai_suggestions: list[ParentAiSuggestionView] = []
-        for r in sugg_records:
-            ch = r.requested_changes or {}
+        for sugg_req in sugg_records:
+            ch = sugg_req.requested_changes or {}
             ch_type = ch.get("type", "ai_priority_suggestion")
             if ch_type in ("ai_priority_suggestion", "ai_minute_suggestion"):
                 reason_code = ch.get("reason_code")
@@ -388,13 +388,21 @@ class ParentService:
                     language="bn",
                 )
 
-                cur_val = ch.get("current_level") if ch_type == "ai_priority_suggestion" else ch.get("current_minutes")
-                sugg_val = ch.get("suggested_level") if ch_type == "ai_priority_suggestion" else ch.get("suggested_minutes")
+                cur_val = (
+                    ch.get("current_level")
+                    if ch_type == "ai_priority_suggestion"
+                    else ch.get("current_minutes")
+                )
+                sugg_val = (
+                    ch.get("suggested_level")
+                    if ch_type == "ai_priority_suggestion"
+                    else ch.get("suggested_minutes")
+                )
 
                 ai_suggestions.append(
                     ParentAiSuggestionView(
-                        id=r.id,
-                        student_id=r.student_id,
+                        id=sugg_req.id,
+                        student_id=sugg_req.student_id,
                         type=ch_type,
                         subject=sub_name,
                         field=ch.get("field"),
@@ -403,14 +411,16 @@ class ParentService:
                         rationale=clean_rationale,
                         rationale_bn=rationale_bn,
                         evidence_codes=ch.get("evidence_codes", []),
-                        status=r.status,
-                        created_at=r.created_at,
+                        status=sugg_req.status,
+                        created_at=sugg_req.created_at,
                         expires_at=None,
                     )
                 )
 
         # 7. Recent Auto-Applied Adjustments (with one-tap undo)
-        stmt_sett = select(StudentStudySettings).where(StudentStudySettings.student_id == student_id)
+        stmt_sett = select(StudentStudySettings).where(
+            StudentStudySettings.student_id == student_id
+        )
         res_sett = await db.execute(stmt_sett)
         settings_obj = res_sett.scalars().first()
 
@@ -484,12 +494,9 @@ class ParentService:
         parent_id: uuid.UUID,
     ) -> ParentOverviewResponse:
         """Consolidated multi-student overview for all linked children."""
-        stmt = (
-            select(ParentStudentLink.student_id)
-            .where(
-                ParentStudentLink.parent_id == parent_id,
-                ParentStudentLink.status == "active",
-            )
+        stmt = select(ParentStudentLink.student_id).where(
+            ParentStudentLink.parent_id == parent_id,
+            ParentStudentLink.status == "active",
         )
         res = await db.execute(stmt)
         student_ids = res.scalars().all()
@@ -533,7 +540,9 @@ class ParentService:
         res = await db.execute(stmt)
         req = res.scalars().first()
         if not req:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student change request not found")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Student change request not found"
+            )
 
         if req.status != "pending":
             raise HTTPException(
@@ -593,7 +602,10 @@ class ParentService:
                 if prio not in ("normal", "main", "difficult"):
                     raise HTTPException(
                         status_code=status.HTTP_400_BAD_REQUEST,
-                        detail={"code": "INVALID_PRIORITY", "message": f"Priority for {sub} must be normal, main, or difficult"},
+                        detail={
+                            "code": "INVALID_PRIORITY",
+                            "message": f"Priority for {sub} must be normal, main, or difficult",
+                        },
                     )
 
         if "exam_date" in changes:
@@ -601,7 +613,10 @@ class ParentService:
             if ed <= date.today():
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail={"code": "INVALID_EXAM_DATE", "message": "Exam date must be in the future"},
+                    detail={
+                        "code": "INVALID_EXAM_DATE",
+                        "message": "Exam date must be in the future",
+                    },
                 )
 
         # Apply settings changes
@@ -644,7 +659,9 @@ class ParentService:
             res_setup = await db.execute(stmt_setup)
             setup_obj = res_setup.scalars().first()
             if not setup_obj:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Study setup not found")
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND, detail="Study setup not found"
+                )
             if req.setup_version is not None and setup_obj.version != req.setup_version:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
@@ -721,7 +738,9 @@ class ParentService:
         res = await db.execute(stmt)
         req = res.scalars().first()
         if not req:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student change request not found")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Student change request not found"
+            )
 
         if req.status != "pending":
             raise HTTPException(
@@ -776,7 +795,9 @@ class ParentService:
         res = await db.execute(stmt)
         settings_obj = res.scalars().first()
         if not settings_obj:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student settings not found")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Student settings not found"
+            )
 
         # Optimistic locking check (Item 5)
         if expected_version is not None and settings_obj.version != expected_version:
@@ -860,5 +881,5 @@ class ParentService:
         try:
             redis = await get_redis_client()
             await redis.delete(f"thinkbuddy:dashboard:{student_id}")
-        except Exception:
-            pass
+        except Exception as ex:
+            logger.debug("Failed deleting student dashboard cache for %s: %s", student_id, ex)

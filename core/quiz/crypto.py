@@ -36,9 +36,16 @@ def _derive_key(key_str: str) -> bytes:
     return hashlib.sha256(key_str.encode("utf-8")).digest()
 
 
-def encrypt_column_value(data: Any, key_str: str | None = None, key_version: str = DEFAULT_KEY_VERSION) -> str:
+def encrypt_column_value(
+    data: Any, key_str: str | None = None, key_version: str = DEFAULT_KEY_VERSION
+) -> str:
     """Encrypt payload with AES-256-GCM using specified or default key and prepend key version."""
-    raw_key = key_str or getattr(settings, "QUESTION_KEY_ENCRYPTION_KEY", "dev_question_key_aes_gcm_32bytes_secret_key!")
+    raw_key = str(
+        key_str
+        or getattr(
+            settings, "QUESTION_KEY_ENCRYPTION_KEY", "dev_question_key_aes_gcm_32bytes_secret_key!"
+        )
+    )
     key = _derive_key(raw_key)
     aesgcm = AESGCM(key)
     nonce = os.urandom(12)
@@ -48,7 +55,9 @@ def encrypt_column_value(data: Any, key_str: str | None = None, key_version: str
     return f"{key_version}:{encoded}"
 
 
-def decrypt_column_value(encrypted_payload: str, key_str: str | None = None, legacy_keys: dict[str, str] | None = None) -> Any:
+def decrypt_column_value(
+    encrypted_payload: str, key_str: str | None = None, legacy_keys: dict[str, str] | None = None
+) -> Any:
     """Decrypt AES-256-GCM payload supporting version prefixes and key rotation fallback."""
     if not encrypted_payload:
         return None
@@ -66,7 +75,13 @@ def decrypt_column_value(encrypted_payload: str, key_str: str | None = None, leg
     if not raw_key and legacy_keys and version in legacy_keys:
         raw_key = legacy_keys[version]
     if not raw_key:
-        raw_key = getattr(settings, "QUESTION_KEY_ENCRYPTION_KEY", "dev_question_key_aes_gcm_32bytes_secret_key!")
+        raw_key = str(
+            getattr(
+                settings,
+                "QUESTION_KEY_ENCRYPTION_KEY",
+                "dev_question_key_aes_gcm_32bytes_secret_key!",
+            )
+        )
 
     key = _derive_key(raw_key)
     aesgcm = AESGCM(key)

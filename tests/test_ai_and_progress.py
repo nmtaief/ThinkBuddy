@@ -653,7 +653,7 @@ async def test_live_db_provenance_and_api_responses(
         f"/v1/families/{fam_id}/students",
         json={
             "display_name": "P06a Student",
-            "class_level": 7,
+            "class_level": 8,
             "medium": "bn",
             "daily_minutes": 90,
         },
@@ -677,7 +677,7 @@ async def test_live_db_provenance_and_api_responses(
     s_id = res_s.json()["user"]["id"]
 
     # 2. Get curriculum book & chapters
-    res_books = await gateway_client.get("/v1/books?class_level=7&subject=math", headers=p_headers)
+    res_books = await gateway_client.get("/v1/books?class_level=8&subject=math", headers=p_headers)
     assert res_books.status_code == 200
     book_id = res_books.json()["items"][0]["id"]
 
