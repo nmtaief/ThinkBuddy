@@ -5,7 +5,7 @@ import { ChatMessage, ChatCitation } from "@/lib/types";
 import { Language, translations, toBengaliDigits } from "@/lib/i18n";
 import { MathRenderer } from "@/components/MathRenderer";
 import { ThinkBuddyMascot, StaticMascotAvatar, MascotState } from "@/components/student/ThinkBuddyMascot";
-import { useVoiceBuddy } from "@/hooks/useVoiceBuddy";
+import { useVoiceBuddy, VOICE_ERROR_MESSAGES } from "@/hooks/useVoiceBuddy";
 import {
   analyzeEnglishWriting,
   enqueueVocabWordIntoRevision,
@@ -71,11 +71,15 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
   const [buddyVoiceEnabled, setBuddyVoiceEnabled] = useState<boolean>(true);
   const [showMascot, setShowMascot] = useState<boolean>(true);
   const [autoSendVoice, setAutoSendVoice] = useState<boolean>(false);
+  const [conversationMode, setConversationMode] = useState<boolean>(false);
   const [justCompleted, setJustCompleted] = useState<boolean>(false);
 
   const voice = useVoiceBuddy({
     onTranscriptUpdate: (txt) => setInput(txt),
+    onAutoSend: (txt) => handleSend(txt),
     autoSend: autoSendVoice,
+    conversationMode: conversationMode,
+    lang: lang as "bn" | "en",
   });
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -247,6 +251,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
       const reader = response.body.getReader();
       const decoder = new TextDecoder("utf-8");
       let buffer = "";
+      let fullAssistantReply = "";
 
       while (true) {
         const { done, value } = await reader.read();
@@ -282,6 +287,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
               } else if (eventType === "token") {
                 setToolStatus(null);
                 const deltaText = data.text || data.delta || "";
+                fullAssistantReply += deltaText;
                 setMessages((prev) =>
                   prev.map((msg) =>
                     msg.id === assistantMessageId
@@ -343,6 +349,14 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
               // Ignore partial JSON
             }
           }
+        }
+      }
+
+      if (fullAssistantReply.trim()) {
+        setJustCompleted(true);
+        setTimeout(() => setJustCompleted(false), 2500);
+        if (buddyVoiceEnabled) {
+          voice.speakText(fullAssistantReply, "friendly", lang === "bn" ? "bn" : "en");
         }
       }
     } catch (err: unknown) {
@@ -567,6 +581,26 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
 
           <button
             type="button"
+            onClick={() => setConversationMode((v) => !v)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              fontSize: "var(--text-xs)",
+              padding: "4px 8px",
+              borderRadius: "var(--radius-md)",
+              border: "1px solid var(--color-border)",
+              backgroundColor: conversationMode ? "rgba(16, 185, 129, 0.12)" : "var(--color-surface)",
+              color: "var(--color-text-primary)",
+              cursor: "pointer",
+            }}
+            title="কথোপকথন মোড (স্বয়ংক্রিয় কথোপকথন)"
+          >
+            <span>{conversationMode ? "কথোপকথন চালু" : "কথোপকথন"}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowMascot((v) => !v)}
             className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
             title="মাস্কট চালু/বন্ধ করুন"
@@ -576,14 +610,9 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
 
           {showMascot && (
             <ThinkBuddyMascot
-              state={(() => {
-                const s = voice.deriveMascotState(isStreaming, toolStatus, justCompleted);
-                if (s === "celebrating") return "happy" as MascotState;
-                if (s === "transcribing") return "thinking" as MascotState;
-                return s as MascotState;
-              })()}
-              mouthLevel={voice.audioLevel}
-              micLevel={voice.audioLevel}
+              state={voice.deriveMascotState(isStreaming, toolStatus, justCompleted)}
+              mouthLevel={voice.mouthLevel}
+              micLevel={voice.micLevel}
               size={44}
               showCaption={false}
             />
@@ -591,6 +620,39 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
         </div>
       </div>
     </div>
+
+      {voice.voiceError && (
+        <div
+          style={{
+            margin: "0 var(--space-4) var(--space-2) var(--space-4)",
+            padding: "8px 12px",
+            borderRadius: "var(--radius-md)",
+            backgroundColor: "#FEF3C7",
+            border: "1px solid #F59E0B",
+            color: "#92400E",
+            fontSize: "var(--text-xs)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <span>{VOICE_ERROR_MESSAGES[voice.voiceError] || voice.voiceError}</span>
+          <button
+            type="button"
+            onClick={() => voice.stopSpeaking()}
+            style={{
+              background: "transparent",
+              border: "none",
+              cursor: "pointer",
+              color: "#92400E",
+              fontWeight: "bold",
+              fontSize: "14px",
+            }}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Messages Scroll Area */}
       <div
@@ -670,7 +732,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
                 )}
 
                 {!isUser && !msg.isStreaming && msg.text && (
-                  <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
+                  <div style={{ marginTop: 6, display: "flex", gap: 10, alignItems: "center" }}>
                     <button
                       type="button"
                       onClick={() =>
@@ -692,6 +754,25 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
                     >
                       <Volume2 size={13} />
                       <span>{voice.isSpeaking ? (lang === "bn" ? "থামাও" : "Stop") : (lang === "bn" ? "শোনো" : "Listen")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => voice.speakText(msg.text, "friendly", lang === "bn" ? "bn" : "en")}
+                      title={lang === "bn" ? "পুনরায় শোনো" : "Replay"}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        fontSize: "var(--text-xs)",
+                        color: "var(--color-text-muted)",
+                        background: "transparent",
+                        border: "none",
+                        cursor: "pointer",
+                        padding: 0,
+                      }}
+                    >
+                      <RotateCcw size={12} />
+                      <span>{lang === "bn" ? "পুনরায় শোনো" : "Replay"}</span>
                     </button>
                   </div>
                 )}

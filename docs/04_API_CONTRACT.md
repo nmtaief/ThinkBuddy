@@ -223,6 +223,10 @@ Base: `https://api.thinkbuddy.<domain>/v1`. JSON over HTTPS. OpenAPI generated f
   9. Audited: Admin trigger is audited with `AuditLog(action="privacy.purge_triggered")`.
 - **Database Backup Retention Policy**: Encrypted disaster-recovery database snapshots (PostgreSQL full dumps and WAL archives) are stored in an encrypted, access-restricted bucket with automated object lifecycle rules enforcing permanent deletion after exactly 30 days. Personal data purged from the live database is therefore guaranteed to be completely expunged from all disaster recovery backups within 30 days.
 
+### Voice Interaction & Buddy Mascot (`/voice/*`)
+- `POST /voice/transcribe` – Transcribe student audio via Gemini Speech-to-Text with NCTB vocabulary biasing. Requires `X-Internal-Service-Token` (compared in constant time). Limits: max 60s, max 10MB, allowed audio MIMEs (`audio/webm`, `audio/mp4`, `audio/ogg`, `audio/wav`). Enforces per-user rate limits with Redis/in-memory fallback. Returns `{"transcript": "...", "model_used": "...", "latency_ms": ...}`.
+- `POST /voice/speak` – Synthesize Buddy mascot speech via Gemini Text-to-Speech (`gemini-3.8-flash-lite-tts`). Requires `X-Internal-Service-Token` (compared in constant time). Limits: text length 1–4000 characters. Enforces per-user rate limits with Redis/in-memory fallback. Returns `audio/wav` audio stream with `Cache-Control: no-store` or 503 `{"fallback": "browser_tts"}`.
+
 ### Teacher (flagged off in beta)
 - `GET /teacher/queue`, `POST /teacher/submissions/{id}/review`, `POST /teacher/topics/flag`.
 

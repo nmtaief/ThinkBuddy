@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hmac
+import logging
 import os
 import time
 from collections import defaultdict
@@ -24,6 +26,8 @@ from pydantic import BaseModel, Field
 from core.common.config import settings
 from core.voice.service import ALLOWED_AUDIO_MIMES, VoiceService, VoiceTTSUnavailableError
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/voice", tags=["Voice"])
 
 _default_voice_service: VoiceService | None = None
@@ -35,34 +39,73 @@ def _require_internal_token(
     x_internal_service_token: str | None = Header(default=None),
 ) -> None:
     expected = settings.INTERNAL_SERVICE_TOKEN
-    if expected and x_internal_service_token != expected:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "FORBIDDEN", "message": "Invalid internal service token."},
-        )
+    if expected:
+        if not x_internal_service_token or not hmac.compare_digest(
+            x_internal_service_token, expected
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"code": "FORBIDDEN", "message": "Invalid internal service token."},
+            )
 
 
-def _enforce_voice_rate_limit(x_user_id: str | None = Header(default="anonymous")) -> None:
-    # Per-process in-memory rate limiter (does not require Redis; resets per worker).
+async def _enforce_voice_rate_limit(x_user_id: str | None = Header(default="anonymous")) -> None:
+    # Per-user voice rate limiting.
+    # Prefers Redis when available for multi-worker distributed tracking;
+    # falls back to per-process in-memory limiter (resets per worker process). Never fails open.
     uid = x_user_id or "anonymous"
-    now = time.time()
     per_min = int(os.getenv("VOICE_RATE_LIMIT_PER_MIN", "15"))
     per_day = int(os.getenv("VOICE_RATE_LIMIT_PER_DAY", "200"))
 
-    min_hits = [t for t in _minute_buckets[uid] if now - t < 60.0]
-    day_hits = [t for t in _day_buckets[uid] if now - t < 86400.0]
-    if len(min_hits) >= per_min or len(day_hits) >= per_day:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail={
-                "code": "VOICE_RATE_LIMITED",
-                "message": "ভয়েস ব্যবহারের সীমা শেষ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
-            },
+    redis_enforced = False
+    try:
+        from core.common.redis import get_redis_client
+
+        redis = get_redis_client()
+        min_key = f"voice:rate:min:{uid}"
+        day_key = f"voice:rate:day:{uid}"
+
+        p = redis.pipeline()
+        p.incr(min_key)
+        p.expire(min_key, 60)
+        p.incr(day_key)
+        p.expire(day_key, 86400)
+        res = await p.execute()
+        min_count = int(res[0])
+        day_count = int(res[2])
+
+        if min_count > per_min or day_count > per_day:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail={
+                    "code": "VOICE_RATE_LIMITED",
+                    "message": "ভয়েস ব্যবহারের সীমা শেষ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+                },
+            )
+        redis_enforced = True
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.debug(
+            "Redis unavailable for voice rate limiting, falling back to in-memory: %s", exc
         )
-    min_hits.append(now)
-    day_hits.append(now)
-    _minute_buckets[uid] = min_hits
-    _day_buckets[uid] = day_hits
+
+    if not redis_enforced:
+        now = time.time()
+        min_hits = [t for t in _minute_buckets[uid] if now - t < 60.0]
+        day_hits = [t for t in _day_buckets[uid] if now - t < 86400.0]
+        if len(min_hits) >= per_min or len(day_hits) >= per_day:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail={
+                    "code": "VOICE_RATE_LIMITED",
+                    "message": "ভয়েস ব্যবহারের সীমা শেষ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+                },
+            )
+        min_hits.append(now)
+        day_hits.append(now)
+        _minute_buckets[uid] = min_hits
+        _day_buckets[uid] = day_hits
 
 
 def get_voice_service() -> VoiceService:
@@ -73,7 +116,7 @@ def get_voice_service() -> VoiceService:
 
 
 class SpeakRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=4000)
+    text: str = Field(...)
     mood: Literal["friendly", "encouraging", "curious", "celebrating"] = "friendly"
     language: Literal["bn", "en", "mixed"] = "bn"
 
@@ -110,7 +153,7 @@ async def transcribe_voice(
     audio_bytes = await audio.read()
     if len(audio_bytes) > settings.VOICE_MAX_AUDIO_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail={"code": "AUDIO_TOO_LARGE", "message": "Audio exceeds 10 MB limit."},
         )
     if not audio_bytes:
@@ -134,6 +177,14 @@ async def transcribe_voice(
     dependencies=[Depends(_require_internal_token), Depends(_enforce_voice_rate_limit)],
 )
 async def speak_voice(payload: SpeakRequest) -> Response:
+    if not payload.text or not payload.text.strip() or len(payload.text) > 4000:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "INVALID_TEXT",
+                "message": "Text must be between 1 and 4000 characters.",
+            },
+        )
     service = get_voice_service()
     try:
         audio_bytes, mime = await service.synthesize_speech(

@@ -3,7 +3,27 @@ import { BACKEND_GATEWAY_URL, getSession } from "@/lib/session";
 
 export const maxDuration = 60;
 
+const ALLOWED_AUDIO_MIMES = new Set(["audio/webm", "audio/mp4", "audio/ogg", "audio/wav"]);
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // 10 MB
+
+function validateOrigin(req: NextRequest): boolean {
+  const origin = req.headers.get("origin");
+  const forwardedHost = req.headers.get("x-forwarded-host");
+  const host = req.headers.get("host");
+  if (!origin || (!host && !forwardedHost)) return true;
+  try {
+    const originHost = new URL(origin).host;
+    return originHost === host || (forwardedHost !== null && originHost === forwardedHost);
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: NextRequest) {
+  if (!validateOrigin(req)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+
   const session = await getSession();
   if (!session) {
     return NextResponse.json(
@@ -26,6 +46,30 @@ export async function POST(req: NextRequest) {
 
   try {
     const formData = await req.formData();
+    const audioFile = formData.get("audio");
+    if (!audioFile || typeof audioFile === "string") {
+      return NextResponse.json(
+        { error: { code: "EMPTY_AUDIO", message: "Uploaded audio file is empty." } },
+        { status: 400 }
+      );
+    }
+
+    const fileObj = audioFile as File;
+    const rawMime = (fileObj.type || "").split(";", 1)[0].trim().toLowerCase();
+    if (!ALLOWED_AUDIO_MIMES.has(rawMime)) {
+      return NextResponse.json(
+        { error: { code: "INVALID_AUDIO_MIME", message: `Unsupported audio MIME type: ${rawMime}` } },
+        { status: 400 }
+      );
+    }
+
+    if (fileObj.size > MAX_AUDIO_BYTES) {
+      return NextResponse.json(
+        { error: { code: "AUDIO_TOO_LARGE", message: "Audio exceeds 10 MB limit." } },
+        { status: 400 }
+      );
+    }
+
     const headers: Record<string, string> = {
       "ngrok-skip-browser-warning": "1",
       "X-User-Id": userId,

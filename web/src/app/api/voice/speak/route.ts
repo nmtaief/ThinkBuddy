@@ -3,7 +3,24 @@ import { BACKEND_GATEWAY_URL, getSession } from "@/lib/session";
 
 export const maxDuration = 60;
 
+function validateOrigin(req: NextRequest): boolean {
+  const origin = req.headers.get("origin");
+  const forwardedHost = req.headers.get("x-forwarded-host");
+  const host = req.headers.get("host");
+  if (!origin || (!host && !forwardedHost)) return true;
+  try {
+    const originHost = new URL(origin).host;
+    return originHost === host || (forwardedHost !== null && originHost === forwardedHost);
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: NextRequest) {
+  if (!validateOrigin(req)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+
   const session = await getSession();
   if (!session) {
     return NextResponse.json(
@@ -26,6 +43,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+    if (!body || typeof body.text !== "string" || !body.text.trim() || body.text.length > 4000) {
+      return NextResponse.json(
+        { error: { code: "INVALID_TEXT", message: "Text must be between 1 and 4000 characters." } },
+        { status: 400 }
+      );
+    }
+
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       "ngrok-skip-browser-warning": "1",

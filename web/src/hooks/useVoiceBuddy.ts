@@ -1,13 +1,25 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { MascotState } from "@/components/student/BuddyMascot";
+import { MascotState } from "@/components/student/ThinkBuddyMascot";
+
+export const VOICE_ERROR_MESSAGES: Record<string, string> = {
+  mic_denied: "মাইক্রোফোনের অনুমতি দেওয়া হয়নি। ব্রাউজার সেটিংসে গিয়ে অনুমতি দিন।",
+  offline: "ইন্টারনেট সংযোগ নেই। আপনার নেটওয়ার্ক চেক করুন।",
+  rate_limited: "ভয়েস ব্যবহারের সীমা শেষ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+  empty_audio: "কোনো শব্দ শোনা যায়নি। অনুগ্রহ করে স্পষ্ট করে আবার বলুন।",
+  server_error: "সার্ভারে সমস্যা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+  unauthorized: "আপনার লগইন মেয়াদ শেষ হয়েছে। অনুগ্রহ করে আবার লগইন করুন।",
+  no_bangla_voice: "এই ব্রাউজারে বাংলা কণ্ঠ সমর্থন করে না। টেক্সট পড়ুন।",
+};
 
 interface UseVoiceBuddyOptions {
   onTranscriptUpdate: (text: string) => void;
   onAutoSend?: (text: string) => void;
   autoSend?: boolean;
   subject?: string;
+  conversationMode?: boolean;
+  lang?: "bn" | "en";
 }
 
 export function useVoiceBuddy({
@@ -15,12 +27,15 @@ export function useVoiceBuddy({
   onAutoSend,
   autoSend = false,
   subject,
+  conversationMode = false,
+  lang = "bn",
 }: UseVoiceBuddyOptions) {
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
-  const [audioLevel, setAudioLevel] = useState(0);
+  const [micLevel, setMicLevel] = useState(0);
+  const [mouthLevel, setMouthLevel] = useState(0);
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -33,13 +48,37 @@ export function useVoiceBuddy({
   const rafRef = useRef<number | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const playbackSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const lastSpokenTextRef = useRef<{
+    text: string;
+    mood: "friendly" | "encouraging" | "curious" | "celebrating";
+    language: "bn" | "en" | "mixed";
+  } | null>(null);
+
+  const conversationModeRef = useRef<boolean>(conversationMode);
+  useEffect(() => {
+    conversationModeRef.current = conversationMode;
+  }, [conversationMode]);
+
+  const getAudioContext = useCallback((): AudioContext | null => {
+    if (typeof window === "undefined") return null;
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioCtxRef.current || audioCtxRef.current.state === "closed") {
+      audioCtxRef.current = new AudioCtx();
+    }
+    if (audioCtxRef.current.state === "suspended") {
+      audioCtxRef.current.resume().catch(() => {});
+    }
+    return audioCtxRef.current;
+  }, []);
 
   const stopAudioMeter = useCallback(() => {
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-    setAudioLevel(0);
+    setMicLevel(0);
+    setMouthLevel(0);
   }, []);
 
   const stopSpeaking = useCallback(() => {
@@ -65,6 +104,11 @@ export function useVoiceBuddy({
     livePreviewRef.current = "";
     chunksRef.current = [];
 
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setVoiceError("offline");
+      return;
+    }
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
@@ -86,6 +130,7 @@ export function useVoiceBuddy({
 
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
         if (timerRef.current) clearInterval(timerRef.current);
         stopAudioMeter();
         setIsRecording(false);
@@ -105,6 +150,10 @@ export function useVoiceBuddy({
         setIsTranscribing(true);
         try {
           const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+          if (blob.size < 100) {
+            setVoiceError("empty_audio");
+            return;
+          }
           const form = new FormData();
           form.append("audio", blob, "recording.webm");
           if (subject) form.append("subject", subject);
@@ -119,11 +168,27 @@ export function useVoiceBuddy({
             if (cleaned) {
               onTranscriptUpdate(cleaned);
               if (autoSend && onAutoSend) onAutoSend(cleaned);
+            } else {
+              setVoiceError("empty_audio");
             }
-          } else if (livePreviewRef.current) {
-            onTranscriptUpdate(livePreviewRef.current);
+          } else if (res.status === 401) {
+            setVoiceError("unauthorized");
+          } else if (res.status === 429) {
+            setVoiceError("rate_limited");
+          } else if (res.status === 400) {
+            setVoiceError("empty_audio");
+          } else {
+            setVoiceError("server_error");
+            if (livePreviewRef.current) {
+              onTranscriptUpdate(livePreviewRef.current);
+            }
           }
         } catch {
+          if (!navigator.onLine) {
+            setVoiceError("offline");
+          } else {
+            setVoiceError("server_error");
+          }
           if (livePreviewRef.current) {
             onTranscriptUpdate(livePreviewRef.current);
           }
@@ -132,11 +197,9 @@ export function useVoiceBuddy({
         }
       };
 
-      // Mic volume meter
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = new AudioCtx();
-        audioCtxRef.current = ctx;
+      // Real Mic volume meter via AnalyserNode on mic stream
+      const ctx = getAudioContext();
+      if (ctx) {
         const src = ctx.createMediaStreamSource(stream);
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 256;
@@ -145,17 +208,17 @@ export function useVoiceBuddy({
         const tick = () => {
           analyser.getByteFrequencyData(buf);
           const avg = buf.reduce((a, b) => a + b, 0) / buf.length;
-          setAudioLevel(Math.min(1, avg / 90));
+          setMicLevel(Math.min(1, avg / 90));
           rafRef.current = requestAnimationFrame(tick);
         };
         tick();
       }
 
-      // Layer 1: Web Speech API live preview
+      // Web Speech API live preview (bn-BD default or en-US)
       const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
       if (SpeechRec) {
         const rec = new SpeechRec();
-        rec.lang = "bn-BD";
+        rec.lang = lang === "en" ? "en-US" : "bn-BD";
         rec.interimResults = true;
         rec.continuous = true;
         rec.onresult = (event: any) => {
@@ -184,11 +247,15 @@ export function useVoiceBuddy({
       setVoiceError("mic_denied");
       setIsRecording(false);
     }
-  }, [autoSend, onAutoSend, onTranscriptUpdate, stopAudioMeter, stopSpeaking, subject]);
+  }, [autoSend, getAudioContext, lang, onAutoSend, onTranscriptUpdate, stopAudioMeter, stopSpeaking, subject]);
 
   const stopRecording = useCallback(() => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-      mediaRecorderRef.current.stop();
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
     }
   }, []);
 
@@ -196,8 +263,20 @@ export function useVoiceBuddy({
     cancelledRef.current = true;
     livePreviewRef.current = "";
     onTranscriptUpdate("");
-    stopRecording();
-  }, [onTranscriptUpdate, stopRecording]);
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    stopAudioMeter();
+    setIsRecording(false);
+  }, [onTranscriptUpdate, stopAudioMeter]);
 
   const speakText = useCallback(
     async (
@@ -208,6 +287,14 @@ export function useVoiceBuddy({
       if (!text.trim()) return;
       stopSpeaking();
       setIsSpeaking(true);
+      setVoiceError(null);
+      lastSpokenTextRef.current = { text, mood, language };
+
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setVoiceError("offline");
+        setIsSpeaking(false);
+        return;
+      }
 
       try {
         const res = await fetch("/api/voice/speak", {
@@ -218,33 +305,47 @@ export function useVoiceBuddy({
 
         if (res.ok) {
           const arrayBuf = await res.arrayBuffer();
-          const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-          const ctx = new AudioCtx();
-          const audioBuf = await ctx.decodeAudioData(arrayBuf);
-          const src = ctx.createBufferSource();
-          src.buffer = audioBuf;
-          const analyser = ctx.createAnalyser();
-          analyser.fftSize = 256;
-          src.connect(analyser);
-          analyser.connect(ctx.destination);
+          const ctx = getAudioContext();
+          if (ctx) {
+            const audioBuf = await ctx.decodeAudioData(arrayBuf);
+            const src = ctx.createBufferSource();
+            src.buffer = audioBuf;
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 256;
+            src.connect(analyser);
+            analyser.connect(ctx.destination);
 
-          const buf = new Uint8Array(analyser.frequencyBinCount);
-          const tick = () => {
-            analyser.getByteFrequencyData(buf);
-            const avg = buf.reduce((a, b) => a + b, 0) / buf.length;
-            setAudioLevel(Math.min(1, avg / 90));
-            rafRef.current = requestAnimationFrame(tick);
-          };
-          tick();
+            const buf = new Uint8Array(analyser.frequencyBinCount);
+            const tick = () => {
+              analyser.getByteFrequencyData(buf);
+              const avg = buf.reduce((a, b) => a + b, 0) / buf.length;
+              setMouthLevel(Math.min(1, avg / 90));
+              rafRef.current = requestAnimationFrame(tick);
+            };
+            tick();
 
-          src.onended = () => {
-            stopAudioMeter();
-            setIsSpeaking(false);
-            ctx.close().catch(() => {});
-          };
-          playbackSourceRef.current = src;
-          src.start(0);
+            src.onended = () => {
+              stopAudioMeter();
+              setIsSpeaking(false);
+              playbackSourceRef.current = null;
+              if (conversationModeRef.current) {
+                setTimeout(() => {
+                  if (conversationModeRef.current) {
+                    startRecording();
+                  }
+                }, 400);
+              }
+            };
+            playbackSourceRef.current = src;
+            src.start(0);
+            return;
+          }
+        } else if (res.status === 401) {
+          setVoiceError("unauthorized");
+          setIsSpeaking(false);
           return;
+        } else if (res.status === 429) {
+          setVoiceError("rate_limited");
         }
       } catch {
         // Fall through to browser speechSynthesis
@@ -252,19 +353,34 @@ export function useVoiceBuddy({
 
       // Browser SpeechSynthesis fallback
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        const voices = window.speechSynthesis.getVoices();
+        const hasBanglaVoice = voices.some((v) => v.lang.toLowerCase().includes("bn"));
+        if (language === "bn" && voices.length > 0 && !hasBanglaVoice) {
+          setVoiceError("no_bangla_voice");
+          setIsSpeaking(false);
+          return;
+        }
+
         const utter = new SpeechSynthesisUtterance(text.slice(0, 600));
         utter.lang = language === "en" ? "en-US" : "bn-BD";
         const simTimer = setInterval(() => {
-          setAudioLevel(0.25 + Math.random() * 0.55);
+          setMouthLevel(0.25 + Math.random() * 0.55);
         }, 120);
         utter.onend = () => {
           clearInterval(simTimer);
-          setAudioLevel(0);
+          setMouthLevel(0);
           setIsSpeaking(false);
+          if (conversationModeRef.current) {
+            setTimeout(() => {
+              if (conversationModeRef.current) {
+                startRecording();
+              }
+            }, 400);
+          }
         };
         utter.onerror = () => {
           clearInterval(simTimer);
-          setAudioLevel(0);
+          setMouthLevel(0);
           setIsSpeaking(false);
         };
         window.speechSynthesis.speak(utter);
@@ -272,13 +388,31 @@ export function useVoiceBuddy({
         setIsSpeaking(false);
       }
     },
-    [stopAudioMeter, stopSpeaking]
+    [getAudioContext, startRecording, stopAudioMeter, stopSpeaking]
   );
+
+  const replayLastText = useCallback(() => {
+    if (lastSpokenTextRef.current) {
+      speakText(
+        lastSpokenTextRef.current.text,
+        lastSpokenTextRef.current.mood,
+        lastSpokenTextRef.current.language
+      );
+    }
+  }, [speakText]);
 
   useEffect(() => {
     return () => {
       stopSpeaking();
       if (timerRef.current) clearInterval(timerRef.current);
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
+        audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
     };
   }, [stopSpeaking]);
 
@@ -286,10 +420,10 @@ export function useVoiceBuddy({
     (isStreaming: boolean, toolStatus: string | null, justCompleted: boolean): MascotState => {
       if (voiceError) return "confused";
       if (isRecording) return "listening";
-      if (isTranscribing) return "transcribing";
+      if (isTranscribing) return "thinking";
       if (isStreaming || toolStatus) return "thinking";
       if (isSpeaking) return "speaking";
-      if (justCompleted) return "celebrating";
+      if (justCompleted) return "happy";
       return "idle";
     },
     [isRecording, isSpeaking, isTranscribing, voiceError]
@@ -300,12 +434,15 @@ export function useVoiceBuddy({
     isTranscribing,
     isSpeaking,
     recordingSeconds,
-    audioLevel,
+    micLevel,
+    mouthLevel,
+    audioLevel: isRecording ? micLevel : mouthLevel,
     voiceError,
     startRecording,
     stopRecording,
     cancelRecording,
     speakText,
+    replayLastText,
     stopSpeaking,
     deriveMascotState,
   };
