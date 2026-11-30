@@ -1,6 +1,6 @@
 import { NextResponse, NextRequest } from "next/server";
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const response = NextResponse.next();
   const enableFirebase = process.env.NEXT_PUBLIC_ENABLE_FIREBASE_AUTH === "true";
 

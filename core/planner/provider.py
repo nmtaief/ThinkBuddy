@@ -20,7 +20,7 @@ import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import httpx
 
@@ -70,10 +70,10 @@ class _AsyncSyncAction:
         return bool(self.value)
 
     def __eq__(self, other: Any) -> bool:
-        return self.value == other
+        return bool(self.value == other)
 
-    def __await__(self):
-        async def _runner():
+    def __await__(self) -> Any:
+        async def _runner() -> Any:
             if self._async_fn:
                 try:
                     async_val = await self._async_fn()
@@ -122,7 +122,7 @@ class CircuitBreaker:
         else:
             sync_result = True
 
-        async def _redis_check():
+        async def _redis_check() -> bool:
             if not sync_result:
                 return False
             try:
@@ -159,7 +159,7 @@ class CircuitBreaker:
         self._mem_failures = 0
         self._mem_state = CircuitBreakerState.CLOSED
 
-        async def _redis_record_success():
+        async def _redis_record_success() -> None:
             try:
                 redis = get_redis_client()
                 await redis.set(f"{self.key_prefix}:state", CircuitBreakerState.CLOSED)
@@ -184,7 +184,7 @@ class CircuitBreaker:
         if self._mem_failures >= self.failure_threshold:
             self._mem_state = CircuitBreakerState.OPEN
 
-        async def _redis_record_failure():
+        async def _redis_record_failure() -> None:
             try:
                 redis = get_redis_client()
                 fails = await redis.incr(f"{self.key_prefix}:failures")
@@ -209,7 +209,7 @@ class CircuitBreaker:
         self._mem_failures = 0
         self._mem_state = CircuitBreakerState.CLOSED
 
-        async def _redis_reset():
+        async def _redis_reset() -> None:
             try:
                 redis = get_redis_client()
                 await redis.set(f"{self.key_prefix}:state", CircuitBreakerState.CLOSED)
@@ -519,7 +519,7 @@ class AiPlannerProvider(PlanProvider):
 
                 if resp.status_code == 200:
                     await self.circuit_breaker.record_success()
-                    return resp.json()
+                    return cast(dict[str, Any], resp.json())
 
                 if resp.status_code >= 500:
                     last_exc = httpx.HTTPStatusError(
@@ -552,7 +552,7 @@ class AiPlannerProvider(PlanProvider):
             async with httpx.AsyncClient() as client:
                 resp = await client.get(endpoint, timeout=timeout_seconds)
         resp.raise_for_status()
-        return resp.json()
+        return cast(dict[str, Any], resp.json())
 
     async def get_contract(self, timeout_seconds: float = 2.0) -> dict[str, Any]:
         """Call GET /v1/contract (docs/07_AI_PLANNER_API.md §3)."""
@@ -563,7 +563,7 @@ class AiPlannerProvider(PlanProvider):
             async with httpx.AsyncClient() as client:
                 resp = await client.get(endpoint, timeout=timeout_seconds)
         resp.raise_for_status()
-        return resp.json()
+        return cast(dict[str, Any], resp.json())
 
     async def propose_quizzes(self, req: QuizProposeRequest) -> QuizProposeResponse:
         """Call POST /v1/quizzes/propose (docs/07_AI_PLANNER_API.md §3 - 15s timeout)."""

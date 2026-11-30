@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from typing import cast
 
 from fastapi import Request, Response
 from prometheus_client import (
@@ -143,7 +144,7 @@ async def metrics_middleware(request: Request, call_next: Callable) -> Response:
         ROUTE_DB_QUERIES.labels(method=method, endpoint=normalized_path).observe(query_count)
         ROUTE_DB_DURATION_SECONDS.labels(method=method, endpoint=normalized_path).observe(db_time_s)
 
-    return response
+    return cast(Response, response)
 
 
 def metrics_endpoint() -> Response:

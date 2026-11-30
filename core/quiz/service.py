@@ -381,8 +381,8 @@ class QuizService:
                 quiz_id=quiz.id,
                 state=attempt.state,
                 mode=quiz.mode,
-                started_at=attempt.started_at,  # type: ignore[arg-type]
-                deadline_at=attempt.deadline_at,  # type: ignore[arg-type]
+                started_at=attempt.started_at,
+                deadline_at=attempt.deadline_at,
                 attempt_token=attempt.attempt_token,
                 total_items=len(item_rows),
                 current_item=first_item_public,
@@ -804,7 +804,7 @@ class QuizService:
             integrity_score=attempt.integrity_score,
             is_flagged=is_flagged,
             invalid_reason=attempt.invalid_reason,
-            submitted_at=attempt.submitted_at,  # type: ignore[arg-type]
+            submitted_at=attempt.submitted_at,
         )
 
     async def review_attempt(

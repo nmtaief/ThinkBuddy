@@ -294,8 +294,12 @@ async def core_http_exception_handler(_request: Any, exc: HTTPException) -> JSON
     request_id = request_id_ctx.get() or ""
     detail: Any = exc.detail
     if isinstance(detail, dict):
-        code = detail.get("code", "ERROR")
-        message = detail.get("message", str(detail))
+        if "error" in detail and isinstance(detail["error"], dict):
+            code = detail["error"].get("code", "ERROR")
+            message = detail["error"].get("message", str(detail))
+        else:
+            code = detail.get("code", "ERROR")
+            message = detail.get("message", str(detail))
     else:
         code = "HTTP_ERROR"
         message = str(detail)

@@ -542,11 +542,7 @@ async def execute_student_plan_regeneration(
                         )
                         res_prof = await db.execute(stmt_cls)
                         cls_raw = res_prof.scalar_one_or_none()
-                        cls_lvl = 10
-                        if isinstance(cls_raw, int):
-                            cls_lvl = cls_raw
-                        elif hasattr(cls_raw, "class_level"):
-                            cls_lvl = int(getattr(cls_raw, "class_level", 10))
+                        cls_lvl = cls_raw if isinstance(cls_raw, int) else 10
                         band = "6-8" if cls_lvl <= 8 else ("9-10" if cls_lvl <= 10 else "11-12")
 
                         stmt_pol = (

@@ -175,3 +175,127 @@ async def test_voice_rate_limit_returns_429(monkeypatch: pytest.MonkeyPatch) -> 
         )
         assert r_429.status_code == 429
         assert r_429.json()["error"]["code"] == "VOICE_RATE_LIMITED"
+
+
+@pytest.mark.asyncio
+async def test_internal_token_rejected_when_missing_or_tampered() -> None:
+    """Voice endpoints reject requests missing or presenting an invalid internal service token."""
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        # 1. Missing header -> 403
+        r_missing = await client.post(
+            "/v1/voice/speak",
+            json={"text": "হ্যালো", "mood": "friendly", "language": "bn"},
+        )
+        assert r_missing.status_code == 403
+        assert r_missing.json()["error"]["code"] in ("FORBIDDEN", "FORBIDDEN_INTERNAL_ACCESS")
+
+        # 2. Tampered header -> 403
+        r_bad = await client.post(
+            "/v1/voice/speak",
+            json={"text": "হ্যালো", "mood": "friendly", "language": "bn"},
+            headers={"X-Internal-Service-Token": "tampered_token_xyz"},
+        )
+        assert r_bad.status_code == 403
+        assert r_bad.json()["error"]["code"] in ("FORBIDDEN", "FORBIDDEN_INTERNAL_ACCESS")
+
+
+@pytest.mark.asyncio
+async def test_voice_input_limits_return_400(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Voice endpoints reject invalid, oversized, or empty input with 400 Bad Request."""
+    headers = {"X-Internal-Service-Token": settings.INTERNAL_SERVICE_TOKEN}
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        # 1. Audio duration > 60s -> 400
+        r_duration = await client.post(
+            "/v1/voice/transcribe",
+            files={"audio": ("test.webm", b"fake-data", "audio/webm")},
+            data={"duration_seconds": 65.0},
+            headers=headers,
+        )
+        assert r_duration.status_code == 400
+        assert r_duration.json()["error"]["code"] == "AUDIO_TOO_LONG"
+
+        # 2. Empty audio -> 400
+        r_empty = await client.post(
+            "/v1/voice/transcribe",
+            files={"audio": ("test.webm", b"", "audio/webm")},
+            headers=headers,
+        )
+        assert r_empty.status_code == 400
+        assert r_empty.json()["error"]["code"] == "EMPTY_AUDIO"
+
+        # 3. Invalid audio MIME -> 400
+        r_mime = await client.post(
+            "/v1/voice/transcribe",
+            files={"audio": ("test.exe", b"not-audio", "application/octet-stream")},
+            headers=headers,
+        )
+        assert r_mime.status_code == 400
+        assert r_mime.json()["error"]["code"] == "INVALID_AUDIO_MIME"
+
+        # 4. Oversized audio > 10MB -> 400
+        monkeypatch.setattr(settings, "VOICE_MAX_AUDIO_BYTES", 100)
+        r_large = await client.post(
+            "/v1/voice/transcribe",
+            files={"audio": ("test.webm", b"a" * 150, "audio/webm")},
+            headers=headers,
+        )
+        assert r_large.status_code == 400
+        assert r_large.json()["error"]["code"] == "AUDIO_TOO_LARGE"
+
+        # 5. Speak text empty -> 400
+        r_text_empty = await client.post(
+            "/v1/voice/speak",
+            json={"text": "   ", "mood": "friendly", "language": "bn"},
+            headers=headers,
+        )
+        assert r_text_empty.status_code == 400
+        assert r_text_empty.json()["error"]["code"] == "INVALID_TEXT"
+
+        # 6. Speak text > 4000 characters -> 400
+        r_text_huge = await client.post(
+            "/v1/voice/speak",
+            json={"text": "a" * 4001, "mood": "friendly", "language": "bn"},
+            headers=headers,
+        )
+        assert r_text_huge.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_voice_capabilities_and_no_key_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verifies /v1/voice/capabilities returns cloud_voice_available=False in no-key mode and True when enabled."""
+    headers = {"X-Internal-Service-Token": settings.INTERNAL_SERVICE_TOKEN}
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        # 1. Missing token -> 403
+        r_unauth = await client.get("/v1/voice/capabilities")
+        assert r_unauth.status_code == 403
+
+        # 2. No-key mode (default): VOICE_CLOUD_ENABLED=False or GEMINI_API_KEY=""
+        monkeypatch.setattr(settings, "VOICE_CLOUD_ENABLED", False)
+        monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+        r_nokey = await client.get("/v1/voice/capabilities", headers=headers)
+        assert r_nokey.status_code == 200
+        data_nokey = r_nokey.json()
+        assert data_nokey["cloud_voice_available"] is False
+        assert data_nokey["stt_available"] is False
+        assert data_nokey["tts_available"] is False
+        assert data_nokey["fallback_tts"] == "browser_tts"
+
+        # 3. Enabled later: VOICE_CLOUD_ENABLED=True with valid key
+        monkeypatch.setattr(settings, "VOICE_CLOUD_ENABLED", True)
+        monkeypatch.setattr(settings, "GEMINI_API_KEY", "valid-paid-gemini-key")
+        r_enabled = await client.get("/v1/voice/capabilities", headers=headers)
+        assert r_enabled.status_code == 200
+        data_enabled = r_enabled.json()
+        assert data_enabled["cloud_voice_available"] is True
+        assert data_enabled["stt_available"] is True
+        assert data_enabled["tts_available"] is True
+
+
