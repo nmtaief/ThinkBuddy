@@ -40,7 +40,7 @@ export function proxy(request: NextRequest) {
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set(
     "Permissions-Policy",
-    "camera=(self), microphone=(), geolocation=(), payment=()"
+    "camera=(self), microphone=(self), geolocation=(), payment=()"
   );
 
   return response;
