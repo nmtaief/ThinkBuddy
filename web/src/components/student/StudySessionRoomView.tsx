@@ -9,6 +9,8 @@ import {
   StudySessionQuizQuestion,
 } from "@/lib/curriculum-study-engine";
 import { ThinkBuddyMascot, MascotState } from "@/components/student/ThinkBuddyMascot";
+import { useVoiceBuddy } from "@/hooks/useVoiceBuddy";
+import { buildDeepQuestionExplanation } from "@/lib/deep-explanation-engine";
 import {
   Clock,
   Play,
@@ -33,6 +35,8 @@ import {
   Bot,
   RefreshCw,
   GraduationCap,
+  Volume2,
+  Square,
 } from "lucide-react";
 
 interface StudySessionRoomViewProps {
@@ -177,6 +181,28 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
   const [isAiGeneratingQuiz, setIsAiGeneratingQuiz] = useState(false);
   const resultsCardRef = useRef<HTMLDivElement | null>(null);
   const questionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [speakingQuestionId, setSpeakingQuestionId] = useState<string | null>(null);
+
+  const voice = useVoiceBuddy({
+    onTranscriptUpdate: () => {},
+    lang: lang === "en" ? "en" : "bn",
+  });
+
+  useEffect(() => {
+    if (!voice.isSpeaking) {
+      setSpeakingQuestionId(null);
+    }
+  }, [voice.isSpeaking]);
+
+  const handleToggleSpeakExplanation = (qId: string, script: string) => {
+    if (voice.isSpeaking && speakingQuestionId === qId) {
+      voice.stopSpeaking();
+      setSpeakingQuestionId(null);
+      return;
+    }
+    setSpeakingQuestionId(qId);
+    voice.speakText(script, "friendly", lang === "en" ? "en" : "bn");
+  };
 
   const initialQuestions: StudySessionQuizQuestion[] = useMemo(() => {
     return curriculumData.quiz_questions && curriculumData.quiz_questions.length > 0
@@ -1000,44 +1026,86 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                     })}
                   </div>
 
-                  {/* Buddy Happy/Sad Reaction & Detailed Explanation after submit */}
+                  {/* Buddy Happy/Sad Reaction, Voice Bekkha & In-Depth Explanation after submit */}
                   {quizSubmitted && (() => {
                     const optionsList = lang === "bn" ? q.options_bn : (q.options_en || q.options_bn);
-                    const wasAnswered = selectedOpt !== undefined;
-                    const isUserCorrect = wasAnswered && selectedOpt === q.correctIndex;
-                    const chosenText = wasAnswered ? optionsList[selectedOpt] : null;
+                    const deep = buildDeepQuestionExplanation({
+                      questionText: lang === "bn" ? q.question_bn : (q.question_en || q.question_bn),
+                      options: optionsList,
+                      selectedIndex: selectedOpt,
+                      correctIndex: q.correctIndex,
+                      baseExplanation: lang === "bn" ? q.explanation_bn : (q.explanation_en || q.explanation_bn),
+                      subject: task.subject,
+                      pageRange: `${startPage}–${endPage}`,
+                      lang: lang === "en" ? "en" : "bn",
+                    });
                     const correctText = optionsList[q.correctIndex];
-                    const baseExplanation = lang === "bn" ? q.explanation_bn : (q.explanation_en || q.explanation_bn);
+                    const isThisSpeaking = voice.isSpeaking && speakingQuestionId === q.id;
 
-                    if (isUserCorrect) {
+                    if (deep.isCorrect) {
                       return (
                         <div
                           style={{
                             marginTop: "var(--space-3)",
-                            padding: "var(--space-3) var(--space-4)",
+                            padding: "var(--space-4)",
                             borderRadius: "var(--radius-lg)",
                             backgroundColor: "rgba(16, 185, 129, 0.08)",
                             border: "1.5px solid rgba(16, 185, 129, 0.35)",
                             display: "flex",
-                            alignItems: "center",
+                            alignItems: "flex-start",
                             gap: "var(--space-3)",
                             flexWrap: "wrap",
                           }}
                         >
                           <ThinkBuddyMascot
-                            state="happy"
-                            size={56}
-                            customBubble={lang === "bn" ? "সাবাশ! সঠিক উত্তর! 🎉" : "Bravo! Spot on! 🎉"}
+                            state={isThisSpeaking ? "speaking" : "happy"}
+                            mouthLevel={isThisSpeaking ? voice.mouthLevel : 0}
+                            size={60}
+                            customBubble={
+                              isThisSpeaking
+                                ? (lang === "bn" ? "ব্যাখ্যা শোনাচ্ছি... 🔊" : "Speaking... 🔊")
+                                : (lang === "bn" ? "সাবাশ! সঠিক উত্তর! 🎉" : "Bravo! Spot on! 🎉")
+                            }
                           />
-                          <div style={{ flex: 1, minWidth: 220, display: "flex", flexDirection: "column", gap: 4 }}>
-                            <div style={{ fontSize: "var(--text-xs)", fontWeight: 800, color: "var(--color-success)" }}>
-                              {lang === "bn"
-                                ? `✅ সঠিক উত্তর (${toBengaliDigits(q.correctIndex + 1)}): ${correctText}`
-                                : `✅ Correct Answer (${q.correctIndex + 1}): ${correctText}`}
+                          <div style={{ flex: 1, minWidth: 230, display: "flex", flexDirection: "column", gap: 6 }}>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                              <div style={{ fontSize: "var(--text-xs)", fontWeight: 800, color: "var(--color-success)" }}>
+                                {lang === "bn"
+                                  ? `✅ সঠিক উত্তর (${toBengaliDigits(q.correctIndex + 1)}): ${correctText}`
+                                  : `✅ Correct Answer (${q.correctIndex + 1}): ${correctText}`}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleSpeakExplanation(q.id, deep.speechScript)}
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 5,
+                                  padding: "5px 12px",
+                                  borderRadius: "var(--radius-full)",
+                                  border: "1px solid rgba(16, 185, 129, 0.45)",
+                                  backgroundColor: isThisSpeaking ? "#059669" : "#ffffff",
+                                  color: isThisSpeaking ? "#ffffff" : "#047857",
+                                  fontSize: "11px",
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                {isThisSpeaking ? <Square size={12} /> : <Volume2 size={13} />}
+                                <span>
+                                  {isThisSpeaking
+                                    ? (lang === "bn" ? "থামাও" : "Stop")
+                                    : (lang === "bn" ? "বাডির কণ্ঠে ব্যাখ্যা শুনো" : "Listen to Buddy")}
+                                </span>
+                              </button>
                             </div>
-                            <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-secondary)", lineHeight: 1.6 }}>
-                              <strong>{lang === "bn" ? "ব্যাখ্যা: " : "Explanation: "}</strong>
-                              {baseExplanation}
+                            <ul style={{ margin: 0, paddingLeft: 18, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)", lineHeight: 1.65 }}>
+                              {deep.stepByStepPoints.map((pt, idx) => (
+                                <li key={idx}>{pt}</li>
+                              ))}
+                            </ul>
+                            <div style={{ fontSize: "11px", color: "#047857", fontWeight: 600 }}>
+                              💡 {deep.memoryTip}
                             </div>
                           </div>
                         </div>
@@ -1059,43 +1127,72 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                         }}
                       >
                         <ThinkBuddyMascot
-                          state="sad"
-                          size={76}
+                          state={isThisSpeaking ? "speaking" : "sad"}
+                          mouthLevel={isThisSpeaking ? voice.mouthLevel : 0}
+                          size={78}
                           customBubble={
-                            wasAnswered
-                              ? (lang === "bn" ? "ইস! একটু ভুল হয়ে গেছে 😢" : "Oops! Not quite right 😢")
-                              : (lang === "bn" ? "উত্তর দাওনি! চলো শিখে নিই 💡" : "Skipped! Let's learn it 💡")
+                            isThisSpeaking
+                              ? (lang === "bn" ? "মন দিয়ে শুনো... 🔊" : "Listen closely... 🔊")
+                              : deep.wasAnswered
+                                ? (lang === "bn" ? "ইস! একটু ভুল হয়ে গেছে 😢" : "Oops! Not quite right 😢")
+                                : (lang === "bn" ? "উত্তর দাওনি! চলো শিখে নিই 💡" : "Skipped! Let's learn it 💡")
                           }
                         />
-                        <div style={{ flex: 1, minWidth: 240, display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-                          <div style={{ fontSize: "var(--text-sm)", fontWeight: 800, color: "#dc2626" }}>
-                            {wasAnswered
-                              ? (lang === "bn" ? "❌ তোমার উত্তরটি সঠিক হয়নি — চলো বিস্তারিত বুঝে নিই!" : "❌ Not quite right — let's break it down!")
-                              : (lang === "bn" ? "⏭️ এই প্রশ্নটির উত্তর দেওয়া হয়নি — সঠিক সমাধান দেখে নাও!" : "⏭️ Unanswered — check the solution below!")}
-                          </div>
+                        <div style={{ flex: 1, minWidth: 250, display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                            <div style={{ fontSize: "var(--text-sm)", fontWeight: 800, color: "#dc2626" }}>
+                              {deep.wasAnswered
+                                ? (lang === "bn" ? "❌ তোমার উত্তরটি সঠিক হয়নি — চলো বিস্তারিত বুঝে নিই!" : "❌ Not quite right — let's break it down!")
+                                : (lang === "bn" ? "⏭️ এই প্রশ্নটির উত্তর দেওয়া হয়নি — সঠিক সমাধান দেখে নাও!" : "⏭️ Unanswered — check the solution below!")}
+                            </div>
 
-                          {wasAnswered && chosenText && (
-                            <div
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSpeakExplanation(q.id, deep.speechScript)}
                               style={{
-                                padding: "8px 12px",
-                                borderRadius: "var(--radius-md)",
-                                backgroundColor: "rgba(239, 68, 68, 0.08)",
-                                border: "1px solid rgba(239, 68, 68, 0.25)",
-                                fontSize: "var(--text-xs)",
-                                color: "#991b1b",
-                                lineHeight: 1.6,
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 6,
+                                padding: "6px 14px",
+                                borderRadius: "var(--radius-full)",
+                                border: "1px solid rgba(220, 38, 38, 0.4)",
+                                backgroundColor: isThisSpeaking ? "#dc2626" : "#ffffff",
+                                color: isThisSpeaking ? "#ffffff" : "#b91c1c",
+                                fontSize: "11px",
+                                fontWeight: 700,
+                                cursor: "pointer",
+                                boxShadow: "0 2px 6px rgba(0,0,0,0.06)",
                               }}
                             >
-                              <strong>{lang === "bn" ? "কেন ভুল হলো: " : "Why your choice was wrong: "}</strong>
-                              {lang === "bn"
-                                ? `তুমি "${chosenText}" (${toBengaliDigits((selectedOpt ?? 0) + 1)}) বেছে নিয়েছো, কিন্তু প্রশ্নের মূল তথ্য ও পাঠ্যবইয়ের নিয়ম অনুযায়ী এটি প্রযোজ্য নয়।`
-                                : `You selected "${chosenText}" (${(selectedOpt ?? 0) + 1}), which does not match the core rule or condition asked in this question.`}
+                              {isThisSpeaking ? <Square size={12} /> : <Volume2 size={14} />}
+                              <span>
+                                {isThisSpeaking
+                                  ? (lang === "bn" ? "থামাও" : "Stop Voice")
+                                  : (lang === "bn" ? "🔊 বাডির কণ্ঠে ব্যাখ্যা শুনো" : "🔊 Hear Buddy Explain")}
+                              </span>
+                            </button>
+                          </div>
+
+                          {deep.whyWrongText && (
+                            <div
+                              style={{
+                                padding: "10px 12px",
+                                borderRadius: "var(--radius-md)",
+                                backgroundColor: "rgba(239, 68, 68, 0.09)",
+                                border: "1px solid rgba(239, 68, 68, 0.28)",
+                                fontSize: "var(--text-xs)",
+                                color: "#991b1b",
+                                lineHeight: 1.65,
+                              }}
+                            >
+                              <strong>{lang === "bn" ? "১. কেন ভুল হলো: " : "1. Why your choice was wrong: "}</strong>
+                              {deep.whyWrongText}
                             </div>
                           )}
 
                           <div
                             style={{
-                              padding: "10px 12px",
+                              padding: "12px 14px",
                               borderRadius: "var(--radius-md)",
                               backgroundColor: "rgba(16, 185, 129, 0.1)",
                               border: "1px solid rgba(16, 185, 129, 0.35)",
@@ -1104,22 +1201,35 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                               lineHeight: 1.65,
                             }}
                           >
-                            <div style={{ fontWeight: 800, marginBottom: 4 }}>
+                            <div style={{ fontWeight: 800, marginBottom: 6 }}>
                               {lang === "bn"
                                 ? `✅ সঠিক উত্তর (${toBengaliDigits(q.correctIndex + 1)}): ${correctText}`
                                 : `✅ Correct Answer (${q.correctIndex + 1}): ${correctText}`}
                             </div>
-                            <div>
-                              <strong>{lang === "bn" ? "বিস্তারিত ব্যাখ্যা: " : "Detailed Explanation: "}</strong>
-                              {baseExplanation}
+                            <div style={{ fontWeight: 700, marginBottom: 4 }}>
+                              {lang === "bn" ? "২. ধাপে ধাপে বিস্তারিত ব্যাখ্যা:" : "2. Step-by-step In-Depth Explanation:"}
                             </div>
+                            <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 }}>
+                              {deep.stepByStepPoints.map((pt, idx) => (
+                                <li key={idx}>{pt}</li>
+                              ))}
+                            </ul>
                           </div>
 
-                          <div style={{ fontSize: "11px", color: "var(--color-text-secondary)", fontWeight: 600 }}>
-                            💡{" "}
-                            {lang === "bn"
-                              ? `বাডির টিপস: পাঠ্যবইয়ের পৃষ্ঠা ${toBengaliDigits(startPage)}–${toBengaliDigits(endPage)} থেকে এই অংশটি আরেকবার পড়ে নিলে পরের বার একদম সঠিক হবে!`
-                              : `Buddy Tip: Review pages ${startPage}–${endPage} in your textbook so you ace this next time!`}
+                          <div
+                            style={{
+                              padding: "8px 12px",
+                              borderRadius: "var(--radius-md)",
+                              backgroundColor: "rgba(245, 158, 11, 0.1)",
+                              border: "1px solid rgba(245, 158, 11, 0.3)",
+                              fontSize: "11px",
+                              color: "#92400e",
+                              fontWeight: 600,
+                              lineHeight: 1.55,
+                            }}
+                          >
+                            💡 <strong>{lang === "bn" ? "৩. মনে রাখার কৌশল: " : "3. Memory Tip: "}</strong>
+                            {deep.memoryTip}
                           </div>
                         </div>
                       </div>

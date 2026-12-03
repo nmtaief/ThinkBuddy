@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { QuizAttempt, QuizReviewItem, ClientConfig } from "@/lib/types";
 import { Language, translations, toBengaliDigits } from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import { MathRenderer } from "@/components/MathRenderer";
 import { getCQQuestions, evaluateCQAnswer, CQQuestionItem, CQEvaluationResult } from "@/lib/cq-topic-mapping";
 import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
-import { AlertCircle, CheckCircle, XCircle, ArrowRight, Smartphone, BookOpen, Sparkles, Check, HelpCircle } from "lucide-react";
+import { useVoiceBuddy } from "@/hooks/useVoiceBuddy";
+import { AlertCircle, CheckCircle, XCircle, ArrowRight, Smartphone, BookOpen, Sparkles, Check, HelpCircle, Volume2, Square } from "lucide-react";
 
 interface PracticeQuizRunnerProps {
   lang: Language;
@@ -23,6 +24,28 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
   const [feedback, setFeedback] = useState<{ isCorrect: boolean } | null>(null);
   const [review, setReview] = useState<QuizReviewItem[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [speakingPos, setSpeakingPos] = useState<number | null>(null);
+
+  const voice = useVoiceBuddy({
+    onTranscriptUpdate: () => {},
+    lang: lang === "en" ? "en" : "bn",
+  });
+
+  useEffect(() => {
+    if (!voice.isSpeaking) {
+      setSpeakingPos(null);
+    }
+  }, [voice.isSpeaking]);
+
+  const handleToggleSpeak = (pos: number, text: string) => {
+    if (voice.isSpeaking && speakingPos === pos) {
+      voice.stopSpeaking();
+      setSpeakingPos(null);
+      return;
+    }
+    setSpeakingPos(pos);
+    voice.speakText(text, "friendly", lang === "en" ? "en" : "bn");
+  };
 
   // CQ Exam Module State
   const [cqSubjectFilter, setCqSubjectFilter] = useState<string>("all");
@@ -634,7 +657,17 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                     <MathRenderer content={item.question_text} />
                   </div>
 
-                  {item.explanation && (
+                  {item.explanation && (() => {
+                    const isThisSpeaking = voice.isSpeaking && speakingPos === item.position;
+                    const speechText = item.is_correct
+                      ? (lang === "bn"
+                          ? `সাবাশ! প্রশ্ন ${toBengaliDigits(item.position)} সঠিক হয়েছে। ব্যাখ্যা: ${item.explanation}`
+                          : `Great job on question ${item.position}! Explanation: ${item.explanation}`)
+                      : (lang === "bn"
+                          ? `মন খারাপ কোরো না! প্রশ্ন ${toBengaliDigits(item.position)} এর সঠিক ব্যাখ্যা শোনো: ${item.explanation}`
+                          : `Don't worry! Here is the explanation for question ${item.position}: ${item.explanation}`);
+
+                    return (
                     <div
                       style={{
                         backgroundColor: item.is_correct ? "rgba(16, 185, 129, 0.08)" : "rgba(239, 68, 68, 0.07)",
@@ -650,26 +683,56 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                       }}
                     >
                       <ThinkBuddyMascot
-                        state={item.is_correct ? "happy" : "sad"}
+                        state={isThisSpeaking ? "speaking" : item.is_correct ? "happy" : "sad"}
+                        mouthLevel={isThisSpeaking ? voice.mouthLevel : 0}
                         size={item.is_correct ? 54 : 74}
                         customBubble={
-                          item.is_correct
-                            ? (lang === "bn" ? "সাবাশ! সঠিক! 🎉" : "Great! Correct! 🎉")
-                            : (lang === "bn" ? "ইস! ভুল হয়ে গেছে 😢" : "Oops! Missed it 😢")
+                          isThisSpeaking
+                            ? (lang === "bn" ? "শোনো... 🔊" : "Listening... 🔊")
+                            : item.is_correct
+                              ? (lang === "bn" ? "সাবাশ! সঠিক! 🎉" : "Great! Correct! 🎉")
+                              : (lang === "bn" ? "ইস! ভুল হয়ে গেছে 😢" : "Oops! Missed it 😢")
                         }
                       />
                       <div style={{ flex: 1, minWidth: 220 }}>
-                        <div style={{ fontWeight: 700, marginBottom: 4, color: item.is_correct ? "var(--color-success)" : "#dc2626" }}>
-                          {item.is_correct
-                            ? (lang === "bn" ? "✅ সঠিক উত্তর দিয়েছো!" : "✅ Correct Answer!")
-                            : (lang === "bn" ? "❌ ভুল উত্তর — চলো সঠিক ব্যাখ্যাটি দেখি!" : "❌ Incorrect — let's review why!")}
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, marginBottom: 4 }}>
+                          <div style={{ fontWeight: 700, color: item.is_correct ? "var(--color-success)" : "#dc2626" }}>
+                            {item.is_correct
+                              ? (lang === "bn" ? "✅ সঠিক উত্তর দিয়েছো!" : "✅ Correct Answer!")
+                              : (lang === "bn" ? "❌ ভুল উত্তর — চলো সঠিক ব্যাখ্যাটি দেখি!" : "❌ Incorrect — let's review why!")}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSpeak(item.position, speechText)}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 5,
+                              padding: "4px 10px",
+                              borderRadius: "var(--radius-full)",
+                              border: `1px solid ${item.is_correct ? "rgba(16, 185, 129, 0.45)" : "rgba(220, 38, 38, 0.4)"}`,
+                              backgroundColor: isThisSpeaking ? (item.is_correct ? "#059669" : "#dc2626") : "#ffffff",
+                              color: isThisSpeaking ? "#ffffff" : (item.is_correct ? "#047857" : "#b91c1c"),
+                              fontSize: "11px",
+                              fontWeight: 700,
+                              cursor: "pointer",
+                            }}
+                          >
+                            {isThisSpeaking ? <Square size={11} /> : <Volume2 size={13} />}
+                            <span>
+                              {isThisSpeaking
+                                ? (lang === "bn" ? "থামাও" : "Stop")
+                                : (lang === "bn" ? "🔊 ব্যাখ্যা শুনো" : "🔊 Listen")}
+                            </span>
+                          </button>
                         </div>
                         <div>
                           💡 <strong>{lang === "bn" ? "ব্যাখ্যা:" : "Explanation:"}</strong> <MathRenderer content={item.explanation} />
                         </div>
                       </div>
                     </div>
-                  )}
+                    );
+                  })()}
                 </div>
               ))}
 
