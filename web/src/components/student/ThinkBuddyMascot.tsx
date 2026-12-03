@@ -11,6 +11,7 @@ export type MascotState =
   | "thinking"
   | "speaking"
   | "happy"
+  | "sad"
   | "confused";
 
 export interface ThinkBuddyMascotProps {
@@ -39,6 +40,7 @@ const STATE_CAPTIONS: Record<MascotState, { bn: string; bubble?: string }> = {
   thinking: { bn: "উত্তর ভাবছি...", bubble: "একটু ভাবছি..." },
   speaking: { bn: "বুঝিয়ে বলছি...", bubble: "শোনো মন দিয়ে!" },
   happy: { bn: "দারুণ হয়েছে!", bubble: "দারুণ! 🌟" },
+  sad: { bn: "মন খারাপ কোরো না!", bubble: "ইস! একটু ভুল হয়ে গেছে 😢" },
   confused: { bn: "আবার বলবে?", bubble: "ঠিক বুঝিনি 🤔" },
 };
 
@@ -57,6 +59,7 @@ const REDUCED_MOTION_ICONS: Record<MascotState, string> = {
   thinking: "💡",
   speaking: "🔊",
   happy: "🎉",
+  sad: "😢",
   confused: "🤔",
 };
 
@@ -216,15 +219,19 @@ export function ThinkBuddyMascot({
       {showBubble && (
         <div
           onClick={handleMascotClick}
-          className={`mb-1.5 cursor-pointer rounded-2xl bg-white/95 px-3 py-1 text-center shadow-md border border-emerald-100 backdrop-blur-sm transition-all duration-300 ${
+          className={`mb-1.5 cursor-pointer rounded-2xl bg-white/95 px-3 py-1 text-center shadow-md border backdrop-blur-sm transition-all duration-300 ${
+            state === "sad" ? "border-rose-200" : "border-emerald-100"
+          } ${
             isTapped ? "scale-105" : "hover:scale-102"
           }`}
           style={{
-            boxShadow: "0 4px 14px -2px rgba(16, 185, 129, 0.18), 0 2px 6px -1px rgba(0, 0, 0, 0.06)",
+            boxShadow: state === "sad"
+              ? "0 4px 14px -2px rgba(244, 63, 94, 0.16), 0 2px 6px -1px rgba(0, 0, 0, 0.06)"
+              : "0 4px 14px -2px rgba(16, 185, 129, 0.18), 0 2px 6px -1px rgba(0, 0, 0, 0.06)",
           }}
           title="বাডিকে স্পর্শ করো!"
         >
-          <span className="text-[11px] font-bold tracking-tight text-emerald-800 leading-tight block">
+          <span className={`text-[11px] font-bold tracking-tight leading-tight block ${state === "sad" ? "text-rose-700" : "text-emerald-800"}`}>
             {currentBubbleText}
           </span>
           {/* Triangle pointer */}
@@ -423,9 +430,11 @@ export function ThinkBuddyMascot({
                 d={
                   isPerkedUp
                     ? "M24 54 C12 40, 8 62, 22 74 C26 76, 28 66, 24 54 Z"
-                    : state === "listening"
-                      ? "M22 62 C10 60, 12 78, 24 82 C28 82, 28 72, 22 62 Z"
-                      : "M24 64 C14 66, 15 82, 26 84 C28 84, 28 76, 24 64 Z"
+                    : state === "sad"
+                      ? "M24 68 C14 78, 16 92, 26 90 C28 89, 28 80, 24 68 Z"
+                      : state === "listening"
+                        ? "M22 62 C10 60, 12 78, 24 82 C28 82, 28 72, 22 62 Z"
+                        : "M24 64 C14 66, 15 82, 26 84 C28 84, 28 76, 24 64 Z"
                 }
                 fill={`url(#body3D-${gradientId})`}
                 filter={`url(#drop3D-${gradientId})`}
@@ -436,9 +445,11 @@ export function ThinkBuddyMascot({
                 d={
                   isPerkedUp
                     ? "M96 54 C108 40, 112 62, 98 74 C94 76, 92 66, 96 54 Z"
-                    : state === "thinking"
-                      ? "M96 66 C106 58, 102 46, 88 56 C86 58, 92 64, 96 66 Z"
-                      : "M96 64 C106 66, 105 82, 94 84 C92 84, 92 76, 96 64 Z"
+                    : state === "sad"
+                      ? "M96 68 C106 78, 104 92, 94 90 C92 89, 92 80, 96 68 Z"
+                      : state === "thinking"
+                        ? "M96 66 C106 58, 102 46, 88 56 C86 58, 92 64, 96 66 Z"
+                        : "M96 64 C106 66, 105 82, 94 84 C92 84, 92 76, 96 64 Z"
                 }
                 fill={`url(#body3D-${gradientId})`}
                 filter={`url(#drop3D-${gradientId})`}
@@ -594,6 +605,19 @@ export function ThinkBuddyMascot({
                 <path d="M36 46 Q44 49 52 47" />
                 <path d="M68 44 Q76 39 84 43" />
               </g>
+            ) : state === "sad" ? (
+              <g>
+                <g stroke="#065F46" strokeWidth="2.5" strokeLinecap="round" fill="none">
+                  <path d="M35 49 Q43 45 51 42" />
+                  <path d="M69 42 Q77 45 85 49" />
+                </g>
+                {/* Cute shimmering blue teardrop */}
+                <path
+                  d="M84 68 C84 68, 89 75, 84 78 C79 75, 84 68, 84 68 Z"
+                  fill="#60A5FA"
+                  opacity="0.9"
+                />
+              </g>
             ) : (
               <g stroke="#065F46" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.6">
                 <path d="M37 46 Q44 43 51 46" />
@@ -630,6 +654,13 @@ export function ThinkBuddyMascot({
                   fill={`url(#beak3D-${gradientId})`}
                 />
               </g>
+            ) : state === "sad" ? (
+              /* Gentle Sad / Sympathetic Beak */
+              <path
+                d="M50 75 Q60 68 70 75 Q60 76 50 75 Z"
+                fill={`url(#beak3D-${gradientId})`}
+                filter={`url(#drop3D-${gradientId})`}
+              />
             ) : (
               /* Closed Cute 3D Golden Beak / Smile */
               <path

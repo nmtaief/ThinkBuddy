@@ -479,7 +479,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                       : feedback
                       ? feedback.isCorrect
                         ? "happy"
-                        : "confused"
+                        : "sad"
                       : selectedOption
                       ? "thinking"
                       : "idle"
@@ -637,14 +637,37 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                   {item.explanation && (
                     <div
                       style={{
-                        backgroundColor: "var(--color-surface-hover)",
-                        padding: "var(--space-3)",
-                        borderRadius: "var(--radius-md)",
+                        backgroundColor: item.is_correct ? "rgba(16, 185, 129, 0.08)" : "rgba(239, 68, 68, 0.07)",
+                        border: item.is_correct ? "1.5px solid rgba(16, 185, 129, 0.35)" : "2px solid rgba(239, 68, 68, 0.35)",
+                        padding: item.is_correct ? "var(--space-3)" : "var(--space-4)",
+                        borderRadius: "var(--radius-lg)",
                         fontSize: "var(--text-sm)",
                         color: "var(--color-text-secondary)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "var(--space-3)",
+                        flexWrap: "wrap",
                       }}
                     >
-                      💡 <strong>ব্যাখ্যা:</strong> <MathRenderer content={item.explanation} />
+                      <ThinkBuddyMascot
+                        state={item.is_correct ? "happy" : "sad"}
+                        size={item.is_correct ? 54 : 74}
+                        customBubble={
+                          item.is_correct
+                            ? (lang === "bn" ? "সাবাশ! সঠিক! 🎉" : "Great! Correct! 🎉")
+                            : (lang === "bn" ? "ইস! ভুল হয়ে গেছে 😢" : "Oops! Missed it 😢")
+                        }
+                      />
+                      <div style={{ flex: 1, minWidth: 220 }}>
+                        <div style={{ fontWeight: 700, marginBottom: 4, color: item.is_correct ? "var(--color-success)" : "#dc2626" }}>
+                          {item.is_correct
+                            ? (lang === "bn" ? "✅ সঠিক উত্তর দিয়েছো!" : "✅ Correct Answer!")
+                            : (lang === "bn" ? "❌ ভুল উত্তর — চলো সঠিক ব্যাখ্যাটি দেখি!" : "❌ Incorrect — let's review why!")}
+                        </div>
+                        <div>
+                          💡 <strong>{lang === "bn" ? "ব্যাখ্যা:" : "Explanation:"}</strong> <MathRenderer content={item.explanation} />
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
