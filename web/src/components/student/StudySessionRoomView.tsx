@@ -8,6 +8,7 @@ import {
   getStudyBreakdownForTask,
   StudySessionQuizQuestion,
 } from "@/lib/curriculum-study-engine";
+import { ThinkBuddyMascot, MascotState } from "@/components/student/ThinkBuddyMascot";
 import {
   Clock,
   Play,
@@ -172,7 +173,10 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [quizScore, setQuizScore] = useState(0);
+  const [quizValidationMsg, setQuizValidationMsg] = useState<string | null>(null);
   const [isAiGeneratingQuiz, setIsAiGeneratingQuiz] = useState(false);
+  const resultsCardRef = useRef<HTMLDivElement | null>(null);
+  const questionRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const initialQuestions: StudySessionQuizQuestion[] = useMemo(() => {
     return curriculumData.quiz_questions && curriculumData.quiz_questions.length > 0
@@ -225,10 +229,30 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
 
   const handleSelectAnswer = (qId: string, optIndex: number) => {
     if (quizSubmitted) return;
+    setQuizValidationMsg(null);
     setSelectedAnswers((prev) => ({ ...prev, [qId]: optIndex }));
   };
 
+  const answeredCount = quizQuestions.filter((q) => selectedAnswers[q.id] !== undefined).length;
+  const unansweredItems = quizQuestions
+    .map((q, idx) => ({ id: q.id, number: idx + 1 }))
+    .filter((item) => selectedAnswers[item.id] === undefined);
+
   const handleSubmitQuiz = () => {
+    if (quizQuestions.length === 0) return;
+    if (answeredCount === 0) {
+      setQuizValidationMsg(
+        lang === "bn"
+          ? "ফলাফল দেখতে অন্তত ১টি প্রশ্নের উত্তর নির্বাচন করো!"
+          : "Please select at least 1 answer before viewing results!"
+      );
+      const firstId = quizQuestions[0]?.id;
+      if (firstId) {
+        questionRefs.current[firstId]?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      return;
+    }
+
     let score = 0;
     quizQuestions.forEach((q) => {
       if (selectedAnswers[q.id] === q.correctIndex) {
@@ -237,14 +261,108 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
     });
     setQuizScore(score);
     setQuizSubmitted(true);
+    setQuizValidationMsg(null);
+
+    if (typeof window !== "undefined") {
+      try {
+        const percentage = Math.round((score / Math.max(1, quizQuestions.length)) * 100);
+        localStorage.setItem(
+          "tb_last_quiz_result",
+          JSON.stringify({
+            score,
+            total: quizQuestions.length,
+            percentage,
+            subject: task.subject,
+            chapter: task.title,
+            timestamp: new Date().toISOString(),
+          })
+        );
+        window.dispatchEvent(new Event("tb_performance_updated"));
+      } catch {}
+    }
+
+    setTimeout(() => {
+      resultsCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 60);
+  };
+
+  const handleRetakeQuiz = () => {
+    setSelectedAnswers({});
+    setQuizSubmitted(false);
+    setQuizScore(0);
+    setQuizValidationMsg(null);
   };
 
   const handleFinishSession = () => {
-    onComplete(task.id, secondsElapsed, "", quizSubmitted ? quizScore : 3);
+    onComplete(task.id, secondsElapsed, "", quizSubmitted ? quizScore : answeredCount);
   };
 
   const completedPagesCount = pagesProgress.filter((p) => p.completed).length;
   const completedHwCount = homeworkList.filter((h) => h.completed).length;
+
+  // Derived Buddy performance & progress reactions
+  const quizPct = quizQuestions.length > 0 ? Math.round((quizScore / quizQuestions.length) * 100) : 0;
+  const resultMascotState: MascotState = !quizSubmitted
+    ? answeredCount === quizQuestions.length && quizQuestions.length > 0
+      ? "happy"
+      : answeredCount > 0
+        ? "thinking"
+        : "idle"
+    : quizPct >= 50
+      ? "happy"
+      : "thinking";
+
+  const resultPerformanceTone: "excellent" | "good" | "needs_boost" | undefined = !quizSubmitted
+    ? undefined
+    : quizPct >= 80
+      ? "excellent"
+      : quizPct >= 50
+        ? "good"
+        : "needs_boost";
+
+  const resultBubble = !quizSubmitted
+    ? answeredCount === quizQuestions.length && quizQuestions.length > 0
+      ? (lang === "bn" ? "সব উত্তর দেওয়া শেষ! ফলাফল দেখো! 🚀" : "All answered! Click to view score! 🚀")
+      : answeredCount > 0
+        ? (lang === "bn"
+            ? `${toBengaliDigits(answeredCount)}/${toBengaliDigits(quizQuestions.length)} উত্তর দিয়েছো, দারুণ! 💡`
+            : `${answeredCount}/${quizQuestions.length} answered, keep going! 💡`)
+        : (lang === "bn" ? "প্রশ্নগুলো পড়ে সঠিক উত্তর বাছাই করো! 🎯" : "Pick your answers below! 🎯")
+    : quizPct >= 80
+      ? (lang === "bn"
+          ? `অসাধারণ! ${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)} (${toBengaliDigits(quizPct)}%)! 🏆`
+          : `Awesome! ${quizScore}/${quizQuestions.length} (${quizPct}%)! 🏆`)
+      : quizPct >= 50
+        ? (lang === "bn"
+            ? `ভালো করেছো! স্কোর ${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)} 🌟`
+            : `Good job! Scored ${quizScore}/${quizQuestions.length} 🌟`)
+        : (lang === "bn"
+            ? `চিন্তা নেই (${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)})! ব্যাখ্যাগুলো পড়ি 💪`
+            : `Keep practicing (${quizScore}/${quizQuestions.length})! Let's review 💪`);
+
+  const totalChecklistItems = defaultPagesBreakdown.length + homeworkList.length + 1;
+  const doneChecklistItems = completedPagesCount + completedHwCount + (quizSubmitted ? 1 : 0);
+  const sessionProgressPct = Math.round((doneChecklistItems / Math.max(1, totalChecklistItems)) * 100);
+  const progressMascotState: MascotState =
+    sessionProgressPct >= 80 || (quizSubmitted && quizPct >= 70)
+      ? "happy"
+      : doneChecklistItems > 0 || secondsElapsed >= 30
+        ? "idle"
+        : "idle";
+  const progressBubble =
+    sessionProgressPct === 100
+      ? (lang === "bn" ? "সেশন ১০০% সম্পন্ন! চমৎকার! 🌟" : "100% session complete! Amazing! 🌟")
+      : quizSubmitted
+        ? (lang === "bn"
+            ? `কুইজ স্কোর ${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)}! সেশন শেষ করতে পারো 🎉`
+            : `Quiz score ${quizScore}/${quizQuestions.length}! Ready to finish 🎉`)
+        : doneChecklistItems > 0
+          ? (lang === "bn"
+              ? `দারুণ! অগ্রগতি ${toBengaliDigits(sessionProgressPct)}% সম্পন্ন হয়েছে 🚀`
+              : `Great pace! ${sessionProgressPct}% progress done 🚀`)
+          : (lang === "bn"
+              ? "পৃষ্ঠা পড়ে টিক দাও, আমি সাথে আছি! 📖"
+              : "Check off pages as you read! 📖");
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
@@ -789,6 +907,9 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
               return (
                 <div
                   key={q.id}
+                  ref={(el) => {
+                    questionRefs.current[q.id] = el;
+                  }}
                   style={{
                     backgroundColor: "var(--color-bg)",
                     border: "1px solid var(--color-border)",
@@ -901,25 +1022,102 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
 
             {/* Quiz Submit Button & Feedback */}
             {!quizSubmitted ? (
-              <button
-                onClick={handleSubmitQuiz}
-                disabled={Object.keys(selectedAnswers).length < quizQuestions.length}
-                className="btn-primary touch-target"
-                style={{
-                  padding: "12px 24px",
-                  fontSize: "var(--text-sm)",
-                  fontWeight: 700,
-                  alignSelf: "flex-start",
-                  opacity: Object.keys(selectedAnswers).length < quizQuestions.length ? 0.6 : 1,
-                }}
-              >
-                {lang === "bn" ? "ফলাফল ও ব্যাখ্যা দেখুন" : "Submit Answers & View Score"}
-              </button>
-            ) : (
               <div
                 style={{
-                  backgroundColor: "rgba(16, 185, 129, 0.08)",
-                  border: "1.5px solid var(--color-success)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "var(--space-3)",
+                  padding: "var(--space-4)",
+                  borderRadius: "var(--radius-lg)",
+                  backgroundColor: "var(--color-bg)",
+                  border: "1px solid var(--color-border)",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "var(--space-3)" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
+                    <ThinkBuddyMascot
+                      state={resultMascotState}
+                      size={64}
+                      customBubble={resultBubble}
+                    />
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      <div style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--color-text)" }}>
+                        {lang === "bn"
+                          ? `উত্তর দেওয়া হয়েছে: ${toBengaliDigits(answeredCount)} / ${toBengaliDigits(quizQuestions.length)}টি প্রশ্ন`
+                          : `Answered: ${answeredCount} / ${quizQuestions.length} questions`}
+                      </div>
+                      {unansweredItems.length > 0 && (
+                        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
+                          <span>{lang === "bn" ? "বাকি প্রশ্ন:" : "Unanswered:"}</span>
+                          {unansweredItems.slice(0, 6).map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() =>
+                                questionRefs.current[item.id]?.scrollIntoView({ behavior: "smooth", block: "center" })
+                              }
+                              style={{
+                                padding: "2px 7px",
+                                borderRadius: "var(--radius-full)",
+                                border: "1px solid var(--color-border)",
+                                backgroundColor: "var(--color-surface)",
+                                color: "var(--color-primary)",
+                                fontWeight: 700,
+                                fontSize: "11px",
+                                cursor: "pointer",
+                              }}
+                              title={lang === "bn" ? `প্রশ্ন ${toBengaliDigits(item.number)}-এ যান` : `Jump to Q${item.number}`}
+                            >
+                              {lang === "bn" ? toBengaliDigits(item.number) : item.number}
+                            </button>
+                          ))}
+                          {unansweredItems.length > 6 && (
+                            <span>+{lang === "bn" ? toBengaliDigits(unansweredItems.length - 6) : unansweredItems.length - 6}</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleSubmitQuiz}
+                    className="btn-primary touch-target"
+                    style={{
+                      padding: "12px 24px",
+                      fontSize: "var(--text-sm)",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      opacity: answeredCount === 0 ? 0.85 : 1,
+                    }}
+                  >
+                    {lang === "bn" ? "ফলাফল ও ব্যাখ্যা দেখুন" : "Submit Answers & View Score"}
+                  </button>
+                </div>
+
+                {quizValidationMsg && (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: "8px 12px",
+                      borderRadius: "var(--radius-md)",
+                      backgroundColor: "rgba(245, 158, 11, 0.12)",
+                      border: "1px solid rgba(245, 158, 11, 0.35)",
+                      color: "#b45309",
+                      fontSize: "var(--text-xs)",
+                      fontWeight: 700,
+                    }}
+                  >
+                    ⚠️ {quizValidationMsg}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div
+                ref={resultsCardRef}
+                style={{
+                  backgroundColor: quizPct >= 50 ? "rgba(16, 185, 129, 0.08)" : "rgba(245, 158, 11, 0.08)",
+                  border: `1.5px solid ${quizPct >= 50 ? "var(--color-success)" : "var(--color-warning)"}`,
                   borderRadius: "var(--radius-xl)",
                   padding: "var(--space-5)",
                   display: "flex",
@@ -927,30 +1125,46 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                   gap: "var(--space-3)",
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-                  <Award size={32} style={{ color: "var(--color-success)" }} />
-                  <div>
-                    <h3 style={{ fontSize: "var(--text-lg)", fontWeight: 800, margin: 0 }}>
-                      {lang === "bn" ? "শিখন মূল্যায়ন সম্পন্ন!" : "Mastery Assessment Completed!"}
-                    </h3>
-                    <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-secondary)" }}>
-                      {lang === "bn" ? "তোমার অর্জিত স্কোর: " : "Your Score: "}
-                      <strong style={{ color: "var(--color-success)", fontSize: "var(--text-base)" }}>
-                        {lang === "bn"
-                          ? `${toBengaliDigits(quizScore)} / ${toBengaliDigits(quizQuestions.length)}`
-                          : `${quizScore} / ${quizQuestions.length}`}
-                      </strong>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "var(--space-4)" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "var(--space-4)" }}>
+                    <ThinkBuddyMascot
+                      state={resultMascotState}
+                      performanceTone={resultPerformanceTone}
+                      size={88}
+                      customBubble={resultBubble}
+                    />
+                    <div>
+                      <h3 style={{ fontSize: "var(--text-lg)", fontWeight: 800, margin: 0 }}>
+                        {lang === "bn" ? "শিখন মূল্যায়ন সম্পন্ন!" : "Mastery Assessment Completed!"}
+                      </h3>
+                      <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-secondary)", marginTop: 2 }}>
+                        {lang === "bn" ? "তোমার অর্জিত স্কোর: " : "Your Score: "}
+                        <strong style={{ color: quizPct >= 50 ? "var(--color-success)" : "var(--color-warning)", fontSize: "var(--text-base)" }}>
+                          {lang === "bn"
+                            ? `${toBengaliDigits(quizScore)} / ${toBengaliDigits(quizQuestions.length)} (${toBengaliDigits(quizPct)}%)`
+                            : `${quizScore} / ${quizQuestions.length} (${quizPct}%)`}
+                        </strong>
+                      </div>
+                      <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text)", margin: "6px 0 0 0", lineHeight: 1.6 }}>
+                        {quizScore === quizQuestions.length
+                          ? (lang === "bn" ? "অসাধারণ দক্ষতা! সবগুলো প্রশ্নের সঠিক উত্তর দিয়েছো।" : "Outstanding! You got every question right.")
+                          : quizPct >= 70
+                          ? (lang === "bn" ? "চমৎকার প্রচেষ্টা! নিয়মিত চর্চায় তোমার দক্ষতা আরও বৃদ্ধি পাবে।" : "Great effort! Continuous practice will strengthen your mastery.")
+                          : (lang === "bn" ? "ভালো চেষ্টা করেছো! উপরের প্রতিটি প্রশ্নের ব্যাখ্যা দেখে আবার অনুশীলন করো।" : "Good try! Review the explanations above and try again.")}
+                      </p>
                     </div>
                   </div>
-                </div>
 
-                <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text)", margin: 0, lineHeight: 1.6 }}>
-                  {quizScore === quizQuestions.length
-                    ? (lang === "bn" ? "অসাধারণ দক্ষতা! সবগুলো প্রশ্নের সঠিক উত্তর দিয়েছো।" : "Outstanding! You got every question right.")
-                    : quizScore >= Math.round(quizQuestions.length * 0.7)
-                    ? (lang === "bn" ? "চমৎকার প্রচেষ্টা! নিয়মিত চর্চায় তোমার দক্ষতা আরও বৃদ্ধি পাবে।" : "Great effort! Continuous practice will strengthen your mastery.")
-                    : (lang === "bn" ? "ভালো চেষ্টা করেছো! পাঠ্যবইয়ের অধ্যায়টি পুনরায় পড়ে আবার চেষ্টা করো।" : "Good try! Review the chapter in your textbook and try again.")}
-                </p>
+                  <button
+                    type="button"
+                    onClick={handleRetakeQuiz}
+                    className="btn-secondary touch-target"
+                    style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--text-xs)", fontWeight: 700 }}
+                  >
+                    <RotateCcw size={14} />
+                    <span>{lang === "bn" ? "আবার কুইজ দাও" : "Retake Quiz"}</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -970,14 +1184,22 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
           backgroundColor: "var(--color-surface)",
         }}
       >
-        <div>
-          <div style={{ fontSize: "var(--text-sm)", fontWeight: 700 }}>
-            {lang === "bn" ? "আজকের অধ্যয়ন অগ্রগতি" : "Today's Study Progress"}
-          </div>
-          <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-            {lang === "bn"
-              ? `মোট অধ্যয়নকৃত সময়: ${formatTimer(secondsElapsed)} • পৃষ্ঠা ${toBengaliDigits(startPage)}–${toBengaliDigits(endPage)} সম্পন্ন`
-              : `Total Time Spent: ${formatTimer(secondsElapsed)} • Pages ${startPage}–${endPage} Completed`}
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
+          <ThinkBuddyMascot
+            state={progressMascotState}
+            performanceTone={sessionProgressPct >= 80 ? "excellent" : undefined}
+            size={66}
+            customBubble={progressBubble}
+          />
+          <div>
+            <div style={{ fontSize: "var(--text-sm)", fontWeight: 700 }}>
+              {lang === "bn" ? "আজকের অধ্যয়ন অগ্রগতি" : "Today's Study Progress"}
+            </div>
+            <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
+              {lang === "bn"
+                ? `মোট অধ্যয়নকৃত সময়: ${formatTimer(secondsElapsed)} • পৃষ্ঠা ${toBengaliDigits(completedPagesCount)}/${toBengaliDigits(defaultPagesBreakdown.length)} • অগ্রগতি ${toBengaliDigits(sessionProgressPct)}%`
+                : `Total Time Spent: ${formatTimer(secondsElapsed)} • Pages ${completedPagesCount}/${defaultPagesBreakdown.length} • Progress ${sessionProgressPct}%`}
+            </div>
           </div>
         </div>
 
