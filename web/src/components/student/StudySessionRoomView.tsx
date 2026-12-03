@@ -310,7 +310,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
         : "idle"
     : quizPct >= 50
       ? "happy"
-      : "thinking";
+      : "sad";
 
   const resultPerformanceTone: "excellent" | "good" | "needs_boost" | undefined = !quizSubmitted
     ? undefined
@@ -1000,22 +1000,131 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                     })}
                   </div>
 
-                  {/* Explanation after submit */}
-                  {quizSubmitted && (
-                    <div
-                      style={{
-                        marginTop: "var(--space-3)",
-                        padding: "var(--space-3)",
-                        borderRadius: "var(--radius-md)",
-                        backgroundColor: "var(--color-surface-hover)",
-                        fontSize: "var(--text-xs)",
-                        color: "var(--color-text-secondary)",
-                      }}
-                    >
-                      <strong>{lang === "bn" ? "ব্যাখ্যা: " : "Explanation: "}</strong>
-                      {lang === "bn" ? q.explanation_bn : (q.explanation_en || q.explanation_bn)}
-                    </div>
-                  )}
+                  {/* Buddy Happy/Sad Reaction & Detailed Explanation after submit */}
+                  {quizSubmitted && (() => {
+                    const optionsList = lang === "bn" ? q.options_bn : (q.options_en || q.options_bn);
+                    const wasAnswered = selectedOpt !== undefined;
+                    const isUserCorrect = wasAnswered && selectedOpt === q.correctIndex;
+                    const chosenText = wasAnswered ? optionsList[selectedOpt] : null;
+                    const correctText = optionsList[q.correctIndex];
+                    const baseExplanation = lang === "bn" ? q.explanation_bn : (q.explanation_en || q.explanation_bn);
+
+                    if (isUserCorrect) {
+                      return (
+                        <div
+                          style={{
+                            marginTop: "var(--space-3)",
+                            padding: "var(--space-3) var(--space-4)",
+                            borderRadius: "var(--radius-lg)",
+                            backgroundColor: "rgba(16, 185, 129, 0.08)",
+                            border: "1.5px solid rgba(16, 185, 129, 0.35)",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "var(--space-3)",
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <ThinkBuddyMascot
+                            state="happy"
+                            size={56}
+                            customBubble={lang === "bn" ? "সাবাশ! সঠিক উত্তর! 🎉" : "Bravo! Spot on! 🎉"}
+                          />
+                          <div style={{ flex: 1, minWidth: 220, display: "flex", flexDirection: "column", gap: 4 }}>
+                            <div style={{ fontSize: "var(--text-xs)", fontWeight: 800, color: "var(--color-success)" }}>
+                              {lang === "bn"
+                                ? `✅ সঠিক উত্তর (${toBengaliDigits(q.correctIndex + 1)}): ${correctText}`
+                                : `✅ Correct Answer (${q.correctIndex + 1}): ${correctText}`}
+                            </div>
+                            <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-secondary)", lineHeight: 1.6 }}>
+                              <strong>{lang === "bn" ? "ব্যাখ্যা: " : "Explanation: "}</strong>
+                              {baseExplanation}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div
+                        style={{
+                          marginTop: "var(--space-4)",
+                          padding: "var(--space-5)",
+                          borderRadius: "var(--radius-xl)",
+                          background: "linear-gradient(135deg, rgba(239, 68, 68, 0.07) 0%, rgba(245, 158, 11, 0.07) 100%)",
+                          border: "2px solid rgba(239, 68, 68, 0.35)",
+                          display: "flex",
+                          alignItems: "flex-start",
+                          gap: "var(--space-4)",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <ThinkBuddyMascot
+                          state="sad"
+                          size={76}
+                          customBubble={
+                            wasAnswered
+                              ? (lang === "bn" ? "ইস! একটু ভুল হয়ে গেছে 😢" : "Oops! Not quite right 😢")
+                              : (lang === "bn" ? "উত্তর দাওনি! চলো শিখে নিই 💡" : "Skipped! Let's learn it 💡")
+                          }
+                        />
+                        <div style={{ flex: 1, minWidth: 240, display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+                          <div style={{ fontSize: "var(--text-sm)", fontWeight: 800, color: "#dc2626" }}>
+                            {wasAnswered
+                              ? (lang === "bn" ? "❌ তোমার উত্তরটি সঠিক হয়নি — চলো বিস্তারিত বুঝে নিই!" : "❌ Not quite right — let's break it down!")
+                              : (lang === "bn" ? "⏭️ এই প্রশ্নটির উত্তর দেওয়া হয়নি — সঠিক সমাধান দেখে নাও!" : "⏭️ Unanswered — check the solution below!")}
+                          </div>
+
+                          {wasAnswered && chosenText && (
+                            <div
+                              style={{
+                                padding: "8px 12px",
+                                borderRadius: "var(--radius-md)",
+                                backgroundColor: "rgba(239, 68, 68, 0.08)",
+                                border: "1px solid rgba(239, 68, 68, 0.25)",
+                                fontSize: "var(--text-xs)",
+                                color: "#991b1b",
+                                lineHeight: 1.6,
+                              }}
+                            >
+                              <strong>{lang === "bn" ? "কেন ভুল হলো: " : "Why your choice was wrong: "}</strong>
+                              {lang === "bn"
+                                ? `তুমি "${chosenText}" (${toBengaliDigits((selectedOpt ?? 0) + 1)}) বেছে নিয়েছো, কিন্তু প্রশ্নের মূল তথ্য ও পাঠ্যবইয়ের নিয়ম অনুযায়ী এটি প্রযোজ্য নয়।`
+                                : `You selected "${chosenText}" (${(selectedOpt ?? 0) + 1}), which does not match the core rule or condition asked in this question.`}
+                            </div>
+                          )}
+
+                          <div
+                            style={{
+                              padding: "10px 12px",
+                              borderRadius: "var(--radius-md)",
+                              backgroundColor: "rgba(16, 185, 129, 0.1)",
+                              border: "1px solid rgba(16, 185, 129, 0.35)",
+                              fontSize: "var(--text-xs)",
+                              color: "#065f46",
+                              lineHeight: 1.65,
+                            }}
+                          >
+                            <div style={{ fontWeight: 800, marginBottom: 4 }}>
+                              {lang === "bn"
+                                ? `✅ সঠিক উত্তর (${toBengaliDigits(q.correctIndex + 1)}): ${correctText}`
+                                : `✅ Correct Answer (${q.correctIndex + 1}): ${correctText}`}
+                            </div>
+                            <div>
+                              <strong>{lang === "bn" ? "বিস্তারিত ব্যাখ্যা: " : "Detailed Explanation: "}</strong>
+                              {baseExplanation}
+                            </div>
+                          </div>
+
+                          <div style={{ fontSize: "11px", color: "var(--color-text-secondary)", fontWeight: 600 }}>
+                            💡{" "}
+                            {lang === "bn"
+                              ? `বাডির টিপস: পাঠ্যবইয়ের পৃষ্ঠা ${toBengaliDigits(startPage)}–${toBengaliDigits(endPage)} থেকে এই অংশটি আরেকবার পড়ে নিলে পরের বার একদম সঠিক হবে!`
+                              : `Buddy Tip: Review pages ${startPage}–${endPage} in your textbook so you ace this next time!`}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}

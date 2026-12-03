@@ -281,20 +281,51 @@ export default function RevisionSessionView({
         </div>
 
         {/* Explanation & Textbook Evidence Citation */}
-        {isSubmitted && (
-          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-              {lang === "bn" ? "পাঠ্যবইয়ের প্রমাণ ও ব্যাখ্যা" : "Textbook Evidence & Explanation"}
+        {isSubmitted && (() => {
+          const isAnsCorrect = selectedOption === currentItem.question.correctIndex;
+          const chosenOptText = selectedOption !== null ? currentItem.question.options_bn[selectedOption] : null;
+          const correctOptText = currentItem.question.options_bn[currentItem.question.correctIndex];
+
+          return (
+            <div
+              className={`rounded-xl border text-xs flex flex-col sm:flex-row items-start gap-4 ${
+                isAnsCorrect
+                  ? "p-4 bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60"
+                  : "p-5 bg-rose-50/70 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800/60"
+              }`}
+            >
+              <ThinkBuddyMascot
+                state={isAnsCorrect ? "happy" : "sad"}
+                size={isAnsCorrect ? 56 : 74}
+                customBubble={
+                  isAnsCorrect
+                    ? (lang === "bn" ? "সাবাশ! ঠিক হয়েছে! 🎉" : "Bravo! Correct! 🎉")
+                    : (lang === "bn" ? "ইস! একটু ভুল হয়েছে 😢" : "Oops! Missed it 😢")
+                }
+              />
+              <div className="flex-1 space-y-2">
+                <div className={`font-bold flex items-center gap-1.5 ${isAnsCorrect ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {isAnsCorrect
+                    ? (lang === "bn" ? "✅ সঠিক উত্তর! পাঠ্যবইয়ের প্রমাণ:" : "✅ Correct! Textbook Evidence:")
+                    : (lang === "bn" ? "❌ ভুল উত্তর — চলো বিস্তারিত বুঝে নিই!" : "❌ Incorrect — let's review the textbook explanation!")}
+                </div>
+                {!isAnsCorrect && chosenOptText && (
+                  <p className="text-rose-800 dark:text-rose-200 bg-rose-100/70 dark:bg-rose-900/30 px-3 py-1.5 rounded-lg">
+                    <strong>{lang === "bn" ? "তোমার উত্তর:" : "Your choice:"}</strong> "{chosenOptText}" — {lang === "bn" ? "সঠিক উত্তরটি হলো:" : "Correct answer:"}{" "}
+                    <strong className="text-emerald-700 dark:text-emerald-300">"{correctOptText}"</strong>
+                  </p>
+                )}
+                <p className="text-slate-700 dark:text-slate-200 leading-relaxed">
+                  {currentItem.question.explanation_bn}
+                </p>
+                <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold flex items-center gap-1">
+                  📖 এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? toBengaliDigits(currentItem.question.textbook_page) : currentItem.question.textbook_page}
+                </div>
+              </div>
             </div>
-            <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-              {currentItem.question.explanation_bn}
-            </p>
-            <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold flex items-center gap-1">
-              📖 এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? toBengaliDigits(currentItem.question.textbook_page) : currentItem.question.textbook_page}
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Action Button */}
         <div className="pt-2 flex justify-end">
