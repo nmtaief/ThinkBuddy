@@ -10,6 +10,8 @@ import {
   Award,
   ChevronLeft,
   BookOpen,
+  Volume2,
+  Square,
 } from "lucide-react";
 import {
   AuthenticRevisionItem,
@@ -18,6 +20,8 @@ import {
 } from "@/lib/revision-queue-engine";
 import { toBengaliDigits } from "@/lib/i18n";
 import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
+import { useVoiceBuddy } from "@/hooks/useVoiceBuddy";
+import { buildDeepQuestionExplanation } from "@/lib/deep-explanation-engine";
 
 interface RevisionSessionViewProps {
   onBackToProgress: () => void;
@@ -47,6 +51,10 @@ export default function RevisionSessionView({
   const [isCompleted, setIsCompleted] = useState(false);
 
   const currentItem = items[currentIndex];
+  const voice = useVoiceBuddy({
+    onTranscriptUpdate: () => {},
+    lang: lang === "en" ? "en" : "bn",
+  });
 
   const handleSelectOption = (idx: number) => {
     if (isSubmitted) return;
@@ -282,43 +290,84 @@ export default function RevisionSessionView({
 
         {/* Explanation & Textbook Evidence Citation */}
         {isSubmitted && (() => {
-          const isAnsCorrect = selectedOption === currentItem.question.correctIndex;
-          const chosenOptText = selectedOption !== null ? currentItem.question.options_bn[selectedOption] : null;
+          const deep = buildDeepQuestionExplanation({
+            questionText: currentItem.question.question_bn,
+            options: currentItem.question.options_bn,
+            selectedIndex: selectedOption,
+            correctIndex: currentItem.question.correctIndex,
+            baseExplanation: currentItem.question.explanation_bn,
+            subject: currentItem.subject,
+            pageRange: String(currentItem.question.textbook_page),
+            lang: lang === "en" ? "en" : "bn",
+          });
           const correctOptText = currentItem.question.options_bn[currentItem.question.correctIndex];
 
           return (
             <div
               className={`rounded-xl border text-xs flex flex-col sm:flex-row items-start gap-4 ${
-                isAnsCorrect
+                deep.isCorrect
                   ? "p-4 bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60"
                   : "p-5 bg-rose-50/70 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800/60"
               }`}
             >
               <ThinkBuddyMascot
-                state={isAnsCorrect ? "happy" : "sad"}
-                size={isAnsCorrect ? 56 : 74}
+                state={voice.isSpeaking ? "speaking" : deep.isCorrect ? "happy" : "sad"}
+                mouthLevel={voice.isSpeaking ? voice.mouthLevel : 0}
+                size={deep.isCorrect ? 56 : 74}
                 customBubble={
-                  isAnsCorrect
-                    ? (lang === "bn" ? "সাবাশ! ঠিক হয়েছে! 🎉" : "Bravo! Correct! 🎉")
-                    : (lang === "bn" ? "ইস! একটু ভুল হয়েছে 😢" : "Oops! Missed it 😢")
+                  voice.isSpeaking
+                    ? (lang === "bn" ? "শোনো... 🔊" : "Listen... 🔊")
+                    : deep.isCorrect
+                      ? (lang === "bn" ? "সাবাশ! ঠিক হয়েছে! 🎉" : "Bravo! Correct! 🎉")
+                      : (lang === "bn" ? "ইস! একটু ভুল হয়েছে 😢" : "Oops! Missed it 😢")
                 }
               />
-              <div className="flex-1 space-y-2">
-                <div className={`font-bold flex items-center gap-1.5 ${isAnsCorrect ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {isAnsCorrect
-                    ? (lang === "bn" ? "✅ সঠিক উত্তর! পাঠ্যবইয়ের প্রমাণ:" : "✅ Correct! Textbook Evidence:")
-                    : (lang === "bn" ? "❌ ভুল উত্তর — চলো বিস্তারিত বুঝে নিই!" : "❌ Incorrect — let's review the textbook explanation!")}
+              <div className="flex-1 space-y-2.5">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className={`font-bold flex items-center gap-1.5 ${deep.isCorrect ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {deep.isCorrect
+                      ? (lang === "bn" ? "✅ সঠিক উত্তর! পাঠ্যবইয়ের প্রমাণ:" : "✅ Correct! Textbook Evidence:")
+                      : (lang === "bn" ? "❌ ভুল উত্তর — চলো বিস্তারিত বুঝে নিই!" : "❌ Incorrect — let's review the textbook explanation!")}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      voice.isSpeaking
+                        ? voice.stopSpeaking()
+                        : voice.speakText(deep.speechScript, "friendly", lang === "en" ? "en" : "bn")
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-bold cursor-pointer ${
+                      voice.isSpeaking
+                        ? "bg-rose-600 text-white border-rose-600"
+                        : "bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                    }`}
+                  >
+                    {voice.isSpeaking ? <Square className="w-3 h-3" /> : <Volume2 className="w-3.5 h-3.5" />}
+                    {voice.isSpeaking
+                      ? (lang === "bn" ? "থামাও" : "Stop")
+                      : (lang === "bn" ? "🔊 বাডির কণ্ঠে ব্যাখ্যা শুনো" : "🔊 Listen to Buddy")}
+                  </button>
                 </div>
-                {!isAnsCorrect && chosenOptText && (
-                  <p className="text-rose-800 dark:text-rose-200 bg-rose-100/70 dark:bg-rose-900/30 px-3 py-1.5 rounded-lg">
-                    <strong>{lang === "bn" ? "তোমার উত্তর:" : "Your choice:"}</strong> "{chosenOptText}" — {lang === "bn" ? "সঠিক উত্তরটি হলো:" : "Correct answer:"}{" "}
-                    <strong className="text-emerald-700 dark:text-emerald-300">"{correctOptText}"</strong>
+
+                {deep.whyWrongText && (
+                  <p className="text-rose-800 dark:text-rose-200 bg-rose-100/70 dark:bg-rose-900/30 px-3 py-2 rounded-lg leading-relaxed">
+                    <strong>{lang === "bn" ? "১. কেন ভুল হলো: " : "1. Why wrong: "}</strong>
+                    {deep.whyWrongText}
                   </p>
                 )}
-                <p className="text-slate-700 dark:text-slate-200 leading-relaxed">
-                  {currentItem.question.explanation_bn}
-                </p>
+
+                <div className="bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/50 rounded-lg p-3 space-y-1.5">
+                  <div className="font-bold text-emerald-800 dark:text-emerald-200">
+                    ✅ {lang === "bn" ? "সঠিক উত্তর:" : "Correct Answer:"} {correctOptText}
+                  </div>
+                  <ul className="list-disc pl-4 space-y-1 text-slate-700 dark:text-slate-200 leading-relaxed">
+                    {deep.stepByStepPoints.map((pt, idx) => (
+                      <li key={idx}>{pt}</li>
+                    ))}
+                  </ul>
+                </div>
+
                 <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold flex items-center gap-1">
                   📖 এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? toBengaliDigits(currentItem.question.textbook_page) : currentItem.question.textbook_page}
                 </div>
