@@ -19,6 +19,7 @@ import {
   Check,
 } from "lucide-react";
 import { StudySessionRoomView } from "@/components/student/StudySessionRoomView";
+import { ThinkBuddyMascot, MascotState } from "@/components/student/ThinkBuddyMascot";
 import { enqueueCompletedStudySession } from "@/lib/revision-queue-engine";
 import {
   detectPlannerPhase,
@@ -195,6 +196,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
       if (typeof window !== "undefined") {
         try {
           localStorage.setItem("tb_completed_task_ids", JSON.stringify(Array.from(next)));
+          localStorage.setItem("tb_completed_tasks_count", String(next.size));
+          window.dispatchEvent(new Event("tb_performance_updated"));
         } catch {}
       }
       return next;
@@ -219,6 +222,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
       if (typeof window !== "undefined") {
         try {
           localStorage.setItem("tb_completed_task_ids", JSON.stringify(Array.from(next)));
+          localStorage.setItem("tb_completed_tasks_count", String(next.size));
+
+          const prevMins = parseInt(localStorage.getItem("tb_study_minutes_today") || "0", 10) || 0;
+          const addedMins = Math.max(1, Math.round(timeSpentSeconds / 60));
+          localStorage.setItem("tb_study_minutes_today", String(prevMins + addedMins));
+
+          const prevStreak = parseInt(localStorage.getItem("tb_streak_days") || "0", 10) || 0;
+          if (prevStreak === 0) {
+            localStorage.setItem("tb_streak_days", "1");
+            setStreakDays(1);
+          }
+
+          window.dispatchEvent(new Event("tb_performance_updated"));
         } catch {}
       }
       return next;
@@ -248,6 +264,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   const completedBlocksCount = (examPlan?.blocks || []).filter((b) => completedTaskIds.has(b.id)).length;
   const totalBlocksCount = examPlan?.blocks.length || todayData.tasks.length || 1;
+  const dailyProgressPct = Math.round((completedBlocksCount / Math.max(1, totalBlocksCount)) * 100);
+  const todayMascotState: MascotState =
+    dailyProgressPct >= 75 ? "happy" : completedBlocksCount > 0 ? "idle" : "idle";
+  const todayMascotBubble =
+    dailyProgressPct === 100
+      ? (lang === "bn" ? "আজকের সব পড়া শেষ! সাবাশ! 🏆" : "All today's study done! Bravo! 🏆")
+      : completedBlocksCount > 0
+        ? (lang === "bn"
+            ? `${toBengaliDigits(completedBlocksCount)}/${toBengaliDigits(totalBlocksCount)} সেশন শেষ! দারুণ! 🌟`
+            : `${completedBlocksCount}/${totalBlocksCount} sessions done! 🌟`)
+        : isExamMode
+          ? (lang === "bn" ? "শান্ত মনে শুরু করো, আমি সাথে আছি! 💡" : "Start calm, I'm with you! 💡")
+          : (lang === "bn" ? "আজকের প্রথম সেশন শুরু করো! 🚀" : "Let's start today's first session! 🚀");
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
@@ -267,24 +296,32 @@ export const TodayView: React.FC<TodayViewProps> = ({
           padding: "var(--space-4) var(--space-6)",
         }}
       >
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <Sparkles size={16} style={{ color: isExamMode ? "#6366f1" : "var(--color-primary)" }} />
-            <span
-              style={{
-                fontSize: "var(--text-xs)",
-                fontWeight: 800,
-                color: isExamMode ? "#4f46e5" : "var(--color-primary)",
-                padding: "2px 8px",
-                borderRadius: "12px",
-                backgroundColor: isExamMode ? "#e0e7ff" : "var(--color-primary-surface)",
-              }}
-            >
-              {inlineBadgeLabel}
-            </span>
-          </div>
-          <div style={{ fontSize: "var(--text-lg)", fontWeight: 800, marginTop: 4 }}>
-            {lang === "bn" ? "আজকের পড়াশোনার পরিকল্পনা ও অগ্রগতি" : "Today's Study Plan & Progress"}
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-4)" }}>
+          <ThinkBuddyMascot
+            state={todayMascotState}
+            performanceTone={dailyProgressPct >= 75 ? "excellent" : undefined}
+            size={68}
+            customBubble={todayMascotBubble}
+          />
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <Sparkles size={16} style={{ color: isExamMode ? "#6366f1" : "var(--color-primary)" }} />
+              <span
+                style={{
+                  fontSize: "var(--text-xs)",
+                  fontWeight: 800,
+                  color: isExamMode ? "#4f46e5" : "var(--color-primary)",
+                  padding: "2px 8px",
+                  borderRadius: "12px",
+                  backgroundColor: isExamMode ? "#e0e7ff" : "var(--color-primary-surface)",
+                }}
+              >
+                {inlineBadgeLabel}
+              </span>
+            </div>
+            <div style={{ fontSize: "var(--text-lg)", fontWeight: 800, marginTop: 4 }}>
+              {lang === "bn" ? "আজকের পড়াশোনার পরিকল্পনা ও অগ্রগতি" : "Today's Study Plan & Progress"}
+            </div>
           </div>
         </div>
 

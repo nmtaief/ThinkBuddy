@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useId, useCallback } from "react";
+import React, { useEffect, useState, useId, useCallback, useRef } from "react";
 
 /** Easy-to-change placeholder name shown under the mascot. */
 export const MASCOT_NAME = "বাডি (Buddy)";
@@ -27,6 +27,8 @@ export interface ThinkBuddyMascotProps {
   showBubble?: boolean;
   /** Optional custom text to display in speech bubble */
   customBubble?: string;
+  /** Optional performance mood badge (adds celebratory sparkles on excellent) */
+  performanceTone?: "excellent" | "good" | "needs_boost";
   className?: string;
   onClick?: () => void;
 }
@@ -76,6 +78,7 @@ export function ThinkBuddyMascot({
   showCaption = false,
   showBubble = true,
   customBubble,
+  performanceTone,
   className = "",
   onClick,
 }: ThinkBuddyMascotProps) {
@@ -83,7 +86,11 @@ export function ThinkBuddyMascot({
   const [tabHidden, setTabHidden] = useState(false);
   const [isBlinking, setIsBlinking] = useState(false);
   const [isTapped, setIsTapped] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
   const [bubbleIndex, setBubbleIndex] = useState(0);
+  const [gaze, setGaze] = useState({ x: 0, y: 0 });
+  const mascotRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number | null>(null);
   const gradientId = useId().replace(/:/g, "");
 
   // Prefers-reduced-motion & visibility handling
@@ -113,6 +120,52 @@ export function ThinkBuddyMascot({
     return () => clearInterval(interval);
   }, [reducedMotion, tabHidden]);
 
+  // Smooth 60 FPS cursor tracking (eyes & subtle 3D head tilt follow pointer)
+  useEffect(() => {
+    if (typeof window === "undefined" || reducedMotion || tabHidden) {
+      setGaze({ x: 0, y: 0 });
+      return;
+    }
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      if (rafRef.current !== null) return;
+
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = null;
+        const el = mascotRef.current;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const nx = Math.tanh((e.clientX - cx) / 220);
+        const ny = Math.tanh((e.clientY - cy) / 200);
+
+        setGaze((prev) =>
+          Math.abs(prev.x - nx) < 0.02 && Math.abs(prev.y - ny) < 0.02
+            ? prev
+            : { x: nx, y: ny }
+        );
+      });
+    };
+
+    const onPointerLeave = () => setGaze({ x: 0, y: 0 });
+
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    document.addEventListener("mouseleave", onPointerLeave);
+
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("mouseleave", onPointerLeave);
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [reducedMotion, tabHidden]);
+
   // Click handler: bounce & cycle inspiring study phrases
   const handleMascotClick = useCallback(() => {
     setIsTapped(true);
@@ -130,6 +183,21 @@ export function ThinkBuddyMascot({
   const mouthHeight = state === "speaking" ? 2 + clampedMouth * 12 : state === "happy" ? 7 : 2.5;
   const mouthWidth = state === "speaking" ? 14 + clampedMouth * 6 : 14;
   const ringScale = state === "listening" && !pauseAnim ? 1 + clampedMic * 0.35 : 1;
+
+  // Eye pupil & 3D parallax offsets driven by cursor
+  const pupilOffsetX = pauseAnim
+    ? 0
+    : state === "thinking"
+      ? 2 + gaze.x * 2.4
+      : gaze.x * 4.2;
+  const pupilOffsetY = pauseAnim
+    ? 0
+    : state === "thinking"
+      ? -4 + gaze.y * 2.2
+      : gaze.y * 4.0;
+  const tiltY = pauseAnim ? 0 : gaze.x * (isHovered ? 13 : 6);
+  const tiltX = pauseAnim ? 0 : -gaze.y * (isHovered ? 11 : 5);
+  const isPerkedUp = isTapped || isHovered || state === "happy" || performanceTone === "excellent";
 
   // Dynamic speech bubble text
   const currentBubbleText =
@@ -168,19 +236,27 @@ export function ThinkBuddyMascot({
 
       {/* Mascot Artwork Container */}
       <div
+        ref={mascotRef}
         onClick={handleMascotClick}
-        className={`relative flex items-center justify-center cursor-pointer transition-transform duration-300 ease-out ${
+        onPointerEnter={() => setIsHovered(true)}
+        onPointerLeave={() => setIsHovered(false)}
+        className={`relative flex items-center justify-center cursor-pointer transition-transform duration-200 ease-out ${
           isTapped
             ? "scale-110 -translate-y-2"
             : pauseAnim
               ? ""
-              : "hover:scale-105"
+              : isHovered
+                ? "scale-105 -translate-y-0.5"
+                : ""
         }`}
         style={{
           width: size,
           height: size,
+          transform: pauseAnim
+            ? undefined
+            : `perspective(420px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`,
         }}
-        title="বাডি (Buddy) – স্পর্শ করতে ট্যাপ করো"
+        title="বাডি (Buddy) – মাউস নাড়াও বা ট্যাপ করো!"
       >
         {/* Listening Sound-wave Aura Rings */}
         {state === "listening" && !pauseAnim && (
@@ -345,7 +421,7 @@ export function ThinkBuddyMascot({
               {/* Left Wing */}
               <path
                 d={
-                  state === "happy" || isTapped
+                  isPerkedUp
                     ? "M24 54 C12 40, 8 62, 22 74 C26 76, 28 66, 24 54 Z"
                     : state === "listening"
                       ? "M22 62 C10 60, 12 78, 24 82 C28 82, 28 72, 22 62 Z"
@@ -358,7 +434,7 @@ export function ThinkBuddyMascot({
               {/* Right Wing */}
               <path
                 d={
-                  state === "happy" || isTapped
+                  isPerkedUp
                     ? "M96 54 C108 40, 112 62, 98 74 C94 76, 92 66, 96 54 Z"
                     : state === "thinking"
                       ? "M96 66 C106 58, 102 46, 88 56 C86 58, 92 64, 96 66 Z"
@@ -369,6 +445,16 @@ export function ThinkBuddyMascot({
                 className="transition-all duration-300"
               />
             </g>
+
+            {/* Celebratory Golden Sparkles when Happy or High Score */}
+            {(state === "happy" || performanceTone === "excellent") && !pauseAnim && (
+              <g className="animate-pulse">
+                <path d="M12 24 L14 19 L16 24 L21 26 L16 28 L14 33 L12 28 L7 26 Z" fill="#FACC15" />
+                <path d="M104 20 L105.5 16 L107 20 L111 21.5 L107 23 L105.5 27 L104 23 L100 21.5 Z" fill="#FBBF24" />
+                <circle cx="98" cy="36" r="2.2" fill="#34D399" />
+                <circle cx="20" cy="40" r="2" fill="#60A5FA" />
+              </g>
+            )}
 
             {/* Main 3D Chubby Body Shape */}
             <path
@@ -449,50 +535,55 @@ export function ThinkBuddyMascot({
                 />
 
                 {!isBlinking && (
-                  <>
+                  <g
+                    style={{
+                      transform: `translate(${pupilOffsetX.toFixed(2)}px, ${pupilOffsetY.toFixed(2)}px)`,
+                      transition: "transform 85ms ease-out",
+                    }}
+                  >
                     {/* Left 3D Pupil */}
                     <circle
-                      cx={state === "thinking" ? 47 : 45}
-                      cy={state === "thinking" ? 54 : 58}
-                      r={state === "listening" ? 7.5 : 6.5}
+                      cx={45}
+                      cy={58}
+                      r={state === "listening" || isHovered ? 7.3 : 6.5}
                       fill={`url(#pupil3D-${gradientId})`}
                     />
                     {/* Right 3D Pupil */}
                     <circle
-                      cx={state === "thinking" ? 77 : 75}
-                      cy={state === "thinking" ? 54 : 58}
-                      r={state === "listening" ? 7.5 : 6.5}
+                      cx={75}
+                      cy={58}
+                      r={state === "listening" || isHovered ? 7.3 : 6.5}
                       fill={`url(#pupil3D-${gradientId})`}
                     />
 
                     {/* Left Eye Glossy Highlights (Signature Pixar/Duolingo Shine) */}
                     <circle
-                      cx={state === "thinking" ? 45 : 43}
-                      cy={state === "thinking" ? 52 : 55}
+                      cx={43}
+                      cy={55}
                       r="2.6"
                       fill="#FFFFFF"
                     />
                     <circle
-                      cx={state === "thinking" ? 48.5 : 47.5}
-                      cy={state === "thinking" ? 55.5 : 59.5}
+                      cx={47.5}
+                      cy={59.5}
                       r="1.2"
                       fill="#FFFFFF"
                     />
 
                     {/* Right Eye Glossy Highlights */}
                     <circle
-                      cx={state === "thinking" ? 75 : 73}
-                      cy={state === "thinking" ? 52 : 55}
+                      cx={73}
+                      cy={55}
                       r="2.6"
                       fill="#FFFFFF"
                     />
                     <circle
-                      cx={state === "thinking" ? 78.5 : 77.5}
-                      cy={state === "thinking" ? 55.5 : 59.5}
+                      cx={77.5}
+                      cy={59.5}
                       r="1.2"
                       fill="#FFFFFF"
                     />
-                  </>
+                  </g>
                 )}
               </g>
             )}

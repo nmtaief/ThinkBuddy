@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Language, translations, toBengaliDigits } from "@/lib/i18n";
+import { ThinkBuddyMascot, MascotState } from "@/components/student/ThinkBuddyMascot";
 import {
   CheckCircle2,
   RotateCcw,
@@ -31,9 +32,19 @@ interface ChapterMastery {
   box: number;
 }
 
+interface LastQuizResult {
+  score: number;
+  total: number;
+  percentage: number;
+  subject: string;
+  chapter?: string;
+  timestamp: string;
+}
+
 export const ProgressView: React.FC<ProgressViewProps> = ({ lang }) => {
   const t = translations[lang];
   const [inRevisionSession, setInRevisionSession] = useState(false);
+  const [coachTipIdx, setCoachTipIdx] = useState(0);
   const [streakDays, setStreakDays] = useState(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("tb_streak_days");
@@ -56,6 +67,15 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang }) => {
     return 0;
   });
   const [totalTasks, setTotalTasks] = useState(3);
+  const [lastQuizResult, setLastQuizResult] = useState<LastQuizResult | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem("tb_last_quiz_result");
+        if (raw) return JSON.parse(raw);
+      } catch {}
+    }
+    return null;
+  });
 
   // Active mastery items derived dynamically from authentic revision queue & curriculum dataset
   const [masteryItems, setMasteryItems] = useState<ChapterMastery[]>(() => {
@@ -69,6 +89,40 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang }) => {
       box: item.box,
     }));
   });
+
+  useEffect(() => {
+    const syncPerformance = () => {
+      if (typeof window === "undefined") return;
+      const savedStreak = localStorage.getItem("tb_streak_days");
+      if (savedStreak !== null) setStreakDays(parseInt(savedStreak, 10) || 0);
+      const savedMins = localStorage.getItem("tb_study_minutes_today");
+      if (savedMins !== null) setStudyMinutesToday(parseInt(savedMins, 10) || 0);
+      const savedTasks = localStorage.getItem("tb_completed_tasks_count");
+      if (savedTasks !== null) setTasksCompleted(parseInt(savedTasks, 10) || 0);
+      try {
+        const rawQuiz = localStorage.getItem("tb_last_quiz_result");
+        if (rawQuiz) setLastQuizResult(JSON.parse(rawQuiz));
+      } catch {}
+      const queue = getActiveRevisionQueue();
+      setMasteryItems(
+        queue.map((item) => ({
+          subject: item.subject,
+          chapter: item.chapter_title,
+          score: item.box >= 4 ? 85 + item.box * 2 : item.box === 3 ? 72 : item.box === 2 ? 60 : 45,
+          confidence: item.box >= 4 ? 0.9 : item.box === 3 ? 0.75 : 0.6,
+          state: item.box >= 4 ? "mastered" : item.box <= 2 ? "needs_practice" : "not_enough_data",
+          box: item.box,
+        }))
+      );
+    };
+
+    window.addEventListener("tb_performance_updated", syncPerformance);
+    window.addEventListener("storage", syncPerformance);
+    return () => {
+      window.removeEventListener("tb_performance_updated", syncPerformance);
+      window.removeEventListener("storage", syncPerformance);
+    };
+  }, []);
 
   if (inRevisionSession) {
     return (
@@ -84,6 +138,57 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang }) => {
   const overallMastery = Math.round(
     masteryItems.reduce((acc, m) => acc + m.score, 0) / Math.max(1, masteryItems.length)
   );
+  const taskCompletionPct = Math.min(100, Math.round((tasksCompleted / Math.max(1, totalTasks)) * 100));
+
+  // Derive Buddy's dynamic performance & results reaction
+  const buddyState: MascotState =
+    (lastQuizResult && lastQuizResult.percentage >= 75) || overallMastery >= 75 || streakDays >= 3
+      ? "happy"
+      : weakTopics.length > 0 || (lastQuizResult && lastQuizResult.percentage < 50)
+        ? "thinking"
+        : "idle";
+
+  const buddyTone: "excellent" | "good" | "needs_boost" =
+    (lastQuizResult && lastQuizResult.percentage >= 80) || overallMastery >= 80
+      ? "excellent"
+      : overallMastery >= 60
+        ? "good"
+        : "needs_boost";
+
+  const performanceInsightsBn: string[] = [
+    lastQuizResult
+      ? lastQuizResult.percentage >= 75
+        ? `সর্বশেষ কুইজে ${toBengaliDigits(lastQuizResult.score)}/${toBengaliDigits(lastQuizResult.total)} (${toBengaliDigits(lastQuizResult.percentage)}%) পেয়েছো — চমৎকার! 🏆`
+        : `সর্বশেষ কুইজে ${toBengaliDigits(lastQuizResult.score)}/${toBengaliDigits(lastQuizResult.total)} হয়েছে — একটু অনুশীলনেই ১০০% হবে! 💪`
+      : overallMastery >= 75
+        ? `তোমার সামগ্রিক দক্ষতা ${toBengaliDigits(overallMastery)}% — দারুণ এগোচ্ছো! 🌟`
+        : `সামগ্রিক দক্ষতা ${toBengaliDigits(overallMastery)}% — আজই রিভিশন দিয়ে আরও এগিয়ে যাও! 💡`,
+    weakTopics.length > 0
+      ? `${weakTopics[0].subject}-এর "${weakTopics[0].chapter}"-এ একটু বেশি মনোযোগ দাও! 🎯`
+      : "সব অধ্যায়েই দারুণ ভারসাম্য রয়েছে — চালিয়ে যাও! 🚀",
+    streakDays > 0
+      ? `${toBengaliDigits(streakDays)} দিনের ধারাবাহিকতা বজায় আছে — প্রতিদিন ৩০ মিনিট পড়ো! 🔥`
+      : "আজ থেকে তোমার পড়াশোনার স্ট্রিক শুরু করো! ✨",
+  ];
+
+  const performanceInsightsEn: string[] = [
+    lastQuizResult
+      ? lastQuizResult.percentage >= 75
+        ? `Awesome ${lastQuizResult.score}/${lastQuizResult.total} (${lastQuizResult.percentage}%) in your latest quiz! 🏆`
+        : `Scored ${lastQuizResult.score}/${lastQuizResult.total} last quiz — a quick review will boost it! 💪`
+      : overallMastery >= 75
+        ? `Overall mastery is ${overallMastery}% — keep shining! 🌟`
+        : `Overall mastery is ${overallMastery}% — start today's revision to level up! 💡`,
+    weakTopics.length > 0
+      ? `Let's practice ${weakTopics[0].subject}: ${weakTopics[0].chapter}! 🎯`
+      : "Great mastery balance across all chapters! 🚀",
+    streakDays > 0
+      ? `${streakDays}-day study streak active! Keep it going! 🔥`
+      : "Start your daily study streak today! ✨",
+  ];
+
+  const activeInsights = lang === "bn" ? performanceInsightsBn : performanceInsightsEn;
+  const activeBubble = activeInsights[coachTipIdx % activeInsights.length];
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -107,6 +212,49 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang }) => {
         >
           <RotateCcw className="w-4 h-4" />
           {lang === "bn" ? "আজকের রিভিশন সেশন শুরু করো (৪টি প্রশ্ন)" : "Start Daily Revision (4 Items)"}
+        </button>
+      </div>
+
+      {/* Buddy Performance & Results Coach Banner */}
+      <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-indigo-50 dark:from-emerald-950/40 dark:via-slate-900 dark:to-indigo-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+          <ThinkBuddyMascot
+            state={buddyState}
+            performanceTone={buddyTone}
+            size={96}
+            customBubble={activeBubble}
+            onClick={() => setCoachTipIdx((prev) => prev + 1)}
+          />
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
+              <Sparkles className="w-3 h-3" />
+              {lang === "bn" ? "বাডির পারফরম্যান্স বিশ্লেষণ" : "Buddy Performance Coach"}
+            </div>
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+              {lastQuizResult
+                ? lang === "bn"
+                  ? `সর্বশেষ ফলাফল: ${lastQuizResult.subject} (${toBengaliDigits(lastQuizResult.score)}/${toBengaliDigits(lastQuizResult.total)})`
+                  : `Latest Result: ${lastQuizResult.subject} (${lastQuizResult.score}/${lastQuizResult.total})`
+                : lang === "bn"
+                  ? `সামগ্রিক দক্ষতা: ${toBengaliDigits(overallMastery)}% • ${toBengaliDigits(masteredTopics.length)}টি অধ্যায় আয়ত্তে`
+                  : `Overall Mastery: ${overallMastery}% • ${masteredTopics.length} Chapters Mastered`}
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 max-w-xl">
+              {activeBubble}{" "}
+              <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                ({lang === "bn" ? "নতুন পরামর্শ পেতে বাডিকে ট্যাপ করো" : "Tap Buddy for next tip"})
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setInRevisionSession(true)}
+          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+        >
+          <TrendingUp className="w-3.5 h-3.5" />
+          {lang === "bn" ? "দক্ষতা বাড়াও" : "Boost Score"}
         </button>
       </div>
 
@@ -156,7 +304,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang }) => {
             {lang === "bn" ? toBengaliDigits(tasksCompleted) : tasksCompleted} / {lang === "bn" ? toBengaliDigits(totalTasks) : totalTasks}
           </div>
           <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1.5 font-bold">
-            {lang === "bn" ? "৭৫% কাজ শেষ হয়েছে" : "75% completed"}
+            {lang === "bn" ? `${toBengaliDigits(taskCompletionPct)}% কাজ শেষ হয়েছে` : `${taskCompletionPct}% completed`}
           </p>
         </div>
 

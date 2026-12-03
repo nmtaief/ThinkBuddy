@@ -17,6 +17,7 @@ import {
   recordRevisionReviewOutcome,
 } from "@/lib/revision-queue-engine";
 import { toBengaliDigits } from "@/lib/i18n";
+import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
 
 interface RevisionSessionViewProps {
   onBackToProgress: () => void;
@@ -101,10 +102,29 @@ export default function RevisionSessionView({
   }
 
   if (isCompleted) {
+    const revPct = items.length > 0 ? Math.round((score / items.length) * 100) : 0;
+    const revBubble =
+      revPct >= 80
+        ? (lang === "bn"
+            ? `চমৎকার রিভিশন! ${toBengaliDigits(score)}/${toBengaliDigits(items.length)} সঠিক! 🏆`
+            : `Awesome revision! ${score}/${items.length} correct! 🏆`)
+        : revPct >= 50
+          ? (lang === "bn"
+              ? `ভালো হয়েছে! ${toBengaliDigits(score)}/${toBengaliDigits(items.length)} সঠিক 🌟`
+              : `Nice work! ${score}/${items.length} correct 🌟`)
+          : (lang === "bn"
+              ? `ভুলগুলো বক্স ১-এ রাখা হয়েছে — আরেকবার চর্চা করো! 💡`
+              : `Missed items moved to Box 1 — keep practicing! 💡`);
+
     return (
       <div className="max-w-xl mx-auto py-10 px-4 text-center space-y-6">
-        <div className="w-16 h-16 bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto shadow-md">
-          <Award className="w-8 h-8" />
+        <div className="flex justify-center">
+          <ThinkBuddyMascot
+            state={revPct >= 50 ? "happy" : "thinking"}
+            performanceTone={revPct >= 80 ? "excellent" : revPct >= 50 ? "good" : "needs_boost"}
+            size={104}
+            customBubble={revBubble}
+          />
         </div>
 
         <div>

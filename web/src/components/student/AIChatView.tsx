@@ -204,7 +204,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
     const assistantMessageId = `a_${Date.now()}`;
     const isWritingMode = chatMode === "english_writing" || isEnglishWritingSubmission(queryToSend);
     let writingEval: EnglishWritingFeedback | undefined = undefined;
-    if (isWritingMode && queryToSend.trim().split(/\s+/).length >= 5) {
+    if (chatMode === "english_writing" && isWritingMode && queryToSend.trim().split(/\s+/).length >= 5) {
       writingEval = analyzeEnglishWriting(queryToSend);
     }
 
@@ -428,15 +428,47 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-          {hasUserStartedChat ? (
-            <ThinkBuddyMascot
-              state={voice.deriveMascotState(isStreaming, toolStatus, justCompleted)}
-              mouthLevel={voice.mouthLevel}
-              micLevel={voice.micLevel}
-              size={64}
-              showCaption={false}
-            />
-          ) : (
+          {hasUserStartedChat ? (() => {
+            const latestAssistant = [...messages].reverse().find((m) => m.sender === "assistant");
+            const hasLatestError =
+              !isStreaming &&
+              !!latestAssistant &&
+              (latestAssistant.isError ||
+                latestAssistant.text.includes("সমস্যা হয়েছে") ||
+                latestAssistant.text.includes("failed"));
+            const latestWritingScore = !isStreaming ? latestAssistant?.writingFeedback?.overall_score : undefined;
+
+            const activeMascotState: MascotState = isStreaming || toolStatus || voice.isRecording || voice.isSpeaking || justCompleted
+              ? voice.deriveMascotState(isStreaming, toolStatus, justCompleted)
+              : hasLatestError
+                ? "confused"
+                : latestWritingScore !== undefined && latestWritingScore >= 7
+                  ? "happy"
+                  : voice.deriveMascotState(isStreaming, toolStatus, justCompleted);
+
+            const activeCustomBubble = isStreaming || toolStatus || voice.isRecording || voice.isSpeaking
+              ? undefined
+              : hasLatestError
+                ? (lang === "bn" ? "একটু সমস্যা হয়েছে! আবার চেষ্টা করো 🤔" : "Hit a snag! Try again 🤔")
+                : latestWritingScore !== undefined
+                  ? (lang === "bn"
+                      ? `দারুণ লেখা! স্কোর ${toBengaliDigits(latestWritingScore)}/১০ 🌟`
+                      : `Great writing! Score ${latestWritingScore}/10 🌟`)
+                  : justCompleted
+                    ? (lang === "bn" ? "দারুণ প্রশ্ন! বুঝিয়ে দিয়েছি 🌟" : "Great question! Solved it 🌟")
+                    : undefined;
+
+            return (
+              <ThinkBuddyMascot
+                state={activeMascotState}
+                mouthLevel={voice.mouthLevel}
+                micLevel={voice.micLevel}
+                size={64}
+                showCaption={false}
+                customBubble={activeCustomBubble}
+              />
+            );
+          })() : (
             <div
               style={{
                 width: 36,
@@ -904,7 +936,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
                 )}
 
                 {/* English Writing Feedback & Contextual Vocabulary Upgrades */}
-                {msg.writingFeedback && (
+                {msg.writingFeedback && !isErrorMsg && !msg.isError && (
                   <div
                     style={{
                       marginTop: "var(--space-3)",

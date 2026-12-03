@@ -63,6 +63,24 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
         const reviewItems = await apiClient.getQuizReview(attempt.attempt_id);
         setReview(reviewItems);
         setAttempt(null);
+
+        if (typeof window !== "undefined" && reviewItems.length > 0) {
+          try {
+            const correctCount = reviewItems.filter((item) => item.is_correct).length;
+            const percentage = Math.round((correctCount / reviewItems.length) * 100);
+            localStorage.setItem(
+              "tb_last_quiz_result",
+              JSON.stringify({
+                score: correctCount,
+                total: reviewItems.length,
+                percentage,
+                subject: lang === "bn" ? "অনুশীলনী কুইজ" : "Practice Quiz",
+                timestamp: new Date().toISOString(),
+              })
+            );
+            window.dispatchEvent(new Event("tb_performance_updated"));
+          } catch {}
+        }
       }
     } finally {
       setLoading(false);
@@ -555,26 +573,46 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
           )}
 
           {/* Review Summary */}
-          {review && (
+          {review && (() => {
+            const correctCount = review.filter((item) => item.is_correct).length;
+            const totalCount = review.length || 1;
+            const scorePct = Math.round((correctCount / totalCount) * 100);
+            const reviewState = scorePct >= 50 ? "happy" : "thinking";
+            const reviewTone = scorePct >= 80 ? "excellent" : scorePct >= 50 ? "good" : "needs_boost";
+            const reviewBubble =
+              scorePct >= 80
+                ? (lang === "bn"
+                    ? `অসাধারণ! ${toBengaliDigits(correctCount)}/${toBengaliDigits(totalCount)} (${toBengaliDigits(scorePct)}%)! 🏆`
+                    : `Awesome! ${correctCount}/${totalCount} (${scorePct}%)! 🏆`)
+                : scorePct >= 50
+                  ? (lang === "bn"
+                      ? `ভালো করেছো! ${toBengaliDigits(correctCount)}/${toBengaliDigits(totalCount)} সঠিক! 🌟`
+                      : `Nice effort! ${correctCount}/${totalCount} correct! 🌟`)
+                  : (lang === "bn"
+                      ? `মন খারাপ কোরো না (${toBengaliDigits(correctCount)}/${toBengaliDigits(totalCount)})! চলো ব্যাখ্যাগুলো পড়ি 💪`
+                      : `Keep going (${correctCount}/${totalCount})! Let's check explanations 💪`);
+
+            return (
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
               <div
                 className="card"
                 style={{
-                  backgroundColor: "var(--color-success-surface)",
-                  border: "1px solid var(--color-success)",
+                  backgroundColor: scorePct >= 50 ? "var(--color-success-surface)" : "rgba(245, 158, 11, 0.08)",
+                  border: `1px solid ${scorePct >= 50 ? "var(--color-success)" : "var(--color-warning)"}`,
                   textAlign: "center",
                   padding: "var(--space-6)",
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "center", marginBottom: "var(--space-3)" }}>
                   <ThinkBuddyMascot
-                    state="happy"
+                    state={reviewState}
+                    performanceTone={reviewTone}
                     size={110}
-                    customBubble={lang === "bn" ? "অভিনন্দন! সম্পূর্ণ কুইজ শেষ করেছো! 🏆" : "Congratulations! Quiz completed! 🏆"}
+                    customBubble={reviewBubble}
                   />
                 </div>
                 <h3 style={{ fontSize: "var(--text-xl)", fontWeight: 700, marginTop: "var(--space-2)" }}>
-                  অনুশীলনী কুইজ সমাপ্ত!
+                  অনুশীলনী কুইজ সমাপ্ত! • {toBengaliDigits(correctCount)}/{toBengaliDigits(totalCount)} ({toBengaliDigits(scorePct)}%)
                 </h3>
                 <p style={{ color: "var(--color-text-secondary)" }}>
                   নিচে আপনার প্রতিটি প্রশ্নের উত্তর ও ব্যাখ্যা পর্যালোচনা করুন।
@@ -616,7 +654,8 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                 নতুন কুইজ নিন
               </button>
             </div>
-          )}
+            );
+          })()}
         </div>
       )}
     </div>
