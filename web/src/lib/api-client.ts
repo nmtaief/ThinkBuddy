@@ -155,20 +155,6 @@ export const apiClient = {
     return { authenticated: false };
   },
 
-  async login(role: "student" | "parent", name?: string): Promise<{ user: SessionUser }> {
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role, name, auth_provider: "fake" }),
-    });
-    if (!res.ok) throw new Error("Login failed");
-    const data = await res.json();
-    if (data.csrfToken) {
-      setCsrfToken(data.csrfToken);
-    }
-    return data;
-  },
-
   async logout(): Promise<void> {
     const headers: Record<string, string> = {};
     if (currentCsrfToken) {

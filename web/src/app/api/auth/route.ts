@@ -159,6 +159,12 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     console.error("[BFF /api/auth] exchange error:", err);
     const message = err instanceof Error ? err.message : "Authentication error";
+    if (message.includes("fetch failed")) {
+      return NextResponse.json(
+        { error: "ব্যাকএন্ড সার্ভার পৌঁছানো যাচ্ছে না। (Backend unavailable — please try again shortly.)" },
+        { status: 502 }
+      );
+    }
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

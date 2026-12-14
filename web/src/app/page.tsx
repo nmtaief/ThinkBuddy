@@ -75,21 +75,9 @@ export default function Home() {
         } else {
           setCurrentTab("today");
         }
-      } else {
-        try {
-          const loginRes = await apiClient.login("student", "তাহমিদ আলিম");
-          setUser(loginRes.user);
-          setCurrentTab("today");
-        } catch {
-          setUser({
-            id: "stu_101",
-            role: "student",
-            name: "তাহমিদ আলিম",
-            student_id: "stu_101",
-          });
-          setCurrentTab("today");
-        }
       }
+      // Unauthenticated: remain on the login portal (AuthView below).
+      // No demo/auto login — access requires real Firebase sign-in.
 
       const tabParam = new URLSearchParams(window.location.search).get("tab");
       if (tabParam) {
@@ -232,23 +220,6 @@ export default function Home() {
     });
   };
 
-  const handleLogin = async (role: "student" | "parent", displayName: string) => {
-    const res = await apiClient.login(role, displayName);
-    setUser(res.user);
-    if (role === "parent") {
-      const kids = await apiClient.getChildren();
-      setChildrenList(kids);
-      if (kids.length > 0) {
-        setActiveChildId(kids[0].student_id);
-      }
-      setCurrentTab("dashboard");
-    } else {
-      const td = await apiClient.getToday(res.user.student_id || "stu_101");
-      setTodayData(td);
-      setCurrentTab("today");
-    }
-  };
-
   const handleLogout = async () => {
     await apiClient.logout();
     setUser(null);
@@ -267,7 +238,6 @@ export default function Home() {
           theme={theme}
           onToggleLang={toggleLang}
           onToggleTheme={toggleTheme}
-          onLogin={handleLogin}
           onGoogleSuccess={(newUser) => {
             setUser(newUser);
             if (newUser.role === "parent") {
