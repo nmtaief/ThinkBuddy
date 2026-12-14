@@ -131,7 +131,7 @@ def _try_store_export(
 ) -> str | None:
     """Best-effort export of the insight JSON to S3-compatible object storage."""
     try:
-        import boto3  # type: ignore[import-untyped]
+        import boto3
 
         bucket = settings.S3_BUCKET_NAME
         if not bucket:

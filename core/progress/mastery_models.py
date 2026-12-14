@@ -15,6 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
 
 from core.common.database import Base
 
@@ -120,15 +121,17 @@ class StudentInsight(Base):
 
     __tablename__ = "student_insights"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    student_id = Column(
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    student_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    strengths = Column(JSONB, default=list, nullable=False)
-    weaknesses = Column(JSONB, default=list, nullable=False)
-    summary = Column(JSONB, default=dict, nullable=False)
-    payload = Column(JSONB, default=dict, nullable=False)
-    export_key = Column(String(512), nullable=True)
-    computed_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
+    strengths: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
+    weaknesses: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
+    summary: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    payload: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    export_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    computed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
 
     __table_args__ = (Index("idx_student_insights_student_computed", "student_id", "computed_at"),)
