@@ -8,6 +8,7 @@ import {
   SubjectItem,
   ChapterItem,
 } from "@/lib/curriculum-data";
+import { getCsrfToken } from "@/lib/api-client";
 import { computeClientAllocation, RoutineStrategy, DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
 import { getCQQuestions, CQQuestionItem } from "@/lib/cq-topic-mapping";
 import {
@@ -267,7 +268,10 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     try {
       const res = await fetch("/api/proxy/planner/ai-review-and-plan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(getCsrfToken() ? { "x-csrf-token": getCsrfToken() as string } : {}),
+        },
         body: JSON.stringify({
           freeform_text: freeformPrompt,
           class_level: selectedClass,
@@ -373,7 +377,10 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     try {
       const res = await fetch("/api/proxy/planner/ai-review-and-plan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(getCsrfToken() ? { "x-csrf-token": getCsrfToken() as string } : {}),
+        },
         body: JSON.stringify({
           class_level: selectedClass,
           group: selectedClass >= 9 ? selectedGroup : "general",
@@ -638,7 +645,10 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     try {
       const res = await fetch("/api/proxy/students/onboarding", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(getCsrfToken() ? { "x-csrf-token": getCsrfToken() as string } : {}),
+        },
         body: JSON.stringify({
           class_level: selectedClass,
           medium: selectedMedium,

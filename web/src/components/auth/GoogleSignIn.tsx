@@ -5,6 +5,7 @@ import { Language } from "@/lib/i18n";
 import { Loader2 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
 import { authClient } from "@/lib/auth/client";
+import { setCsrfToken } from "@/lib/api-client";
 
 interface GoogleSignInProps {
   role: "student" | "parent";
@@ -53,6 +54,9 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
     }
 
     const data = await res.json();
+    if (data.csrfToken) {
+      setCsrfToken(data.csrfToken);
+    }
     if (data.user) {
       onSuccess(data.user);
     } else {
