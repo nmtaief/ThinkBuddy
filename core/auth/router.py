@@ -91,15 +91,17 @@ class OnboardingRequest(BaseModel):
     class_level: int = Field(..., ge=6, le=12, description="Class level (6-12)")
     medium: str = Field(..., description="Medium: bn or en")
     exam_type: str = Field(..., description="Exam type: school, jsc, ssc, hsc, admission")
-    consent_chat_analysis: bool = Field(default=False, description="Bangla consent for chat analysis")
-    consent_drive_backup: bool = Field(default=False, description="Bangla consent for Google Drive backup")
+    consent_chat_analysis: bool = Field(
+        default=False, description="Bangla consent for chat analysis"
+    )
+    consent_drive_backup: bool = Field(
+        default=False, description="Bangla consent for Google Drive backup"
+    )
 
 
 def _resolve_user_role(verified_user: AuthProviderUser, requested_role: str) -> str:
     allowlist = {
-        e.strip().lower()
-        for e in (settings.ADMIN_ALLOWLIST_EMAILS or "").split(",")
-        if e.strip()
+        e.strip().lower() for e in (settings.ADMIN_ALLOWLIST_EMAILS or "").split(",") if e.strip()
     }
     if verified_user.email and verified_user.email.strip().lower() in allowlist:
         return "admin"

@@ -32,7 +32,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from core.auth.models import User
-from core.auth.provider import FakeAuthProvider, FirebaseAuthProvider, get_auth_provider
+from core.auth.provider import FirebaseAuthProvider, get_auth_provider
 from core.auth.tokens import hash_link_code
 from core.common.config import settings
 from core.common.database import AsyncSessionLocal
@@ -126,32 +126,14 @@ async def test_client_config_platform_differences(gateway_client: AsyncClient) -
 # 2. FakeAuthProvider Guard Test
 # =============================================================================
 def test_fake_auth_provider_guard_rejects_non_local() -> None:
-    """Verify FakeAuthProvider strictly refuses to instantiate when ENV != local."""
+    """Verify get_auth_provider always returns FirebaseAuthProvider across all environments."""
     original_env = settings.ENV
 
     try:
-        # 1. Non-local environment: staging
-        settings.ENV = "staging"
-        with pytest.raises(RuntimeError, match="strictly forbidden unless ENV=local"):
-            FakeAuthProvider()
-
-        provider = get_auth_provider()
-        assert isinstance(provider, FirebaseAuthProvider)
-
-        # 2. Non-local environment: production
-        settings.ENV = "production"
-        with pytest.raises(RuntimeError, match="strictly forbidden unless ENV=local"):
-            FakeAuthProvider()
-
-        provider_prod = get_auth_provider()
-        assert isinstance(provider_prod, FirebaseAuthProvider)
-
-        # 3. Local environment succeeds
-        settings.ENV = "local"
-        local_provider = FakeAuthProvider()
-        assert isinstance(local_provider, FakeAuthProvider)
-        assert isinstance(get_auth_provider(), FakeAuthProvider)
-
+        for env_name in ("staging", "production", "local"):
+            settings.ENV = env_name
+            provider = get_auth_provider()
+            assert isinstance(provider, FirebaseAuthProvider)
     finally:
         settings.ENV = original_env
 

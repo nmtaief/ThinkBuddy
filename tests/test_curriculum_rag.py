@@ -1285,8 +1285,7 @@ async def test_chunk_borne_prompt_injection_treats_text_as_data() -> None:
 def test_mock_and_fake_guards_fail_closed_on_non_local(
     invalid_env: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Verifies that Mock and Fake components strictly load ONLY when ENV=local and fail closed on any other value."""
-    from core.auth.provider import FakeAuthProvider
+    """Verifies that MockLLMGateway strictly loads ONLY when ENV=local and fails closed on any other value."""
     from tests.mock_llm import MockLLMGateway
     from core.common.config import settings as app_settings
 
@@ -1294,18 +1293,13 @@ def test_mock_and_fake_guards_fail_closed_on_non_local(
     monkeypatch.setattr(app_settings, "ENV", invalid_env)
     monkeypatch.setattr(app_settings, "ENVIRONMENT", invalid_env)
 
-    # 1. MockLLMGateway must fail closed
+    # MockLLMGateway must fail closed
     with pytest.raises(RuntimeError, match="strictly forbidden unless ENV=local"):
         MockLLMGateway()
 
-    # 2. FakeAuthProvider must fail closed
-    with pytest.raises(RuntimeError, match="strictly forbidden unless ENV=local"):
-        FakeAuthProvider()
-
 
 def test_mock_and_fake_guards_succeed_when_local(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verifies that MockLLMGateway and FakeAuthProvider succeed when ENV=local."""
-    from core.auth.provider import FakeAuthProvider
+    """Verifies that MockLLMGateway succeeds when ENV=local."""
     from tests.mock_llm import MockLLMGateway
     from core.common.config import settings as app_settings
 
@@ -1314,9 +1308,6 @@ def test_mock_and_fake_guards_succeed_when_local(monkeypatch: pytest.MonkeyPatch
 
     mock_llm = MockLLMGateway()
     assert mock_llm is not None
-
-    fake_auth = FakeAuthProvider()
-    assert fake_auth is not None
 
 
 # =============================================================================
