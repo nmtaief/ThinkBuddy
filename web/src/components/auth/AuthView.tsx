@@ -31,6 +31,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [studentName, setStudentName] = useState(lang === "bn" ? "তাহমিদ আলিম" : "Tahmid Alim");
   const [parentName, setParentName] = useState(lang === "bn" ? "রফিকুল ইসলাম" : "Rafiqul Islam");
   const [isLoading, setIsLoading] = useState(false);
+  const [googleError, setGoogleError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -243,13 +244,23 @@ export const AuthView: React.FC<AuthViewProps> = ({
               role={selectedRole}
               lang={lang}
               onSuccess={(user) => {
+                setGoogleError(null);
                 if (onGoogleSuccess) {
                   onGoogleSuccess(user);
                 } else {
                   onLogin((user.role === "parent" ? "parent" : "student"), user.name);
                 }
               }}
+              onError={(err) => {
+                console.error("[GoogleSignIn]", err);
+                setGoogleError(err);
+              }}
             />
+            {googleError && (
+              <p role="alert" style={{ color: "var(--color-danger, #dc2626)", fontSize: "var(--text-xs)", marginTop: "var(--space-2)" }}>
+                {googleError}
+              </p>
+            )}
           </div>
 
           {/* Or divider */}

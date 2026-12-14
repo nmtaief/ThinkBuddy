@@ -36,6 +36,25 @@ class AuthProvider(Protocol):
         ...
 
 
+def _has_firebase_credentials() -> bool:
+    """True when a real service account / ADC is configured for revocation checks."""
+    raw_creds = (settings.FIREBASE_CREDENTIALS_JSON or "").strip()
+    if raw_creds.startswith("{") or (raw_creds and os.path.exists(raw_creds)):
+        return True
+    env_creds = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
+    if env_creds and os.path.exists(env_creds):
+        return True
+    candidates = [
+        os.path.expanduser("~/.config/gcloud/application_default_credentials.json"),
+        os.path.join(
+            os.environ.get("APPDATA", ""), "gcloud", "application_default_credentials.json"
+        )
+        if os.environ.get("APPDATA")
+        else "",
+    ]
+    return any(p and os.path.exists(p) for p in candidates)
+
+
 def _get_firebase_app() -> Any:
     """Initialize and return the singleton Firebase Admin App."""
     import firebase_admin
@@ -56,6 +75,15 @@ def _get_firebase_app() -> Any:
             cred = credentials.Certificate(json.loads(raw_creds))
         elif os.path.exists(raw_creds):
             cred = credentials.Certificate(raw_creds)
+
+    if cred is None:
+        # No service account configured: verify ID tokens against Google's public
+        # certs with anonymous credentials. Signature/issuer/audience/expiry are
+        # still enforced; only revocation checks (which need a real credential,
+        # see _has_firebase_credentials) are skipped.
+        from google.auth.credentials import AnonymousCredentials
+
+        cred = AnonymousCredentials()
 
     options = {"projectId": settings.FIREBASE_PROJECT_ID} if settings.FIREBASE_PROJECT_ID else {}
     return firebase_admin.initialize_app(credential=cred, options=options)
@@ -144,8 +172,12 @@ def get_google_auth_provider() -> FirebaseAuthProvider:
 
 
 def get_auth_provider() -> FirebaseAuthProvider:
-    """Factory returning FirebaseAuthProvider singleton."""
+    """Factory returning FirebaseAuthProvider singleton.
+
+    Revocation checks require real credentials; without them the provider still
+    verifies signature/issuer/audience/expiry via Google's public certs.
+    """
     global _firebase_provider
     if _firebase_provider is None:
-        _firebase_provider = FirebaseAuthProvider()
+        _firebase_provider = FirebaseAuthProvider(check_revoked=_has_firebase_credentials())
     return _firebase_provider

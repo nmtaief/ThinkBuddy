@@ -45,6 +45,12 @@ export default function LandingPage({
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [modalRole, setModalRole] = useState<"student" | "parent">("student");
   const [selectedDemoClass, setSelectedDemoClass] = useState<number>(8);
+  const [googleError, setGoogleError] = useState<string | null>(null);
+
+  const handleGoogleError = (err: string) => {
+    console.error("[GoogleSignIn]", err);
+    setGoogleError(err);
+  };
 
   const isBn = lang === "bn";
 
@@ -149,10 +155,16 @@ export default function LandingPage({
                 role="student"
                 lang={lang}
                 onSuccess={(user) => {
+                  setGoogleError(null);
                   if (onGoogleSuccess) onGoogleSuccess(user);
                 }}
-                onError={(err) => console.error(err)}
+                onError={handleGoogleError}
               />
+              {googleError && (
+                <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
+                  {googleError}
+                </p>
+              )}
             </div>
 
             <button
@@ -385,10 +397,17 @@ export default function LandingPage({
             role="student"
             lang={lang}
             onSuccess={(user) => {
+              setGoogleError(null);
               if (onGoogleSuccess) onGoogleSuccess(user);
             }}
+            onError={handleGoogleError}
           />
         </div>
+        {googleError && (
+          <p role="alert" className="text-center text-xs text-red-600 dark:text-red-400">
+            {googleError}
+          </p>
+        )}
       </section>
 
       {/* Footer */}
@@ -451,11 +470,18 @@ export default function LandingPage({
                 role={modalRole}
                 lang={lang}
                 onSuccess={(u) => {
+                  setGoogleError(null);
                   setShowAuthModal(false);
                   if (onGoogleSuccess) onGoogleSuccess(u);
                 }}
+                onError={handleGoogleError}
               />
             </div>
+            {googleError && (
+              <p role="alert" className="text-center text-xs text-red-600 dark:text-red-400">
+                {googleError}
+              </p>
+            )}
 
             <div className="relative text-center my-3">
               <div className="absolute inset-0 flex items-center">

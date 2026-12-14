@@ -96,8 +96,17 @@ export async function POST(req: NextRequest) {
 
     if (!backendRes.ok) {
       const errorData = await backendRes.json().catch(() => ({}));
+      const upstreamMessage =
+        errorData.detail?.message ||
+        (typeof errorData.error === "object" ? errorData.error?.message : undefined) ||
+        errorData.message;
+      console.error(
+        "[BFF /api/auth] backend exchange failed:",
+        backendRes.status,
+        upstreamMessage || "no upstream message"
+      );
       return NextResponse.json(
-        { error: errorData.detail?.message || errorData.message || "Firebase টোকেন যাচাই ব্যর্থ হয়েছে।" },
+        { error: upstreamMessage || "Firebase টোকেন যাচাই ব্যর্থ হয়েছে।" },
         { status: backendRes.status }
       );
     }
@@ -148,6 +157,7 @@ export async function POST(req: NextRequest) {
       csrfToken,
     });
   } catch (err: unknown) {
+    console.error("[BFF /api/auth] exchange error:", err);
     const message = err instanceof Error ? err.message : "Authentication error";
     return NextResponse.json({ error: message }, { status: 500 });
   }
