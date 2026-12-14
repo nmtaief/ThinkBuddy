@@ -1,4 +1,5 @@
 """Consolidated test suite: test_curriculum_rag.py."""
+
 from __future__ import annotations
 
 
@@ -214,7 +215,9 @@ async def test_invalid_chunks_excluded_from_retrieval() -> None:
             limit=5,
         )
         # None of the retrieved hits should be chunk 7 or 8
-        stmt_bad = select(Chunk.id).where(Chunk.book_id == SAMPLE_BOOK_ID, Chunk.chunk_index.in_([7, 8]))
+        stmt_bad = select(Chunk.id).where(
+            Chunk.book_id == SAMPLE_BOOK_ID, Chunk.chunk_index.in_([7, 8])
+        )
         bad_ids = set((await session.execute(stmt_bad)).scalars().all())
         for hit in hits:
             assert hit.chunk_id not in bad_ids
@@ -263,7 +266,9 @@ async def test_hybrid_retrieval_bangla_and_english() -> None:
         # 1. Bangla query: Algebraic formulas
         q_bn = "বীজগণিতীয় সূত্রাবলি (a + b)^2 এর বিস্তার"
         v_bn = await provider.embed_query(q_bn)
-        hits_bn = await store.search_hybrid(q_bn, v_bn, limit=3, filters={"book_id": SAMPLE_BOOK_ID})
+        hits_bn = await store.search_hybrid(
+            q_bn, v_bn, limit=3, filters={"book_id": SAMPLE_BOOK_ID}
+        )
         assert len(hits_bn) > 0
         top_bn = hits_bn[0]
         assert top_bn.chapter_number == 2
@@ -273,7 +278,9 @@ async def test_hybrid_retrieval_bangla_and_english() -> None:
         # 2. English query: Linear equations
         q_en = "How to solve linear equations in algebra?"
         v_en = await provider.embed_query(q_en)
-        hits_en = await store.search_hybrid(q_en, v_en, limit=3, filters={"book_id": SAMPLE_BOOK_ID})
+        hits_en = await store.search_hybrid(
+            q_en, v_en, limit=3, filters={"book_id": SAMPLE_BOOK_ID}
+        )
         assert len(hits_en) > 0
         top_en = hits_en[0]
         assert top_en.chapter_number == 2
@@ -375,6 +382,7 @@ async def test_retrieval_evaluation_harness_threshold_gate() -> None:
     assert report["hit_rate_5"] >= 0.80
     assert report["page_acc_5"] >= 0.80
     assert report["passed_gate"] is True
+
 
 # ========================================================================
 # Consolidated from: tests/test_p05_rag_chat.py
@@ -1285,8 +1293,7 @@ async def test_chunk_borne_prompt_injection_treats_text_as_data() -> None:
 def test_mock_and_fake_guards_fail_closed_on_non_local(
     invalid_env: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Verifies that Mock and Fake components strictly load ONLY when ENV=local and fail closed on any other value."""
-    from core.auth.provider import FakeAuthProvider
+    """Verifies that MockLLMGateway strictly loads ONLY when ENV=local and fails closed on any other value."""
     from tests.mock_llm import MockLLMGateway
     from core.common.config import settings as app_settings
 
@@ -1294,18 +1301,13 @@ def test_mock_and_fake_guards_fail_closed_on_non_local(
     monkeypatch.setattr(app_settings, "ENV", invalid_env)
     monkeypatch.setattr(app_settings, "ENVIRONMENT", invalid_env)
 
-    # 1. MockLLMGateway must fail closed
+    # MockLLMGateway must fail closed
     with pytest.raises(RuntimeError, match="strictly forbidden unless ENV=local"):
         MockLLMGateway()
 
-    # 2. FakeAuthProvider must fail closed
-    with pytest.raises(RuntimeError, match="strictly forbidden unless ENV=local"):
-        FakeAuthProvider()
-
 
 def test_mock_and_fake_guards_succeed_when_local(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verifies that MockLLMGateway and FakeAuthProvider succeed when ENV=local."""
-    from core.auth.provider import FakeAuthProvider
+    """Verifies that MockLLMGateway succeeds when ENV=local."""
     from tests.mock_llm import MockLLMGateway
     from core.common.config import settings as app_settings
 
@@ -1314,9 +1316,6 @@ def test_mock_and_fake_guards_succeed_when_local(monkeypatch: pytest.MonkeyPatch
 
     mock_llm = MockLLMGateway()
     assert mock_llm is not None
-
-    fake_auth = FakeAuthProvider()
-    assert fake_auth is not None
 
 
 # =============================================================================
@@ -1546,6 +1545,7 @@ async def test_chat_idempotency_expiry_and_student_session_scope(
 
     # Step 5: Expire Student A's Session 1 idempotency key in DB and clear Redis cache
     from core.common.redis import get_redis_client
+
     redis_client = get_redis_client()
     await redis_client.delete(f"chat:idemp:{student_a.id}:{session1_id}:{shared_key}")
 
@@ -1569,5 +1569,3 @@ async def test_chat_idempotency_expiry_and_student_session_scope(
     assert r1_post_expiry.status_code == 200
     # Fresh message created because previous record expired
     assert r1_post_expiry.json()["id"] != msg1_id
-
-

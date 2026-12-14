@@ -62,6 +62,24 @@ class CoreSettings(BaseSettings):
         description="Public domain for API and client ingress (e.g. api.thinkbuddy.com)",
     )
 
+    # Firebase Auth & Admin Allowlist
+    FIREBASE_PROJECT_ID: str = Field(
+        default="thinkbuddy-517705",
+        description="Firebase Project ID used as expected audience for ID token verification",
+    )
+    FIREBASE_CREDENTIALS_JSON: str = Field(
+        default="",
+        description="Firebase service account JSON string or file path (never commit secrets)",
+    )
+    FIREBASE_AUTH_EMULATOR_HOST: str = Field(
+        default="",
+        description="Optional host:port for Firebase Auth Emulator (e.g. 127.0.0.1:9099)",
+    )
+    ADMIN_ALLOWLIST_EMAILS: str = Field(
+        default="",
+        description="Comma-separated list of admin email addresses",
+    )
+
     # Database
     DATABASE_URL: str = Field(
         default="postgresql+asyncpg://thinkbuddy:thinkbuddy_dev_password@127.0.0.1:5432/thinkbuddy",

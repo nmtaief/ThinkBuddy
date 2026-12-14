@@ -15,7 +15,12 @@ from core.audit.models import AuditLog
 from core.auth.dependencies import get_current_user
 from core.auth.models import Session as DbSession
 from core.auth.models import User
-from core.auth.provider import get_auth_provider, get_google_auth_provider
+from core.auth.provider import (
+    AuthProviderUser,
+    get_auth_provider,
+    get_google_auth_provider,
+    set_firebase_custom_claims,
+)
 from core.auth.tokens import create_access_jwt, generate_secure_token, hash_link_code, hash_token
 from core.common.config import settings
 from core.common.database import get_db_session
@@ -74,6 +79,55 @@ class UserResponse(BaseModel):
     email: str | None = None
     locale: str
     status: str
+    class_level: int | None = None
+    medium: str | None = None
+    exam_type: str | None = None
+    consent_chat_analysis: bool = False
+    consent_drive_backup: bool = False
+    onboarding_completed: bool = False
+
+
+class OnboardingRequest(BaseModel):
+    class_level: int = Field(..., ge=6, le=12, description="Class level (6-12)")
+    medium: str = Field(..., description="Medium: bn or en")
+    exam_type: str = Field(..., description="Exam type: school, jsc, ssc, hsc, admission")
+    consent_chat_analysis: bool = Field(
+        default=False, description="Bangla consent for chat analysis"
+    )
+    consent_drive_backup: bool = Field(
+        default=False, description="Bangla consent for Google Drive backup"
+    )
+
+
+def _resolve_user_role(verified_user: AuthProviderUser, requested_role: str) -> str:
+    allowlist = {
+        e.strip().lower() for e in (settings.ADMIN_ALLOWLIST_EMAILS or "").split(",") if e.strip()
+    }
+    if verified_user.email and verified_user.email.strip().lower() in allowlist:
+        return "admin"
+    if verified_user.custom_role in {"student", "parent", "admin"}:
+        return verified_user.custom_role
+    return requested_role
+
+
+def _to_user_response(user: User) -> UserResponse:
+    return UserResponse(
+        id=user.id,
+        auth_provider=user.auth_provider,
+        auth_uid=user.auth_uid,
+        role=user.role,
+        display_name=user.display_name,
+        phone=user.phone,
+        email=user.email,
+        locale=user.locale,
+        status=user.status,
+        class_level=user.class_level,
+        medium=user.medium,
+        exam_type=user.exam_type,
+        consent_chat_analysis=user.consent_chat_analysis,
+        consent_drive_backup=user.consent_drive_backup,
+        onboarding_completed=user.onboarding_completed,
+    )
 
 
 class TokenResponse(BaseModel):
@@ -145,22 +199,26 @@ async def exchange_token(
                     },
                 )
 
+        effective_role = _resolve_user_role(verified_user, requested_role)
         display_name = payload.display_name or verified_user.display_name or "ThinkBuddy User"
-        initial_consent = False if requested_role == "parent" else True
+        initial_consent = False if effective_role == "parent" else True
         user = User(
             id=uuid.uuid4(),
             auth_provider=verified_user.provider,
             auth_uid=verified_user.uid,
-            role=requested_role,
+            role=effective_role,
             display_name=display_name,
             phone=verified_user.phone,
             email=verified_user.email,
             locale=payload.locale,
             status="active",
             has_parental_consent=initial_consent,
+            class_level=payload.class_level,
+            medium=payload.medium,
         )
         db.add(user)
         await db.flush()
+        set_firebase_custom_claims(user.auth_uid, {"role": user.role})
 
         # If registering as a student with verified parent link, configure profile & redeem link
         if requested_role == "student" and link is not None:
@@ -312,24 +370,28 @@ async def google_auth_exchange(
     user = result.scalar_one_or_none()
 
     if not user:
+        effective_role = _resolve_user_role(verified_user, requested_role)
         display_name = payload.display_name or verified_user.display_name or "ThinkBuddy User"
-        initial_consent = False if requested_role == "parent" else True
+        initial_consent = False if effective_role == "parent" else True
         user = User(
             id=uuid.uuid4(),
             auth_provider="google",
             auth_uid=verified_user.uid,
-            role=requested_role,
+            role=effective_role,
             display_name=display_name,
             phone=verified_user.phone,
             email=verified_user.email,
             locale=payload.locale,
             status="active",
             has_parental_consent=initial_consent,
+            class_level=payload.class_level,
+            medium=payload.medium,
         )
         db.add(user)
         await db.flush()
+        set_firebase_custom_claims(user.auth_uid, {"role": user.role})
 
-        if requested_role == "student":
+        if effective_role == "student":
             profile = StudentProfile(
                 user_id=user.id,
                 class_level=payload.class_level or 8,
@@ -543,17 +605,34 @@ async def get_current_user_profile(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> UserResponse:
     """Return identity and profile of currently authenticated user."""
-    return UserResponse(
-        id=current_user.id,
-        auth_provider=current_user.auth_provider,
-        auth_uid=current_user.auth_uid,
-        role=current_user.role,
-        display_name=current_user.display_name,
-        phone=current_user.phone,
-        email=current_user.email,
-        locale=current_user.locale,
-        status=current_user.status,
-    )
+    return _to_user_response(current_user)
+
+
+@router.post("/auth/onboarding", response_model=UserResponse)
+async def save_onboarding(
+    payload: OnboardingRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> UserResponse:
+    """Persist onboarding class, medium, exam type, and Bangla consent toggles."""
+    current_user.class_level = payload.class_level
+    current_user.medium = payload.medium
+    current_user.exam_type = payload.exam_type
+    current_user.consent_chat_analysis = payload.consent_chat_analysis
+    current_user.consent_drive_backup = payload.consent_drive_backup
+    current_user.onboarding_completed = True
+
+    if current_user.role == "student":
+        prof_res = await db.execute(
+            select(StudentProfile).where(StudentProfile.user_id == current_user.id)
+        )
+        prof = prof_res.scalar_one_or_none()
+        if prof:
+            prof.class_level = payload.class_level
+            prof.medium = payload.medium
+
+    await db.flush()
+    return _to_user_response(current_user)
 
 
 @router.get("/internal/auth/status")
