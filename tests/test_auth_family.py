@@ -1,4 +1,5 @@
 """Consolidated test suite: test_auth_family.py."""
+
 from __future__ import annotations
 
 
@@ -847,6 +848,7 @@ async def test_devices_registration_and_update(gateway_client: AsyncClient) -> N
     assert updated_dev["push_token"] == "fcm_token_updated_67890"
     assert updated_dev["app_version"] == "1.0.1"
 
+
 # ========================================================================
 # Consolidated from: tests/test_p08a_parent_child_isolation.py
 # ========================================================================
@@ -886,20 +888,33 @@ async def test_real_backend_parent_isolation_and_immediate_revocation(
     phone_a = f"+880171{uuid.uuid4().hex[:6]}"
     res_pa = await gateway_client.post(
         "/v1/auth/exchange",
-        json={"provider_token": f"fake:phone:{phone_a}", "role": "parent", "display_name": "রফিক ইসলাম (Parent A)", "locale": "bn"},
+        json={
+            "provider_token": f"fake:phone:{phone_a}",
+            "role": "parent",
+            "display_name": "রফিক ইসলাম (Parent A)",
+            "locale": "bn",
+        },
         headers=CLIENT_HEADERS_ANDROID,
     )
     assert res_pa.status_code == 200, res_pa.text
     token_pa = res_pa.json()["access_token"]
     headers_pa = {**CLIENT_HEADERS_ANDROID, "Authorization": f"Bearer {token_pa}"}
 
-    res_fama = await gateway_client.post("/v1/families", json={"name": "ইসলাম পরিবার"}, headers=headers_pa)
+    res_fama = await gateway_client.post(
+        "/v1/families", json={"name": "ইসলাম পরিবার"}, headers=headers_pa
+    )
     assert res_fama.status_code == 201
     family_a_id = res_fama.json()["id"]
 
     res_child_a = await gateway_client.post(
         f"/v1/families/{family_a_id}/students",
-        json={"display_name": "তাহমিদ (Child A)", "class_level": 9, "medium": "bn", "group": "science", "daily_minutes": 60},
+        json={
+            "display_name": "তাহমিদ (Child A)",
+            "class_level": 9,
+            "medium": "bn",
+            "group": "science",
+            "daily_minutes": 60,
+        },
         headers=headers_pa,
     )
     assert res_child_a.status_code == 201
@@ -912,7 +927,13 @@ async def test_real_backend_parent_isolation_and_immediate_revocation(
     phone_sa = f"+880172{uuid.uuid4().hex[:6]}"
     res_sa = await gateway_client.post(
         "/v1/auth/exchange",
-        json={"provider_token": f"fake:phone:{phone_sa}", "role": "student", "display_name": "তাহমিদ (Child A)", "locale": "bn", "link_code": link_a_code},
+        json={
+            "provider_token": f"fake:phone:{phone_sa}",
+            "role": "student",
+            "display_name": "তাহমিদ (Child A)",
+            "locale": "bn",
+            "link_code": link_a_code,
+        },
         headers=CLIENT_HEADERS_ANDROID,
     )
     assert res_sa.status_code == 200, res_sa.text
@@ -926,20 +947,33 @@ async def test_real_backend_parent_isolation_and_immediate_revocation(
     phone_b = f"+880173{uuid.uuid4().hex[:6]}"
     res_pb = await gateway_client.post(
         "/v1/auth/exchange",
-        json={"provider_token": f"fake:phone:{phone_b}", "role": "parent", "display_name": "সালমা বেগম (Parent B)", "locale": "bn"},
+        json={
+            "provider_token": f"fake:phone:{phone_b}",
+            "role": "parent",
+            "display_name": "সালমা বেগম (Parent B)",
+            "locale": "bn",
+        },
         headers=CLIENT_HEADERS_ANDROID,
     )
     assert res_pb.status_code == 200
     token_pb = res_pb.json()["access_token"]
     headers_pb = {**CLIENT_HEADERS_ANDROID, "Authorization": f"Bearer {token_pb}"}
 
-    res_famb = await gateway_client.post("/v1/families", json={"name": "বেগম পরিবার"}, headers=headers_pb)
+    res_famb = await gateway_client.post(
+        "/v1/families", json={"name": "বেগম পরিবার"}, headers=headers_pb
+    )
     assert res_famb.status_code == 201
     family_b_id = res_famb.json()["id"]
 
     res_child_b = await gateway_client.post(
         f"/v1/families/{family_b_id}/students",
-        json={"display_name": "আনিকা (Child B)", "class_level": 10, "medium": "bn", "group": "business", "daily_minutes": 45},
+        json={
+            "display_name": "আনিকা (Child B)",
+            "class_level": 10,
+            "medium": "bn",
+            "group": "business",
+            "daily_minutes": 45,
+        },
         headers=headers_pb,
     )
     assert res_child_b.status_code == 201
@@ -950,7 +984,13 @@ async def test_real_backend_parent_isolation_and_immediate_revocation(
     phone_sb = f"+880174{uuid.uuid4().hex[:6]}"
     res_sb = await gateway_client.post(
         "/v1/auth/exchange",
-        json={"provider_token": f"fake:phone:{phone_sb}", "role": "student", "display_name": "আনিকা (Child B)", "locale": "bn", "link_code": link_b_code},
+        json={
+            "provider_token": f"fake:phone:{phone_sb}",
+            "role": "student",
+            "display_name": "আনিকা (Child B)",
+            "locale": "bn",
+            "link_code": link_b_code,
+        },
         headers=CLIENT_HEADERS_ANDROID,
     )
     assert res_sb.status_code == 200, res_sb.text
@@ -966,7 +1006,11 @@ async def test_real_backend_parent_isolation_and_immediate_revocation(
         headers=headers_pa,
     )
     assert res_cross_dashboard.status_code == 403
-    assert res_cross_dashboard.json()["error"]["code"] in ("FORBIDDEN_STUDENT_ACCESS", "FAMILY_ACCESS_DENIED", "HTTP_ERROR")
+    assert res_cross_dashboard.json()["error"]["code"] in (
+        "FORBIDDEN_STUDENT_ACCESS",
+        "FAMILY_ACCESS_DENIED",
+        "HTTP_ERROR",
+    )
 
     res_cross_profile = await gateway_client.get(
         f"/v1/students/{child_b_id}",
@@ -997,12 +1041,18 @@ async def test_real_backend_parent_isolation_and_immediate_revocation(
         headers=headers_pa,
     )
     assert res_post_revoke_profile.status_code == 403
-    assert res_post_revoke_profile.json()["error"]["code"] in ("FORBIDDEN_STUDENT_ACCESS", "HTTP_ERROR")
+    assert res_post_revoke_profile.json()["error"]["code"] in (
+        "FORBIDDEN_STUDENT_ACCESS",
+        "HTTP_ERROR",
+    )
 
     res_post_revoke_dashboard = await gateway_client.get(
         f"/v1/parents/me/students/{child_a_id}/dashboard",
         headers=headers_pa,
     )
     assert res_post_revoke_dashboard.status_code == 403
-    assert res_post_revoke_dashboard.json()["error"]["code"] in ("FORBIDDEN_STUDENT_ACCESS", "FAMILY_ACCESS_DENIED", "HTTP_ERROR")
-
+    assert res_post_revoke_dashboard.json()["error"]["code"] in (
+        "FORBIDDEN_STUDENT_ACCESS",
+        "FAMILY_ACCESS_DENIED",
+        "HTTP_ERROR",
+    )
