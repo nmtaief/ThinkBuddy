@@ -1,3 +1,5 @@
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+
 import { cookies } from "next/headers";
 import { SessionUser } from "./types";
 import { getRedisClient } from "./redis";
@@ -30,6 +32,56 @@ const isLocal =
 export const isSecure = !isLocal;
 export const PRIMARY_COOKIE_NAME = isSecure ? "__Host-tb_session" : "tb_session";
 export const LEGACY_COOKIE_NAME = "tb_bff_session";
+export const ENC_COOKIE_NAME = isSecure ? "__Host-tb_session_data" : "tb_session_data";
+
+function sessionEncryptionKey(): Buffer | null {
+  const secret = process.env.NEON_AUTH_COOKIE_SECRET || "";
+  if (!secret) return null;
+  return createHash("sha256").update(secret).digest();
+}
+
+function encryptSessionData(session: ServerSession): string | null {
+  const key = sessionEncryptionKey();
+  if (!key) return null;
+  try {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    const ciphertext = Buffer.concat([
+      cipher.update(JSON.stringify(session), "utf8"),
+      cipher.final(),
+    ]);
+    const tag = cipher.getAuthTag();
+    return [iv, tag, ciphertext].map((b) => b.toString("base64url")).join(".");
+  } catch {
+    return null;
+  }
+}
+
+function decryptSessionData(value: string): ServerSession | null {
+  const key = sessionEncryptionKey();
+  if (!key) return null;
+  try {
+    const [ivB64, tagB64, ctB64] = value.split(".");
+    if (!ivB64 || !tagB64 || !ctB64) return null;
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      key,
+      Buffer.from(ivB64, "base64url")
+    );
+    decipher.setAuthTag(Buffer.from(tagB64, "base64url"));
+    const plaintext = Buffer.concat([
+      decipher.update(Buffer.from(ctB64, "base64url")),
+      decipher.final(),
+    ]);
+    const parsed = JSON.parse(plaintext.toString("utf8")) as ServerSession;
+    if (!parsed?.sessionId || !parsed?.accessToken || !parsed?.refreshToken || !parsed?.user) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 export const CSRF_HEADER_NAME = "x-csrf-token";
 export const BACKEND_GATEWAY_URL = process.env.BACKEND_GATEWAY_URL || "http://127.0.0.1:8000";
@@ -56,27 +108,39 @@ async function getSessionIdFromCookies(): Promise<{ name: string; value: string 
  */
 export async function getSession(): Promise<ServerSession | null> {
   const cookieInfo = await getSessionIdFromCookies();
-  if (!cookieInfo) {
-    return null;
-  }
-  const sessionId = cookieInfo.value;
   const now = Date.now();
 
   let session: ServerSession | null = null;
 
-  try {
-    const redis = getRedisClient();
-    const data = await redis.get(`tb:session:${sessionId}`);
-    if (data) {
-      session = JSON.parse(data) as ServerSession;
+  if (cookieInfo) {
+    const cookieSessionId = cookieInfo.value;
+    try {
+      const redis = getRedisClient();
+      const data = await redis.get(`tb:session:${cookieSessionId}`);
+      if (data) {
+        session = JSON.parse(data) as ServerSession;
+      }
+    } catch {
+      session = fallbackMemoryStore.get(cookieSessionId) || null;
     }
-  } catch {
-    session = fallbackMemoryStore.get(sessionId) || null;
+  }
+
+  if (!session) {
+    // Server-side store miss (e.g. fresh serverless instance without Redis):
+    // recover the session from the encrypted httpOnly cookie.
+    const cookieStore = await cookies();
+    const encValue = cookieStore.get(ENC_COOKIE_NAME)?.value;
+    const recovered = encValue ? decryptSessionData(encValue) : null;
+    if (recovered && (!cookieInfo || recovered.sessionId === cookieInfo.value)) {
+      session = recovered;
+      fallbackMemoryStore.set(session.sessionId, session);
+    }
   }
 
   if (!session) {
     return null;
   }
+  const sessionId = session.sessionId;
 
   // Deactivated check
   if (!session.isActive) {
@@ -158,6 +222,17 @@ export async function saveSession(
     path: "/",
     maxAge: ABSOLUTE_TIMEOUT_SECONDS,
   });
+
+  const encPayload = encryptSessionData(session);
+  if (encPayload) {
+    cookieStore.set(ENC_COOKIE_NAME, encPayload, {
+      httpOnly: true,
+      secure: isSecure,
+      sameSite: "lax",
+      path: "/",
+      maxAge: ABSOLUTE_TIMEOUT_SECONDS,
+    });
+  }
 
   // Also set legacy cookie for compatibility in dev/test when not in secure mode
   if (!isSecure) {
@@ -253,6 +328,7 @@ export async function destroySession(explicitSessionId?: string): Promise<void> 
   cookieStore.delete("__Host-tb_session");
   cookieStore.delete("tb_session");
   cookieStore.delete("tb_bff_session");
+  cookieStore.delete(ENC_COOKIE_NAME);
 }
 
 /**
@@ -280,4 +356,5 @@ export async function handleTokenReuseDetection(userId: string): Promise<void> {
   cookieStore.delete("__Host-tb_session");
   cookieStore.delete("tb_session");
   cookieStore.delete("tb_bff_session");
+  cookieStore.delete(ENC_COOKIE_NAME);
 }
