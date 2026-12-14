@@ -19,6 +19,7 @@ import { NotificationPreferencesView } from "@/components/parent/NotificationPre
 import { BroadAnswerView } from "@/components/student/BroadAnswerView";
 import { StudentOnboardingWizard } from "@/components/student/StudentOnboardingWizard";
 import { AuthView } from "@/components/auth/AuthView";
+import { ProfileView } from "@/components/profile/ProfileView";
 import { Language, translations } from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import { enrichStudyTaskWithCurriculumData } from "@/lib/curriculum-study-engine";
@@ -300,6 +301,18 @@ export default function Home() {
           {/* STUDENT VIEWS */}
           {user?.role === "student" && (
             <>
+              {currentTab === "profile" && (
+                <ProfileView
+                  user={user}
+                  lang={lang}
+                  onSaved={async () => {
+                    const status = await apiClient.getAuthStatus();
+                    if (status.user) {
+                      setUser(status.user);
+                    }
+                  }}
+                />
+              )}
               {currentTab === "onboarding" && (
                 <StudentOnboardingWizard
                   lang={lang}

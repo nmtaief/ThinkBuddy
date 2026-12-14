@@ -681,11 +681,17 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         throw new Error(displayMessage || `Onboarding failed (${res.status})`);
       }
     } catch (err) {
+      // Server save failed: keep going so the routine is still saved on this
+      // device (localStorage below), but warn that it is not synced yet.
+      const baseMessage =
+        err instanceof Error ? err.message : "Onboarding failed. Please try again.";
       setErrorMsg(
-        err instanceof Error ? err.message : "Onboarding failed. Please try again."
+        `${baseMessage} — ${
+          lang === "bn"
+            ? "রুটিন এই ডিভাইসে সংরক্ষণ করা হয়েছে; পরে আবার চেষ্টা করো।"
+            : "Routine saved on this device only; please retry sync later."
+        }`
       );
-      setIsSubmitting(false);
-      return;
     }
 
     // Resilient local persistence

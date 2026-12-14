@@ -30,6 +30,7 @@ export async function GET() {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }
   let user = session.user;
+  let bearerToken = session.accessToken;
   const fetchMe = (bearerToken: string) =>
     fetch(`${BACKEND_GATEWAY_URL}/v1/me`, {
       headers: {
@@ -48,6 +49,7 @@ export async function GET() {
       if (refreshed) {
         meRes = await fetchMe(refreshed.accessToken);
         user = refreshed.user;
+        bearerToken = refreshed.accessToken;
       }
     }
     if (meRes.ok) {
@@ -57,7 +59,27 @@ export async function GET() {
         onboarding_completed: me.onboarding_completed ?? user.onboarding_completed,
         class_level: me.class_level ?? user.class_level,
         medium: me.medium ?? user.medium,
+        age: me.age ?? user.age,
+        religion: me.religion ?? user.religion,
       };
+      if (user.role === "student") {
+        try {
+          const profRes = await fetch(`${BACKEND_GATEWAY_URL}/v1/students/${user.id}`, {
+            headers: {
+              Authorization: `Bearer ${bearerToken}`,
+              "X-Client-Platform": "web",
+              "X-Client-Form-Factor": "desktop",
+              "X-App-Version": "1.0.0",
+              "X-Device-Id": session.deviceId,
+              "Accept-Language": "bn",
+            },
+          });
+          if (profRes.ok) {
+            const prof = await profRes.json();
+            user = { ...user, school: prof.school ?? user.school };
+          }
+        } catch {}
+      }
     }
   } catch {
     // Best-effort refresh; fall back to the stored session user.

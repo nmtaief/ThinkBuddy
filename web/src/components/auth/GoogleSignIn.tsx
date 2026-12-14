@@ -65,15 +65,33 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
   };
 
   const getNeonJwt = async (): Promise<string | null> => {
-    const tokenResult = await authClient.token().catch(() => null);
-    const fromToken = (tokenResult?.data as { token?: string } | null)?.token;
-    if (fromToken) return fromToken;
-    const sessionResult = await authClient.getSession().catch(() => null);
-    const session = sessionResult?.data as
-      | { session?: { token?: string } | null }
-      | null
-      | undefined;
-    return session?.session?.token ?? null;
+    const JWT_SHAPE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+    const tokenFromResult = (r: unknown): unknown => {
+      if (!r || typeof r !== "object") return null;
+      const data = (r as { data?: Record<string, unknown> | null }).data;
+      if (!data || typeof data !== "object") return null;
+      const session = data.session as Record<string, unknown> | null | undefined;
+      return data.token ?? data.access_token ?? data.accessToken ?? session?.token ?? null;
+    };
+    const candidates: unknown[] = [];
+    try {
+      candidates.push(tokenFromResult(await authClient.token()));
+    } catch {}
+    try {
+      candidates.push(tokenFromResult(await authClient.getSession()));
+    } catch {}
+    try {
+      const client = authClient as unknown as {
+        getAccessToken?: () => Promise<unknown>;
+      };
+      if (typeof client.getAccessToken === "function") {
+        candidates.push(tokenFromResult(await client.getAccessToken()));
+      }
+    } catch {}
+    for (const c of candidates) {
+      if (typeof c === "string" && JWT_SHAPE.test(c)) return c;
+    }
+    return null;
   };
 
   // If a Neon Auth session already exists (e.g. after popup/redirect),

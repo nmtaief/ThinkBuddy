@@ -12,6 +12,9 @@ export interface SessionUser {
   onboarding_completed?: boolean;
   class_level?: number | null;
   medium?: string;
+  school?: string | null;
+  age?: number | null;
+  religion?: string | null;
 }
 
 export interface ClientConfig {

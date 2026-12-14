@@ -20,6 +20,7 @@ export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "attempt_submit", pattern: /^attempts\/[^/]+\/submit$/, methods: ["POST"] },
   { name: "attempt_review", pattern: /^attempts\/[^/]+\/review$/, methods: ["GET"] },
   { name: "student_today", pattern: /^students\/[^/]+\/today$/, methods: ["GET"] },
+  { name: "student_profile", pattern: /^students\/[^/]+$/, methods: ["GET"] },
   { name: "task_detail", pattern: /^tasks\/[^/]+$/, methods: ["PATCH"] },
   { name: "student_plan", pattern: /^students\/[^/]+\/plan$/, methods: ["GET"] },
   { name: "study_settings", pattern: /^students\/[^/]+\/study-settings$/, methods: ["GET", "PUT"] },

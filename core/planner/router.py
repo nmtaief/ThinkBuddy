@@ -2338,6 +2338,16 @@ async def submit_student_onboarding(
 
     await db.flush()
 
+    # 3b. Generate the actual study plan (Plan/PlanDay/Tasks) so Today/routine reflect onboarding
+    plan_generated = False
+    if payload.selected_subject_slugs:
+        try:
+            await execute_student_plan_regeneration(db, student_id, reason="onboarding")
+            plan_generated = True
+            await db.flush()
+        except Exception as exc:  # onboarding data is already saved; routine gen is best-effort here
+            logger.warning("Plan generation after onboarding failed for %s: %s", student_id, exc)
+
     # 4. Generate balanced time and revision allocation dataset
     summary = calculate_study_and_revision_dataset(
         class_level=payload.class_level,
@@ -2354,6 +2364,7 @@ async def submit_student_onboarding(
     return {
         "status": "success",
         "message": "Student study onboarding completed successfully.",
+        "plan_generated": plan_generated,
         "summary": asdict(summary),
     }
 
