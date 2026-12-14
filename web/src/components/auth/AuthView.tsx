@@ -382,45 +382,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
               </span>
               <ArrowRight size={18} />
             </button>
-
-            {/* Or divider */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "var(--space-3)",
-                margin: "var(--space-2) 0",
-              }}
-            >
-              <div style={{ flex: 1, height: 1, backgroundColor: "var(--color-border)" }} />
-              <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                {lang === "bn" ? "অথবা" : "or"}
-              </span>
-              <div style={{ flex: 1, height: 1, backgroundColor: "var(--color-border)" }} />
-            </div>
-
-            {/* Firebase Auth Modal trigger */}
-            <button
-              type="button"
-              id="btn-firebase-signin"
-              onClick={onOpenFirebaseModal}
-              className="btn-outline touch-target"
-              style={{
-                width: "100%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "var(--space-2)",
-                fontSize: "var(--text-sm)",
-              }}
-            >
-              <Sparkles size={16} style={{ color: "var(--color-primary)" }} />
-              <span>
-                {lang === "bn"
-                  ? "Firebase ওটিপি / গুগল সাইন-ইন"
-                  : "Firebase Phone OTP / Google Sign-In"}
-              </span>
-            </button>
           </form>
 
           {/* Security Note */}
