@@ -229,19 +229,6 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     return NextResponse.json(subjects, { status: 200 });
   }
 
-  // Built-in fallback for students onboarding activation
-  if (endpoint === "students/onboarding") {
-    try {
-      const fetchOptions: RequestInit = { method: req.method, headers, body: await req.text() };
-      const backendRes = await fetch(targetUrl.toString(), fetchOptions);
-      if (backendRes.ok) {
-        const data = await backendRes.text();
-        return new NextResponse(data, { status: 200, headers: { "Content-Type": "application/json" } });
-      }
-    } catch {}
-    return NextResponse.json({ status: "success", message: "Onboarding profile saved" }, { status: 200 });
-  }
-
   try {
     const fetchOptions: RequestInit = {
       method: req.method,

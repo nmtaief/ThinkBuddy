@@ -14,7 +14,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from core.common.database import Base
 
@@ -113,3 +113,22 @@ class StudentProgressRollup(Base):
         ),
         Index("idx_rollups_user_grain_py", "user_id", "grain_level", "class_level", "subject"),
     )
+
+
+class StudentInsight(Base):
+    """Persisted strength/weakness snapshot computed from quiz attempt history."""
+
+    __tablename__ = "student_insights"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    student_id = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    strengths = Column(JSONB, default=list, nullable=False)
+    weaknesses = Column(JSONB, default=list, nullable=False)
+    summary = Column(JSONB, default=dict, nullable=False)
+    payload = Column(JSONB, default=dict, nullable=False)
+    export_key = Column(String(512), nullable=True)
+    computed_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
+
+    __table_args__ = (Index("idx_student_insights_student_computed", "student_id", "computed_at"),)

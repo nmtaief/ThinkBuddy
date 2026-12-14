@@ -71,6 +71,9 @@ export async function POST(req: NextRequest) {
       role: (data.user?.role || role) as "student" | "parent",
       student_id: data.user?.role === "student" ? data.user.id : undefined,
       active_child_id: data.user?.role === "parent" ? (data.user?.active_child_id || "stu_101") : undefined,
+      onboarding_completed: data.user?.onboarding_completed ?? false,
+      class_level: data.user?.class_level ?? null,
+      medium: data.user?.medium,
     };
 
     // Session rotation: generate new session ID and revoke old session

@@ -327,6 +327,10 @@ class CoreSettings(BaseSettings):
         default=None,
         description="Anthropic Claude API key for anthropic SDK",
     )
+    OPENROUTER_API_KEY: str | None = Field(
+        default=None,
+        description="OpenRouter API key; enables free-tier AI guidance in the study planner",
+    )
     VOICE_CLOUD_ENABLED: bool = Field(
         default=False,
         description="Whether cloud voice (Gemini STT/TTS) is enabled. True only when GEMINI_API_KEY is provided and VOICE_CLOUD_ENABLED=true",

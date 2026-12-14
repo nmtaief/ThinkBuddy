@@ -91,6 +91,7 @@ class OnboardingRequest(BaseModel):
     class_level: int = Field(..., ge=6, le=12, description="Class level (6-12)")
     medium: str = Field(..., description="Medium: bn or en")
     exam_type: str = Field(..., description="Exam type: school, jsc, ssc, hsc, admission")
+    school: str | None = Field(default=None, max_length=255, description="School name (optional)")
     consent_chat_analysis: bool = Field(
         default=False, description="Bangla consent for chat analysis"
     )
@@ -316,17 +317,7 @@ async def exchange_token(
         access_token=access_token,
         refresh_token=raw_refresh,
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        user=UserResponse(
-            id=user.id,
-            auth_provider=user.auth_provider,
-            auth_uid=user.auth_uid,
-            role=user.role,
-            display_name=user.display_name,
-            phone=user.phone,
-            email=user.email,
-            locale=user.locale,
-            status=user.status,
-        ),
+        user=_to_user_response(user),
     )
 
 
@@ -335,7 +326,7 @@ async def google_auth_exchange(
     payload: GoogleAuthRequest,
     db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> TokenResponse:
-    """Exchange verified Google OAuth2 ID token for ThinkBuddy session tokens."""
+    """Exchange a verified Neon Auth JWT for ThinkBuddy session tokens."""
     provider = get_google_auth_provider()
     try:
         verified_user = await provider.verify_token(payload.id_token)
@@ -426,17 +417,7 @@ async def google_auth_exchange(
         access_token=access_token,
         refresh_token=raw_refresh,
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        user=UserResponse(
-            id=user.id,
-            auth_provider=user.auth_provider,
-            auth_uid=user.auth_uid,
-            role=user.role,
-            display_name=user.display_name,
-            phone=user.phone,
-            email=user.email,
-            locale=user.locale,
-            status=user.status,
-        ),
+        user=_to_user_response(user),
     )
 
 
@@ -552,17 +533,7 @@ async def refresh_session(
         access_token=new_access,
         refresh_token=new_refresh,
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        user=UserResponse(
-            id=user.id,
-            auth_provider=user.auth_provider,
-            auth_uid=user.auth_uid,
-            role=user.role,
-            display_name=user.display_name,
-            phone=user.phone,
-            email=user.email,
-            locale=user.locale,
-            status=user.status,
-        ),
+        user=_to_user_response(user),
     )
 
 
@@ -624,6 +595,8 @@ async def save_onboarding(
         if prof:
             prof.class_level = payload.class_level
             prof.medium = payload.medium
+            if payload.school:
+                prof.school = payload.school
 
     await db.flush()
     return _to_user_response(current_user)

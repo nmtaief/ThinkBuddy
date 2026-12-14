@@ -249,6 +249,27 @@ export default function Home() {
     );
   }
 
+  // First-login profile creation gate: students must complete onboarding
+  // (school, class, syllabus, exam date) before entering the app.
+  if (user.role === "student" && !user.onboarding_completed) {
+    return (
+      <div style={{ minHeight: "100vh", backgroundColor: "var(--color-bg)" }}>
+        <StudentOnboardingWizard
+          lang={lang}
+          onComplete={async () => {
+            const status = await apiClient.getAuthStatus();
+            if (status.user) {
+              setUser(status.user);
+            } else {
+              setUser({ ...user, onboarding_completed: true });
+            }
+            setCurrentTab("today");
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
       <Navbar

@@ -9,6 +9,9 @@ export interface SessionUser {
   student_id?: string; // If role === 'student'
   active_child_id?: string; // If role === 'parent'
   is_pro_subscriber?: boolean;
+  onboarding_completed?: boolean;
+  class_level?: number | null;
+  medium?: string;
 }
 
 export interface ClientConfig {

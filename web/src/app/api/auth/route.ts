@@ -28,9 +28,33 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }
+  let user = session.user;
+  try {
+    const meRes = await fetch(`${BACKEND_GATEWAY_URL}/v1/me`, {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "X-Client-Platform": "web",
+        "X-Client-Form-Factor": "desktop",
+        "X-App-Version": "1.0.0",
+        "X-Device-Id": session.deviceId,
+        "Accept-Language": "bn",
+      },
+    });
+    if (meRes.ok) {
+      const me = await meRes.json();
+      user = {
+        ...session.user,
+        onboarding_completed: me.onboarding_completed ?? session.user.onboarding_completed,
+        class_level: me.class_level ?? session.user.class_level,
+        medium: me.medium ?? session.user.medium,
+      };
+    }
+  } catch {
+    // Best-effort refresh; fall back to the stored session user.
+  }
   return NextResponse.json({
     authenticated: true,
-    user: session.user,
+    user,
     csrfToken: session.csrfToken,
   });
 }
@@ -126,8 +150,11 @@ export async function POST(req: NextRequest) {
       id: data.user?.id,
       name: data.user?.display_name || data.user?.name || name,
       role: resolvedRole,
-      student_id: data.user?.student_id,
+      student_id: resolvedRole === "student" ? (data.user?.student_id || data.user?.id) : undefined,
       active_child_id: resolvedRole === "parent" ? (data.user?.active_child_id || "stu_101") : undefined,
+      onboarding_completed: data.user?.onboarding_completed ?? false,
+      class_level: data.user?.class_level ?? null,
+      medium: data.user?.medium,
     };
 
     // Session rotation: generate new session ID and revoke old session

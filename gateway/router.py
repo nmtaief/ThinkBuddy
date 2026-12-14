@@ -1162,6 +1162,12 @@ async def forward_progress_get(path: str, request: Request) -> Response:
     return await forward_to_core(request)
 
 
+@router.post("/progress/{path:path}", tags=["Progress"], operation_id="gateway_progress_post")
+async def forward_progress_post(path: str, request: Request) -> Response:
+    """Forward progress POST requests (e.g. strengths/weaknesses recompute) to Core."""
+    return await forward_to_core(request)
+
+
 # -------------------------------------------------------------------------
 # Spaced Revision (docs/04_API_CONTRACT.md §7)
 # -------------------------------------------------------------------------

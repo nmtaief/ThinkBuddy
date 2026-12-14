@@ -2158,6 +2158,7 @@ class StudentOnboardingPayload(BaseModel):
     class_level: int = Field(default=8, ge=6, le=10)
     medium: str = Field(default="bn")
     group: str = Field(default="general")
+    school: str | None = Field(default=None, max_length=255)
     selected_subject_slugs: list[str] = Field(default_factory=list)
     weak_subject_slugs: list[str] = Field(default_factory=list)
     focus_subject_slugs: list[str] = Field(default_factory=list)
@@ -2243,7 +2244,7 @@ async def submit_student_onboarding(
             class_level=payload.class_level,
             group=payload.group,
             medium=payload.medium,
-            school=None,
+            school=payload.school,
             optional_subject_ids=[],
             daily_minutes=daily_mins,
             available_days=payload.weekly_off_days,
@@ -2254,6 +2255,8 @@ async def submit_student_onboarding(
         profile.class_level = payload.class_level
         profile.group = payload.group
         profile.medium = payload.medium
+        if payload.school:
+            profile.school = payload.school
         profile.daily_minutes = daily_mins
         profile.available_days = payload.weekly_off_days
 
@@ -2276,7 +2279,6 @@ async def submit_student_onboarding(
             custom_blackout_dates=[],
             subject_priorities=payload.subject_priorities,
             version=1,
-            updated_by_user_id=current_user.id,
         )
         db.add(settings_obj)
     else:
@@ -2317,6 +2319,13 @@ async def submit_student_onboarding(
             setup.exam_name = payload.exam_name
             setup.exam_date = exam_target_date
             setup.version = (setup.version or 1) + 1
+
+    # Mark first-time profile creation complete (drives the web onboarding gate)
+    target_user = current_user if student_id == current_user.id else await db.get(User, student_id)
+    if target_user is not None:
+        target_user.onboarding_completed = True
+        target_user.class_level = payload.class_level
+        target_user.medium = payload.medium
 
     await db.flush()
 

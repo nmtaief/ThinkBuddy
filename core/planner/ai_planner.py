@@ -8,6 +8,7 @@ Provides:
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from datetime import date, timedelta
@@ -16,6 +17,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.common.config import settings
 from core.planner.dataset import calculate_study_and_revision_dataset
 
 logger = logging.getLogger("thinkbuddy.planner.ai_planner")
@@ -208,6 +210,65 @@ def parse_freeform_student_text(text: str) -> dict[str, Any]:
     return extracted
 
 
+async def _try_openrouter_guidance(
+    payload: AIPlanReviewRequest,
+    days: int,
+    unread_chapters: int,
+    weak_subjects: list[str],
+) -> tuple[str, str, list[str]] | None:
+    """Enrich deterministic guidance via OpenRouter free tier when configured.
+
+    Returns None on any failure (no key, network, bad response) so the caller
+    keeps the deterministic guidance.
+    """
+    api_key = (settings.OPENROUTER_API_KEY or "").strip()
+    if not api_key:
+        return None
+    try:
+        import httpx
+
+        prompt = (
+            "You are a study-plan tutor for a Bangladeshi NCTB student. "
+            f"Class {payload.class_level}, medium {payload.medium}, "
+            f"daily study hours {payload.daily_study_hours}, "
+            f"exam: {payload.exam_name or 'exam'} in {days} days, "
+            f"unread chapters: {unread_chapters}, weak subjects: {weak_subjects or 'none stated'}. "
+            "Reply ONLY with JSON: "
+            '{"guidance_bn": "<2-3 sentences in Bengali>", '
+            '"guidance_en": "<same in English>", '
+            '"recommendations": ["<3-5 short actionable tips in Bengali>"]}'
+        )
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": "openrouter/free",
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": 0.3,
+                },
+            )
+            resp.raise_for_status()
+        content = resp.json()["choices"][0]["message"]["content"]
+        start, end = content.find("{"), content.rfind("}")
+        if start == -1 or end <= start:
+            return None
+        parsed = json.loads(content[start : end + 1])
+        guidance_bn = str(parsed.get("guidance_bn") or "").strip()
+        guidance_en = str(parsed.get("guidance_en") or "").strip()
+        recs_raw = parsed.get("recommendations") or []
+        recs = [str(r).strip() for r in recs_raw if str(r).strip()]
+        if not guidance_bn and not guidance_en:
+            return None
+        return guidance_bn, guidance_en, recs
+    except Exception as exc:  # noqa: BLE001 - enrichment is best-effort
+        logger.warning("OpenRouter planner guidance unavailable: %s", exc)
+        return None
+
+
 async def review_and_generate_ai_plan(
     payload: AIPlanReviewRequest,
     db: AsyncSession,
@@ -323,6 +384,22 @@ async def review_and_generate_ai_plan(
             f"Given {days} days remaining, completing {unread_chapters} chapters is an intensive goal. "
             f"We have accelerated your new study slots. If possible, consider adding 30-45 minutes to your daily study budget."
         )
+
+    # Optional OpenRouter (free tier) enrichment; deterministic guidance is the fallback
+    enriched = await _try_openrouter_guidance(
+        payload,
+        days,
+        unread_chapters,
+        [sub.name_bn for sub in dataset_summary.subjects if sub.is_weak],
+    )
+    if enriched is not None:
+        openrouter_bn, openrouter_en, openrouter_recs = enriched
+        if openrouter_bn:
+            guidance_bn = openrouter_bn
+        if openrouter_en:
+            guidance_en = openrouter_en
+        if openrouter_recs:
+            key_recs = openrouter_recs
 
     # Serialize dataset
     from dataclasses import asdict

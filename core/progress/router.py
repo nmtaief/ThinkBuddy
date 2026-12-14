@@ -115,6 +115,35 @@ async def get_needs_practice_topics_endpoint(
     return await service.get_needs_practice_topics(target_id)
 
 
+@router.get("/progress/strengths-weaknesses")
+async def get_strengths_weaknesses_endpoint(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    student_id: uuid.UUID | None = Query(None, description="Target student ID for linked parents"),
+) -> dict[str, Any]:
+    """Latest stored strength/weakness snapshot, or computed live from quiz history."""
+    from core.progress.insights import compute_strengths_weaknesses, latest_insight_snapshot
+
+    target_id = await resolve_student_access(current_user, db, student_id)
+    snapshot = await latest_insight_snapshot(db, target_id)
+    if snapshot is not None:
+        return snapshot
+    return await compute_strengths_weaknesses(db, target_id)
+
+
+@router.post("/progress/strengths-weaknesses/recompute")
+async def recompute_strengths_weaknesses_endpoint(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    student_id: uuid.UUID | None = Query(None, description="Target student ID for linked parents"),
+) -> dict[str, Any]:
+    """Recompute strengths/weaknesses from quiz marks, persist snapshot, export to storage if configured."""
+    from core.progress.insights import recompute_and_store_insights
+
+    target_id = await resolve_student_access(current_user, db, student_id)
+    return await recompute_and_store_insights(db, target_id)
+
+
 @router.get("/progress/history", response_model=list[DailyProgressRecord])
 async def get_progress_history_endpoint(
     current_user: Annotated[User, Depends(get_current_user)],

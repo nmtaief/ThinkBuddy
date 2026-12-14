@@ -94,7 +94,7 @@ interface AIReviewData {
 
 interface StudentOnboardingWizardProps {
   lang: Language;
-  onComplete: () => void;
+  onComplete: () => void | Promise<void>;
 }
 
 export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = ({
@@ -114,6 +114,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   // Step 1: Class & Medium
   const [selectedClass, setSelectedClass] = useState<number>(8);
   const [selectedMedium, setSelectedMedium] = useState<string>("bn");
+  const [schoolName, setSchoolName] = useState<string>("");
   const [selectedGroup, setSelectedGroup] = useState<string>("general");
 
   // Step 2: Subjects, Chapters, Weakness, Focus, Priorities
@@ -576,14 +577,22 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   const handleFinishOnboarding = async () => {
     setIsSubmitting(true);
     setErrorMsg(null);
+    if (!schoolName.trim()) {
+      setErrorMsg(
+        lang === "bn" ? "অনুগ্রহ করে স্কুলের নাম দিন।" : "Please enter your school name."
+      );
+      setIsSubmitting(false);
+      return;
+    }
     try {
-      await fetch("/api/proxy/students/onboarding", {
+      const res = await fetch("/api/proxy/students/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           class_level: selectedClass,
           medium: selectedMedium,
           group: selectedClass >= 9 ? selectedGroup : "general",
+          school: schoolName.trim(),
           selected_subject_slugs: selectedSubjects,
           weak_subject_slugs: weakSubjects,
           focus_subject_slugs: focusSubjects,
@@ -597,7 +606,17 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
           weekly_off_days: ["fri", "sat"],
         }),
       });
-    } catch {}
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(errText || `Onboarding failed (${res.status})`);
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Onboarding failed. Please try again."
+      );
+      setIsSubmitting(false);
+      return;
+    }
 
     // Resilient local persistence
     try {
@@ -915,6 +934,20 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                     English Version
                   </button>
                 </div>
+              </div>
+
+              {/* School */}
+              <div className="space-y-3">
+                <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                  {lang === "bn" ? "স্কুলের নাম" : "School Name"}
+                </label>
+                <input
+                  type="text"
+                  value={schoolName}
+                  onChange={(e) => setSchoolName(e.target.value)}
+                  placeholder={lang === "bn" ? "যেমন: Ideal School, Dhaka" : "e.g. Ideal School, Dhaka"}
+                  className="w-full p-3 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
               </div>
             </div>
           )}
