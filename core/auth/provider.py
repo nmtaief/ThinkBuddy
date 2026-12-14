@@ -113,10 +113,14 @@ class FirebaseAuthProvider:
             import firebase_admin.auth as fb_auth
 
             app = _get_firebase_app()
+            # clock_skew_seconds tolerates small clock differences between this
+            # host and Google's signing servers (fresh tokens otherwise fail
+            # with "Token used too early" when iat is seconds ahead of local time).
             decoded = fb_auth.verify_id_token(
                 token,
                 app=app,
                 check_revoked=self.check_revoked,
+                clock_skew_seconds=60,
             )
 
             expected_project = settings.FIREBASE_PROJECT_ID
