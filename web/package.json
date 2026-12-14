@@ -13,8 +13,8 @@
     "test": "npm run test:unit && npx playwright test"
   },
   "dependencies": {
+    "@neon/auth": "^0.8.2",
     "@upstash/redis": "^1.41.0",
-    "firebase": "^13.5.0",
     "ioredis": "^6.0.0",
     "isomorphic-dompurify": "^4.6.0",
     "katex": "^0.19.1",

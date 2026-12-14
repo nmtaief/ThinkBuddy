@@ -12,7 +12,6 @@ interface AuthViewProps {
   onToggleLang: () => void;
   onToggleTheme: () => void;
   onGoogleSuccess?: (user: SessionUser) => void;
-  onOpenFirebaseModal: () => void;
 }
 
 export const AuthView: React.FC<AuthViewProps> = ({
@@ -21,7 +20,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
   onToggleLang,
   onToggleTheme,
   onGoogleSuccess,
-  onOpenFirebaseModal,
 }) => {
   const t = translations[lang];
   const [selectedRole, setSelectedRole] = useState<"student" | "parent">("student");

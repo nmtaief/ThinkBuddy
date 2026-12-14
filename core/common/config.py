@@ -62,18 +62,14 @@ class CoreSettings(BaseSettings):
         description="Public domain for API and client ingress (e.g. api.thinkbuddy.com)",
     )
 
-    # Firebase Auth & Admin Allowlist
-    FIREBASE_PROJECT_ID: str = Field(
-        default="thinkbuddy-517705",
-        description="Firebase Project ID used as expected audience for ID token verification",
-    )
-    FIREBASE_CREDENTIALS_JSON: str = Field(
+    # Neon Auth (Managed Better Auth) & Admin Allowlist
+    NEON_AUTH_BASE_URL: str = Field(
         default="",
-        description="Firebase service account JSON string or file path (never commit secrets)",
+        description="Neon Auth base URL (includes path); JWT issuer/audience are its origin",
     )
-    FIREBASE_AUTH_EMULATOR_HOST: str = Field(
+    NEON_AUTH_JWKS_URL: str = Field(
         default="",
-        description="Optional host:port for Firebase Auth Emulator (e.g. 127.0.0.1:9099)",
+        description="Neon Auth JWKS endpoint for verifying access tokens",
     )
     ADMIN_ALLOWLIST_EMAILS: str = Field(
         default="",

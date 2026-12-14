@@ -18,7 +18,6 @@ import { ParentOnboardingView } from "@/components/parent/ParentOnboardingView";
 import { NotificationPreferencesView } from "@/components/parent/NotificationPreferencesView";
 import { BroadAnswerView } from "@/components/student/BroadAnswerView";
 import { StudentOnboardingWizard } from "@/components/student/StudentOnboardingWizard";
-import { FirebaseSignInModal } from "@/components/auth/FirebaseSignInModal";
 import { AuthView } from "@/components/auth/AuthView";
 import { Language, translations } from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
@@ -29,7 +28,6 @@ export default function Home() {
   const [lang, setLang] = useState<Language>("bn");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [user, setUser] = useState<SessionUser | null>(null);
-  const [isFirebaseModalOpen, setFirebaseModalOpen] = useState(false);
   const [config, setConfig] = useState<ClientConfig>({
     min_supported_version: "1.0.0",
     quiz_security_mode: "assessed_app_only",
@@ -77,7 +75,7 @@ export default function Home() {
         }
       }
       // Unauthenticated: remain on the login portal (AuthView below).
-      // No demo/auto login — access requires real Firebase sign-in.
+      // No demo/auto login - access requires real Neon Auth sign-in.
 
       const tabParam = new URLSearchParams(window.location.search).get("tab");
       if (tabParam) {
@@ -246,20 +244,6 @@ export default function Home() {
               setCurrentTab("today");
             }
           }}
-          onOpenFirebaseModal={() => setFirebaseModalOpen(true)}
-        />
-        <FirebaseSignInModal
-          isOpen={isFirebaseModalOpen}
-          onClose={() => setFirebaseModalOpen(false)}
-          onSuccess={(newUser) => {
-            setUser(newUser);
-            if (newUser.role === "parent") {
-              setCurrentTab("dashboard");
-            } else {
-              setCurrentTab("today");
-            }
-          }}
-          lang={lang}
         />
       </>
     );
@@ -453,19 +437,6 @@ export default function Home() {
         />
       )}
 
-      <FirebaseSignInModal
-        isOpen={isFirebaseModalOpen}
-        onClose={() => setFirebaseModalOpen(false)}
-        onSuccess={(newUser) => {
-          setUser(newUser);
-          if (newUser.role === "parent") {
-            setCurrentTab("dashboard");
-          } else {
-            setCurrentTab("today");
-          }
-        }}
-        lang={lang}
-      />
     </div>
   );
 }

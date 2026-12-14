@@ -1,20 +1,25 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Language } from "@/lib/i18n";
 import { Loader2 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
-import {
-  signInWithGoogleFirebase,
-  consumeGoogleRedirectIdToken,
-  mapFirebaseErrorBn,
-} from "@/lib/firebase-client";
+import { authClient } from "@/lib/auth/client";
 
 interface GoogleSignInProps {
   role: "student" | "parent";
   lang: Language;
   onSuccess: (user: SessionUser) => void;
   onError?: (error: string) => void;
+}
+
+function mapAuthError(err: unknown, lang: Language): string {
+  const message =
+    err instanceof Error ? err.message : (err as { message?: string })?.message;
+  if (message) return message;
+  return lang === "bn"
+    ? "গুগল সাইন-ইন ব্যর্থ হয়েছে। আবার চেষ্টা করুন।"
+    : "Google sign-in failed. Please try again.";
 }
 
 export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
@@ -24,15 +29,16 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
   onError,
 }) => {
   const [isLoading, setIsLoading] = useState(false);
+  const exchangedRef = useRef(false);
 
-  const exchangeFirebaseToken = async (idToken: string) => {
+  const exchangeNeonToken = async (jwtToken: string) => {
     const res = await fetch("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         role,
-        auth_provider: "firebase",
-        id_token: idToken,
+        auth_provider: "neon",
+        id_token: jwtToken,
       }),
     });
 
@@ -54,32 +60,63 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
     }
   };
 
+  const getNeonJwt = async (): Promise<string | null> => {
+    const tokenResult = await authClient.token().catch(() => null);
+    const fromToken = (tokenResult?.data as { token?: string } | null)?.token;
+    if (fromToken) return fromToken;
+    const sessionResult = await authClient.getSession().catch(() => null);
+    const session = sessionResult?.data as
+      | { session?: { token?: string } | null }
+      | null
+      | undefined;
+    return session?.session?.token ?? null;
+  };
+
+  // If a Neon Auth session already exists (e.g. after popup/redirect),
+  // exchange it for a ThinkBuddy session once.
   useEffect(() => {
     let active = true;
-    consumeGoogleRedirectIdToken().then((idToken) => {
-      if (active && idToken) {
-        setIsLoading(true);
-        exchangeFirebaseToken(idToken)
-          .catch((err) => {
-            if (onError) onError(mapFirebaseErrorBn(err, lang));
-          })
-          .finally(() => setIsLoading(false));
+    (async () => {
+      if (exchangedRef.current) return;
+      const { data } = await authClient.getSession().catch(() => ({ data: null }));
+      if (!active || !data?.user || exchangedRef.current) return;
+      exchangedRef.current = true;
+      setIsLoading(true);
+      try {
+        const jwtToken = await getNeonJwt();
+        if (jwtToken) await exchangeNeonToken(jwtToken);
+      } catch (err) {
+        if (onError) onError(mapAuthError(err, lang));
+      } finally {
+        if (active) setIsLoading(false);
       }
-    });
+    })();
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleGoogleClick = async () => {
     setIsLoading(true);
     try {
-      const idToken = await signInWithGoogleFirebase();
-      if (idToken) {
-        await exchangeFirebaseToken(idToken);
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: `${window.location.origin}/`,
+      });
+      if (error) throw error;
+      exchangedRef.current = true;
+      const jwtToken = await getNeonJwt();
+      if (!jwtToken) {
+        throw new Error(
+          lang === "bn"
+            ? "সেশন টোকেন পাওয়া যায়নি। আবার চেষ্টা করুন।"
+            : "Session token unavailable. Please try again."
+        );
       }
+      await exchangeNeonToken(jwtToken);
     } catch (err: unknown) {
-      if (onError) onError(mapFirebaseErrorBn(err, lang));
+      if (onError) onError(mapAuthError(err, lang));
     } finally {
       setIsLoading(false);
     }

@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     const {
       role = "student",
       name = "ThinkBuddy User",
-      auth_provider = "firebase",
+      auth_provider = "neon",
       id_token,
     } = body;
 
@@ -53,16 +53,16 @@ export async function POST(req: NextRequest) {
     const deviceId = existingSession?.deviceId || generateRandomId("dev_web");
     const csrfToken = generateRandomId("csrf");
 
-    if (auth_provider !== "firebase") {
+    if (auth_provider !== "neon") {
       return NextResponse.json(
-        { error: "শুধুমাত্র Firebase প্রমাণীকরণ সমর্থিত।" },
+        { error: "শুধুমাত্র Neon প্রমাণীকরণ সমর্থিত।" },
         { status: 400 }
       );
     }
 
     if (!id_token || typeof id_token !== "string") {
       return NextResponse.json(
-        { error: "Firebase ID টোকেন অনুপস্থিত।" },
+        { error: "Neon Auth টোকেন অনুপস্থিত।" },
         { status: 400 }
       );
     }
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
         upstreamMessage || "no upstream message"
       );
       return NextResponse.json(
-        { error: upstreamMessage || "Firebase টোকেন যাচাই ব্যর্থ হয়েছে।" },
+        { error: upstreamMessage || "Neon Auth টোকেন যাচাই ব্যর্থ হয়েছে।" },
         { status: backendRes.status }
       );
     }

@@ -29,7 +29,6 @@ interface LandingPageProps {
   onToggleLang: () => void;
   onToggleTheme: () => void;
   onGoogleSuccess?: (user: SessionUser) => void;
-  onOpenFirebaseModal: () => void;
 }
 
 export default function LandingPage({
@@ -38,7 +37,6 @@ export default function LandingPage({
   onToggleLang,
   onToggleTheme,
   onGoogleSuccess,
-  onOpenFirebaseModal,
 }: LandingPageProps) {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [modalRole, setModalRole] = useState<"student" | "parent">("student");

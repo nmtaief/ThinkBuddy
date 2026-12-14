@@ -19,7 +19,7 @@ from core.auth.provider import (
     AuthProviderUser,
     get_auth_provider,
     get_google_auth_provider,
-    set_firebase_custom_claims,
+    sync_provider_claims,
 )
 from core.auth.tokens import create_access_jwt, generate_secure_token, hash_link_code, hash_token
 from core.common.config import settings
@@ -34,7 +34,7 @@ def utcnow() -> datetime:
 
 
 class AuthExchangeRequest(BaseModel):
-    provider_token: str = Field(..., description="Firebase ID token or test token")
+    provider_token: str = Field(..., description="Neon Auth JWT or test token")
     role: str = Field(default="student", description="Role: student or parent")
     link_code: str | None = Field(
         default=None,
@@ -212,7 +212,7 @@ async def exchange_token(
         )
         db.add(user)
         await db.flush()
-        set_firebase_custom_claims(user.auth_uid, {"role": user.role})
+        sync_provider_claims(user.auth_uid, {"role": user.role})
 
         # If registering as a student with verified parent link, configure profile & redeem link
         if requested_role == "student" and link is not None:
@@ -369,7 +369,7 @@ async def google_auth_exchange(
         initial_consent = False if effective_role == "parent" else True
         user = User(
             id=uuid.uuid4(),
-            auth_provider="google",
+            auth_provider=verified_user.provider,
             auth_uid=verified_user.uid,
             role=effective_role,
             display_name=display_name,
@@ -383,7 +383,7 @@ async def google_auth_exchange(
         )
         db.add(user)
         await db.flush()
-        set_firebase_custom_claims(user.auth_uid, {"role": user.role})
+        sync_provider_claims(user.auth_uid, {"role": user.role})
 
         if effective_role == "student":
             profile = StudentProfile(
@@ -399,11 +399,11 @@ async def google_auth_exchange(
     else:
         # Update user auth_uid / auth_provider if previously unlinked or registered via email
         if (
-            user.auth_provider != "google"
+            user.auth_provider != verified_user.provider
             and verified_user.email
             and user.email == verified_user.email
         ):
-            user.auth_provider = "google"
+            user.auth_provider = verified_user.provider
             user.auth_uid = verified_user.uid
 
     # Create new session

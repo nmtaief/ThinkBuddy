@@ -14,7 +14,7 @@ Verifies:
 2. FakeAuthProvider guard refusing non-local environments
 3. Client cannot self-assign teacher/admin roles (INVALID_ROLE)
 4. Student registration works without a parent link code; a supplied code must be valid and is redeemed
-5. Firebase provider cryptographic verification parameters (signature, issuer, audience, expiry)
+5. Neon Auth provider cryptographic verification parameters (signature, issuer, audience, expiry)
 6. Refresh-token reuse detection revokes all active sessions (REFRESH_TOKEN_REUSE_DETECTED)
 7. Rate limiter: Redis backend, trusted IP resolution, composite keys, and 15-minute lockout
 8. Explicit isolation: revoked parent immediately blocked, cross-family parent blocked,
@@ -33,7 +33,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from core.auth.models import User
-from core.auth.provider import FirebaseAuthProvider, get_auth_provider
+from core.auth.provider import NeonAuthProvider, get_auth_provider
 from core.auth.tokens import hash_link_code
 from core.common.config import settings
 from core.common.database import AsyncSessionLocal
@@ -127,14 +127,14 @@ async def test_client_config_platform_differences(gateway_client: AsyncClient) -
 # 2. FakeAuthProvider Guard Test
 # =============================================================================
 def test_fake_auth_provider_guard_rejects_non_local() -> None:
-    """Verify get_auth_provider always returns FirebaseAuthProvider across all environments."""
+    """Verify get_auth_provider always returns NeonAuthProvider across all environments."""
     original_env = settings.ENV
 
     try:
         for env_name in ("staging", "production", "local"):
             settings.ENV = env_name
             provider = get_auth_provider()
-            assert isinstance(provider, FirebaseAuthProvider)
+            assert isinstance(provider, NeonAuthProvider)
     finally:
         settings.ENV = original_env
 
