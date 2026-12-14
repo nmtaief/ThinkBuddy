@@ -11,8 +11,7 @@ from sqlalchemy import select
 from core.common.database import AsyncSessionLocal
 from core.curriculum.models import Book, Chapter
 from core.families.models import StudentProfile
-from core.progress.mastery_models import StudentQuestionHistory
-from core.quiz.models import Question
+from core.quiz.models import AttemptItem, Question, Quiz, QuizAttempt
 
 CLIENT_HEADERS_ANDROID = {
     "X-Client-Platform": "android",
@@ -123,25 +122,32 @@ async def test_strengths_weaknesses_from_quiz_history(gateway_client: AsyncClien
         )
         session.add_all([math_q, science_q])
         await session.flush()
+        quiz = Quiz(student_id=student_uuid, title="Insights Quiz")
+        session.add(quiz)
+        await session.flush()
         # Mathematics: 3/4 correct (strength); Science: 1/4 correct (weakness)
-        for correct in (True, True, True, False):
-            session.add(
-                StudentQuestionHistory(
-                    user_id=student_uuid,
-                    question_id=math_q.id,
-                    quiz_mode="practice_quiz",
-                    is_correct=correct,
-                )
+        for question, results in (
+            (math_q, (True, True, True, False)),
+            (science_q, (True, False, False, False)),
+        ):
+            attempt = QuizAttempt(
+                quiz_id=quiz.id,
+                student_id=student_uuid,
+                state="submitted",
+                attempt_token=f"tok-{uuid.uuid4().hex[:12]}",
             )
-        for correct in (True, False, False, False):
-            session.add(
-                StudentQuestionHistory(
-                    user_id=student_uuid,
-                    question_id=science_q.id,
-                    quiz_mode="practice_quiz",
-                    is_correct=correct,
+            session.add(attempt)
+            await session.flush()
+            for position, correct in enumerate(results, start=1):
+                session.add(
+                    AttemptItem(
+                        attempt_id=attempt.id,
+                        position=position,
+                        question_id=question.id,
+                        nonce=f"nonce-{uuid.uuid4().hex[:12]}",
+                        is_correct=correct,
+                    )
                 )
-            )
         await session.commit()
 
     res = await gateway_client.post("/v1/progress/strengths-weaknesses/recompute", headers=headers)

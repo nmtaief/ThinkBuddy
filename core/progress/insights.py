@@ -19,8 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.common.config import settings
 from core.curriculum.models import Book, Chapter
-from core.progress.mastery_models import StudentInsight, StudentQuestionHistory
-from core.quiz.models import Question
+from core.progress.mastery_models import StudentInsight
+from core.quiz.models import AttemptItem, Question, QuizAttempt
 
 logger = logging.getLogger("thinkbuddy.progress.insights")
 
@@ -43,11 +43,15 @@ def _classify(attempts: int, accuracy: float) -> str:
 async def compute_strengths_weaknesses(db: AsyncSession, student_id: uuid.UUID) -> dict[str, Any]:
     """Compute per-topic and per-subject strengths/weaknesses from quiz history."""
     stmt = (
-        select(StudentQuestionHistory, Question, Chapter, Book)
-        .join(Question, Question.id == StudentQuestionHistory.question_id)
+        select(AttemptItem, Question, Chapter, Book)
+        .join(QuizAttempt, QuizAttempt.id == AttemptItem.attempt_id)
+        .join(Question, Question.id == AttemptItem.question_id)
         .outerjoin(Chapter, Chapter.id == Question.chapter_id)
         .outerjoin(Book, Book.id == Chapter.book_id)
-        .where(StudentQuestionHistory.user_id == student_id)
+        .where(
+            QuizAttempt.student_id == student_id,
+            AttemptItem.is_correct.is_not(None),
+        )
     )
     rows = (await db.execute(stmt)).all()
 
@@ -56,7 +60,7 @@ async def compute_strengths_weaknesses(db: AsyncSession, student_id: uuid.UUID) 
     total_attempts = 0
     total_correct = 0
 
-    for history, question, chapter, book in rows:
+    for attempt_item, question, chapter, book in rows:
         subject = (book.subject if book else None) or "unknown"
         chapter_id = str(question.chapter_id) if question.chapter_id else ""
         topic_name = question.concept_id or (chapter.title if chapter else None) or "General"
@@ -75,7 +79,7 @@ async def compute_strengths_weaknesses(db: AsyncSession, student_id: uuid.UUID) 
         entry["attempts"] += 1
         subj["attempts"] += 1
         total_attempts += 1
-        if history.is_correct:
+        if attempt_item.is_correct:
             entry["correct"] += 1
             subj["correct"] += 1
             total_correct += 1
