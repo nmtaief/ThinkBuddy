@@ -51,6 +51,9 @@ async def test_onboarding_stores_school_exam_and_marks_completed(
             "medium": "bn",
             "group": "general",
             "school": "Ideal School, Dhaka",
+            "name": "Test Student",
+            "age": 14,
+            "religion": "islam",
             "selected_subject_slugs": [],
             "daily_study_hours": 2.5,
             "exam_name": "Half-Yearly Exam",
@@ -78,6 +81,9 @@ async def test_onboarding_stores_school_exam_and_marks_completed(
     assert res_me.status_code == 200, res_me.text
     assert res_me.json()["onboarding_completed"] is True
     assert res_me.json()["class_level"] == 8
+    assert res_me.json()["display_name"] == "Test Student"
+    assert res_me.json()["age"] == 14
+    assert res_me.json()["religion"] == "islam"
 
 
 @pytest.mark.asyncio

@@ -2159,6 +2159,9 @@ class StudentOnboardingPayload(BaseModel):
     medium: str = Field(default="bn")
     group: str = Field(default="general")
     school: str | None = Field(default=None, max_length=255)
+    name: str | None = Field(default=None, max_length=255)
+    age: int | None = Field(default=None, ge=5, le=30)
+    religion: str | None = Field(default=None, max_length=32)
     selected_subject_slugs: list[str] = Field(default_factory=list)
     weak_subject_slugs: list[str] = Field(default_factory=list)
     focus_subject_slugs: list[str] = Field(default_factory=list)
@@ -2326,6 +2329,12 @@ async def submit_student_onboarding(
         target_user.onboarding_completed = True
         target_user.class_level = payload.class_level
         target_user.medium = payload.medium
+        if payload.name:
+            target_user.display_name = payload.name
+        if payload.age is not None:
+            target_user.age = payload.age
+        if payload.religion:
+            target_user.religion = payload.religion.strip().lower()
 
     await db.flush()
 

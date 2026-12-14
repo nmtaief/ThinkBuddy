@@ -3,6 +3,7 @@ import {
   getSession,
   saveSession,
   destroySession,
+  refreshThinkBuddySession,
   generateRandomId,
   BACKEND_GATEWAY_URL,
   CSRF_HEADER_NAME,
@@ -29,10 +30,10 @@ export async function GET() {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }
   let user = session.user;
-  try {
-    const meRes = await fetch(`${BACKEND_GATEWAY_URL}/v1/me`, {
+  const fetchMe = (bearerToken: string) =>
+    fetch(`${BACKEND_GATEWAY_URL}/v1/me`, {
       headers: {
-        Authorization: `Bearer ${session.accessToken}`,
+        Authorization: `Bearer ${bearerToken}`,
         "X-Client-Platform": "web",
         "X-Client-Form-Factor": "desktop",
         "X-App-Version": "1.0.0",
@@ -40,13 +41,22 @@ export async function GET() {
         "Accept-Language": "bn",
       },
     });
+  try {
+    let meRes = await fetchMe(session.accessToken);
+    if (meRes.status === 401 && session.refreshToken) {
+      const refreshed = await refreshThinkBuddySession(session);
+      if (refreshed) {
+        meRes = await fetchMe(refreshed.accessToken);
+        user = refreshed.user;
+      }
+    }
     if (meRes.ok) {
       const me = await meRes.json();
       user = {
-        ...session.user,
-        onboarding_completed: me.onboarding_completed ?? session.user.onboarding_completed,
-        class_level: me.class_level ?? session.user.class_level,
-        medium: me.medium ?? session.user.medium,
+        ...user,
+        onboarding_completed: me.onboarding_completed ?? user.onboarding_completed,
+        class_level: me.class_level ?? user.class_level,
+        medium: me.medium ?? user.medium,
       };
     }
   } catch {

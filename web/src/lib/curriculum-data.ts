@@ -23,6 +23,47 @@ export interface SubjectItem {
 
 export const NCTB_CATALOG: SubjectItem[] = catalogData as SubjectItem[];
 
+/**
+ * Split combined Bangla/English subjects (1st+2nd papers in one entry) into
+ * separate per-paper subjects so routines schedule them independently.
+ */
+export function splitCombinedBanglaEnglish(subjects: SubjectItem[]): SubjectItem[] {
+  const out: SubjectItem[] = [];
+  for (const s of subjects) {
+    const isBangla = s.slug.includes("bangla");
+    const isEnglish = s.slug.includes("english");
+    if ((!isBangla && !isEnglish) || !s.chapters || s.chapters.length < 4) {
+      out.push(s);
+      continue;
+    }
+    const splitAt = s.slug.includes("c8_bangla")
+      ? 9
+      : s.slug.includes("c8_english")
+        ? 7
+        : Math.ceil(s.chapters.length / 2);
+    const first = s.chapters.slice(0, splitAt);
+    const second = s.chapters.slice(splitAt);
+    if (first.length === 0 || second.length === 0) {
+      out.push(s);
+      continue;
+    }
+    const baseLabel = isBangla ? "বাংলা" : "English";
+    const baseLabelEn = isBangla ? "Bangla" : "English";
+    [first, second].forEach((chs, idx) => {
+      const paper = idx + 1;
+      out.push({
+        ...s,
+        slug: `${s.slug}_paper${paper}`,
+        name_bn: `${baseLabel} ${paper === 1 ? "১ম" : "২য়"} পত্র`,
+        name_en: `${baseLabelEn} ${paper === 1 ? "1st" : "2nd"} Paper`,
+        total_chapters: chs.length,
+        chapters: chs.map((c, j) => ({ ...c, number: j + 1 })),
+      });
+    });
+  }
+  return out;
+}
+
 export function getSubjectsForClassAndGroup(
   classLevel: number,
   group: string = "general"
@@ -48,5 +89,5 @@ export function getSubjectsForClassAndGroup(
     );
   }
 
-  return matches;
+  return splitCombinedBanglaEnglish(matches);
 }

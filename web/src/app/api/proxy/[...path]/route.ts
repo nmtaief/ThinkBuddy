@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession, BACKEND_GATEWAY_URL, CSRF_HEADER_NAME } from "@/lib/session";
+import {
+  getSession,
+  refreshThinkBuddySession,
+  BACKEND_GATEWAY_URL,
+  CSRF_HEADER_NAME,
+} from "@/lib/session";
 
 export interface EndpointRule {
   name: string;
@@ -230,16 +235,32 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
   }
 
   try {
-    const fetchOptions: RequestInit = {
-      method: req.method,
-      headers,
+    const bodyText = ["POST", "PUT", "PATCH"].includes(req.method)
+      ? await req.text()
+      : undefined;
+
+    const doFetch = (bearerToken?: string) => {
+      const h = { ...headers };
+      if (bearerToken) {
+        h["Authorization"] = `Bearer ${bearerToken}`;
+      } else {
+        delete h["Authorization"];
+      }
+      const fetchOptions: RequestInit = { method: req.method, headers: h };
+      if (bodyText !== undefined) {
+        fetchOptions.body = bodyText;
+      }
+      return fetch(targetUrl.toString(), fetchOptions);
     };
 
-    if (["POST", "PUT", "PATCH"].includes(req.method)) {
-      fetchOptions.body = await req.text();
+    let backendRes = await doFetch(session?.accessToken);
+    // ThinkBuddy access tokens expire after 15 minutes; refresh once and retry.
+    if (backendRes.status === 401 && session?.refreshToken) {
+      const refreshed = await refreshThinkBuddySession(session);
+      if (refreshed) {
+        backendRes = await doFetch(refreshed.accessToken);
+      }
     }
-
-    const backendRes = await fetch(targetUrl.toString(), fetchOptions);
     const data = await backendRes.text();
 
     return new NextResponse(data, {

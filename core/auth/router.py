@@ -85,6 +85,8 @@ class UserResponse(BaseModel):
     consent_chat_analysis: bool = False
     consent_drive_backup: bool = False
     onboarding_completed: bool = False
+    age: int | None = None
+    religion: str | None = None
 
 
 class OnboardingRequest(BaseModel):
@@ -92,6 +94,13 @@ class OnboardingRequest(BaseModel):
     medium: str = Field(..., description="Medium: bn or en")
     exam_type: str = Field(..., description="Exam type: school, jsc, ssc, hsc, admission")
     school: str | None = Field(default=None, max_length=255, description="School name (optional)")
+    name: str | None = Field(default=None, max_length=255, description="Full name (optional)")
+    age: int | None = Field(default=None, ge=5, le=30, description="Age (optional)")
+    religion: str | None = Field(
+        default=None,
+        max_length=32,
+        description="Religion key: islam|hindu|buddhist|christian|other (optional)",
+    )
     consent_chat_analysis: bool = Field(
         default=False, description="Bangla consent for chat analysis"
     )
@@ -128,6 +137,8 @@ def _to_user_response(user: User) -> UserResponse:
         consent_chat_analysis=user.consent_chat_analysis,
         consent_drive_backup=user.consent_drive_backup,
         onboarding_completed=user.onboarding_completed,
+        age=user.age,
+        religion=user.religion,
     )
 
 
@@ -586,6 +597,12 @@ async def save_onboarding(
     current_user.consent_chat_analysis = payload.consent_chat_analysis
     current_user.consent_drive_backup = payload.consent_drive_backup
     current_user.onboarding_completed = True
+    if payload.name:
+        current_user.display_name = payload.name
+    if payload.age is not None:
+        current_user.age = payload.age
+    if payload.religion:
+        current_user.religion = payload.religion.strip().lower()
 
     if current_user.role == "student":
         prof_res = await db.execute(

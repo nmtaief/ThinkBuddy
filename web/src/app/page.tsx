@@ -256,10 +256,11 @@ export default function Home() {
       <div style={{ minHeight: "100vh", backgroundColor: "var(--color-bg)" }}>
         <StudentOnboardingWizard
           lang={lang}
+          initialName={user.name}
           onComplete={async () => {
             const status = await apiClient.getAuthStatus();
             if (status.user) {
-              setUser(status.user);
+              setUser({ ...status.user, onboarding_completed: true });
             } else {
               setUser({ ...user, onboarding_completed: true });
             }

@@ -171,6 +171,60 @@ export async function saveSession(
   }
 }
 
+let refreshInFlight: Promise<ServerSession | null> | null = null;
+
+/**
+ * Rotates ThinkBuddy tokens via the backend refresh endpoint and persists the
+ * updated session (same BFF session id/cookie). Concurrent callers share one
+ * in-flight refresh so the rotating refresh token is presented only once
+ * (presenting a rotated token twice triggers reuse-detection revocation).
+ */
+export async function refreshThinkBuddySession(
+  session: ServerSession
+): Promise<ServerSession | null> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${BACKEND_GATEWAY_URL}/v1/auth/refresh`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Client-Platform": "web",
+          "X-Client-Form-Factor": "desktop",
+          "X-App-Version": "1.0.0",
+          "X-Device-Id": session.deviceId,
+          "Accept-Language": "bn",
+          "ngrok-skip-browser-warning": "1",
+        },
+        body: JSON.stringify({ refresh_token: session.refreshToken }),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data.access_token || !data.refresh_token) return null;
+      const updated: ServerSession = {
+        ...session,
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token,
+        user: {
+          ...session.user,
+          name: data.user?.display_name ?? session.user.name,
+          onboarding_completed:
+            data.user?.onboarding_completed ?? session.user.onboarding_completed,
+          class_level: data.user?.class_level ?? session.user.class_level,
+          medium: data.user?.medium ?? session.user.medium,
+        },
+      };
+      await saveSession(updated);
+      return updated;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
+}
+
 /**
  * Destroys a session on logout or revocation.
  */
