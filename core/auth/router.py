@@ -171,17 +171,11 @@ async def exchange_token(
     user = result.scalar_one_or_none()
 
     if not user:
-        # Check if student is registering via parent invitation link code
+        # Optional: a student may redeem a parent invitation link code if they
+        # have one. Registration never requires it — students without a code
+        # self-register below. A supplied code must still be valid.
         link: ParentStudentLink | None = None
-        if requested_role == "student":
-            if not payload.link_code:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail={
-                        "code": "LINK_CODE_REQUIRED",
-                        "message": "Student registration requires a valid parent invitation link code.",
-                    },
-                )
+        if requested_role == "student" and payload.link_code:
             code_hash = hash_link_code(payload.link_code)
             link_stmt = select(ParentStudentLink).where(
                 ParentStudentLink.link_code_hash == code_hash,

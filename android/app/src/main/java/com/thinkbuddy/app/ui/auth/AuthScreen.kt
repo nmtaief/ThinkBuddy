@@ -54,7 +54,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * Authentication screen supporting Sign-In and Registration.
  * Rule: Role choice is strictly shown only during first-time Registration.
- * Student registration requires a valid parent invitation link code.
+ * Students may optionally redeem a parent invitation link code; it is never required.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -178,7 +178,7 @@ fun AuthScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Link code is mandatory for student registration
+                // Optional parent link code: redeeming it links the student to the parent
                 if (selectedRole == "student") {
                     OutlinedTextField(
                         value = linkCode,
@@ -194,7 +194,7 @@ fun AuthScreen(
                         )
                     )
                     Text(
-                        text = "শিক্ষার্থী নিবন্ধনের জন্য অভিভাবকের অ্যাপ থেকে প্রাপ্ত কোড আবশ্যক।",
+                        text = "ঐচ্ছিক: অভিভাবকের অ্যাপ থেকে প্রাপ্ত কোড থাকলে দিন।",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         modifier = Modifier
@@ -224,10 +224,6 @@ fun AuthScreen(
 
                 Button(
                     onClick = {
-                        if (isRegistering && selectedRole == "student" && linkCode.isBlank()) {
-                            errorMessage = "শিক্ষার্থী নিবন্ধনের জন্য লিংক কোড আবশ্যক।"
-                            return@Button
-                        }
                         if (phoneNumber.isNotBlank()) {
                             isOtpSent = true
                         }
@@ -263,10 +259,6 @@ fun AuthScreen(
 
                 Button(
                     onClick = {
-                        if (isRegistering && selectedRole == "student" && linkCode.isBlank()) {
-                            errorMessage = "শিক্ষার্থী নিবন্ধনের জন্য লিংক কোড আবশ্যক।"
-                            return@Button
-                        }
                         isLoading = true
                         errorMessage = null
                         scope.launch {
@@ -293,7 +285,7 @@ fun AuthScreen(
                                     AuthExchangeRequest(
                                         providerToken = token,
                                         role = if (isRegistering) selectedRole else "student",
-                                        linkCode = if (isRegistering && selectedRole == "student") linkCode.trim() else null,
+                                        linkCode = if (isRegistering && selectedRole == "student") linkCode.trim().takeIf { it.isNotEmpty() } else null,
                                         displayName = if (selectedRole == "student") studentDefaultName else parentDefaultName
                                     )
                                 )

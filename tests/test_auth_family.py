@@ -13,7 +13,7 @@ Verifies:
 1. Real Compose Postgres and Redis DB-backed migrations, schema, and ownership policy
 2. FakeAuthProvider guard refusing non-local environments
 3. Client cannot self-assign teacher/admin roles (INVALID_ROLE)
-4. Student registration strictly requires a valid parent link code (LINK_CODE_REQUIRED)
+4. Student registration works without a parent link code; a supplied code must be valid and is redeemed
 5. Firebase provider cryptographic verification parameters (signature, issuer, audience, expiry)
 6. Refresh-token reuse detection revokes all active sessions (REFRESH_TOKEN_REUSE_DETECTED)
 7. Rate limiter: Redis backend, trusted IP resolution, composite keys, and 15-minute lockout
@@ -176,23 +176,25 @@ async def test_clients_cannot_self_assign_teacher_or_admin(gateway_client: Async
 
 
 @pytest.mark.asyncio
-async def test_student_cannot_register_without_parent_link(gateway_client: AsyncClient) -> None:
-    """Prove a student cannot register without a parent invitation link code."""
-    # 1. Attempt student registration with no link code -> 400 LINK_CODE_REQUIRED
+async def test_student_can_register_without_parent_link(gateway_client: AsyncClient) -> None:
+    """Prove a student can self-register without a link code; an invalid supplied code is still rejected."""
+    # 1. Student registration with no link code -> 200 OK (self-registered)
     phone_s1 = f"+88017{uuid.uuid4().hex[:8]}"
     res_no_link = await gateway_client.post(
         "/v1/auth/exchange",
         json={"provider_token": f"fake:phone:{phone_s1}", "role": "student"},
         headers=CLIENT_HEADERS_ANDROID,
     )
-    assert res_no_link.status_code == 400
-    assert res_no_link.json()["error"]["code"] == "LINK_CODE_REQUIRED"
+    assert res_no_link.status_code == 200
+    assert res_no_link.json()["access_token"]
+    assert res_no_link.json()["user"]["role"] == "student"
 
     # 2. Attempt student registration with an invalid link code -> 400 INVALID_OR_EXPIRED_CODE
+    phone_s2 = f"+88017{uuid.uuid4().hex[:8]}"
     res_bad_link = await gateway_client.post(
         "/v1/auth/exchange",
         json={
-            "provider_token": f"fake:phone:{phone_s1}",
+            "provider_token": f"fake:phone:{phone_s2}",
             "role": "student",
             "link_code": "INVALID99",
         },
@@ -223,11 +225,11 @@ async def test_student_cannot_register_without_parent_link(gateway_client: Async
     )
     valid_link_code = res_child.json()["link_code"]
 
-    # 4. Student registers with the valid link code -> 200 OK
+    # 4. Student registers with the valid link code -> 200 OK (link redeemed)
     res_valid = await gateway_client.post(
         "/v1/auth/exchange",
         json={
-            "provider_token": f"fake:phone:{phone_s1}",
+            "provider_token": f"fake:phone:{phone_s2}",
             "role": "student",
             "link_code": valid_link_code,
             "display_name": "Linked Child User",
