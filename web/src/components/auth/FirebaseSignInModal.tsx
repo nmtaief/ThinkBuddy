@@ -1,9 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Language, translations } from "@/lib/i18n";
-import { X, Phone, ShieldCheck, LogIn, Loader2 } from "lucide-react";
+import { X, ShieldCheck, LogIn, Loader2 } from "lucide-react";
 import { SessionUser } from "@/lib/types";
+import {
+  signInWithGoogleFirebase,
+  consumeGoogleRedirectIdToken,
+  mapFirebaseErrorBn,
+} from "@/lib/firebase-client";
 
 interface FirebaseSignInModalProps {
   isOpen: boolean;
@@ -21,93 +26,65 @@ export const FirebaseSignInModal: React.FC<FirebaseSignInModalProps> = ({
   const t = translations[lang];
 
   const [role, setRole] = useState<"student" | "parent">("student");
-  const [phoneNumber, setPhoneNumber] = useState("+8801712345678");
-  const [otpCode, setOtpCode] = useState("");
-  const [step, setStep] = useState<"phone" | "otp">("phone");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!isOpen) return null;
+  const exchangeFirebaseToken = async (idToken: string) => {
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        role,
+        auth_provider: "firebase",
+        id_token: idToken,
+      }),
+    });
 
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setIsLoading(true);
-
-    try {
-      // In production with Firebase SDK initialized, this triggers window.recaptchaVerifier
-      // and signInWithPhoneNumber(auth, phoneNumber, window.recaptchaVerifier)
-      await new Promise((res) => setTimeout(res, 600));
-      setStep("otp");
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to send verification code");
-    } finally {
-      setIsLoading(false);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(
+        data.error ||
+          (lang === "bn"
+            ? "সার্ভার যাচাই ব্যর্থ হয়েছে। আবার চেষ্টা করুন।"
+            : "Server verification failed. Please try again.")
+      );
     }
+
+    const data = await res.json();
+    onSuccess(data.user);
+    onClose();
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setIsLoading(true);
-
-    try {
-      // Exchange mock or real Firebase ID token with ThinkBuddy server BFF
-      const mockIdToken = "firebase_id_token_" + Buffer.from(phoneNumber + ":" + otpCode).toString("base64");
-      const res = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          role,
-          name: role === "parent" ? "অভিভাবক" : "শিক্ষার্থী",
-          auth_provider: "firebase",
-          id_token: mockIdToken,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Token exchange failed");
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    consumeGoogleRedirectIdToken().then((idToken) => {
+      if (active && idToken) {
+        setIsLoading(true);
+        exchangeFirebaseToken(idToken)
+          .catch((err) => setError(mapFirebaseErrorBn(err, lang)))
+          .finally(() => setIsLoading(false));
       }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
-      const data = await res.json();
-      onSuccess(data.user);
-      onClose();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Verification failed");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  if (!isOpen) return null;
 
   const handleGoogleSignIn = async () => {
     setError(null);
     setIsLoading(true);
 
     try {
-      // In production with Firebase SDK, signInWithPopup(auth, googleProvider)
-      const mockGoogleToken = "firebase_google_id_token_" + Date.now();
-      const res = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          role,
-          name: role === "parent" ? "অভিভাবক (Google)" : "শিক্ষার্থী (Google)",
-          auth_provider: "firebase",
-          id_token: mockGoogleToken,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Google sign-in exchange failed");
+      const idToken = await signInWithGoogleFirebase();
+      if (idToken) {
+        await exchangeFirebaseToken(idToken);
       }
-
-      const data = await res.json();
-      onSuccess(data.user);
-      onClose();
+      // If idToken is null, mobile redirect was initiated
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Google sign-in failed");
+      setError(mapFirebaseErrorBn(err, lang));
     } finally {
       setIsLoading(false);
     }
@@ -228,119 +205,11 @@ export const FirebaseSignInModal: React.FC<FirebaseSignInModalProps> = ({
           </div>
         )}
 
-        {step === "phone" ? (
-          <form onSubmit={handleSendOtp} style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-            <div>
-              <label style={{ fontSize: "var(--text-xs)", fontWeight: 600, display: "block", marginBottom: 4 }}>
-                {lang === "bn" ? "মোবাইল নম্বর" : "Mobile Phone Number"}
-              </label>
-              <div style={{ position: "relative" }}>
-                <Phone
-                  size={16}
-                  style={{
-                    position: "absolute",
-                    left: 10,
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    color: "var(--color-text-muted)",
-                  }}
-                />
-                <input
-                  type="tel"
-                  required
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  placeholder="+8801XXXXXXXXX"
-                  style={{
-                    width: "100%",
-                    padding: "var(--space-2) var(--space-3) var(--space-2) 34px",
-                    borderRadius: "var(--radius-md)",
-                    border: "1px solid var(--color-border)",
-                    backgroundColor: "var(--color-background)",
-                    fontSize: "var(--text-sm)",
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Invisible / Visible reCAPTCHA container required for Firebase Phone Auth */}
-            <div id="recaptcha-container" style={{ margin: "4px 0" }} />
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="btn-primary"
-              style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
-            >
-              {isLoading ? <Loader2 size={16} className="animate-spin" /> : <LogIn size={16} />}
-              {lang === "bn" ? "ওটিপি (OTP) কোড পাঠান" : "Send Verification Code"}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleVerifyOtp} style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-            <div>
-              <label style={{ fontSize: "var(--text-xs)", fontWeight: 600, display: "block", marginBottom: 4 }}>
-                {lang === "bn" ? "৬-সংখ্যার ওটিপি কোড দিন" : "Enter 6-digit OTP Code"}
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={6}
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value)}
-                placeholder="123456"
-                autoFocus
-                style={{
-                  width: "100%",
-                  padding: "var(--space-2) var(--space-3)",
-                  borderRadius: "var(--radius-md)",
-                  border: "1px solid var(--color-border)",
-                  backgroundColor: "var(--color-background)",
-                  fontSize: "var(--text-lg)",
-                  textAlign: "center",
-                  letterSpacing: 4,
-                }}
-              />
-            </div>
-
-            <div style={{ display: "flex", gap: "var(--space-2)" }}>
-              <button
-                type="button"
-                className="btn-outline"
-                style={{ flex: 1 }}
-                onClick={() => setStep("phone")}
-              >
-                {lang === "bn" ? "নম্বর পরিবর্তন" : "Change Number"}
-              </button>
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="btn-primary"
-                style={{ flex: 2, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
-              >
-                {isLoading ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
-                {lang === "bn" ? "যাচাই ও প্রবেশ" : "Verify & Sign In"}
-              </button>
-            </div>
-          </form>
-        )}
-
-        <div style={{ position: "relative", margin: "var(--space-4) 0", textAlign: "center" }}>
-          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center" }}>
-            <div style={{ width: "100%", borderTop: "1px solid var(--color-border)" }} />
-          </div>
-          <span
-            style={{
-              position: "relative",
-              padding: "0 var(--space-2)",
-              backgroundColor: "var(--color-surface)",
-              fontSize: "var(--text-xs)",
-              color: "var(--color-text-muted)",
-            }}
-          >
-            {lang === "bn" ? "অথবা" : "or"}
-          </span>
-        </div>
+        <p style={{ fontSize: "var(--text-xs)", color: "var(--color-text-secondary)", marginBottom: "var(--space-3)" }}>
+          {lang === "bn"
+            ? "আপনার Google অ্যাকাউন্ট দিয়ে নিরাপদে ThinkBuddy-তে প্রবেশ করুন।"
+            : "Sign in securely with your Google account via Firebase."}
+        </p>
 
         {/* Google Sign In */}
         <button

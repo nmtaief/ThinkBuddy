@@ -371,6 +371,13 @@ async def logout(payload: RefreshTokenRequest, request: Request) -> Response:
     return await forward_to_core(request, json_body=payload.model_dump(mode="json"))
 
 
+@router.post("/auth/onboarding", response_model=UserResponse, tags=["Auth"])
+async def save_onboarding(request: Request) -> Response:
+    """Save onboarding class, medium, exam type, and Bangla consent toggles."""
+    body = await request.json()
+    return await forward_to_core(request, json_body=body)
+
+
 @router.get("/me", response_model=UserResponse, tags=["Auth"])
 async def get_me(request: Request) -> Response:
     """Return profile of currently authenticated user."""

@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -40,6 +40,12 @@ class User(Base):
     has_parental_consent: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     consent_version: Mapped[str | None] = mapped_column(String(20), nullable=True)
     consent_terms_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    class_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    medium: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    exam_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    consent_chat_analysis: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    consent_drive_backup: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    onboarding_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
