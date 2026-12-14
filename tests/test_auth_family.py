@@ -627,6 +627,7 @@ async def test_db_backed_migrations_and_ownership_policy() -> None:
             "0024_chat_idempotency_expires_at",
             "0025_ai_tutor_and_rag_config",
             "0029_math_solution_approval_hash_and_triggers",
+            "0030_step1_firebase_auth_onboarding",
         )
 
         # 3. Test policy directly against live Postgres DB rows
