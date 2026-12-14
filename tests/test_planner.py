@@ -1777,7 +1777,7 @@ def test_hypothesis_priority_share_ordering(
 # ============================================================================
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_precedence_and_clamping_unit() -> None:
     """Unit: 3-tier precedence clamps parent values to admin bounds and generates notices."""
     student_id = uuid.uuid4()
@@ -1820,7 +1820,7 @@ async def test_precedence_and_clamping_unit() -> None:
         assert any("clamped from 700m to 600m" in notice for notice in resolved.clamping_notices)
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_warning_when_minutes_above_recommended() -> None:
     """Unit: Warning emitted when parent sets minutes above recommended level (Req D.14)."""
     student_id = uuid.uuid4()
@@ -1862,7 +1862,7 @@ async def test_warning_when_minutes_above_recommended() -> None:
         assert any("exceeds the recommended level (90m)" in w for w in resolved.warnings)
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_student_cannot_edit_study_settings_directly(core_client: AsyncClient) -> None:
     """API: Student PUT /students/{id}/study-settings returns 403 HTTP; change request works."""
     student_id = uuid.uuid4()
@@ -1911,7 +1911,7 @@ async def test_student_cannot_edit_study_settings_directly(core_client: AsyncCli
     assert cr_res.json()["status"] == "pending"
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_unlinked_parent_gets_403(core_client: AsyncClient) -> None:
     """API: Unlinked parent gets 403 when trying to access or edit student settings."""
     student_id = uuid.uuid4()
@@ -1945,7 +1945,7 @@ async def test_unlinked_parent_gets_403(core_client: AsyncClient) -> None:
     assert res.status_code == 403
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_non_admin_gets_403_on_admin_routes(core_client: AsyncClient) -> None:
     """API: Non-admin users (parent or student) get 403 on /v1/admin/* routes."""
     parent_id = uuid.uuid4()
@@ -1968,7 +1968,7 @@ async def test_non_admin_gets_403_on_admin_routes(core_client: AsyncClient) -> N
     assert res.json()["error"]["code"] == "FORBIDDEN_ROLE"
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_optimistic_concurrency_409_on_concurrent_edits(core_client: AsyncClient) -> None:
     """API: 409 Conflict raised when updating with stale expected_version."""
     parent_id = uuid.uuid4()
@@ -2031,7 +2031,7 @@ async def test_optimistic_concurrency_409_on_concurrent_edits(core_client: Async
     assert res.json()["error"]["code"] == "CONCURRENT_MODIFICATION"
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_draft_holiday_and_publish_idempotence(core_client: AsyncClient) -> None:
     """API: Draft holiday does not affect plans until published; publishing is idempotent."""
     admin_id = uuid.uuid4()
@@ -2087,7 +2087,7 @@ async def test_draft_holiday_and_publish_idempotence(core_client: AsyncClient) -
     assert res_pub2.json()["status"] == "already_published"
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_audit_entries_written(core_client: AsyncClient) -> None:
     """API: Verify structured audit entries with old and new values are written."""
     parent_id = uuid.uuid4()
@@ -2151,7 +2151,7 @@ async def test_audit_entries_written(core_client: AsyncClient) -> None:
         assert "eid_ul_fitr" in entry.meta["new_value"]["blocked_observance_keys"]
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_client_config_exposes_limits_and_catalog_no_admin_leak(
     gateway_client: AsyncClient,
 ) -> None:
@@ -2668,7 +2668,7 @@ def test_min_study_block_and_day_labels_reflect_content() -> None:
             )
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_adaptive_hook_and_5_layer_hierarchy() -> None:
     """Adaptive hook: adaptive_mode (manual, suggest, auto_within_limits)
     and versioned ai_adjustments layer.

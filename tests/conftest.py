@@ -103,6 +103,10 @@ async def wire_gateway_and_reset_rate_limits() -> AsyncGenerator[None, None]:
     gateway.client.core_client.transport = ASGITransport(app=core_app)
     gateway.client.core_client.base_url = "http://testserver"
     await RateLimiter.reset()
+    # Drop any pooled connections left bound to a previous test's event loop
+    # (asyncpg connections cannot cross loops; teardown dispose runs on the
+    # fixture loop, so also clear at setup on this test's loop).
+    await engine.dispose()
 
     # Fake the Firebase boundary only: every HTTP sign-in in this suite uses
     # explicit fake:/JSON test tokens. Patch the factory where it is looked up:
