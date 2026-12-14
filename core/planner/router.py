@@ -2345,7 +2345,9 @@ async def submit_student_onboarding(
             await execute_student_plan_regeneration(db, student_id, reason="onboarding")
             plan_generated = True
             await db.flush()
-        except Exception as exc:  # onboarding data is already saved; routine gen is best-effort here
+        except (
+            Exception
+        ) as exc:  # onboarding data is already saved; routine gen is best-effort here
             logger.warning("Plan generation after onboarding failed for %s: %s", student_id, exc)
 
     # 4. Generate balanced time and revision allocation dataset
