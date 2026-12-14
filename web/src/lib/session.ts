@@ -1,0 +1,229 @@
+import { cookies } from "next/headers";
+import { SessionUser } from "./types";
+import { getRedisClient } from "./redis";
+
+export interface ServerSession {
+  sessionId: string;
+  accessToken: string;
+  refreshToken: string;
+  previousRefreshTokens?: string[];
+  deviceId: string;
+  csrfToken: string;
+  user: SessionUser;
+  createdAt: number;
+  lastActivityAt: number;
+  absoluteExpiresAt: number;
+  isActive: boolean;
+}
+
+// In-memory fallback if Redis is unavailable in offline tests
+const fallbackMemoryStore = new Map<string, ServerSession>();
+
+// Timeouts
+export const IDLE_TIMEOUT_SECONDS = 30 * 60; // 30 minutes
+export const ABSOLUTE_TIMEOUT_SECONDS = 7 * 24 * 60 * 60; // 7 days
+
+// Cookie naming per security hygiene: __Host- prefix when secure outside local
+const isLocal =
+  (process.env.NEXT_PUBLIC_APP_ENV === "local" || process.env.NODE_ENV !== "production") &&
+  process.env.SECURE_COOKIES !== "true";
+export const isSecure = !isLocal;
+export const PRIMARY_COOKIE_NAME = isSecure ? "__Host-tb_session" : "tb_session";
+export const LEGACY_COOKIE_NAME = "tb_bff_session";
+
+export const CSRF_HEADER_NAME = "x-csrf-token";
+export const BACKEND_GATEWAY_URL = process.env.BACKEND_GATEWAY_URL || "http://127.0.0.1:8000";
+
+export function generateRandomId(prefix = "id"): string {
+  return `${prefix}_${Math.random().toString(36).substring(2, 12)}_${Date.now()}`;
+}
+
+/**
+ * Retrieves the session ID from request cookies.
+ */
+async function getSessionIdFromCookies(): Promise<{ name: string; value: string } | null> {
+  const cookieStore = await cookies();
+  for (const name of ["__Host-tb_session", "tb_session", "tb_bff_session"]) {
+    const c = cookieStore.get(name);
+    if (c?.value) return { name, value: c.value };
+  }
+  return null;
+}
+
+/**
+ * Retrieves and validates the server session from Redis.
+ * Enforces idle and absolute timeouts, and touches lastActivityAt.
+ */
+export async function getSession(): Promise<ServerSession | null> {
+  const cookieInfo = await getSessionIdFromCookies();
+  if (!cookieInfo) {
+    return null;
+  }
+  const sessionId = cookieInfo.value;
+  const now = Date.now();
+
+  let session: ServerSession | null = null;
+
+  try {
+    const redis = getRedisClient();
+    const data = await redis.get(`tb:session:${sessionId}`);
+    if (data) {
+      session = JSON.parse(data) as ServerSession;
+    }
+  } catch {
+    session = fallbackMemoryStore.get(sessionId) || null;
+  }
+
+  if (!session) {
+    return null;
+  }
+
+  // Deactivated check
+  if (!session.isActive) {
+    await destroySession(sessionId);
+    return null;
+  }
+
+  // Absolute timeout check
+  if (now > session.absoluteExpiresAt) {
+    await destroySession(sessionId);
+    return null;
+  }
+
+  // Idle timeout check (30 minutes of inactivity)
+  if (now - session.lastActivityAt > IDLE_TIMEOUT_SECONDS * 1000) {
+    await destroySession(sessionId);
+    return null;
+  }
+
+  // Touch session activity
+  session.lastActivityAt = now;
+  try {
+    const redis = getRedisClient();
+    const remainingAbsoluteSeconds = Math.max(1, Math.floor((session.absoluteExpiresAt - now) / 1000));
+    const ttl = Math.min(IDLE_TIMEOUT_SECONDS, remainingAbsoluteSeconds);
+    await redis.set(`tb:session:${sessionId}`, JSON.stringify(session), "EX", ttl);
+  } catch {
+    fallbackMemoryStore.set(sessionId, session);
+  }
+
+  return session;
+}
+
+/**
+ * Saves or updates a session in Redis.
+ * Rotates session ID if oldSessionId is provided to prevent session fixation.
+ */
+export async function saveSession(
+  session: ServerSession,
+  oldSessionId?: string
+): Promise<void> {
+  const now = Date.now();
+  session.lastActivityAt = now;
+
+  // Invalidate old session on rotation
+  if (oldSessionId && oldSessionId !== session.sessionId) {
+    try {
+      const redis = getRedisClient();
+      await redis.del(`tb:session:${oldSessionId}`);
+    } catch {
+      fallbackMemoryStore.delete(oldSessionId);
+    }
+  }
+
+  // Save to Redis
+  const remainingAbsoluteSeconds = Math.max(1, Math.floor((session.absoluteExpiresAt - now) / 1000));
+  const ttl = Math.min(IDLE_TIMEOUT_SECONDS, remainingAbsoluteSeconds);
+
+  try {
+    const redis = getRedisClient();
+    await redis.set(`tb:session:${session.sessionId}`, JSON.stringify(session), "EX", ttl);
+    // Track user sessions for revocation
+    await redis.sadd(`tb:user_sessions:${session.user.id}`, session.sessionId);
+    // Index refresh token for reuse detection
+    if (session.refreshToken) {
+      await redis.set(`tb:rt:${session.refreshToken}`, session.sessionId, "EX", ttl);
+    }
+  } catch {
+    fallbackMemoryStore.set(session.sessionId, session);
+  }
+
+  // Set HTTP cookie
+  const cookieStore = await cookies();
+
+  cookieStore.set(PRIMARY_COOKIE_NAME, session.sessionId, {
+    httpOnly: true,
+    secure: isSecure,
+    sameSite: "lax",
+    path: "/",
+    maxAge: ABSOLUTE_TIMEOUT_SECONDS,
+  });
+
+  // Also set legacy cookie for compatibility in dev/test when not in secure mode
+  if (!isSecure) {
+    cookieStore.set(LEGACY_COOKIE_NAME, session.sessionId, {
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax",
+      path: "/",
+      maxAge: ABSOLUTE_TIMEOUT_SECONDS,
+    });
+  }
+}
+
+/**
+ * Destroys a session on logout or revocation.
+ */
+export async function destroySession(explicitSessionId?: string): Promise<void> {
+  const cookieInfo = await getSessionIdFromCookies();
+  const sessionId = explicitSessionId || cookieInfo?.value;
+
+  if (sessionId) {
+    try {
+      const redis = getRedisClient();
+      const data = await redis.get(`tb:session:${sessionId}`);
+      if (data) {
+        const sess = JSON.parse(data) as ServerSession;
+        await redis.srem(`tb:user_sessions:${sess.user.id}`, sessionId);
+        if (sess.refreshToken) {
+          await redis.del(`tb:rt:${sess.refreshToken}`);
+        }
+      }
+      await redis.del(`tb:session:${sessionId}`);
+    } catch {
+      fallbackMemoryStore.delete(sessionId);
+    }
+  }
+
+  const cookieStore = await cookies();
+  cookieStore.delete("__Host-tb_session");
+  cookieStore.delete("tb_session");
+  cookieStore.delete("tb_bff_session");
+}
+
+/**
+ * Token-reuse detection:
+ * If an old/compromised refresh token is presented, revoke all active sessions for that user.
+ */
+export async function handleTokenReuseDetection(userId: string): Promise<void> {
+  console.warn(`[Security Alert] Refresh token reuse detected for user ${userId}. Revoking all sessions.`);
+  try {
+    const redis = getRedisClient();
+    const sessionIds = await redis.smembers(`tb:user_sessions:${userId}`);
+    if (sessionIds.length > 0) {
+      const keys = sessionIds.map((id) => `tb:session:${id}`);
+      await redis.del(...keys);
+      await redis.del(`tb:user_sessions:${userId}`);
+    }
+  } catch {
+    for (const [id, s] of fallbackMemoryStore.entries()) {
+      if (s.user.id === userId) {
+        fallbackMemoryStore.delete(id);
+      }
+    }
+  }
+  const cookieStore = await cookies();
+  cookieStore.delete("__Host-tb_session");
+  cookieStore.delete("tb_session");
+  cookieStore.delete("tb_bff_session");
+}

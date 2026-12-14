@@ -1,0 +1,4376 @@
+[
+  {
+    "slug": "c6_bangla",
+    "name_bn": "বাংলা",
+    "name_en": "Bangla",
+    "class_level": 6,
+    "group": "general",
+    "total_chapters": 10,
+    "base_difficulty": 1.0,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: বাংলা পাঠ 1",
+        "title_en": "Chapter 1: বাংলা Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: বাংলা পাঠ 2",
+        "title_en": "Chapter 2: বাংলা Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: বাংলা পাঠ 3",
+        "title_en": "Chapter 3: বাংলা Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: বাংলা পাঠ 4",
+        "title_en": "Chapter 4: বাংলা Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: বাংলা পাঠ 5",
+        "title_en": "Chapter 5: বাংলা Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: বাংলা পাঠ 6",
+        "title_en": "Chapter 6: বাংলা Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: বাংলা পাঠ 7",
+        "title_en": "Chapter 7: বাংলা Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: বাংলা পাঠ 8",
+        "title_en": "Chapter 8: বাংলা Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: বাংলা পাঠ 9",
+        "title_en": "Chapter 9: বাংলা Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: বাংলা পাঠ 10",
+        "title_en": "Chapter 10: বাংলা Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c6_english",
+    "name_bn": "English",
+    "name_en": "English",
+    "class_level": 6,
+    "group": "general",
+    "total_chapters": 12,
+    "base_difficulty": 1.2,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: English পাঠ 1",
+        "title_en": "Chapter 1: English Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: English পাঠ 2",
+        "title_en": "Chapter 2: English Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: English পাঠ 3",
+        "title_en": "Chapter 3: English Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: English পাঠ 4",
+        "title_en": "Chapter 4: English Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: English পাঠ 5",
+        "title_en": "Chapter 5: English Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: English পাঠ 6",
+        "title_en": "Chapter 6: English Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: English পাঠ 7",
+        "title_en": "Chapter 7: English Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: English পাঠ 8",
+        "title_en": "Chapter 8: English Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: English পাঠ 9",
+        "title_en": "Chapter 9: English Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: English পাঠ 10",
+        "title_en": "Chapter 10: English Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: English পাঠ 11",
+        "title_en": "Chapter 11: English Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: English পাঠ 12",
+        "title_en": "Chapter 12: English Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c6_math",
+    "name_bn": "গণিত",
+    "name_en": "Mathematics",
+    "class_level": 6,
+    "group": "general",
+    "total_chapters": 8,
+    "base_difficulty": 1.4,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 240,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "স্বাভাবিক সংখ্যা ও ভগ্নাংশ",
+        "title_en": "Natural Numbers & Fractions",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অনুপাত ও শতকরা",
+        "title_en": "Ratio and Percentage",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 3,
+        "title_bn": "পূর্ণসংখ্যা",
+        "title_en": "Integers",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 4,
+        "title_bn": "বীজগণিতীয় রাশি",
+        "title_en": "Algebraic Expressions",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "সরল সমীকরণ",
+        "title_en": "Simple Equations",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 6,
+        "title_bn": "জ্যামিতির মৌলিক ধারণা",
+        "title_en": "Basic Concepts of Geometry",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "ব্যবহারিক জ্যামিতি",
+        "title_en": "Practical Geometry",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 8,
+        "title_bn": "তথ্য ও উপাত্ত",
+        "title_en": "Data & Statistics",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c6_science",
+    "name_bn": "বিজ্ঞান",
+    "name_en": "Science",
+    "class_level": 6,
+    "group": "general",
+    "total_chapters": 14,
+    "base_difficulty": 1.3,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 210,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "বৈজ্ঞানিক প্রক্রিয়া ও পরিমাপ",
+        "title_en": "Scientific Process & Measurement",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "জীবজগৎ",
+        "title_en": "Living World",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "উদ্ভিদ ও প্রাণীর কোষীয় সংগঠন",
+        "title_en": "Cellular Organization",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "উদ্ভিদের বাহ্যিক বৈশিষ্ট্য",
+        "title_en": "Morphology of Plants",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 5,
+        "title_bn": "সালোকসংশ্লেষণ",
+        "title_en": "Photosynthesis",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 6,
+        "title_bn": "সংবেদী অঙ্গ",
+        "title_en": "Sense Organs",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "পদার্থের বৈশিষ্ট্য ও প্রভাব",
+        "title_en": "Properties of Matter",
+        "estimated_study_hours": 5.0,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "মিশ্রণ",
+        "title_en": "Mixture",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "আলোর ঘটনা",
+        "title_en": "Phenomena of Light",
+        "estimated_study_hours": 5.0,
+        "is_hard": true
+      },
+      {
+        "number": 10,
+        "title_bn": "গতি",
+        "title_en": "Motion",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 11,
+        "title_bn": "বল ও সরল যন্ত্র",
+        "title_en": "Force & Simple Machines",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 12,
+        "title_bn": "পৃথিবীর উৎপত্তি ও গঠন",
+        "title_en": "Origin of Earth",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 13,
+        "title_bn": "খাদ্য ও পুষ্টি",
+        "title_en": "Food and Nutrition",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 14,
+        "title_bn": "পরিবেশের ভারসাম্য ও দূষণ",
+        "title_en": "Pollution & Environment",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c6_bgs",
+    "name_bn": "বাংলাদেশ ও বিশ্বপরিচয়",
+    "name_en": "Bangladesh & Global Studies",
+    "class_level": 6,
+    "group": "general",
+    "total_chapters": 10,
+    "base_difficulty": 1.0,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 150,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 1",
+        "title_en": "Chapter 1: বাংলাদেশ ও বিশ্বপরিচয় Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 2",
+        "title_en": "Chapter 2: বাংলাদেশ ও বিশ্বপরিচয় Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 3",
+        "title_en": "Chapter 3: বাংলাদেশ ও বিশ্বপরিচয় Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 4",
+        "title_en": "Chapter 4: বাংলাদেশ ও বিশ্বপরিচয় Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 5",
+        "title_en": "Chapter 5: বাংলাদেশ ও বিশ্বপরিচয় Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 6",
+        "title_en": "Chapter 6: বাংলাদেশ ও বিশ্বপরিচয় Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 7",
+        "title_en": "Chapter 7: বাংলাদেশ ও বিশ্বপরিচয় Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 8",
+        "title_en": "Chapter 8: বাংলাদেশ ও বিশ্বপরিচয় Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 9",
+        "title_en": "Chapter 9: বাংলাদেশ ও বিশ্বপরিচয় Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 10",
+        "title_en": "Chapter 10: বাংলাদেশ ও বিশ্বপরিচয় Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c6_ict",
+    "name_bn": "তথ্য ও যোগাযোগ প্রযুক্তি",
+    "name_en": "ICT",
+    "class_level": 6,
+    "group": "general",
+    "total_chapters": 5,
+    "base_difficulty": 1.0,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 90,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 1",
+        "title_en": "Chapter 1: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 2",
+        "title_en": "Chapter 2: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 3",
+        "title_en": "Chapter 3: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 4",
+        "title_en": "Chapter 4: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 5",
+        "title_en": "Chapter 5: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c6_religion",
+    "name_bn": "ধর্ম ও নৈতিক শিক্ষা",
+    "name_en": "Religion & Moral Education",
+    "class_level": 6,
+    "group": "general",
+    "total_chapters": 5,
+    "base_difficulty": 0.9,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 90,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "আকাইদ",
+        "title_en": "Aqaid (Beliefs)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "ইবাদত",
+        "title_en": "Ibadat (Worship)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "কুরআন ও হাদিস শিক্ষা",
+        "title_en": "Quran & Hadith Studies",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 4,
+        "title_bn": "আখলাক (নৈতিক চরিত্র)",
+        "title_en": "Akhlaq (Moral Character)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 5,
+        "title_bn": "আদর্শ জীবনচরিত",
+        "title_en": "Model Characters & Biographies",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c7_bangla",
+    "name_bn": "বাংলা",
+    "name_en": "Bangla",
+    "class_level": 7,
+    "group": "general",
+    "total_chapters": 11,
+    "base_difficulty": 1.0,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: বাংলা পাঠ 1",
+        "title_en": "Chapter 1: বাংলা Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: বাংলা পাঠ 2",
+        "title_en": "Chapter 2: বাংলা Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: বাংলা পাঠ 3",
+        "title_en": "Chapter 3: বাংলা Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: বাংলা পাঠ 4",
+        "title_en": "Chapter 4: বাংলা Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: বাংলা পাঠ 5",
+        "title_en": "Chapter 5: বাংলা Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: বাংলা পাঠ 6",
+        "title_en": "Chapter 6: বাংলা Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: বাংলা পাঠ 7",
+        "title_en": "Chapter 7: বাংলা Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: বাংলা পাঠ 8",
+        "title_en": "Chapter 8: বাংলা Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: বাংলা পাঠ 9",
+        "title_en": "Chapter 9: বাংলা Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: বাংলা পাঠ 10",
+        "title_en": "Chapter 10: বাংলা Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: বাংলা পাঠ 11",
+        "title_en": "Chapter 11: বাংলা Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c7_english",
+    "name_bn": "English",
+    "name_en": "English",
+    "class_level": 7,
+    "group": "general",
+    "total_chapters": 12,
+    "base_difficulty": 1.2,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: English পাঠ 1",
+        "title_en": "Chapter 1: English Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: English পাঠ 2",
+        "title_en": "Chapter 2: English Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: English পাঠ 3",
+        "title_en": "Chapter 3: English Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: English পাঠ 4",
+        "title_en": "Chapter 4: English Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: English পাঠ 5",
+        "title_en": "Chapter 5: English Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: English পাঠ 6",
+        "title_en": "Chapter 6: English Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: English পাঠ 7",
+        "title_en": "Chapter 7: English Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: English পাঠ 8",
+        "title_en": "Chapter 8: English Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: English পাঠ 9",
+        "title_en": "Chapter 9: English Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: English পাঠ 10",
+        "title_en": "Chapter 10: English Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: English পাঠ 11",
+        "title_en": "Chapter 11: English Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: English পাঠ 12",
+        "title_en": "Chapter 12: English Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c7_math",
+    "name_bn": "গণিত",
+    "name_en": "Mathematics",
+    "class_level": 7,
+    "group": "general",
+    "total_chapters": 11,
+    "base_difficulty": 1.4,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 240,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "মূলদ ও অমূলদ সংখ্যা",
+        "title_en": "Rational and Irrational Numbers",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 2,
+        "title_bn": "সমানুপাত ও লাভ-ক্ষতি",
+        "title_en": "Proportion and Profit-Loss",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 3,
+        "title_bn": "পরিমাপ",
+        "title_en": "Measurement",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 4,
+        "title_bn": "বীজগণিতীয় রাশির গুণ ও ভাগ",
+        "title_en": "Multiplication & Division of Algebra",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "বীজগণিতীয় সূত্রাবলি ও প্রয়োগ",
+        "title_en": "Algebraic Formulae",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 6,
+        "title_bn": "বীজগণিতীয় ভগ্নাংশ",
+        "title_en": "Algebraic Fractions",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 7,
+        "title_bn": "সরল সমীকরণ",
+        "title_en": "Simple Equations",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "সমান্তরাল সরলরেখা",
+        "title_en": "Parallel Lines",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "ত্রিভুজ",
+        "title_en": "Triangles",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 10,
+        "title_bn": "সর্বসমতা ও সদৃশতা",
+        "title_en": "Congruence and Similarity",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "তথ্য ও উপাত্ত",
+        "title_en": "Statistics & Data",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c7_science",
+    "name_bn": "বিজ্ঞান",
+    "name_en": "Science",
+    "class_level": 7,
+    "group": "general",
+    "total_chapters": 14,
+    "base_difficulty": 1.3,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 210,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: বিজ্ঞান পাঠ 1",
+        "title_en": "Chapter 1: বিজ্ঞান Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: বিজ্ঞান পাঠ 2",
+        "title_en": "Chapter 2: বিজ্ঞান Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: বিজ্ঞান পাঠ 3",
+        "title_en": "Chapter 3: বিজ্ঞান Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: বিজ্ঞান পাঠ 4",
+        "title_en": "Chapter 4: বিজ্ঞান Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: বিজ্ঞান পাঠ 5",
+        "title_en": "Chapter 5: বিজ্ঞান Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: বিজ্ঞান পাঠ 6",
+        "title_en": "Chapter 6: বিজ্ঞান Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: বিজ্ঞান পাঠ 7",
+        "title_en": "Chapter 7: বিজ্ঞান Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: বিজ্ঞান পাঠ 8",
+        "title_en": "Chapter 8: বিজ্ঞান Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: বিজ্ঞান পাঠ 9",
+        "title_en": "Chapter 9: বিজ্ঞান Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: বিজ্ঞান পাঠ 10",
+        "title_en": "Chapter 10: বিজ্ঞান Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: বিজ্ঞান পাঠ 11",
+        "title_en": "Chapter 11: বিজ্ঞান Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: বিজ্ঞান পাঠ 12",
+        "title_en": "Chapter 12: বিজ্ঞান Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 13,
+        "title_bn": "অধ্যায় 13: বিজ্ঞান পাঠ 13",
+        "title_en": "Chapter 13: বিজ্ঞান Lesson 13",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 14,
+        "title_bn": "অধ্যায় 14: বিজ্ঞান পাঠ 14",
+        "title_en": "Chapter 14: বিজ্ঞান Lesson 14",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c7_bgs",
+    "name_bn": "বাংলাদেশ ও বিশ্বপরিচয়",
+    "name_en": "Bangladesh & Global Studies",
+    "class_level": 7,
+    "group": "general",
+    "total_chapters": 10,
+    "base_difficulty": 1.0,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 150,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 1",
+        "title_en": "Chapter 1: বাংলাদেশ ও বিশ্বপরিচয় Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 2",
+        "title_en": "Chapter 2: বাংলাদেশ ও বিশ্বপরিচয় Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 3",
+        "title_en": "Chapter 3: বাংলাদেশ ও বিশ্বপরিচয় Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 4",
+        "title_en": "Chapter 4: বাংলাদেশ ও বিশ্বপরিচয় Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 5",
+        "title_en": "Chapter 5: বাংলাদেশ ও বিশ্বপরিচয় Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 6",
+        "title_en": "Chapter 6: বাংলাদেশ ও বিশ্বপরিচয় Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 7",
+        "title_en": "Chapter 7: বাংলাদেশ ও বিশ্বপরিচয় Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 8",
+        "title_en": "Chapter 8: বাংলাদেশ ও বিশ্বপরিচয় Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 9",
+        "title_en": "Chapter 9: বাংলাদেশ ও বিশ্বপরিচয় Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 10",
+        "title_en": "Chapter 10: বাংলাদেশ ও বিশ্বপরিচয় Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c7_ict",
+    "name_bn": "তথ্য ও যোগাযোগ প্রযুক্তি",
+    "name_en": "ICT",
+    "class_level": 7,
+    "group": "general",
+    "total_chapters": 5,
+    "base_difficulty": 1.0,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 90,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 1",
+        "title_en": "Chapter 1: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 2",
+        "title_en": "Chapter 2: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 3",
+        "title_en": "Chapter 3: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 4",
+        "title_en": "Chapter 4: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 5",
+        "title_en": "Chapter 5: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c7_religion",
+    "name_bn": "ধর্ম ও নৈতিক শিক্ষা",
+    "name_en": "Religion & Moral Education",
+    "class_level": 7,
+    "group": "general",
+    "total_chapters": 5,
+    "base_difficulty": 0.9,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 90,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "আকাইদ",
+        "title_en": "Aqaid (Beliefs)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "ইবাদত",
+        "title_en": "Ibadat (Worship)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "কুরআন ও হাদিস শিক্ষা",
+        "title_en": "Quran & Hadith Studies",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 4,
+        "title_bn": "আখলাক (নৈতিক চরিত্র)",
+        "title_en": "Akhlaq (Moral Character)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 5,
+        "title_bn": "আদর্শ জীবনচরিত",
+        "title_en": "Model Characters & Biographies",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c8_bangla",
+    "name_bn": "বাংলা",
+    "name_en": "Bangla",
+    "class_level": 8,
+    "group": "general",
+    "total_chapters": 12,
+    "base_difficulty": 1.0,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অতিথির স্মৃতি",
+        "title_en": "Otithir Smriti (Story)",
+        "estimated_study_hours": 3.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "ভাব ও কাজ",
+        "title_en": "Bhab O Kaaj",
+        "estimated_study_hours": 3.0,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "পড়ে পাওয়া",
+        "title_en": "Pore Pawa",
+        "estimated_study_hours": 3.0,
+        "is_hard": false
+      },
+      {
+        "number": 4,
+        "title_bn": "তৈলচিত্রের ভূত",
+        "title_en": "Toilochitrer Bhoot",
+        "estimated_study_hours": 3.0,
+        "is_hard": false
+      },
+      {
+        "number": 5,
+        "title_bn": "এবারের সংগ্রাম স্বাধীনতার সংগ্রাম",
+        "title_en": "Ebarer Songram",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "মানব-ধর্ম (কবিতা)",
+        "title_en": "Manob-Dharma (Poem)",
+        "estimated_study_hours": 3.0,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "বঙ্গভূমির প্রতি",
+        "title_en": "Bongobhumir Proti",
+        "estimated_study_hours": 3.0,
+        "is_hard": false
+      },
+      {
+        "number": 8,
+        "title_bn": "দুই বিঘা জমি",
+        "title_en": "Dui Bigha Jomi",
+        "estimated_study_hours": 3.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "পাছে লোকে কিছু বলে",
+        "title_en": "Pachhe Loke Kichhu Bole",
+        "estimated_study_hours": 2.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "বাংলা ব্যাকরণ: ধ্বনি ও বর্ণ",
+        "title_en": "Phonetics & Letters",
+        "estimated_study_hours": 4.0,
+        "is_hard": true
+      },
+      {
+        "number": 11,
+        "title_bn": "শব্দ ও পদ",
+        "title_en": "Words and Parts of Speech",
+        "estimated_study_hours": 5.0,
+        "is_hard": true
+      },
+      {
+        "number": 12,
+        "title_bn": "সন্ধি ও সমাস",
+        "title_en": "Sandhi & Samas",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      }
+    ]
+  },
+  {
+    "slug": "c8_english",
+    "name_bn": "English",
+    "name_en": "English",
+    "class_level": 8,
+    "group": "general",
+    "total_chapters": 12,
+    "base_difficulty": 1.2,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "A Glimpse of Our Culture",
+        "title_en": "Unit 1: Culture",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "Food and Nutrition",
+        "title_en": "Unit 2: Nutrition",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "Health and Hygiene",
+        "title_en": "Unit 3: Health",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 4,
+        "title_bn": "Our Ethnic Friends",
+        "title_en": "Unit 4: Ethnic Friends",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 5,
+        "title_bn": "Making a Difference",
+        "title_en": "Unit 5: Making a Difference",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "Going on a Tour",
+        "title_en": "Unit 6: Tour",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "Different People, Different Occupations",
+        "title_en": "Unit 7: Occupations",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 8,
+        "title_bn": "Grammar: Tenses & Voice",
+        "title_en": "Grammar: Tenses & Voice",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 9,
+        "title_bn": "Grammar: Right Form of Verbs",
+        "title_en": "Right Form of Verbs",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 10,
+        "title_bn": "Grammar: Narration & Speech",
+        "title_en": "Narration & Direct/Indirect",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 11,
+        "title_bn": "Grammar: Transformation of Sentences",
+        "title_en": "Transformation of Sentences",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 12,
+        "title_bn": "Writing: Paragraphs & Formal Letters",
+        "title_en": "Composition & Writing",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c8_math",
+    "name_bn": "গণিত",
+    "name_en": "Mathematics",
+    "class_level": 8,
+    "group": "general",
+    "total_chapters": 11,
+    "base_difficulty": 1.5,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 270,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "প্যাটার্ন",
+        "title_en": "Patterns",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "মুনাফা",
+        "title_en": "Profit & Simple Interest",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 3,
+        "title_bn": "পরিমাপ",
+        "title_en": "Measurement",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 4,
+        "title_bn": "বীজগণিতীয় সূত্রাবলি ও প্রয়োগ",
+        "title_en": "Algebraic Formulae & Applications",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "বীজগণিতীয় ভগ্নাংশ",
+        "title_en": "Algebraic Fractions",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 6,
+        "title_bn": "সরল সহসমীকরণ",
+        "title_en": "Simultaneous Linear Equations",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 7,
+        "title_bn": "সেট",
+        "title_en": "Sets",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 8,
+        "title_bn": "চতুর্ভুজ",
+        "title_en": "Quadrilaterals",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "পিথাগোরাসের উপপাদ্য",
+        "title_en": "Pythagoras' Theorem",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 10,
+        "title_bn": "বৃত্ত",
+        "title_en": "Circle",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "তথ্য ও উপাত্ত",
+        "title_en": "Information & Data Statistics",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c8_science",
+    "name_bn": "বিজ্ঞান",
+    "name_en": "Science",
+    "class_level": 8,
+    "group": "general",
+    "total_chapters": 14,
+    "base_difficulty": 1.4,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 240,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "প্রাণিজগতের শ্রেণিবিন্যাস",
+        "title_en": "Classification of Animal Kingdom",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "জীবের বৃদ্ধি ও বংশগতি",
+        "title_en": "Growth and Heredity",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 3,
+        "title_bn": "ব্যাপন, অভিস্রবণ ও প্রস্বেদন",
+        "title_en": "Diffusion, Osmosis and Transpiration",
+        "estimated_study_hours": 5.0,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "উদ্ভিদের বংশবৃদ্ধি",
+        "title_en": "Reproduction in Plants",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 5,
+        "title_bn": "সমন্বয় ও নিঃসরণ",
+        "title_en": "Coordination and Secretion",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 6,
+        "title_bn": "পরমাণুর গঠন",
+        "title_en": "Structure of Atoms",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 7,
+        "title_bn": "পৃথিবী ও মহাকর্ষ",
+        "title_en": "Earth and Gravitation",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "রাসায়নিক বিক্রিয়া",
+        "title_en": "Chemical Reactions",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 9,
+        "title_bn": "বর্তনী ও চলবিদ্যুৎ",
+        "title_en": "Electric Circuits and Current",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 10,
+        "title_bn": "অম্ল, ক্ষারক ও লবণ",
+        "title_en": "Acids, Bases and Salts",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "আলো",
+        "title_en": "Light",
+        "estimated_study_hours": 5.0,
+        "is_hard": true
+      },
+      {
+        "number": 12,
+        "title_bn": "মহাকাশ ও উপগ্রহ",
+        "title_en": "Outer Space and Satellite",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 13,
+        "title_bn": "খাদ্য ও পুষ্টি",
+        "title_en": "Food and Nutrition",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 14,
+        "title_bn": "পরিবেশ এবং বাস্তুতন্ত্র",
+        "title_en": "Environment and Ecosystem",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c8_bgs",
+    "name_bn": "বাংলাদেশ ও বিশ্বপরিচয়",
+    "name_en": "Bangladesh & Global Studies",
+    "class_level": 8,
+    "group": "general",
+    "total_chapters": 10,
+    "base_difficulty": 1.0,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 150,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "ঔপনিবেশিক যুগ ও বাংলার স্বাধীনতা সংগ্রাম",
+        "title_en": "Colonial Era & Freedom Struggle",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "মুক্তিযুদ্ধ",
+        "title_en": "The Liberation War 1971",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "বাংলাদেশের সাংস্কৃতিক পরিবর্তন ও উন্নয়ন",
+        "title_en": "Cultural Change and Development",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 4,
+        "title_bn": "উপনিবেশিক যুগের প্রত্নতাত্ত্বিক ঐতিহ্য",
+        "title_en": "Archaeological Heritage",
+        "estimated_study_hours": 3.0,
+        "is_hard": false
+      },
+      {
+        "number": 5,
+        "title_bn": "সামাজিকীকরণ ও উন্নয়ন",
+        "title_en": "Socialization and Development",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "বাংলাদেশের অর্থনীতি",
+        "title_en": "Economy of Bangladesh",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "বাংলাদেশ রাষ্ট্র ও সরকার ব্যবস্থা",
+        "title_en": "State & Government of Bangladesh",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 8,
+        "title_bn": "দুর্যোগ ব্যবস্থাপনা",
+        "title_en": "Disaster Management",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "বাংলাদেশের জনসংখ্যা ও উন্নয়ন",
+        "title_en": "Population and Development",
+        "estimated_study_hours": 3.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "বাংলাদেশের সামাজিক সমস্যা",
+        "title_en": "Social Problems of Bangladesh",
+        "estimated_study_hours": 3.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c8_ict",
+    "name_bn": "তথ্য ও যোগাযোগ প্রযুক্তি",
+    "name_en": "ICT",
+    "class_level": 8,
+    "group": "general",
+    "total_chapters": 5,
+    "base_difficulty": 1.0,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 90,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "তথ্য ও যোগাযোগ প্রযুক্তির গুরুত্ব",
+        "title_en": "Importance of ICT",
+        "estimated_study_hours": 3.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "কম্পিউটার নেটওয়ার্ক",
+        "title_en": "Computer Networks",
+        "estimated_study_hours": 5.0,
+        "is_hard": true
+      },
+      {
+        "number": 3,
+        "title_bn": "তথ্য ও যোগাযোগ প্রযুক্তির নিরাপদ ও নৈতিক ব্যবহার",
+        "title_en": "Safe & Ethical Use of ICT",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 4,
+        "title_bn": "স্প্রেডশিটের ব্যবহার",
+        "title_en": "Using Spreadsheets (Excel)",
+        "estimated_study_hours": 5.0,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "শিক্ষা ও দৈনন্দিন জীবনে ইন্টারনেটের ব্যবহার",
+        "title_en": "Internet in Education & Life",
+        "estimated_study_hours": 3.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c8_religion",
+    "name_bn": "ধর্ম ও নৈতিক শিক্ষা",
+    "name_en": "Religion & Moral Education",
+    "class_level": 8,
+    "group": "general",
+    "total_chapters": 5,
+    "base_difficulty": 0.9,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 90,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "আকাইদ",
+        "title_en": "Aqaid (Beliefs)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "ইবাদত",
+        "title_en": "Ibadat (Worship)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "কুরআন ও হাদিস শিক্ষা",
+        "title_en": "Quran & Hadith Studies",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 4,
+        "title_bn": "আখলাক (নৈতিক চরিত্র)",
+        "title_en": "Akhlaq (Moral Character)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 5,
+        "title_bn": "আদর্শ জীবনচরিত",
+        "title_en": "Model Characters & Biographies",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_bangla",
+    "name_bn": "বাংলা (১ম ও ২য় পত্র)",
+    "name_en": "Bangla",
+    "class_level": 9,
+    "group": "science",
+    "total_chapters": 12,
+    "base_difficulty": 1.1,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: বাংলা পাঠ 1",
+        "title_en": "Chapter 1: বাংলা Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: বাংলা পাঠ 2",
+        "title_en": "Chapter 2: বাংলা Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: বাংলা পাঠ 3",
+        "title_en": "Chapter 3: বাংলা Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: বাংলা পাঠ 4",
+        "title_en": "Chapter 4: বাংলা Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: বাংলা পাঠ 5",
+        "title_en": "Chapter 5: বাংলা Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: বাংলা পাঠ 6",
+        "title_en": "Chapter 6: বাংলা Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: বাংলা পাঠ 7",
+        "title_en": "Chapter 7: বাংলা Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: বাংলা পাঠ 8",
+        "title_en": "Chapter 8: বাংলা Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: বাংলা পাঠ 9",
+        "title_en": "Chapter 9: বাংলা Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: বাংলা পাঠ 10",
+        "title_en": "Chapter 10: বাংলা Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: বাংলা পাঠ 11",
+        "title_en": "Chapter 11: বাংলা Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: বাংলা পাঠ 12",
+        "title_en": "Chapter 12: বাংলা Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_english",
+    "name_bn": "English (1st & 2nd)",
+    "name_en": "English",
+    "class_level": 9,
+    "group": "science",
+    "total_chapters": 12,
+    "base_difficulty": 1.3,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 200,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: English পাঠ 1",
+        "title_en": "Chapter 1: English Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: English পাঠ 2",
+        "title_en": "Chapter 2: English Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: English পাঠ 3",
+        "title_en": "Chapter 3: English Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: English পাঠ 4",
+        "title_en": "Chapter 4: English Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: English পাঠ 5",
+        "title_en": "Chapter 5: English Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: English পাঠ 6",
+        "title_en": "Chapter 6: English Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: English পাঠ 7",
+        "title_en": "Chapter 7: English Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: English পাঠ 8",
+        "title_en": "Chapter 8: English Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: English পাঠ 9",
+        "title_en": "Chapter 9: English Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: English পাঠ 10",
+        "title_en": "Chapter 10: English Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: English পাঠ 11",
+        "title_en": "Chapter 11: English Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: English পাঠ 12",
+        "title_en": "Chapter 12: English Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_general_math",
+    "name_bn": "সাধারণ গণিত",
+    "name_en": "General Mathematics",
+    "class_level": 9,
+    "group": "science",
+    "total_chapters": 17,
+    "base_difficulty": 1.5,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 270,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "বাস্তব সংখ্যা",
+        "title_en": "Real Numbers",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "সেট ও ফাংশন",
+        "title_en": "Set and Functions",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 3,
+        "title_bn": "বীজগণিতীয় রাশি",
+        "title_en": "Algebraic Expressions",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "সূচক ও লগারিদম",
+        "title_en": "Exponents and Logarithms",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "এক চলকবিশিষ্ট সমীকরণ",
+        "title_en": "Linear Equations in One Variable",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "রেখা, কোণ ও ত্রিভুজ",
+        "title_en": "Lines, Angles and Triangles",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "ব্যবহারিক জ্যামিতি",
+        "title_en": "Practical Geometry",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 8,
+        "title_bn": "বৃত্ত",
+        "title_en": "Circles & Theorems",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 9,
+        "title_bn": "ত্রিকোণমিতিক অনুপাত",
+        "title_en": "Trigonometric Ratios",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 10,
+        "title_bn": "দূরত্ব ও উচ্চতা",
+        "title_en": "Distance and Elevation",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 11,
+        "title_bn": "বীজগণিতীয় অনুপাত ও সমানুপাত",
+        "title_en": "Algebraic Ratio & Proportion",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "দুই চলকবিশিষ্ট সরল সমীকরণ",
+        "title_en": "Simultaneous Equations in Two Variables",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 13,
+        "title_bn": "সসীম ধারা",
+        "title_en": "Finite Series (Arithmetic & Geometric)",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 14,
+        "title_bn": "অনুপাত, সদৃশতা ও প্রতিসমতা",
+        "title_en": "Similarity and Symmetry",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 15,
+        "title_bn": "ক্ষেত্রফল সম্পর্কিত উপপাদ্য",
+        "title_en": "Theorems related to Area",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 16,
+        "title_bn": "পরিমিতি",
+        "title_en": "Mensuration (2D & 3D)",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 17,
+        "title_bn": "পরিসংখ্যান",
+        "title_en": "Statistics (Mean, Median, Mode, Ogive)",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_higher_math",
+    "name_bn": "উচ্চতর গণিত",
+    "name_en": "Higher Mathematics",
+    "class_level": 9,
+    "group": "science",
+    "total_chapters": 14,
+    "base_difficulty": 1.6,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 270,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "সেট ও ফাংশন",
+        "title_en": "Sets and Functions",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 2,
+        "title_bn": "বীজগাণিতিক রাশি",
+        "title_en": "Algebraic Expressions & Partial Fractions",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 3,
+        "title_bn": "জ্যামিতি (অ্যাপোলোনিয়াস ও টলেমি)",
+        "title_en": "Higher Geometry & Theorems",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "জ্যামিতিক অঙ্কন",
+        "title_en": "Geometric Constructions",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 5,
+        "title_bn": "সমীকরণ",
+        "title_en": "Higher Equations & Quadratic Formula",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 6,
+        "title_bn": "অসমতা",
+        "title_en": "Inequalities",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 7,
+        "title_bn": "অসীম ধারা",
+        "title_en": "Infinite Series",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "ত্রিকোণমিতি (রেডিয়ান ও কোণ)",
+        "title_en": "Trigonometry (Radian Measure)",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 9,
+        "title_bn": "সূচকীয় ও লগারিদমীয় ফাংশন",
+        "title_en": "Exponential & Logarithmic Functions",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 10,
+        "title_bn": "দ্বিপদী বিস্তৃতি",
+        "title_en": "Binomial Expansion (Pascal & Formula)",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 11,
+        "title_bn": "স্থানাঙ্ক জ্যামিতি",
+        "title_en": "Coordinate Geometry & Straight Lines",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 12,
+        "title_bn": "সমতলীয় ভেক্টর",
+        "title_en": "Planar Vectors",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 13,
+        "title_bn": "ঘন জ্যামিতি",
+        "title_en": "Solid Geometry",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 14,
+        "title_bn": "সম্ভাবনা",
+        "title_en": "Probability",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_physics",
+    "name_bn": "পদার্থবিজ্ঞান",
+    "name_en": "Physics",
+    "class_level": 9,
+    "group": "science",
+    "total_chapters": 14,
+    "base_difficulty": 1.5,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 240,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "ভৌত রাশি ও পরিমাপ",
+        "title_en": "Physical Quantities and Measurement",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "গতি",
+        "title_en": "Motion (Kinematics)",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 3,
+        "title_bn": "বল",
+        "title_en": "Force & Newton's Laws",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "কাজ, ক্ষমতা ও শক্তি",
+        "title_en": "Work, Power and Energy",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "পদার্থের অবস্থা ও চাপ",
+        "title_en": "State of Matter & Pressure (Archimedes)",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 6,
+        "title_bn": "বস্তুর উপর তাপের প্রভাব",
+        "title_en": "Effect of Heat on Substances",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 7,
+        "title_bn": "তরঙ্গ ও শব্দ",
+        "title_en": "Waves and Sound",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 8,
+        "title_bn": "আলোর প্রতিফলন",
+        "title_en": "Reflection of Light (Mirrors)",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 9,
+        "title_bn": "আলোর প্রতিসরণ",
+        "title_en": "Refraction of Light (Lenses)",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 10,
+        "title_bn": "স্থির তড়িৎ",
+        "title_en": "Static Electricity (Coulomb's Law)",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 11,
+        "title_bn": "চল তড়িৎ",
+        "title_en": "Current Electricity (Ohm's Law)",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 12,
+        "title_bn": "বিদ্যুতের চৌম্বক ক্রিয়া",
+        "title_en": "Magnetic Effects of Current",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 13,
+        "title_bn": "আধুনিক পদার্থবিজ্ঞান ও ইলেকট্রনিক্স",
+        "title_en": "Modern Physics & Electronics",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 14,
+        "title_bn": "জীবন বাঁচাতে পদার্থবিজ্ঞান",
+        "title_en": "Physics to Save Life (Medical)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_chemistry",
+    "name_bn": "রসায়ন",
+    "name_en": "Chemistry",
+    "class_level": 9,
+    "group": "science",
+    "total_chapters": 12,
+    "base_difficulty": 1.5,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 240,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "রসায়নের ধারণা",
+        "title_en": "Concept of Chemistry",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "পদার্থের অবস্থা",
+        "title_en": "States of Matter & Kinetic Theory",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "পদার্থের গঠন",
+        "title_en": "Structure of Matter & Isotopes",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "পর্যায় সারণি",
+        "title_en": "Periodic Table & Periodic Properties",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "রাসায়নিক বন্ধন",
+        "title_en": "Chemical Bonds (Ionic & Covalent)",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 6,
+        "title_bn": "মোলের ধারণা ও রাসায়নিক গণনা",
+        "title_en": "Concept of Mole & Stoichiometry",
+        "estimated_study_hours": 9.0,
+        "is_hard": true
+      },
+      {
+        "number": 7,
+        "title_bn": "রাসায়নিক বিক্রিয়া",
+        "title_en": "Chemical Reactions & Le Chatelier",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "রসায়ন ও শক্তি",
+        "title_en": "Chemistry and Energy (Electrochemical Cells)",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 9,
+        "title_bn": "এসিড-ক্ষার সমতা",
+        "title_en": "Acid-Base Balance & pH Scale",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 10,
+        "title_bn": "খনিজ সম্পদ: ধাতু-অধাতু",
+        "title_en": "Mineral Resources: Metals and Non-metals",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "খনিজ সম্পদ: জীবাশ্ম (জৈব যৌগ)",
+        "title_en": "Mineral Resources: Fossils (Organic Chemistry)",
+        "estimated_study_hours": 9.0,
+        "is_hard": true
+      },
+      {
+        "number": 12,
+        "title_bn": "আমাদের জীবনে রসায়ন",
+        "title_en": "Chemistry in Our Lives",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_biology",
+    "name_bn": "জীববিজ্ঞান",
+    "name_en": "Biology",
+    "class_level": 9,
+    "group": "science",
+    "total_chapters": 14,
+    "base_difficulty": 1.3,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 210,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "জীবন পাঠ",
+        "title_en": "Lesson of Life & Taxonomy",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "জীবকোষ ও টিস্যু",
+        "title_en": "Living Cells and Tissues",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 3,
+        "title_bn": "কোষ বিভাজন",
+        "title_en": "Cell Division (Mitosis & Meiosis)",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "জীবনীশক্তি",
+        "title_en": "Bioenergetics (Photosynthesis & Respiration)",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "খাদ্য, পুষ্টি এবং পরিপাক",
+        "title_en": "Food, Nutrition and Digestion",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "জীবে পরিবহন",
+        "title_en": "Transport in Organisms (Blood & Heart)",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 7,
+        "title_bn": "গ্যাসীয় বিনিময়",
+        "title_en": "Gaseous Exchange (Lungs & Respiration)",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 8,
+        "title_bn": "রেচন প্রক্রিয়া",
+        "title_en": "Excretory System (Kidney & Nephron)",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 9,
+        "title_bn": "দৃঢ়তা প্রদান ও চলন",
+        "title_en": "Support and Movement (Bones & Muscles)",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "সমন্বয়",
+        "title_en": "Coordination (Hormones & Nervous System)",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 11,
+        "title_bn": "জীবের প্রজনন",
+        "title_en": "Reproduction in Organisms",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 12,
+        "title_bn": "জীবের বংশগতি ও বিবর্তন",
+        "title_en": "Heredity in Organisms and Evolution (DNA/RNA)",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 13,
+        "title_bn": "জীবের পরিবেশ",
+        "title_en": "Environment of Organisms",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 14,
+        "title_bn": "জীবপ্রযুক্তি",
+        "title_en": "Biotechnology (Tissue Culture & GMO)",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      }
+    ]
+  },
+  {
+    "slug": "c9_bgs_sci",
+    "name_bn": "বাংলাদেশ ও বিশ্বপরিচয়",
+    "name_en": "Bangladesh & Global Studies",
+    "class_level": 9,
+    "group": "science",
+    "total_chapters": 10,
+    "base_difficulty": 1.0,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 120,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 1",
+        "title_en": "Chapter 1: বাংলাদেশ ও বিশ্বপরিচয় Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 2",
+        "title_en": "Chapter 2: বাংলাদেশ ও বিশ্বপরিচয় Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 3",
+        "title_en": "Chapter 3: বাংলাদেশ ও বিশ্বপরিচয় Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 4",
+        "title_en": "Chapter 4: বাংলাদেশ ও বিশ্বপরিচয় Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 5",
+        "title_en": "Chapter 5: বাংলাদেশ ও বিশ্বপরিচয় Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 6",
+        "title_en": "Chapter 6: বাংলাদেশ ও বিশ্বপরিচয় Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 7",
+        "title_en": "Chapter 7: বাংলাদেশ ও বিশ্বপরিচয় Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 8",
+        "title_en": "Chapter 8: বাংলাদেশ ও বিশ্বপরিচয় Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 9",
+        "title_en": "Chapter 9: বাংলাদেশ ও বিশ্বপরিচয় Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: বাংলাদেশ ও বিশ্বপরিচয় পাঠ 10",
+        "title_en": "Chapter 10: বাংলাদেশ ও বিশ্বপরিচয় Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_ict_sci",
+    "name_bn": "তথ্য ও যোগাযোগ প্রযুক্তি",
+    "name_en": "ICT",
+    "class_level": 9,
+    "group": "science",
+    "total_chapters": 5,
+    "base_difficulty": 1.0,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 90,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 1",
+        "title_en": "Chapter 1: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 2",
+        "title_en": "Chapter 2: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 3",
+        "title_en": "Chapter 3: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 4",
+        "title_en": "Chapter 4: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 5",
+        "title_en": "Chapter 5: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_religion_sci",
+    "name_bn": "ধর্ম ও নৈতিক শিক্ষা",
+    "name_en": "Religion & Moral Education",
+    "class_level": 9,
+    "group": "science",
+    "total_chapters": 5,
+    "base_difficulty": 0.9,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 90,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "আকাইদ",
+        "title_en": "Aqaid (Beliefs)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "ইবাদত",
+        "title_en": "Ibadat (Worship)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "কুরআন ও হাদিস শিক্ষা",
+        "title_en": "Quran & Hadith Studies",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 4,
+        "title_bn": "আখলাক (নৈতিক চরিত্র)",
+        "title_en": "Akhlaq (Moral Character)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 5,
+        "title_bn": "আদর্শ জীবনচরিত",
+        "title_en": "Model Characters & Biographies",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_bangla_hum",
+    "name_bn": "বাংলা (১ম ও ২য় পত্র)",
+    "name_en": "Bangla",
+    "class_level": 9,
+    "group": "humanities",
+    "total_chapters": 12,
+    "base_difficulty": 1.1,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: বাংলা পাঠ 1",
+        "title_en": "Chapter 1: বাংলা Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: বাংলা পাঠ 2",
+        "title_en": "Chapter 2: বাংলা Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: বাংলা পাঠ 3",
+        "title_en": "Chapter 3: বাংলা Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: বাংলা পাঠ 4",
+        "title_en": "Chapter 4: বাংলা Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: বাংলা পাঠ 5",
+        "title_en": "Chapter 5: বাংলা Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: বাংলা পাঠ 6",
+        "title_en": "Chapter 6: বাংলা Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: বাংলা পাঠ 7",
+        "title_en": "Chapter 7: বাংলা Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: বাংলা পাঠ 8",
+        "title_en": "Chapter 8: বাংলা Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: বাংলা পাঠ 9",
+        "title_en": "Chapter 9: বাংলা Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: বাংলা পাঠ 10",
+        "title_en": "Chapter 10: বাংলা Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: বাংলা পাঠ 11",
+        "title_en": "Chapter 11: বাংলা Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: বাংলা পাঠ 12",
+        "title_en": "Chapter 12: বাংলা Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_english_hum",
+    "name_bn": "English",
+    "name_en": "English",
+    "class_level": 9,
+    "group": "humanities",
+    "total_chapters": 12,
+    "base_difficulty": 1.3,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 200,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: English পাঠ 1",
+        "title_en": "Chapter 1: English Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: English পাঠ 2",
+        "title_en": "Chapter 2: English Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: English পাঠ 3",
+        "title_en": "Chapter 3: English Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: English পাঠ 4",
+        "title_en": "Chapter 4: English Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: English পাঠ 5",
+        "title_en": "Chapter 5: English Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: English পাঠ 6",
+        "title_en": "Chapter 6: English Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: English পাঠ 7",
+        "title_en": "Chapter 7: English Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: English পাঠ 8",
+        "title_en": "Chapter 8: English Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: English পাঠ 9",
+        "title_en": "Chapter 9: English Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: English পাঠ 10",
+        "title_en": "Chapter 10: English Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: English পাঠ 11",
+        "title_en": "Chapter 11: English Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: English পাঠ 12",
+        "title_en": "Chapter 12: English Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_math_hum",
+    "name_bn": "সাধারণ গণিত",
+    "name_en": "General Mathematics",
+    "class_level": 9,
+    "group": "humanities",
+    "total_chapters": 17,
+    "base_difficulty": 1.4,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 240,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "বাস্তব সংখ্যা",
+        "title_en": "Real Numbers",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "সেট ও ফাংশন",
+        "title_en": "Set and Functions",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 3,
+        "title_bn": "বীজগণিতীয় রাশি",
+        "title_en": "Algebraic Expressions",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "সূচক ও লগারিদম",
+        "title_en": "Exponents and Logarithms",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "এক চলকবিশিষ্ট সমীকরণ",
+        "title_en": "Linear Equations in One Variable",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "রেখা, কোণ ও ত্রিভুজ",
+        "title_en": "Lines, Angles and Triangles",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "ব্যবহারিক জ্যামিতি",
+        "title_en": "Practical Geometry",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 8,
+        "title_bn": "বৃত্ত",
+        "title_en": "Circles & Theorems",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 9,
+        "title_bn": "ত্রিকোণমিতিক অনুপাত",
+        "title_en": "Trigonometric Ratios",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 10,
+        "title_bn": "দূরত্ব ও উচ্চতা",
+        "title_en": "Distance and Elevation",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 11,
+        "title_bn": "বীজগণিতীয় অনুপাত ও সমানুপাত",
+        "title_en": "Algebraic Ratio & Proportion",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "দুই চলকবিশিষ্ট সরল সমীকরণ",
+        "title_en": "Simultaneous Equations in Two Variables",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 13,
+        "title_bn": "সসীম ধারা",
+        "title_en": "Finite Series (Arithmetic & Geometric)",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 14,
+        "title_bn": "অনুপাত, সদৃশতা ও প্রতিসমতা",
+        "title_en": "Similarity and Symmetry",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 15,
+        "title_bn": "ক্ষেত্রফল সম্পর্কিত উপপাদ্য",
+        "title_en": "Theorems related to Area",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 16,
+        "title_bn": "পরিমিতি",
+        "title_en": "Mensuration (2D & 3D)",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 17,
+        "title_bn": "পরিসংখ্যান",
+        "title_en": "Statistics (Mean, Median, Mode, Ogive)",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_history",
+    "name_bn": "বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা",
+    "name_en": "History of Bangladesh & World",
+    "class_level": 9,
+    "group": "humanities",
+    "total_chapters": 15,
+    "base_difficulty": 1.2,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 210,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: ইতিহাস পাঠ 1",
+        "title_en": "Chapter 1: ইতিহাস Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: ইতিহাস পাঠ 2",
+        "title_en": "Chapter 2: ইতিহাস Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: ইতিহাস পাঠ 3",
+        "title_en": "Chapter 3: ইতিহাস Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: ইতিহাস পাঠ 4",
+        "title_en": "Chapter 4: ইতিহাস Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: ইতিহাস পাঠ 5",
+        "title_en": "Chapter 5: ইতিহাস Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: ইতিহাস পাঠ 6",
+        "title_en": "Chapter 6: ইতিহাস Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: ইতিহাস পাঠ 7",
+        "title_en": "Chapter 7: ইতিহাস Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: ইতিহাস পাঠ 8",
+        "title_en": "Chapter 8: ইতিহাস Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: ইতিহাস পাঠ 9",
+        "title_en": "Chapter 9: ইতিহাস Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: ইতিহাস পাঠ 10",
+        "title_en": "Chapter 10: ইতিহাস Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: ইতিহাস পাঠ 11",
+        "title_en": "Chapter 11: ইতিহাস Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: ইতিহাস পাঠ 12",
+        "title_en": "Chapter 12: ইতিহাস Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 13,
+        "title_bn": "অধ্যায় 13: ইতিহাস পাঠ 13",
+        "title_en": "Chapter 13: ইতিহাস Lesson 13",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 14,
+        "title_bn": "অধ্যায় 14: ইতিহাস পাঠ 14",
+        "title_en": "Chapter 14: ইতিহাস Lesson 14",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 15,
+        "title_bn": "অধ্যায় 15: ইতিহাস পাঠ 15",
+        "title_en": "Chapter 15: ইতিহাস Lesson 15",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_geography",
+    "name_bn": "ভূগোল ও পরিবেশ",
+    "name_en": "Geography & Environment",
+    "class_level": 9,
+    "group": "humanities",
+    "total_chapters": 15,
+    "base_difficulty": 1.2,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 210,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: ভূগোল পাঠ 1",
+        "title_en": "Chapter 1: ভূগোল Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: ভূগোল পাঠ 2",
+        "title_en": "Chapter 2: ভূগোল Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: ভূগোল পাঠ 3",
+        "title_en": "Chapter 3: ভূগোল Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: ভূগোল পাঠ 4",
+        "title_en": "Chapter 4: ভূগোল Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: ভূগোল পাঠ 5",
+        "title_en": "Chapter 5: ভূগোল Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: ভূগোল পাঠ 6",
+        "title_en": "Chapter 6: ভূগোল Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: ভূগোল পাঠ 7",
+        "title_en": "Chapter 7: ভূগোল Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: ভূগোল পাঠ 8",
+        "title_en": "Chapter 8: ভূগোল Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: ভূগোল পাঠ 9",
+        "title_en": "Chapter 9: ভূগোল Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: ভূগোল পাঠ 10",
+        "title_en": "Chapter 10: ভূগোল Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: ভূগোল পাঠ 11",
+        "title_en": "Chapter 11: ভূগোল Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: ভূগোল পাঠ 12",
+        "title_en": "Chapter 12: ভূগোল Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 13,
+        "title_bn": "অধ্যায় 13: ভূগোল পাঠ 13",
+        "title_en": "Chapter 13: ভূগোল Lesson 13",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 14,
+        "title_bn": "অধ্যায় 14: ভূগোল পাঠ 14",
+        "title_en": "Chapter 14: ভূগোল Lesson 14",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 15,
+        "title_bn": "অধ্যায় 15: ভূগোল পাঠ 15",
+        "title_en": "Chapter 15: ভূগোল Lesson 15",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_civics",
+    "name_bn": "পৌরনীতি ও নাগরিকতা",
+    "name_en": "Civics & Citizenship",
+    "class_level": 9,
+    "group": "humanities",
+    "total_chapters": 11,
+    "base_difficulty": 1.1,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: পৌরনীতি পাঠ 1",
+        "title_en": "Chapter 1: পৌরনীতি Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: পৌরনীতি পাঠ 2",
+        "title_en": "Chapter 2: পৌরনীতি Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: পৌরনীতি পাঠ 3",
+        "title_en": "Chapter 3: পৌরনীতি Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: পৌরনীতি পাঠ 4",
+        "title_en": "Chapter 4: পৌরনীতি Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: পৌরনীতি পাঠ 5",
+        "title_en": "Chapter 5: পৌরনীতি Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: পৌরনীতি পাঠ 6",
+        "title_en": "Chapter 6: পৌরনীতি Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: পৌরনীতি পাঠ 7",
+        "title_en": "Chapter 7: পৌরনীতি Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: পৌরনীতি পাঠ 8",
+        "title_en": "Chapter 8: পৌরনীতি Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: পৌরনীতি পাঠ 9",
+        "title_en": "Chapter 9: পৌরনীতি Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: পৌরনীতি পাঠ 10",
+        "title_en": "Chapter 10: পৌরনীতি Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: পৌরনীতি পাঠ 11",
+        "title_en": "Chapter 11: পৌরনীতি Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_economics",
+    "name_bn": "অর্থনীতি",
+    "name_en": "Economics",
+    "class_level": 9,
+    "group": "humanities",
+    "total_chapters": 10,
+    "base_difficulty": 1.3,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: অর্থনীতি পাঠ 1",
+        "title_en": "Chapter 1: অর্থনীতি Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: অর্থনীতি পাঠ 2",
+        "title_en": "Chapter 2: অর্থনীতি Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: অর্থনীতি পাঠ 3",
+        "title_en": "Chapter 3: অর্থনীতি Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: অর্থনীতি পাঠ 4",
+        "title_en": "Chapter 4: অর্থনীতি Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: অর্থনীতি পাঠ 5",
+        "title_en": "Chapter 5: অর্থনীতি Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: অর্থনীতি পাঠ 6",
+        "title_en": "Chapter 6: অর্থনীতি Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: অর্থনীতি পাঠ 7",
+        "title_en": "Chapter 7: অর্থনীতি Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: অর্থনীতি পাঠ 8",
+        "title_en": "Chapter 8: অর্থনীতি Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: অর্থনীতি পাঠ 9",
+        "title_en": "Chapter 9: অর্থনীতি Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: অর্থনীতি পাঠ 10",
+        "title_en": "Chapter 10: অর্থনীতি Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_general_science_hum",
+    "name_bn": "সাধারণ বিজ্ঞান",
+    "name_en": "General Science",
+    "class_level": 9,
+    "group": "humanities",
+    "total_chapters": 14,
+    "base_difficulty": 1.2,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: সাধারণ বিজ্ঞান পাঠ 1",
+        "title_en": "Chapter 1: সাধারণ বিজ্ঞান Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: সাধারণ বিজ্ঞান পাঠ 2",
+        "title_en": "Chapter 2: সাধারণ বিজ্ঞান Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: সাধারণ বিজ্ঞান পাঠ 3",
+        "title_en": "Chapter 3: সাধারণ বিজ্ঞান Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: সাধারণ বিজ্ঞান পাঠ 4",
+        "title_en": "Chapter 4: সাধারণ বিজ্ঞান Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: সাধারণ বিজ্ঞান পাঠ 5",
+        "title_en": "Chapter 5: সাধারণ বিজ্ঞান Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: সাধারণ বিজ্ঞান পাঠ 6",
+        "title_en": "Chapter 6: সাধারণ বিজ্ঞান Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: সাধারণ বিজ্ঞান পাঠ 7",
+        "title_en": "Chapter 7: সাধারণ বিজ্ঞান Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: সাধারণ বিজ্ঞান পাঠ 8",
+        "title_en": "Chapter 8: সাধারণ বিজ্ঞান Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: সাধারণ বিজ্ঞান পাঠ 9",
+        "title_en": "Chapter 9: সাধারণ বিজ্ঞান Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: সাধারণ বিজ্ঞান পাঠ 10",
+        "title_en": "Chapter 10: সাধারণ বিজ্ঞান Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: সাধারণ বিজ্ঞান পাঠ 11",
+        "title_en": "Chapter 11: সাধারণ বিজ্ঞান Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: সাধারণ বিজ্ঞান পাঠ 12",
+        "title_en": "Chapter 12: সাধারণ বিজ্ঞান Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 13,
+        "title_bn": "অধ্যায় 13: সাধারণ বিজ্ঞান পাঠ 13",
+        "title_en": "Chapter 13: সাধারণ বিজ্ঞান Lesson 13",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 14,
+        "title_bn": "অধ্যায় 14: সাধারণ বিজ্ঞান পাঠ 14",
+        "title_en": "Chapter 14: সাধারণ বিজ্ঞান Lesson 14",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_ict_hum",
+    "name_bn": "তথ্য ও যোগাযোগ প্রযুক্তি",
+    "name_en": "ICT",
+    "class_level": 9,
+    "group": "humanities",
+    "total_chapters": 5,
+    "base_difficulty": 1.0,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 90,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 1",
+        "title_en": "Chapter 1: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 2",
+        "title_en": "Chapter 2: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 3",
+        "title_en": "Chapter 3: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 4",
+        "title_en": "Chapter 4: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 5",
+        "title_en": "Chapter 5: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_religion_hum",
+    "name_bn": "ধর্ম ও নৈতিক শিক্ষা",
+    "name_en": "Religion & Moral Education",
+    "class_level": 9,
+    "group": "humanities",
+    "total_chapters": 5,
+    "base_difficulty": 0.9,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 90,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "আকাইদ",
+        "title_en": "Aqaid (Beliefs)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "ইবাদত",
+        "title_en": "Ibadat (Worship)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "কুরআন ও হাদিস শিক্ষা",
+        "title_en": "Quran & Hadith Studies",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 4,
+        "title_bn": "আখলাক (নৈতিক চরিত্র)",
+        "title_en": "Akhlaq (Moral Character)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 5,
+        "title_bn": "আদর্শ জীবনচরিত",
+        "title_en": "Model Characters & Biographies",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_bangla_bus",
+    "name_bn": "বাংলা (১ম ও ২য় পত্র)",
+    "name_en": "Bangla",
+    "class_level": 9,
+    "group": "business_studies",
+    "total_chapters": 12,
+    "base_difficulty": 1.1,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: বাংলা পাঠ 1",
+        "title_en": "Chapter 1: বাংলা Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: বাংলা পাঠ 2",
+        "title_en": "Chapter 2: বাংলা Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: বাংলা পাঠ 3",
+        "title_en": "Chapter 3: বাংলা Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: বাংলা পাঠ 4",
+        "title_en": "Chapter 4: বাংলা Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: বাংলা পাঠ 5",
+        "title_en": "Chapter 5: বাংলা Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: বাংলা পাঠ 6",
+        "title_en": "Chapter 6: বাংলা Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: বাংলা পাঠ 7",
+        "title_en": "Chapter 7: বাংলা Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: বাংলা পাঠ 8",
+        "title_en": "Chapter 8: বাংলা Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: বাংলা পাঠ 9",
+        "title_en": "Chapter 9: বাংলা Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: বাংলা পাঠ 10",
+        "title_en": "Chapter 10: বাংলা Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: বাংলা পাঠ 11",
+        "title_en": "Chapter 11: বাংলা Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: বাংলা পাঠ 12",
+        "title_en": "Chapter 12: বাংলা Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_english_bus",
+    "name_bn": "English",
+    "name_en": "English",
+    "class_level": 9,
+    "group": "business_studies",
+    "total_chapters": 12,
+    "base_difficulty": 1.3,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 200,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: English পাঠ 1",
+        "title_en": "Chapter 1: English Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: English পাঠ 2",
+        "title_en": "Chapter 2: English Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: English পাঠ 3",
+        "title_en": "Chapter 3: English Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: English পাঠ 4",
+        "title_en": "Chapter 4: English Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: English পাঠ 5",
+        "title_en": "Chapter 5: English Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: English পাঠ 6",
+        "title_en": "Chapter 6: English Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: English পাঠ 7",
+        "title_en": "Chapter 7: English Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: English পাঠ 8",
+        "title_en": "Chapter 8: English Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: English পাঠ 9",
+        "title_en": "Chapter 9: English Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: English পাঠ 10",
+        "title_en": "Chapter 10: English Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: English পাঠ 11",
+        "title_en": "Chapter 11: English Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: English পাঠ 12",
+        "title_en": "Chapter 12: English Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_math_bus",
+    "name_bn": "সাধারণ গণিত",
+    "name_en": "General Mathematics",
+    "class_level": 9,
+    "group": "business_studies",
+    "total_chapters": 17,
+    "base_difficulty": 1.4,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 240,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "বাস্তব সংখ্যা",
+        "title_en": "Real Numbers",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "সেট ও ফাংশন",
+        "title_en": "Set and Functions",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 3,
+        "title_bn": "বীজগণিতীয় রাশি",
+        "title_en": "Algebraic Expressions",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "সূচক ও লগারিদম",
+        "title_en": "Exponents and Logarithms",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "এক চলকবিশিষ্ট সমীকরণ",
+        "title_en": "Linear Equations in One Variable",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "রেখা, কোণ ও ত্রিভুজ",
+        "title_en": "Lines, Angles and Triangles",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "ব্যবহারিক জ্যামিতি",
+        "title_en": "Practical Geometry",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 8,
+        "title_bn": "বৃত্ত",
+        "title_en": "Circles & Theorems",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 9,
+        "title_bn": "ত্রিকোণমিতিক অনুপাত",
+        "title_en": "Trigonometric Ratios",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 10,
+        "title_bn": "দূরত্ব ও উচ্চতা",
+        "title_en": "Distance and Elevation",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 11,
+        "title_bn": "বীজগণিতীয় অনুপাত ও সমানুপাত",
+        "title_en": "Algebraic Ratio & Proportion",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "দুই চলকবিশিষ্ট সরল সমীকরণ",
+        "title_en": "Simultaneous Equations in Two Variables",
+        "estimated_study_hours": 6.0,
+        "is_hard": true
+      },
+      {
+        "number": 13,
+        "title_bn": "সসীম ধারা",
+        "title_en": "Finite Series (Arithmetic & Geometric)",
+        "estimated_study_hours": 7.0,
+        "is_hard": true
+      },
+      {
+        "number": 14,
+        "title_bn": "অনুপাত, সদৃশতা ও প্রতিসমতা",
+        "title_en": "Similarity and Symmetry",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 15,
+        "title_bn": "ক্ষেত্রফল সম্পর্কিত উপপাদ্য",
+        "title_en": "Theorems related to Area",
+        "estimated_study_hours": 6.0,
+        "is_hard": false
+      },
+      {
+        "number": 16,
+        "title_bn": "পরিমিতি",
+        "title_en": "Mensuration (2D & 3D)",
+        "estimated_study_hours": 8.0,
+        "is_hard": true
+      },
+      {
+        "number": 17,
+        "title_bn": "পরিসংখ্যান",
+        "title_en": "Statistics (Mean, Median, Mode, Ogive)",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_accounting",
+    "name_bn": "হিসাববিজ্ঞান",
+    "name_en": "Accounting",
+    "class_level": 9,
+    "group": "business_studies",
+    "total_chapters": 12,
+    "base_difficulty": 1.5,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 240,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: হিসাববিজ্ঞান পাঠ 1",
+        "title_en": "Chapter 1: হিসাববিজ্ঞান Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: হিসাববিজ্ঞান পাঠ 2",
+        "title_en": "Chapter 2: হিসাববিজ্ঞান Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: হিসাববিজ্ঞান পাঠ 3",
+        "title_en": "Chapter 3: হিসাববিজ্ঞান Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: হিসাববিজ্ঞান পাঠ 4",
+        "title_en": "Chapter 4: হিসাববিজ্ঞান Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: হিসাববিজ্ঞান পাঠ 5",
+        "title_en": "Chapter 5: হিসাববিজ্ঞান Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: হিসাববিজ্ঞান পাঠ 6",
+        "title_en": "Chapter 6: হিসাববিজ্ঞান Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: হিসাববিজ্ঞান পাঠ 7",
+        "title_en": "Chapter 7: হিসাববিজ্ঞান Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: হিসাববিজ্ঞান পাঠ 8",
+        "title_en": "Chapter 8: হিসাববিজ্ঞান Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: হিসাববিজ্ঞান পাঠ 9",
+        "title_en": "Chapter 9: হিসাববিজ্ঞান Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: হিসাববিজ্ঞান পাঠ 10",
+        "title_en": "Chapter 10: হিসাববিজ্ঞান Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: হিসাববিজ্ঞান পাঠ 11",
+        "title_en": "Chapter 11: হিসাববিজ্ঞান Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: হিসাববিজ্ঞান পাঠ 12",
+        "title_en": "Chapter 12: হিসাববিজ্ঞান Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_business_ent",
+    "name_bn": "ব্যবসায় উদ্যোগ",
+    "name_en": "Business Entrepreneurship",
+    "class_level": 9,
+    "group": "business_studies",
+    "total_chapters": 12,
+    "base_difficulty": 1.1,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: ব্যবসায় উদ্যোগ পাঠ 1",
+        "title_en": "Chapter 1: ব্যবসায় উদ্যোগ Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: ব্যবসায় উদ্যোগ পাঠ 2",
+        "title_en": "Chapter 2: ব্যবসায় উদ্যোগ Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: ব্যবসায় উদ্যোগ পাঠ 3",
+        "title_en": "Chapter 3: ব্যবসায় উদ্যোগ Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: ব্যবসায় উদ্যোগ পাঠ 4",
+        "title_en": "Chapter 4: ব্যবসায় উদ্যোগ Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: ব্যবসায় উদ্যোগ পাঠ 5",
+        "title_en": "Chapter 5: ব্যবসায় উদ্যোগ Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: ব্যবসায় উদ্যোগ পাঠ 6",
+        "title_en": "Chapter 6: ব্যবসায় উদ্যোগ Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: ব্যবসায় উদ্যোগ পাঠ 7",
+        "title_en": "Chapter 7: ব্যবসায় উদ্যোগ Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: ব্যবসায় উদ্যোগ পাঠ 8",
+        "title_en": "Chapter 8: ব্যবসায় উদ্যোগ Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: ব্যবসায় উদ্যোগ পাঠ 9",
+        "title_en": "Chapter 9: ব্যবসায় উদ্যোগ Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: ব্যবসায় উদ্যোগ পাঠ 10",
+        "title_en": "Chapter 10: ব্যবসায় উদ্যোগ Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: ব্যবসায় উদ্যোগ পাঠ 11",
+        "title_en": "Chapter 11: ব্যবসায় উদ্যোগ Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: ব্যবসায় উদ্যোগ পাঠ 12",
+        "title_en": "Chapter 12: ব্যবসায় উদ্যোগ Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_finance",
+    "name_bn": "ফিন্যান্স ও ব্যাংকিং",
+    "name_en": "Finance & Banking",
+    "class_level": 9,
+    "group": "business_studies",
+    "total_chapters": 11,
+    "base_difficulty": 1.4,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 210,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: ফিন্যান্স পাঠ 1",
+        "title_en": "Chapter 1: ফিন্যান্স Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: ফিন্যান্স পাঠ 2",
+        "title_en": "Chapter 2: ফিন্যান্স Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: ফিন্যান্স পাঠ 3",
+        "title_en": "Chapter 3: ফিন্যান্স Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: ফিন্যান্স পাঠ 4",
+        "title_en": "Chapter 4: ফিন্যান্স Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: ফিন্যান্স পাঠ 5",
+        "title_en": "Chapter 5: ফিন্যান্স Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: ফিন্যান্স পাঠ 6",
+        "title_en": "Chapter 6: ফিন্যান্স Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: ফিন্যান্স পাঠ 7",
+        "title_en": "Chapter 7: ফিন্যান্স Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: ফিন্যান্স পাঠ 8",
+        "title_en": "Chapter 8: ফিন্যান্স Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: ফিন্যান্স পাঠ 9",
+        "title_en": "Chapter 9: ফিন্যান্স Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: ফিন্যান্স পাঠ 10",
+        "title_en": "Chapter 10: ফিন্যান্স Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: ফিন্যান্স পাঠ 11",
+        "title_en": "Chapter 11: ফিন্যান্স Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_general_science_bus",
+    "name_bn": "সাধারণ বিজ্ঞান",
+    "name_en": "General Science",
+    "class_level": 9,
+    "group": "business_studies",
+    "total_chapters": 14,
+    "base_difficulty": 1.2,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 180,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: সাধারণ বিজ্ঞান পাঠ 1",
+        "title_en": "Chapter 1: সাধারণ বিজ্ঞান Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: সাধারণ বিজ্ঞান পাঠ 2",
+        "title_en": "Chapter 2: সাধারণ বিজ্ঞান Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: সাধারণ বিজ্ঞান পাঠ 3",
+        "title_en": "Chapter 3: সাধারণ বিজ্ঞান Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: সাধারণ বিজ্ঞান পাঠ 4",
+        "title_en": "Chapter 4: সাধারণ বিজ্ঞান Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: সাধারণ বিজ্ঞান পাঠ 5",
+        "title_en": "Chapter 5: সাধারণ বিজ্ঞান Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 6,
+        "title_bn": "অধ্যায় 6: সাধারণ বিজ্ঞান পাঠ 6",
+        "title_en": "Chapter 6: সাধারণ বিজ্ঞান Lesson 6",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 7,
+        "title_bn": "অধ্যায় 7: সাধারণ বিজ্ঞান পাঠ 7",
+        "title_en": "Chapter 7: সাধারণ বিজ্ঞান Lesson 7",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 8,
+        "title_bn": "অধ্যায় 8: সাধারণ বিজ্ঞান পাঠ 8",
+        "title_en": "Chapter 8: সাধারণ বিজ্ঞান Lesson 8",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 9,
+        "title_bn": "অধ্যায় 9: সাধারণ বিজ্ঞান পাঠ 9",
+        "title_en": "Chapter 9: সাধারণ বিজ্ঞান Lesson 9",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 10,
+        "title_bn": "অধ্যায় 10: সাধারণ বিজ্ঞান পাঠ 10",
+        "title_en": "Chapter 10: সাধারণ বিজ্ঞান Lesson 10",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 11,
+        "title_bn": "অধ্যায় 11: সাধারণ বিজ্ঞান পাঠ 11",
+        "title_en": "Chapter 11: সাধারণ বিজ্ঞান Lesson 11",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 12,
+        "title_bn": "অধ্যায় 12: সাধারণ বিজ্ঞান পাঠ 12",
+        "title_en": "Chapter 12: সাধারণ বিজ্ঞান Lesson 12",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 13,
+        "title_bn": "অধ্যায় 13: সাধারণ বিজ্ঞান পাঠ 13",
+        "title_en": "Chapter 13: সাধারণ বিজ্ঞান Lesson 13",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 14,
+        "title_bn": "অধ্যায় 14: সাধারণ বিজ্ঞান পাঠ 14",
+        "title_en": "Chapter 14: সাধারণ বিজ্ঞান Lesson 14",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_ict_bus",
+    "name_bn": "তথ্য ও যোগাযোগ প্রযুক্তি",
+    "name_en": "ICT",
+    "class_level": 9,
+    "group": "business_studies",
+    "total_chapters": 5,
+    "base_difficulty": 1.0,
+    "is_stem": true,
+    "recommended_min_weekly_minutes": 90,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "অধ্যায় 1: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 1",
+        "title_en": "Chapter 1: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 1",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "অধ্যায় 2: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 2",
+        "title_en": "Chapter 2: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 2",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "অধ্যায় 3: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 3",
+        "title_en": "Chapter 3: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 3",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 4,
+        "title_bn": "অধ্যায় 4: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 4",
+        "title_en": "Chapter 4: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 4",
+        "estimated_study_hours": 4.5,
+        "is_hard": true
+      },
+      {
+        "number": 5,
+        "title_bn": "অধ্যায় 5: তথ্য ও যোগাযোগ প্রযুক্তি পাঠ 5",
+        "title_en": "Chapter 5: তথ্য ও যোগাযোগ প্রযুক্তি Lesson 5",
+        "estimated_study_hours": 4.5,
+        "is_hard": false
+      }
+    ]
+  },
+  {
+    "slug": "c9_religion_bus",
+    "name_bn": "ধর্ম ও নৈতিক শিক্ষা",
+    "name_en": "Religion & Moral Education",
+    "class_level": 9,
+    "group": "business_studies",
+    "total_chapters": 5,
+    "base_difficulty": 0.9,
+    "is_stem": false,
+    "recommended_min_weekly_minutes": 90,
+    "chapters": [
+      {
+        "number": 1,
+        "title_bn": "আকাইদ",
+        "title_en": "Aqaid (Beliefs)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 2,
+        "title_bn": "ইবাদত",
+        "title_en": "Ibadat (Worship)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 3,
+        "title_bn": "কুরআন ও হাদিস শিক্ষা",
+        "title_en": "Quran & Hadith Studies",
+        "estimated_study_hours": 5.0,
+        "is_hard": false
+      },
+      {
+        "number": 4,
+        "title_bn": "আখলাক (নৈতিক চরিত্র)",
+        "title_en": "Akhlaq (Moral Character)",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      },
+      {
+        "number": 5,
+        "title_bn": "আদর্শ জীবনচরিত",
+        "title_en": "Model Characters & Biographies",
+        "estimated_study_hours": 4.0,
+        "is_hard": false
+      }
+    ]
+  }
+]
