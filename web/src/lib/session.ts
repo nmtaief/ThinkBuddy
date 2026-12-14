@@ -45,7 +45,7 @@ function encryptSessionData(session: ServerSession): string | null {
   if (!key) return null;
   try {
     const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    const cipher = createCipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
     const ciphertext = Buffer.concat([
       cipher.update(JSON.stringify(session), "utf8"),
       cipher.final(),
@@ -66,7 +66,8 @@ function decryptSessionData(value: string): ServerSession | null {
     const decipher = createDecipheriv(
       "aes-256-gcm",
       key,
-      Buffer.from(ivB64, "base64url")
+      Buffer.from(ivB64, "base64url"),
+      { authTagLength: 16 }
     );
     decipher.setAuthTag(Buffer.from(tagB64, "base64url"));
     const plaintext = Buffer.concat([
