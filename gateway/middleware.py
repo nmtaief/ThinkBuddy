@@ -33,6 +33,18 @@ class ClientHeadersMiddleware(BaseHTTPMiddleware):
     """Enforce required client headers on all external client-facing API requests."""
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        response = await self._dispatch_inner(request, call_next)
+        # Prevent edge proxies from compressing API JSON without a usable
+        # Content-Encoding (breaks server-side fetch JSON parsing).
+        existing = response.headers.get("cache-control")
+        response.headers["Cache-Control"] = (
+            f"{existing}, no-transform" if existing else "no-transform"
+        )
+        return response
+
+    async def _dispatch_inner(
+        self, request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         path = request.url.path
 
         # Bypass health, probe, doc endpoints, or internal service calls
