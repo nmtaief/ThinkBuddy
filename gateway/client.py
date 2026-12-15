@@ -6,7 +6,7 @@ import gzip
 import json
 import logging
 import zlib
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 import httpx
@@ -32,7 +32,7 @@ def _maybe_decompress(response: httpx.Response) -> httpx.Response:
         return response
     except Exception as exc:
         logger.debug("Response body is not plain JSON (%s); trying decompressors", exc)
-    decompressors = [gzip.decompress, zlib.decompress]
+    decompressors: list[Callable[[bytes], bytes]] = [gzip.decompress, zlib.decompress]
     try:
         import brotli
 
