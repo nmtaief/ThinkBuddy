@@ -18,6 +18,7 @@ import {
   FileText,
   Bell,
   UserCircle2,
+  ShieldCheck,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -51,7 +52,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
     { id: "notifications", label: t.nav.notifications || "নোটিফিকেশন", icon: Bell },
   ];
 
-  const links = role === "parent" ? parentLinks : studentLinks;
+  const adminLinks = [
+    { id: "admin", label: lang === "bn" ? "অ্যাডমিন প্যানেল" : "Admin Panel", icon: ShieldCheck },
+    { id: "profile", label: lang === "bn" ? "প্রোফাইল" : "Profile", icon: UserCircle2 },
+  ];
+
+  const links = role === "admin" ? adminLinks : role === "parent" ? parentLinks : studentLinks;
 
   return (
     <aside

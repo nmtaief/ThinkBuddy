@@ -20,6 +20,7 @@ import { BroadAnswerView } from "@/components/student/BroadAnswerView";
 import { StudentOnboardingWizard } from "@/components/student/StudentOnboardingWizard";
 import { AuthView } from "@/components/auth/AuthView";
 import { ProfileView } from "@/components/profile/ProfileView";
+import { AdminPanelView } from "@/components/admin/AdminPanelView";
 import { Language, translations } from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import { enrichStudyTaskWithCurriculumData } from "@/lib/curriculum-study-engine";
@@ -71,6 +72,8 @@ export default function Home() {
         setUser(authStatus.user);
         if (authStatus.user.role === "parent") {
           setCurrentTab("dashboard");
+        } else if (authStatus.user.role === "admin") {
+          setCurrentTab("admin");
         } else {
           setCurrentTab("today");
         }
@@ -241,6 +244,8 @@ export default function Home() {
             setUser(newUser);
             if (newUser.role === "parent") {
               setCurrentTab("dashboard");
+            } else if (newUser.role === "admin") {
+              setCurrentTab("admin");
             } else {
               setCurrentTab("today");
             }
@@ -298,6 +303,10 @@ export default function Home() {
           <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0, 0, 0, 0)", border: 0 }}>
             ThinkBuddy Smart Learning Platform
           </h1>
+          {/* ADMIN PANEL */}
+          {user.role === "admin" && currentTab === "admin" && (
+            <AdminPanelView lang={lang} />
+          )}
           {/* STUDENT VIEWS */}
           {user?.role === "student" && (
             <>

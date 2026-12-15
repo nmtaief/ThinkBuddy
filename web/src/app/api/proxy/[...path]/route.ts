@@ -48,6 +48,27 @@ export function matchEndpointRule(endpoint: string): EndpointRule | undefined {
   return ALLOWED_ENDPOINT_RULES.find((rule) => rule.pattern.test(endpoint));
 }
 
+// Admin-only endpoints (session role must be "admin"); handled separately from
+// the public allow-list above so admin paths stay blocked for everyone else.
+export const ADMIN_ENDPOINT_RULES: EndpointRule[] = [
+  { name: "admin_ai_tutor_config", pattern: /^admin\/ai-tutor\/config$/, methods: ["GET", "PUT"] },
+  { name: "admin_ai_tutor_test_llm", pattern: /^admin\/ai-tutor\/test-llm$/, methods: ["POST"] },
+  { name: "admin_ai_tutor_test_rag", pattern: /^admin\/ai-tutor\/test-rag$/, methods: ["POST"] },
+  { name: "admin_ai_tutor_stats", pattern: /^admin\/ai-tutor\/stats$/, methods: ["GET"] },
+  { name: "admin_analytics_overview", pattern: /^admin\/analytics\/overview$/, methods: ["GET"] },
+  { name: "admin_analytics_weakness", pattern: /^admin\/analytics\/weakness-strength$/, methods: ["GET"] },
+  { name: "admin_analytics_students", pattern: /^admin\/analytics\/students$/, methods: ["GET"] },
+  { name: "admin_analytics_student_detail", pattern: /^admin\/analytics\/students\/[^/]+$/, methods: ["GET"] },
+  { name: "admin_analytics_usage", pattern: /^admin\/analytics\/usage$/, methods: ["GET"] },
+  { name: "admin_analytics_signals", pattern: /^admin\/analytics\/signals$/, methods: ["GET"] },
+  { name: "admin_analytics_recompute", pattern: /^admin\/analytics\/recompute$/, methods: ["POST"] },
+  { name: "admin_policies", pattern: /^admin\/policies$/, methods: ["GET"] },
+  { name: "admin_ai_planner_status", pattern: /^admin\/ai-planner\/status$/, methods: ["GET"] },
+  { name: "admin_ai_planner_config", pattern: /^admin\/ai-planner\/config$/, methods: ["PUT"] },
+  { name: "admin_ai_planner_reset", pattern: /^admin\/ai-planner\/circuit-breaker\/reset$/, methods: ["POST"] },
+  { name: "admin_ai_planner_shadow", pattern: /^admin\/ai-planner\/shadow-metrics$/, methods: ["GET"] },
+];
+
 function hasPathTraversal(pathSegments: string[]): boolean {
   for (const seg of pathSegments) {
     const decoded = decodeURIComponent(seg);
@@ -88,23 +109,36 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
 
   const endpoint = path.join("/");
 
-  // 2. Explicitly block internal and admin paths
+  // 2. Explicitly block internal paths; admin paths require an admin session
+  //    and must match the narrow admin allow-list.
+  const session = await getSession();
   const lowerEndpoint = endpoint.toLowerCase();
+  let adminRule: EndpointRule | undefined;
   if (
     lowerEndpoint.startsWith("internal") ||
-    lowerEndpoint.includes("/internal") ||
+    lowerEndpoint.includes("/internal")
+  ) {
+    return NextResponse.json(
+      { error: { code: "FORBIDDEN_PATH", message: "Access to internal routes is forbidden" } },
+      { status: 403 }
+    );
+  }
+  if (
     lowerEndpoint.startsWith("admin") ||
     lowerEndpoint.includes("/admin") ||
     lowerEndpoint.startsWith("v1/admin")
   ) {
-    return NextResponse.json(
-      { error: { code: "FORBIDDEN_PATH", message: "Access to internal/admin routes is forbidden" } },
-      { status: 403 }
-    );
+    adminRule = ADMIN_ENDPOINT_RULES.find((r) => r.pattern.test(endpoint));
+    if (!adminRule || session?.user?.role !== "admin") {
+      return NextResponse.json(
+        { error: { code: "FORBIDDEN_PATH", message: "Admin access required" } },
+        { status: 403 }
+      );
+    }
   }
 
   // 3. Anchored allow-list check and method check
-  const rule = matchEndpointRule(endpoint);
+  const rule = adminRule ?? matchEndpointRule(endpoint);
   if (!rule) {
     return NextResponse.json(
       { error: { code: "ENDPOINT_NOT_ALLOWED", message: `Endpoint '${endpoint}' is not permitted` } },
@@ -123,8 +157,6 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
       { status: 405 }
     );
   }
-
-  const session = await getSession();
 
   // 4. Block assessed quizzes at BFF layer per Rule 4, 05_SECURE_QUIZ.md, and P08 requirements
   if (endpoint.includes("attempts") && req.method === "POST") {

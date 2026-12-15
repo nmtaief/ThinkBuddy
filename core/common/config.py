@@ -1,6 +1,8 @@
 """Core application configuration via pydantic-settings."""
 
-from pydantic import Field, model_validator
+from urllib.parse import parse_qsl, urlencode
+
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -366,6 +368,25 @@ class CoreSettings(BaseSettings):
         ],
         description="Allowed CORS origins for frontend web clients",
     )
+
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def _normalize_asyncpg_url(cls, value: object) -> object:
+        """Hosted Postgres URLs (Render/Neon) use postgresql:// — force asyncpg."""
+        if not isinstance(value, str) or "://" not in value:
+            return value
+        scheme, rest = value.split("://", 1)
+        if scheme not in {"postgresql", "postgres", "postgresql+asyncpg"}:
+            return value
+        base, _, query = rest.partition("?")
+        params = dict(parse_qsl(query)) if query else {}
+        sslmode = params.pop("sslmode", None)
+        params.pop("channel_binding", None)
+        params.pop("application_name", None)
+        if sslmode and sslmode != "disable":
+            params.setdefault("ssl", "require")
+        qs = urlencode(params)
+        return f"postgresql+asyncpg://{base}" + (f"?{qs}" if qs else "")
 
     @property
     def is_local(self) -> bool:

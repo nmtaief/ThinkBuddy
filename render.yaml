@@ -1,0 +1,96 @@
+# ThinkBuddy on Render (free plan)
+# Apply: Render Dashboard -> New -> Blueprint -> select this repo -> Apply.
+# (Until PR #10 merges to main, create the two Web Services + Postgres manually
+#  from branch fix/google-signin-only with the same settings, or set the
+#  services' branch below to fix/google-signin-only and re-sync after merge.)
+# Free-tier notes:
+# - Web services spin down when idle (cold starts ~1 min) and have 512 MB RAM:
+#   core runs with ENVIRONMENT=local + EMBEDDING_PROVIDER=mock so it does not
+#   try to load the BGE-M3/torch embedding model in that RAM budget. RAG vector
+#   search is disabled in this mode; auth/planner/quiz/progress work normally.
+# - Free Postgres (1 GB disk) expires after 30 days - export backups serially
+#   (pg_dump) before expiry, or upgrade the plan in the dashboard.
+
+envVarGroups:
+  - name: thinkbuddy-shared
+    envVars:
+      - key: INTERNAL_SERVICE_TOKEN
+        generateValue: true
+      - key: INTERNAL_SERVICE_SECRET
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: LINK_CODE_SECRET
+        generateValue: true
+
+services:
+  - type: web
+    name: thinkbuddy-core
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main # change to fix/google-signin-only until PR #10 merges
+    dockerfilePath: ./infra/docker/Dockerfile.core
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - fromGroup: thinkbuddy-shared
+      - key: ENVIRONMENT
+        value: local
+      - key: EMBEDDING_PROVIDER
+        value: mock
+      - key: DATABASE_URL
+        fromDatabase:
+          name: thinkbuddy-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: thinkbuddy-redis
+          property: connectionString
+      - key: NEON_AUTH_BASE_URL
+        sync: false
+      - key: NEON_AUTH_JWKS_URL
+        sync: false
+      - key: ADMIN_ALLOWLIST_EMAILS
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: QUESTION_KEY_ENCRYPTION_KEY
+        generateValue: true
+      - key: EXPORT_ENCRYPTION_KEY
+        generateValue: true
+
+  - type: web
+    name: thinkbuddy-gateway
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main # change to fix/google-signin-only until PR #10 merges
+    dockerfilePath: ./infra/docker/Dockerfile.gateway
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - fromGroup: thinkbuddy-shared
+      - key: ENVIRONMENT
+        value: local
+      - key: CORE_INTERNAL_URL
+        value: http://thinkbuddy-core.internal:10000
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: thinkbuddy-redis
+          property: connectionString
+
+  - type: keyvalue
+    name: thinkbuddy-redis
+    plan: free
+    region: singapore
+    ipAllowList: []
+
+databases:
+  - name: thinkbuddy-db
+    plan: free
+    region: singapore
+    databaseName: thinkbuddy
+    user: thinkbuddy
