@@ -36,9 +36,11 @@ export default function AdminPage() {
 
   const handleVerifyPin = (e: React.FormEvent) => {
     e.preventDefault();
-    // Default admin pin guard against unauthorized student navigation
-    const targetPin = process.env.NEXT_PUBLIC_ADMIN_PIN || "202688";
-    if (pinInput.trim() === targetPin) {
+    // Admin pin comes from NEXT_PUBLIC_ADMIN_PIN (set in Vercel env). Fail
+    // closed when unset: no hardcoded fallback. Note this is only a UI gate;
+    // real protection is the admin-role session checked by the BFF/backend.
+    const targetPin = process.env.NEXT_PUBLIC_ADMIN_PIN;
+    if (targetPin && pinInput.trim() === targetPin) {
       sessionStorage.setItem("tb_admin_auth", "verified");
       setIsAdminAuthenticated(true);
       setError(null);
