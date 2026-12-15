@@ -75,10 +75,29 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
     };
     const candidates: unknown[] = [];
     try {
+      const client = authClient as unknown as {
+        getToken?: () => Promise<unknown>;
+        getAccessToken?: () => Promise<unknown>;
+      };
+      if (typeof client.getToken === "function") {
+        candidates.push(tokenFromResult(await client.getToken()));
+      }
+    } catch {}
+    try {
       candidates.push(tokenFromResult(await authClient.token()));
     } catch {}
     try {
-      candidates.push(tokenFromResult(await authClient.getSession()));
+      let headerJwt: string | null = null;
+      const sessionResult = await authClient.getSession({
+        fetchOptions: {
+          onSuccess: (ctx: { response: Response }) => {
+            try {
+              headerJwt = ctx.response.headers.get("set-auth-jwt");
+            } catch {}
+          },
+        },
+      } as Parameters<typeof authClient.getSession>[0]);
+      candidates.push(headerJwt, tokenFromResult(sessionResult));
     } catch {}
     try {
       const client = authClient as unknown as {
@@ -119,17 +138,47 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const redirectToGoogle = async (): Promise<boolean> => {
+    try {
+      const res = await fetch("/api/auth/sign-in/social", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: "google",
+          callbackURL: `${window.location.origin}/`,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      const url = (data as { url?: string } | null)?.url;
+      if (url) {
+        window.location.href = url;
+        return true;
+      }
+    } catch {}
+    return false;
+  };
+
   const handleGoogleClick = async () => {
     setIsLoading(true);
     try {
-      const { error } = await authClient.signIn.social({
-        provider: "google",
-        callbackURL: `${window.location.origin}/`,
-      });
-      if (error) throw error;
-      exchangedRef.current = true;
-      const jwtToken = await getNeonJwt();
+      const popupFlow = (async () => {
+        const { error } = await authClient.signIn.social({
+          provider: "google",
+          callbackURL: `${window.location.origin}/`,
+        });
+        if (error) throw error;
+        exchangedRef.current = true;
+        return getNeonJwt();
+      })();
+      const timeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("popup_timeout")), 45000)
+      );
+      const jwtToken = await Promise.race([popupFlow, timeout]);
       if (!jwtToken) {
+        // Popup completed but produced no usable JWT (verifier/session mint
+        // issue): fall back to the full-page redirect flow; on return the
+        // mount effect exchanges the Neon session.
+        if (await redirectToGoogle()) return;
         throw new Error(
           lang === "bn"
             ? "সেশন টোকেন পাওয়া যায়নি। আবার চেষ্টা করুন।"
@@ -138,6 +187,9 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
       }
       await exchangeNeonToken(jwtToken);
     } catch (err: unknown) {
+      if (err instanceof Error && err.message === "popup_timeout") {
+        if (await redirectToGoogle()) return;
+      }
       if (onError) onError(mapAuthError(err, lang));
     } finally {
       setIsLoading(false);
