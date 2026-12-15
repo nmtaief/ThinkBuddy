@@ -612,36 +612,43 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     });
   };
 
-  const handleFinishOnboarding = async () => {
-    setIsSubmitting(true);
-    setErrorMsg(null);
+  // Profile fields live on Step 1; validate them there (Next button) as well
+  // as at final activation so students are not blocked only at the last step.
+  const validateProfileFields = (): boolean => {
     if (!schoolName.trim()) {
       setErrorMsg(
         lang === "bn" ? "অনুগ্রহ করে স্কুলের নাম দিন।" : "Please enter your school name."
       );
-      setIsSubmitting(false);
-      return;
+      return false;
     }
     if (!studentFullName.trim()) {
       setErrorMsg(lang === "bn" ? "অনুগ্রহ করে তোমার নাম দিন।" : "Please enter your full name.");
-      setIsSubmitting(false);
-      return;
+      return false;
     }
     const ageValue = parseInt(studentAge, 10);
     if (!Number.isFinite(ageValue) || ageValue < 5 || ageValue > 30) {
       setErrorMsg(
         lang === "bn" ? "অনুগ্রহ করে সঠিক বয়স দিন (৫-৩০)।" : "Please enter a valid age (5-30)."
       );
-      setIsSubmitting(false);
-      return;
+      return false;
     }
     if (!religion) {
       setErrorMsg(
         lang === "bn" ? "অনুগ্রহ করে ধর্ম নির্বাচন করো।" : "Please select your religion."
       );
+      return false;
+    }
+    return true;
+  };
+
+  const handleFinishOnboarding = async () => {
+    setIsSubmitting(true);
+    setErrorMsg(null);
+    if (!validateProfileFields()) {
       setIsSubmitting(false);
       return;
     }
+    const ageValue = parseInt(studentAge, 10);
     try {
       const res = await fetch("/api/proxy/students/onboarding", {
         method: "POST",
@@ -1010,6 +1017,21 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                     English Version
                   </button>
                 </div>
+              </div>
+
+              {/* Your details (profile) — separated from class/medium so it is
+                  clear these 4 fields belong to the student profile, not the
+                  syllabus. Religion also names the student's own religion
+                  subject shown in Step 2. */}
+              <div className="space-y-1 pt-4 border-t border-slate-200 dark:border-slate-800">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                  {lang === "bn" ? "তোমার তথ্য (প্রোফাইলে সংরক্ষণ হবে)" : "Your details (saved to your profile)"}
+                </h4>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {lang === "bn"
+                    ? "নাম তোমার Google অ্যাকাউন্ট থেকে এসেছে — মিলিয়ে নাও। স্কুল, বয়স ও ধর্ম প্রোফাইলে সংরক্ষণ হবে; ধর্ম অনুযায়ী পরের ধাপে তোমার ধর্ম বিষয়ের নাম (যেমন ইসলাম ও নৈতিক শিক্ষা) দেখাবে।"
+                    : "Your name comes from your Google account — please check it. School, age and religion are saved to your student profile; your religion also labels your own religion subject (e.g. Islam & Moral Education) in the syllabus step."}
+                </p>
               </div>
 
               {/* School */}
@@ -1954,7 +1976,11 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
             {currentStep < 5 ? (
               <button
                 type="button"
-                onClick={() => setCurrentStep((prev) => prev + 1)}
+                onClick={() => {
+                  if (currentStep === 1 && !validateProfileFields()) return;
+                  setErrorMsg(null);
+                  setCurrentStep((prev) => prev + 1);
+                }}
                 className="px-5 py-2.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1.5 shadow-md transition-all"
               >
                 {lang === "bn" ? "পরবর্তী ধাপ" : "Next Step"}
