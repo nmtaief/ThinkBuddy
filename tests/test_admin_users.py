@@ -1,0 +1,159 @@
+"""Tests for Admin user list, per-user activity, and platform issues endpoints."""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+from httpx import AsyncClient
+
+from core.audit.models import AuditLog
+from core.auth.models import User
+from core.auth.tokens import create_access_jwt
+from core.chat.models import ChatSession
+from core.common.database import AsyncSessionLocal
+from core.families.models import StudentProfile
+from core.quiz.models import LearningSignal
+
+CLIENT_HEADERS_WEB = {
+    "X-Client-Platform": "web",
+    "X-Client-Form-Factor": "desktop",
+    "X-App-Version": "1.0.0",
+    "X-Device-Id": "device-admin-users-01",
+    "Accept-Language": "en",
+}
+
+
+async def create_user(
+    role: str = "student",
+    display_name: str = "Test User",
+    email: str | None = None,
+    status: str = "active",
+) -> User:
+    async with AsyncSessionLocal() as session:
+        user = User(
+            id=uuid.uuid4(),
+            auth_provider="fake",
+            auth_uid=f"fake:uid:{uuid.uuid4()}",
+            role=role,
+            status=status,
+            display_name=display_name,
+            email=email or f"user-{uuid.uuid4().hex[:8]}@example.com",
+            phone=f"+88017{uuid.uuid4().hex[:8]}",
+            locale="bn",
+            onboarding_completed=(role != "student"),
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        return user
+
+
+def _headers(user: User) -> dict[str, str]:
+    token = create_access_jwt(user.id, user.role)
+    return {**CLIENT_HEADERS_WEB, "Authorization": f"Bearer {token}"}
+
+
+@pytest.mark.asyncio
+async def test_admin_users_activity_and_issues(gateway_client: AsyncClient) -> None:
+    admin = await create_user(role="admin", display_name="Panel Admin")
+    student = await create_user(
+        role="student", display_name="Activity Kid", email="activity.kid@example.com"
+    )
+    parent = await create_user(role="parent", display_name="Activity Parent")
+    suspended = await create_user(role="student", display_name="Suspended Kid", status="suspended")
+    headers = _headers(admin)
+    student_headers = _headers(student)
+
+    async with AsyncSessionLocal() as session:
+        session.add(
+            StudentProfile(
+                user_id=student.id,
+                class_level=8,
+                medium="bn",
+                school="Ideal School, Dhaka",
+                daily_minutes=120,
+            )
+        )
+        session.add(
+            LearningSignal(
+                student_id=student.id,
+                source="quiz_wrong",
+                concept_id="algebra-basics",
+                weight=0.9,
+                ref_id=f"sig-{uuid.uuid4().hex[:8]}",
+            )
+        )
+        session.add(ChatSession(student_id=student.id, title="Bio revision chat"))
+        session.add(
+            AuditLog(
+                actor_id=student.id,
+                action="student.self_registered",
+                target_type="user",
+                target_id=str(student.id),
+                meta={},
+            )
+        )
+        await session.commit()
+
+    # RBAC: students cannot access any of the new admin endpoints.
+    for path in (
+        "/v1/admin/users",
+        f"/v1/admin/users/{student.id}",
+        f"/v1/admin/users/{student.id}/activity",
+        "/v1/admin/issues",
+    ):
+        res = await gateway_client.get(path, headers=student_headers)
+        assert res.status_code == 403, (path, res.text)
+
+    # User list contains all created users; role filter + search work.
+    res = await gateway_client.get("/v1/admin/users?limit=200", headers=headers)
+    assert res.status_code == 200, res.text
+    listed = {u["id"]: u for u in res.json()}
+    assert str(student.id) in listed
+    assert listed[str(student.id)]["school"] == "Ideal School, Dhaka"
+    assert listed[str(student.id)]["email"] == "activity.kid@example.com"
+
+    res_students = await gateway_client.get(
+        "/v1/admin/users?role=student&limit=200", headers=headers
+    )
+    assert res_students.status_code == 200, res_students.text
+    assert all(u["role"] == "student" for u in res_students.json())
+    assert str(parent.id) not in {u["id"] for u in res_students.json()}
+
+    res_search = await gateway_client.get("/v1/admin/users?search=activity.kid", headers=headers)
+    assert res_search.status_code == 200, res_search.text
+    # Shared test DB may contain same-email users from earlier runs; the
+    # freshly created student must be among the search hits.
+    assert str(student.id) in [u["id"] for u in res_search.json()]
+
+    # Detail counters.
+    res_detail = await gateway_client.get(f"/v1/admin/users/{student.id}", headers=headers)
+    assert res_detail.status_code == 200, res_detail.text
+    detail = res_detail.json()
+    assert detail["learning_signals_count"] == 1
+    assert detail["chat_sessions_count"] == 1
+    assert detail["display_name"] == "Activity Kid"
+
+    res_404 = await gateway_client.get(f"/v1/admin/users/{uuid.uuid4()}", headers=headers)
+    assert res_404.status_code == 404, res_404.text
+
+    # Activity buckets.
+    res_activity = await gateway_client.get(
+        f"/v1/admin/users/{student.id}/activity", headers=headers
+    )
+    assert res_activity.status_code == 200, res_activity.text
+    activity = res_activity.json()
+    assert activity["learning_signals"][0]["source"] == "quiz_wrong"
+    assert activity["chat_sessions"][0]["title"] == "Bio revision chat"
+    assert activity["audit_logs"][0]["action"] == "student.self_registered"
+
+    # Issues snapshot.
+    res_issues = await gateway_client.get("/v1/admin/issues", headers=headers)
+    assert res_issues.status_code == 200, res_issues.text
+    issues = res_issues.json()
+    assert issues["total_users"] >= 4
+    assert issues["inactive_users"] >= 1  # the suspended student
+    assert issues["admins_count"] >= 1
+    assert any("not completed onboarding" in item for item in issues["attention_items"])
+    _ = suspended

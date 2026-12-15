@@ -199,6 +199,94 @@ class DriveExportResponse(BaseModel):
     student_id: uuid.UUID
 
 
+class AdminUserListItem(BaseModel):
+    """One row in the admin user list."""
+
+    id: uuid.UUID
+    display_name: str
+    email: str | None
+    role: str
+    status: str
+    locale: str
+    class_level: int | None
+    medium: str | None
+    school: str | None
+    age: int | None
+    religion: str | None
+    onboarding_completed: bool
+    has_parental_consent: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class AdminUserDetailResponse(AdminUserListItem):
+    """Admin user detail with activity counters."""
+
+    chat_sessions_count: int
+    chat_messages_count: int
+    quiz_attempts_count: int
+    learning_signals_count: int
+    has_insight_snapshot: bool
+    drive_connected: bool
+
+
+class ActivitySignalItem(BaseModel):
+    id: uuid.UUID
+    source: str
+    concept_id: str | None
+    weight: float
+    at: datetime
+
+
+class ActivityAuditItem(BaseModel):
+    id: uuid.UUID
+    action: str
+    target_type: str
+    target_id: str
+    at: datetime
+
+
+class ActivityChatSessionItem(BaseModel):
+    id: uuid.UUID
+    title: str
+    subject: str | None
+    created_at: datetime
+
+
+class ActivityAttemptItem(BaseModel):
+    id: uuid.UUID
+    state: str
+    mode: str
+    score: float | None
+    created_at: datetime
+    started_at: datetime | None
+    submitted_at: datetime | None
+
+
+class UserActivityResponse(BaseModel):
+    """Recent activity buckets for one user ("what is this user doing?")."""
+
+    user_id: uuid.UUID
+    learning_signals: list[ActivitySignalItem]
+    audit_logs: list[ActivityAuditItem]
+    chat_sessions: list[ActivityChatSessionItem]
+    quiz_attempts: list[ActivityAttemptItem]
+
+
+class AdminIssuesResponse(BaseModel):
+    """Platform health counts + human-readable attention items."""
+
+    total_users: int
+    active_users: int
+    inactive_users: int
+    students_without_onboarding: int
+    pending_deletions: int
+    soft_deleted_users: int
+    admins_count: int
+    drive_connections_count: int
+    attention_items: list[str]
+
+
 class AITutorStatsResponse(BaseModel):
     """Knowledge base and AI Tutor statistics."""
 

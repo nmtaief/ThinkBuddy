@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, ShieldAlert, Lock, KeyRound } from "lucide-react";
-import { AdminAITutorView } from "@/components/admin/AdminAITutorView";
+import { AdminPanelView } from "@/components/admin/AdminPanelView";
 import { apiClient } from "@/lib/api-client";
 
 export default function AdminPage() {
@@ -131,7 +131,7 @@ export default function AdminPage() {
       </header>
 
       <main className="pt-6">
-        <AdminAITutorView />
+        <AdminPanelView lang="bn" />
       </main>
     </div>
   );

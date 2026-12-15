@@ -26,6 +26,9 @@ from core.admin.analytics import (
 )
 from core.admin.models import GoogleDriveConnection
 from core.admin.schemas import (
+    AdminIssuesResponse,
+    AdminUserDetailResponse,
+    AdminUserListItem,
     AITutorConfigResponse,
     AITutorStatsResponse,
     DriveConnectResponse,
@@ -37,6 +40,7 @@ from core.admin.schemas import (
     TestRAGRequest,
     TestRAGResponse,
     UpdateAITutorConfigRequest,
+    UserActivityResponse,
 )
 from core.admin.service import (
     get_or_create_ai_tutor_config,
@@ -45,6 +49,12 @@ from core.admin.service import (
     test_llm_connection,
     test_rag_retrieval,
     update_ai_tutor_config,
+)
+from core.admin.users import (
+    get_admin_issues,
+    get_admin_user_detail,
+    get_user_activity,
+    list_admin_users,
 )
 from core.audit.models import AuditLog
 from core.auth.dependencies import require_role
@@ -233,6 +243,63 @@ async def query_signals_endpoint(
     return await query_learning_signals(
         db, student_id=student_id, source=source, limit=limit, offset=offset
     )
+
+
+@router.get("/users", response_model=list[AdminUserListItem], tags=["Admin - Users"])
+async def list_users_endpoint(
+    _current_admin: Annotated[User, Depends(require_role("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    role: str | None = Query(None, description="Filter by role: student|parent|admin"),
+    search: str | None = Query(None, description="Search name, email, or phone"),
+) -> list[AdminUserListItem]:
+    """List all platform users (students, parents, admins) for the Admin Panel."""
+    return await list_admin_users(db, limit=limit, offset=offset, role=role, search=search)
+
+
+@router.get("/users/{user_id}", response_model=AdminUserDetailResponse, tags=["Admin - Users"])
+async def get_user_detail_endpoint(
+    user_id: uuid.UUID,
+    _current_admin: Annotated[User, Depends(require_role("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> AdminUserDetailResponse:
+    """User profile plus engagement counters (chats, attempts, signals)."""
+    res = await get_admin_user_detail(db, user_id)
+    if not res:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "USER_NOT_FOUND", "message": f"User {user_id} not found"},
+        )
+    return res
+
+
+@router.get(
+    "/users/{user_id}/activity", response_model=UserActivityResponse, tags=["Admin - Users"]
+)
+async def get_user_activity_endpoint(
+    user_id: uuid.UUID,
+    _current_admin: Annotated[User, Depends(require_role("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    limit: int = Query(20, ge=1, le=100),
+) -> UserActivityResponse:
+    """Recent activity for one user: learning signals, audit actions, chats, attempts."""
+    res = await get_user_activity(db, user_id, limit=limit)
+    if not res:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "USER_NOT_FOUND", "message": f"User {user_id} not found"},
+        )
+    return res
+
+
+@router.get("/issues", response_model=AdminIssuesResponse, tags=["Admin - Health"])
+async def get_admin_issues_endpoint(
+    _current_admin: Annotated[User, Depends(require_role("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> AdminIssuesResponse:
+    """Platform health snapshot with human-readable attention items."""
+    return await get_admin_issues(db)
 
 
 @router.post("/analytics/recompute", tags=["Admin - Analytics"])

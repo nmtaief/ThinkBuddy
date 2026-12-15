@@ -81,6 +81,10 @@ export const ADMIN_ENDPOINT_RULES: EndpointRule[] = [
   { name: "admin_drive_connect", pattern: /^admin\/drive\/connect$/, methods: ["GET"] },
   { name: "admin_drive_export", pattern: /^admin\/drive\/export$/, methods: ["POST"] },
   { name: "admin_drive_disconnect", pattern: /^admin\/drive$/, methods: ["DELETE"] },
+  { name: "admin_users", pattern: /^admin\/users$/, methods: ["GET"] },
+  { name: "admin_user_detail", pattern: /^admin\/users\/[^/]+$/, methods: ["GET"] },
+  { name: "admin_user_activity", pattern: /^admin\/users\/[^/]+\/activity$/, methods: ["GET"] },
+  { name: "admin_issues", pattern: /^admin\/issues$/, methods: ["GET"] },
 ];
 
 function hasPathTraversal(pathSegments: string[]): boolean {

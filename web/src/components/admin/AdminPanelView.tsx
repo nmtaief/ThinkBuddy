@@ -18,6 +18,10 @@ function asArray(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.map(asRecord) : [];
 }
 
+function fmtDate(value: unknown): string {
+  return value ? String(value).slice(0, 10) : "—";
+}
+
 function primitiveEntries(record: Record<string, unknown>): [string, string][] {
   return Object.entries(record)
     .filter(([, v]) => v === null || ["string", "number", "boolean"].includes(typeof v))
@@ -97,6 +101,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
   const [driveMsg, setDriveMsg] = useState<string | null>(null);
   const [isDriveBusy, setIsDriveBusy] = useState(false);
   const [exportingId, setExportingId] = useState<string | null>(null);
+  const [adminUsers, setAdminUsers] = useState<Record<string, unknown>[]>([]);
+  const [userSearch, setUserSearch] = useState("");
+  const [userRoleFilter, setUserRoleFilter] = useState("all");
+  const [selectedUser, setSelectedUser] = useState<Record<string, unknown> | null>(null);
+  const [userActivity, setUserActivity] = useState<Record<string, unknown> | null>(null);
+  const [isLoadingActivity, setIsLoadingActivity] = useState(false);
+  const [issues, setIssues] = useState<Record<string, unknown> | null>(null);
 
   const [provider, setProvider] = useState("openrouter");
   const [apiBase, setApiBase] = useState("");
@@ -114,16 +125,27 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
   const loadAll = useCallback(async () => {
     setErrorMsg(null);
     try {
-      const [configRes, statsRes, overviewRes, statusRes, studentsRes, policiesRes, driveRes] =
-        await Promise.allSettled([
-          adminFetch("/api/proxy/admin/ai-tutor/config"),
-          adminFetch("/api/proxy/admin/ai-tutor/stats"),
-          adminFetch("/api/proxy/admin/analytics/overview"),
-          adminFetch("/api/proxy/admin/ai-planner/status"),
-          adminFetch("/api/proxy/admin/analytics/students?limit=50"),
-          adminFetch("/api/proxy/admin/policies"),
-          adminFetch("/api/proxy/admin/drive/status"),
-        ]);
+      const [
+        configRes,
+        statsRes,
+        overviewRes,
+        statusRes,
+        studentsRes,
+        policiesRes,
+        driveRes,
+        usersRes,
+        issuesRes,
+      ] = await Promise.allSettled([
+        adminFetch("/api/proxy/admin/ai-tutor/config"),
+        adminFetch("/api/proxy/admin/ai-tutor/stats"),
+        adminFetch("/api/proxy/admin/analytics/overview"),
+        adminFetch("/api/proxy/admin/ai-planner/status"),
+        adminFetch("/api/proxy/admin/analytics/students?limit=50"),
+        adminFetch("/api/proxy/admin/policies"),
+        adminFetch("/api/proxy/admin/drive/status"),
+        adminFetch("/api/proxy/admin/users?limit=200"),
+        adminFetch("/api/proxy/admin/issues"),
+      ]);
       if (configRes.status === "fulfilled") {
         const c = asRecord(configRes.value);
         setProvider(String(c.llm_provider || "openrouter"));
@@ -144,6 +166,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
       if (studentsRes.status === "fulfilled") setStudents(asArray(studentsRes.value));
       if (policiesRes.status === "fulfilled") setPolicies(asArray(policiesRes.value));
       if (driveRes.status === "fulfilled") setDriveStatus(asRecord(driveRes.value));
+      if (usersRes.status === "fulfilled") setAdminUsers(asArray(usersRes.value));
+      if (issuesRes.status === "fulfilled") setIssues(asRecord(issuesRes.value));
       const firstFailure = [configRes, statsRes, overviewRes, statusRes].find(
         (r) => r.status === "rejected"
       );
@@ -314,6 +338,32 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
     }
   };
 
+  const handleSelectUser = async (userId: string) => {
+    setIsLoadingActivity(true);
+    setErrorMsg(null);
+    try {
+      const [detail, activity] = await Promise.all([
+        adminFetch(`/api/proxy/admin/users/${userId}`),
+        adminFetch(`/api/proxy/admin/users/${userId}/activity`),
+      ]);
+      setSelectedUser(asRecord(detail));
+      setUserActivity(asRecord(activity));
+    } catch (err) {
+      setSelectedUser(null);
+      setUserActivity(null);
+      setErrorMsg(err instanceof Error ? err.message : "Failed to load user activity.");
+    } finally {
+      setIsLoadingActivity(false);
+    }
+  };
+
+  const filteredUsers = adminUsers.filter((u) => {
+    if (userRoleFilter !== "all" && String(u.role) !== userRoleFilter) return false;
+    if (!userSearch.trim()) return true;
+    const hay = `${String(u.display_name || "")} ${String(u.email || "")} ${String(u.phone || "")}`.toLowerCase();
+    return hay.includes(userSearch.trim().toLowerCase());
+  });
+
   const inputCls =
     "w-full p-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-900 dark:text-white";
   const labelCls = "text-[10px] font-bold uppercase tracking-wide text-slate-500";
@@ -336,6 +386,44 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
 
       <SectionCard title={isBn ? "সিস্টেম ওভারভিউ" : "System Overview"}>
         <KvTable record={stats} />
+      </SectionCard>
+
+      <SectionCard title={isBn ? "সিস্টেম সমস্যা / মনোযোগ" : "Platform Issues & Attention"}>
+        {issues === null ? (
+          <p className="text-xs text-slate-500">—</p>
+        ) : (
+          <>
+            <KvTable
+              record={{
+                total_users: issues.total_users,
+                active_users: issues.active_users,
+                inactive_users: issues.inactive_users,
+                students_without_onboarding: issues.students_without_onboarding,
+                pending_deletions: issues.pending_deletions,
+                soft_deleted_users: issues.soft_deleted_users,
+                admins_count: issues.admins_count,
+                drive_connections_count: issues.drive_connections_count,
+              }}
+            />
+            {asArray(issues.attention_items as unknown[]).length === 0 &&
+            Array.isArray(issues.attention_items) &&
+            issues.attention_items.length === 0 ? (
+              <p className="text-xs text-emerald-600 dark:text-emerald-400 font-bold">
+                ✓ {isBn ? "কোনো সমস্যা নেই — সব ঠিক আছে।" : "No issues — everything looks healthy."}
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {(Array.isArray(issues.attention_items) ? issues.attention_items : []).map(
+                  (item: unknown, i: number) => (
+                    <li key={i} className="text-xs text-amber-700 dark:text-amber-300">
+                      ⚠ {String(item)}
+                    </li>
+                  )
+                )}
+              </ul>
+            )}
+          </>
+        )}
       </SectionCard>
 
       <SectionCard title={isBn ? "Google Drive (ডেটা সংরক্ষণ)" : "Google Drive (Data Storage)"}>
@@ -398,6 +486,194 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
           <p className="text-xs text-slate-600 dark:text-slate-300 break-words">{driveMsg}</p>
         )}
       </SectionCard>
+
+      <SectionCard title={isBn ? "ব্যবহারকারী তালিকা" : "User List"}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            value={userSearch}
+            onChange={(e) => setUserSearch(e.target.value)}
+            placeholder={isBn ? "নাম, ইমেইল বা ফোন খুঁজুন…" : "Search name, email or phone…"}
+            className={inputCls}
+          />
+          <select value={userRoleFilter} onChange={(e) => setUserRoleFilter(e.target.value)} className={inputCls}>
+            <option value="all">{isBn ? "সব ভূমিকা" : "All roles"}</option>
+            <option value="student">{isBn ? "শিক্ষার্থী" : "Student"}</option>
+            <option value="parent">{isBn ? "অভিভাবক" : "Parent"}</option>
+            <option value="admin">{isBn ? "অ্যাডমিন" : "Admin"}</option>
+          </select>
+        </div>
+        {filteredUsers.length === 0 ? (
+          <p className="text-xs text-slate-500">—</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="text-slate-500">
+                  <th className="py-1 pr-3 font-bold">{isBn ? "নাম" : "Name"}</th>
+                  <th className="py-1 pr-3 font-bold">Email</th>
+                  <th className="py-1 pr-3 font-bold">Role</th>
+                  <th className="py-1 pr-3 font-bold">Status</th>
+                  <th className="py-1 pr-3 font-bold">{isBn ? "শ্রেণি / স্কুল" : "Class / School"}</th>
+                  <th className="py-1 pr-3 font-bold">{isBn ? "যোগদান" : "Joined"}</th>
+                  <th className="py-1 pr-3 font-bold">{isBn ? "অ্যাকশন" : "Actions"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUsers.slice(0, 100).map((u, i) => (
+                  <tr key={i} className="border-t border-slate-200 dark:border-slate-800">
+                    <td className="py-1.5 pr-3 font-bold max-w-[160px] truncate">
+                      {String(u.display_name || "—")}
+                    </td>
+                    <td className="py-1.5 pr-3 max-w-[180px] truncate">{String(u.email || "—")}</td>
+                    <td className="py-1.5 pr-3">
+                      <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-bold">
+                        {String(u.role || "—")}
+                      </span>
+                    </td>
+                    <td className="py-1.5 pr-3">{String(u.status || "—")}</td>
+                    <td className="py-1.5 pr-3 max-w-[160px] truncate">
+                      {u.class_level ? `${String(u.class_level)}` : "—"}
+                      {u.school ? ` · ${String(u.school)}` : ""}
+                    </td>
+                    <td className="py-1.5 pr-3">{fmtDate(u.created_at)}</td>
+                    <td className="py-1.5 pr-3">
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectUser(String(u.id))}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold"
+                        >
+                          {isBn ? "কার্যকলাপ" : "Activity"}
+                        </button>
+                        {String(u.role) === "student" && (
+                          <button
+                            type="button"
+                            disabled={exportingId !== null}
+                            onClick={() => handleDriveExport(String(u.id))}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold disabled:opacity-60"
+                          >
+                            {exportingId === String(u.id)
+                              ? "..."
+                              : isBn
+                                ? "Drive-এ পাঠাও"
+                                : "Send to Drive"}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="text-[11px] text-slate-500">
+          {isBn
+            ? `মোট ${filteredUsers.length} জন ব্যবহারকারী দেখানো হচ্ছে (সাম্প্রতিক ২০০ জনের মধ্যে)।`
+            : `Showing ${filteredUsers.length} user(s) (from the most recent 200).`}
+        </p>
+      </SectionCard>
+
+      {(selectedUser || isLoadingActivity) && (
+        <SectionCard
+          title={
+            selectedUser
+              ? `${isBn ? "ব্যবহারকারীর কার্যকলাপ" : "User Activity"}: ${String(selectedUser.display_name || "")} (${String(selectedUser.email || "")})`
+              : isBn
+                ? "ব্যবহারকারীর কার্যকলাপ"
+                : "User Activity"
+          }
+        >
+          {isLoadingActivity ? (
+            <p className="text-xs text-slate-500">...</p>
+          ) : (
+            selectedUser && (
+              <div className="space-y-4">
+                <KvTable
+                  record={{
+                    role: selectedUser.role,
+                    status: selectedUser.status,
+                    class_level: selectedUser.class_level,
+                    school: selectedUser.school,
+                    age: selectedUser.age,
+                    religion: selectedUser.religion,
+                    onboarding_completed: selectedUser.onboarding_completed,
+                    chat_sessions_count: selectedUser.chat_sessions_count,
+                    chat_messages_count: selectedUser.chat_messages_count,
+                    quiz_attempts_count: selectedUser.quiz_attempts_count,
+                    learning_signals_count: selectedUser.learning_signals_count,
+                    has_insight_snapshot: selectedUser.has_insight_snapshot,
+                    drive_connected: selectedUser.drive_connected,
+                    joined: fmtDate(selectedUser.created_at),
+                  }}
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="space-y-1">
+                    <p className="font-bold text-slate-700 dark:text-slate-300">
+                      {isBn ? "লার্নিং সিগন্যাল (সাম্প্রতিক)" : "Recent learning signals"}
+                    </p>
+                    {asArray(userActivity?.learning_signals).length === 0 ? (
+                      <p className="text-slate-500">—</p>
+                    ) : (
+                      asArray(userActivity?.learning_signals).map((s, i) => (
+                        <p key={i} className="text-slate-600 dark:text-slate-300">
+                          {String(s.source || "")}
+                          {s.concept_id ? ` · ${String(s.concept_id)}` : ""} · {fmtDate(s.at)}
+                        </p>
+                      ))
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-bold text-slate-700 dark:text-slate-300">
+                      {isBn ? "অডিট লগ (সাম্প্রতিক অ্যাকশন)" : "Recent audit actions"}
+                    </p>
+                    {asArray(userActivity?.audit_logs).length === 0 ? (
+                      <p className="text-slate-500">—</p>
+                    ) : (
+                      asArray(userActivity?.audit_logs).map((a, i) => (
+                        <p key={i} className="text-slate-600 dark:text-slate-300 break-words">
+                          {String(a.action || "")} → {String(a.target_type || "")} · {fmtDate(a.at)}
+                        </p>
+                      ))
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-bold text-slate-700 dark:text-slate-300">
+                      {isBn ? "চ্যাট সেশন" : "Chat sessions"}
+                    </p>
+                    {asArray(userActivity?.chat_sessions).length === 0 ? (
+                      <p className="text-slate-500">—</p>
+                    ) : (
+                      asArray(userActivity?.chat_sessions).map((c, i) => (
+                        <p key={i} className="text-slate-600 dark:text-slate-300 break-words">
+                          {String(c.title || "")}
+                          {c.subject ? ` (${String(c.subject)})` : ""} · {fmtDate(c.created_at)}
+                        </p>
+                      ))
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-bold text-slate-700 dark:text-slate-300">
+                      {isBn ? "কুইজ প্রচেষ্টা" : "Quiz attempts"}
+                    </p>
+                    {asArray(userActivity?.quiz_attempts).length === 0 ? (
+                      <p className="text-slate-500">—</p>
+                    ) : (
+                      asArray(userActivity?.quiz_attempts).map((a, i) => (
+                        <p key={i} className="text-slate-600 dark:text-slate-300">
+                          {String(a.state || "")} · {String(a.mode || "")} ·{" "}
+                          {a.score !== null && a.score !== undefined ? String(a.score) : "—"} ·{" "}
+                          {fmtDate(a.created_at)}
+                        </p>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            )
+          )}
+        </SectionCard>
+      )}
 
       <SectionCard title={isBn ? "দুর্বলতা / শক্তি বিশ্লেষণ" : "Weakness / Strength Analytics"}>
         <KvTable record={overview} />
