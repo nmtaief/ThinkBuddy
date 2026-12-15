@@ -333,6 +333,18 @@ class CoreSettings(BaseSettings):
         default=None,
         description="OpenRouter API key; enables free-tier AI guidance in the study planner",
     )
+    GOOGLE_CLIENT_ID: str = Field(
+        default="",
+        description="Google OAuth Web client ID for Admin Drive connect (drive.file scope)",
+    )
+    GOOGLE_CLIENT_SECRET: str = Field(
+        default="",
+        description="Google OAuth Web client secret (never commit)",
+    )
+    GOOGLE_DRIVE_REDIRECT_URI: str = Field(
+        default="https://thinkbuddy-gateway.onrender.com/v1/admin/drive/callback",
+        description="OAuth redirect URI registered in Google Cloud Console for Drive connect",
+    )
     VOICE_CLOUD_ENABLED: bool = Field(
         default=False,
         description="Whether cloud voice (Gemini STT/TTS) is enabled. True only when GEMINI_API_KEY is provided and VOICE_CLOUD_ENABLED=true",

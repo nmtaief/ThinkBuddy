@@ -26,6 +26,8 @@ EXEMPT_PATHS = {
     "/redoc",
     "/openapi.json",
     "/favicon.ico",
+    # Google OAuth browser redirect for Admin Drive connect carries no client headers.
+    "/v1/admin/drive/callback",
 }
 
 

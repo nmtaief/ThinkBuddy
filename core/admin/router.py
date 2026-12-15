@@ -7,9 +7,11 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from fastapi.responses import RedirectResponse
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.admin import drive as drive_service
 from core.admin.analytics import (
     LearningSignalsQueryResponse,
     LLMUsageAnalyticsResponse,
@@ -22,9 +24,14 @@ from core.admin.analytics import (
     list_students_analytics,
     query_learning_signals,
 )
+from core.admin.models import GoogleDriveConnection
 from core.admin.schemas import (
     AITutorConfigResponse,
     AITutorStatsResponse,
+    DriveConnectResponse,
+    DriveExportRequest,
+    DriveExportResponse,
+    DriveStatusResponse,
     TestLLMRequest,
     TestLLMResponse,
     TestRAGRequest,
@@ -42,6 +49,7 @@ from core.admin.service import (
 from core.audit.models import AuditLog
 from core.auth.dependencies import require_role
 from core.auth.models import User
+from core.common.config import settings
 from core.common.database import get_db_session
 from core.progress.service import ProgressService
 
@@ -252,3 +260,162 @@ async def trigger_recompute_mastery_endpoint(
 
     await db.commit()
     return {"status": "success", "recomputed_count": len(student_ids)}
+
+
+# ============================================================================
+# Google Drive Connect & Export (admin data storage in the admin's own Drive)
+# ============================================================================
+
+
+@router.get("/drive/status", response_model=DriveStatusResponse, tags=["Admin - Drive"])
+async def get_drive_status_endpoint(
+    current_admin: Annotated[User, Depends(require_role("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> DriveStatusResponse:
+    """Report whether Drive OAuth is configured and whether this admin connected."""
+    conn = await drive_service.get_connection(db, current_admin.id)
+    return DriveStatusResponse(
+        configured=drive_service.is_drive_configured(),
+        connected=conn is not None,
+        google_email=conn.google_email if conn else None,
+        folder_id=conn.folder_id if conn else None,
+        redirect_uri=settings.GOOGLE_DRIVE_REDIRECT_URI,
+    )
+
+
+@router.get("/drive/connect", response_model=DriveConnectResponse, tags=["Admin - Drive"])
+async def get_drive_connect_endpoint(
+    current_admin: Annotated[User, Depends(require_role("admin"))],
+    return_to: str = Query("", description="Web origin to return to after Google consent"),
+) -> DriveConnectResponse:
+    """Return the Google consent URL for connecting the admin's Drive (drive.file scope)."""
+    if not drive_service.is_drive_configured():
+        return DriveConnectResponse(
+            configured=False,
+            auth_url=None,
+            message=(
+                "Google Drive connect is not configured on the server. Create an OAuth "
+                "Web client in Google Cloud Console, register the redirect URI shown in "
+                "Drive status, and set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET on the "
+                "Render core service."
+            ),
+        )
+    return DriveConnectResponse(
+        configured=True,
+        auth_url=drive_service.build_authorization_url(current_admin.id, return_to),
+    )
+
+
+@router.get("/drive/callback", include_in_schema=False, tags=["Admin - Drive"])
+async def drive_callback_endpoint(
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+) -> RedirectResponse:
+    """Google OAuth redirect target. Authenticated by the HMAC-signed state (no JWT)."""
+    payload = drive_service.verify_state(state) if state else None
+    return_to = (
+        drive_service.validate_return_origin(str(payload.get("return_to", "")))
+        if payload
+        else drive_service.validate_return_origin("")
+    )
+
+    def _redirect(result: str) -> RedirectResponse:
+        return RedirectResponse(url=f"{return_to}/?drive={result}", status_code=302)
+
+    if error or not code or payload is None:
+        return _redirect("error")
+    try:
+        admin_id = uuid.UUID(str(payload.get("admin_id", "")))
+    except (ValueError, TypeError):
+        return _redirect("error")
+
+    admin = (await db.execute(select(User).where(User.id == admin_id))).scalar_one_or_none()
+    if admin is None or admin.role != "admin":
+        return _redirect("error")
+    if not drive_service.is_drive_configured():
+        return _redirect("not_configured")
+
+    try:
+        tokens = await drive_service.exchange_code(code)
+    except Exception as exc:  # noqa: BLE001 - redirect with a generic error, never leak details
+        logger.warning("Drive callback token exchange failed: %s", exc)
+        return _redirect("error")
+
+    refresh_token = tokens.get("refresh_token")
+    if not refresh_token:
+        return _redirect("error")
+
+    google_email = await drive_service.fetch_google_email(str(tokens.get("access_token", "")))
+    await drive_service.save_connection(db, admin_id, google_email, str(refresh_token), None)
+    db.add(
+        AuditLog(
+            actor_id=admin_id,
+            action="admin.drive_connected",
+            target_type="google_drive_connection",
+            target_id=str(admin_id),
+            meta={"google_email": google_email},
+        )
+    )
+    await db.commit()
+    return _redirect("connected")
+
+
+@router.post("/drive/export", response_model=DriveExportResponse, tags=["Admin - Drive"])
+async def post_drive_export_endpoint(
+    payload: DriveExportRequest,
+    current_admin: Annotated[User, Depends(require_role("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> DriveExportResponse:
+    """Upload one student's profile + strength/weakness insights to the admin's Drive."""
+    try:
+        result = await drive_service.export_student_insights(
+            db, current_admin.id, payload.student_id
+        )
+    except LookupError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "STUDENT_NOT_FOUND", "message": "Student not found"},
+        ) from None
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "DRIVE_NOT_CONNECTED", "message": str(exc)},
+        ) from None
+    except Exception as exc:  # noqa: BLE001 - upstream Drive failure surfaced as 502
+        logger.warning("Drive export failed for student %s: %s", payload.student_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail={"code": "DRIVE_EXPORT_FAILED", "message": "Google Drive export failed."},
+        ) from None
+
+    db.add(
+        AuditLog(
+            actor_id=current_admin.id,
+            action="admin.drive_export",
+            target_type="student_insights",
+            target_id=str(payload.student_id),
+            meta={"file_id": result.get("file_id"), "file_name": result.get("name")},
+        )
+    )
+    await db.commit()
+    return DriveExportResponse(
+        file_id=result.get("file_id"),
+        name=str(result.get("name") or "export.json"),
+        web_view_link=result.get("web_view_link"),
+        student_id=payload.student_id,
+    )
+
+
+@router.delete("/drive", tags=["Admin - Drive"])
+async def delete_drive_connection_endpoint(
+    current_admin: Annotated[User, Depends(require_role("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
+    """Disconnect the admin's Google Drive (deletes the stored refresh token)."""
+    await db.execute(
+        delete(GoogleDriveConnection).where(GoogleDriveConnection.admin_user_id == current_admin.id)
+    )
+    await db.commit()
+    return {"status": "disconnected"}

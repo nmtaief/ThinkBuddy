@@ -93,6 +93,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
   const [testResult, setTestResult] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [driveStatus, setDriveStatus] = useState<Record<string, unknown> | null>(null);
+  const [driveMsg, setDriveMsg] = useState<string | null>(null);
+  const [isDriveBusy, setIsDriveBusy] = useState(false);
+  const [exportingId, setExportingId] = useState<string | null>(null);
 
   const [provider, setProvider] = useState("openrouter");
   const [apiBase, setApiBase] = useState("");
@@ -110,7 +114,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
   const loadAll = useCallback(async () => {
     setErrorMsg(null);
     try {
-      const [configRes, statsRes, overviewRes, statusRes, studentsRes, policiesRes] =
+      const [configRes, statsRes, overviewRes, statusRes, studentsRes, policiesRes, driveRes] =
         await Promise.allSettled([
           adminFetch("/api/proxy/admin/ai-tutor/config"),
           adminFetch("/api/proxy/admin/ai-tutor/stats"),
@@ -118,6 +122,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
           adminFetch("/api/proxy/admin/ai-planner/status"),
           adminFetch("/api/proxy/admin/analytics/students?limit=50"),
           adminFetch("/api/proxy/admin/policies"),
+          adminFetch("/api/proxy/admin/drive/status"),
         ]);
       if (configRes.status === "fulfilled") {
         const c = asRecord(configRes.value);
@@ -138,6 +143,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
       if (statusRes.status === "fulfilled") setPlannerStatus(asRecord(statusRes.value));
       if (studentsRes.status === "fulfilled") setStudents(asArray(studentsRes.value));
       if (policiesRes.status === "fulfilled") setPolicies(asArray(policiesRes.value));
+      if (driveRes.status === "fulfilled") setDriveStatus(asRecord(driveRes.value));
       const firstFailure = [configRes, statsRes, overviewRes, statusRes].find(
         (r) => r.status === "rejected"
       );
@@ -156,6 +162,91 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  // Returning from Google Drive consent lands here with ?drive=<result>.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const drive = params.get("drive");
+    if (!drive) return;
+    if (drive === "connected") {
+      setActionMsg(isBn ? "Google Drive সংযুক্ত হয়েছে।" : "Google Drive connected.");
+    } else if (drive === "not_configured") {
+      setErrorMsg(
+        isBn
+          ? "Drive এখনো সার্ভারে কনফিগার করা হয়নি (GOOGLE_CLIENT_ID/SECRET দরকার)।"
+          : "Drive is not configured on the server yet (GOOGLE_CLIENT_ID/SECRET needed)."
+      );
+    } else {
+      setErrorMsg(
+        isBn ? "Drive সংযোগ ব্যর্থ হয়েছে। আবার চেষ্টা করো।" : "Drive connection failed. Please try again."
+      );
+    }
+    params.delete("drive");
+    const qs = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  }, [isBn]);
+
+  const handleDriveConnect = async () => {
+    setIsDriveBusy(true);
+    setDriveMsg(null);
+    setErrorMsg(null);
+    try {
+      const data = asRecord(
+        await adminFetch(
+          `/api/proxy/admin/drive/connect?return_to=${encodeURIComponent(window.location.origin)}`
+        )
+      );
+      const authUrl = data.auth_url as string | null;
+      if (authUrl) {
+        window.location.href = authUrl;
+        return;
+      }
+      setDriveMsg(String(data.message || "Drive connect is not configured on the server yet."));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Drive connect failed.");
+    } finally {
+      setIsDriveBusy(false);
+    }
+  };
+
+  const handleDriveDisconnect = async () => {
+    setIsDriveBusy(true);
+    setDriveMsg(null);
+    setErrorMsg(null);
+    try {
+      await adminFetch("/api/proxy/admin/drive", { method: "DELETE" });
+      setActionMsg(isBn ? "Google Drive সংযোগ বিচ্ছিন্ন করা হয়েছে।" : "Google Drive disconnected.");
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Disconnect failed.");
+    } finally {
+      setIsDriveBusy(false);
+    }
+  };
+
+  const handleDriveExport = async (studentId: string) => {
+    setExportingId(studentId);
+    setDriveMsg(null);
+    setErrorMsg(null);
+    try {
+      const data = asRecord(
+        await adminFetch("/api/proxy/admin/drive/export", {
+          method: "POST",
+          body: JSON.stringify({ student_id: studentId }),
+        })
+      );
+      const link = data.web_view_link as string | null;
+      setDriveMsg(
+        link
+          ? `${isBn ? "Drive-এ আপলোড হয়েছে" : "Uploaded to Drive"}: ${link}`
+          : `${isBn ? "Drive-এ আপলোড হয়েছে" : "Uploaded to Drive"} (${String(data.name || "")})`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Drive export failed.");
+    } finally {
+      setExportingId(null);
+    }
+  };
 
   const handleSaveConfig = async () => {
     setIsSaving(true);
@@ -245,6 +336,67 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
 
       <SectionCard title={isBn ? "সিস্টেম ওভারভিউ" : "System Overview"}>
         <KvTable record={stats} />
+      </SectionCard>
+
+      <SectionCard title={isBn ? "Google Drive (ডেটা সংরক্ষণ)" : "Google Drive (Data Storage)"}>
+        {driveStatus === null ? (
+          <p className="text-xs text-slate-500">—</p>
+        ) : Boolean(driveStatus.configured) ? (
+          Boolean(driveStatus.connected) ? (
+            <div className="space-y-3">
+              <p className="text-xs text-slate-700 dark:text-slate-300">
+                {isBn ? "সংযুক্ত অ্যাকাউন্ট" : "Connected account"}:{" "}
+                <span className="font-bold">{String(driveStatus.google_email || "—")}</span>
+              </p>
+              <p className="text-xs text-slate-500">
+                {isBn
+                  ? "এক্সপোর্ট ফাইলগুলো তোমার Drive-এর “ThinkBuddy” ফোল্ডারে যাবে।"
+                  : "Exports are uploaded to the “ThinkBuddy” folder in your Drive."}
+              </p>
+              <button
+                type="button"
+                onClick={handleDriveDisconnect}
+                disabled={isDriveBusy}
+                className="px-5 py-2.5 rounded-xl border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 text-xs font-bold disabled:opacity-60"
+              >
+                {isBn ? "Drive বিচ্ছিন্ন করো" : "Disconnect Drive"}
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-xs text-slate-500">
+                {isBn
+                  ? "তোমার Google Drive সংযুক্ত করো — শিক্ষার্থীর প্রোফাইল ও শক্তি/দুর্বলতা রিপোর্ট সেখানে JSON হিসেবে সংরক্ষণ করা যাবে।"
+                  : "Connect your Google Drive — student profiles and strength/weakness reports can be stored there as JSON files."}
+              </p>
+              <button
+                type="button"
+                onClick={handleDriveConnect}
+                disabled={isDriveBusy}
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-60"
+              >
+                {isDriveBusy ? "..." : isBn ? "Google Drive সংযুক্ত করো" : "Connect Google Drive"}
+              </button>
+            </div>
+          )
+        ) : (
+          <div className="space-y-2">
+            <p className="text-xs text-amber-600 dark:text-amber-400 font-bold">
+              {isBn ? "Drive এখনো কনফিগার করা হয়নি" : "Drive is not configured yet"}
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              {isBn
+                ? "Google Cloud Console-এ একটি OAuth Web client বানিয়ে redirect URI যোগ করো, তারপর Render core সার্ভিসে GOOGLE_CLIENT_ID ও GOOGLE_CLIENT_SECRET সেট করো।"
+                : "Create an OAuth Web client in Google Cloud Console, register the redirect URI below, then set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the Render core service."}
+            </p>
+            <p className="text-[11px] font-mono break-all text-slate-500">
+              {String(driveStatus.redirect_uri || "")}
+            </p>
+          </div>
+        )}
+        {driveMsg && (
+          <p className="text-xs text-slate-600 dark:text-slate-300 break-words">{driveMsg}</p>
+        )}
       </SectionCard>
 
       <SectionCard title={isBn ? "দুর্বলতা / শক্তি বিশ্লেষণ" : "Weakness / Strength Analytics"}>
@@ -337,6 +489,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
                   {Object.keys(students[0]).slice(0, 6).map((k) => (
                     <th key={k} className="py-1 pr-3 font-bold">{k}</th>
                   ))}
+                  <th className="py-1 pr-3 font-bold">Drive</th>
                 </tr>
               </thead>
               <tbody>
@@ -347,6 +500,20 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
                         {row[k] === null || row[k] === undefined ? "—" : String(row[k])}
                       </td>
                     ))}
+                    <td className="py-1 pr-3">
+                      <button
+                        type="button"
+                        disabled={exportingId !== null || !row.id}
+                        onClick={() => handleDriveExport(String(row.id))}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold disabled:opacity-60"
+                      >
+                        {exportingId === String(row.id)
+                          ? "..."
+                          : isBn
+                            ? "Drive-এ পাঠাও"
+                            : "Send to Drive"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

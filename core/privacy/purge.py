@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.admin.models import GoogleDriveConnection
 from core.audit.models import AuditLog
 from core.auth.models import Session as UserSession
 from core.auth.models import User
@@ -262,6 +263,11 @@ async def execute_data_purge(
                     )
                     await db.execute(
                         delete(StudentInsight).where(StudentInsight.student_id == u_id)
+                    )
+                    await db.execute(
+                        delete(GoogleDriveConnection).where(
+                            GoogleDriveConnection.admin_user_id == u_id
+                        )
                     )
 
                     # 6. AI Chat sessions, messages, citations, usage counters

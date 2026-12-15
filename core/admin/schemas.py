@@ -158,6 +158,47 @@ class TestRAGResponse(BaseModel):
     latency_ms: int
 
 
+class DriveStatusResponse(BaseModel):
+    """Google Drive connect status for the Admin Panel."""
+
+    configured: bool = Field(description="Whether GOOGLE_CLIENT_ID/SECRET are set on the server")
+    connected: bool = Field(description="Whether the admin has connected their Google Drive")
+    google_email: str | None = Field(default=None, description="Connected Google account email")
+    folder_id: str | None = Field(
+        default=None, description="ThinkBuddy Drive folder id, if created"
+    )
+    redirect_uri: str = Field(
+        description="OAuth redirect URI that must be registered in Google Cloud"
+    )
+
+
+class DriveConnectResponse(BaseModel):
+    """Response for initiating Google Drive OAuth."""
+
+    configured: bool
+    auth_url: str | None = Field(
+        default=None, description="Google consent URL to redirect the admin to"
+    )
+    message: str | None = Field(
+        default=None, description="Human-readable guidance when not configured"
+    )
+
+
+class DriveExportRequest(BaseModel):
+    """Export one student's profile + insights to the admin's Google Drive."""
+
+    student_id: uuid.UUID
+
+
+class DriveExportResponse(BaseModel):
+    """Result of a Drive export upload."""
+
+    file_id: str | None
+    name: str
+    web_view_link: str | None
+    student_id: uuid.UUID
+
+
 class AITutorStatsResponse(BaseModel):
     """Knowledge base and AI Tutor statistics."""
 

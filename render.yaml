@@ -60,6 +60,12 @@ services:
         generateValue: true
       - key: EXPORT_ENCRYPTION_KEY
         generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_DRIVE_REDIRECT_URI
+        value: https://thinkbuddy-gateway.onrender.com/v1/admin/drive/callback
 
   - type: web
     name: thinkbuddy-gateway

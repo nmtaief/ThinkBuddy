@@ -632,6 +632,7 @@ async def test_db_backed_migrations_and_ownership_policy() -> None:
             "0030_step1_firebase_auth_onboarding",
             "0031_student_insights",
             "0032_user_age_religion",
+            "0033_google_drive_connections",
         )
 
         # 3. Test policy directly against live Postgres DB rows

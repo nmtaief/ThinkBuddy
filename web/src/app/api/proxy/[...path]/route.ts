@@ -45,8 +45,17 @@ export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "student_onboarding", pattern: /^students\/onboarding$/, methods: ["POST"] },
 ];
 
-export function matchEndpointRule(endpoint: string): EndpointRule | undefined {
-  return ALLOWED_ENDPOINT_RULES.find((rule) => rule.pattern.test(endpoint));
+export function matchEndpointRule(
+  endpoint: string,
+  method?: string
+): EndpointRule | undefined {
+  const byPattern = ALLOWED_ENDPOINT_RULES.filter((rule) => rule.pattern.test(endpoint));
+  if (!method) return byPattern[0];
+  // Prefer a pattern that also allows this method (e.g. POST students/onboarding
+  // must win over the GET students/{id} profile pattern).
+  return (
+    byPattern.find((rule) => rule.methods.includes(method.toUpperCase())) ?? byPattern[0]
+  );
 }
 
 // Admin-only endpoints (session role must be "admin"); handled separately from
@@ -68,6 +77,10 @@ export const ADMIN_ENDPOINT_RULES: EndpointRule[] = [
   { name: "admin_ai_planner_config", pattern: /^admin\/ai-planner\/config$/, methods: ["PUT"] },
   { name: "admin_ai_planner_reset", pattern: /^admin\/ai-planner\/circuit-breaker\/reset$/, methods: ["POST"] },
   { name: "admin_ai_planner_shadow", pattern: /^admin\/ai-planner\/shadow-metrics$/, methods: ["GET"] },
+  { name: "admin_drive_status", pattern: /^admin\/drive\/status$/, methods: ["GET"] },
+  { name: "admin_drive_connect", pattern: /^admin\/drive\/connect$/, methods: ["GET"] },
+  { name: "admin_drive_export", pattern: /^admin\/drive\/export$/, methods: ["POST"] },
+  { name: "admin_drive_disconnect", pattern: /^admin\/drive$/, methods: ["DELETE"] },
 ];
 
 function hasPathTraversal(pathSegments: string[]): boolean {
@@ -139,7 +152,7 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
   }
 
   // 3. Anchored allow-list check and method check
-  const rule = adminRule ?? matchEndpointRule(endpoint);
+  const rule = adminRule ?? matchEndpointRule(endpoint, req.method);
   if (!rule) {
     return NextResponse.json(
       { error: { code: "ENDPOINT_NOT_ALLOWED", message: `Endpoint '${endpoint}' is not permitted` } },
