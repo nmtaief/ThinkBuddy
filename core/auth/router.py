@@ -109,15 +109,39 @@ class OnboardingRequest(BaseModel):
     )
 
 
-def _resolve_user_role(verified_user: AuthProviderUser, requested_role: str) -> str:
-    allowlist = {
+def _admin_allowlist_emails() -> set[str]:
+    return {
         e.strip().lower() for e in (settings.ADMIN_ALLOWLIST_EMAILS or "").split(",") if e.strip()
     }
-    if verified_user.email and verified_user.email.strip().lower() in allowlist:
+
+
+def _resolve_user_role(verified_user: AuthProviderUser, requested_role: str) -> str:
+    if verified_user.email and verified_user.email.strip().lower() in _admin_allowlist_emails():
         return "admin"
     if verified_user.custom_role in {"student", "parent", "admin"}:
         return verified_user.custom_role
     return requested_role
+
+
+async def _promote_allowlisted_admin(
+    db: AsyncSession, user: User, verified_user: AuthProviderUser
+) -> None:
+    """Bootstrap: an allowlisted verified email becomes admin on login."""
+    if user.role == "admin":
+        return
+    if verified_user.email and verified_user.email.strip().lower() in _admin_allowlist_emails():
+        user.role = "admin"
+        db.add(
+            AuditLog(
+                id=uuid.uuid4(),
+                actor_id=user.id,
+                action="admin.bootstrapped_allowlist",
+                target_type="user",
+                target_id=str(user.id),
+                meta={"email": verified_user.email},
+            )
+        )
+        await db.flush()
 
 
 def _to_user_response(user: User) -> UserResponse:
@@ -320,6 +344,7 @@ async def exchange_token(
         expires_at=session_expiry,
     )
     db.add(new_session)
+    await _promote_allowlisted_admin(db, user, verified_user)
     await db.flush()
 
     access_token = create_access_jwt(user.id, user.role)
@@ -420,6 +445,7 @@ async def google_auth_exchange(
         expires_at=session_expiry,
     )
     db.add(new_session)
+    await _promote_allowlisted_admin(db, user, verified_user)
     await db.flush()
 
     access_token = create_access_jwt(user.id, user.role)
