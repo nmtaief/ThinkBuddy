@@ -8,7 +8,6 @@ import { apiClient } from "@/lib/api-client";
 
 export default function AdminPage() {
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
-  const [isPinOnly, setIsPinOnly] = useState<boolean>(false);
   const [pinInput, setPinInput] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -19,13 +18,12 @@ export default function AdminPage() {
         const auth = await apiClient.getAuthStatus();
         if (auth.authenticated && auth.user?.role === "admin") {
           setIsAdminAuthenticated(true);
-          setIsPinOnly(false);
         } else {
-          // Check local session key
+          // Check local session key (convenience only; the signed PIN cookie
+          // is what actually authorizes admin API calls server-side)
           const storedPin = sessionStorage.getItem("tb_admin_auth");
           if (storedPin === "verified") {
             setIsAdminAuthenticated(true);
-            setIsPinOnly(true);
           }
         }
       } catch {
@@ -37,18 +35,24 @@ export default function AdminPage() {
     checkAuth();
   }, []);
 
-  const handleVerifyPin = (e: React.FormEvent) => {
+  const handleVerifyPin = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Admin pin comes from NEXT_PUBLIC_ADMIN_PIN (set in Vercel env). Fail
-    // closed when unset: no hardcoded fallback. Note this is only a UI gate;
-    // real protection is the admin-role session checked by the BFF/backend.
-    const targetPin = process.env.NEXT_PUBLIC_ADMIN_PIN;
-    if (targetPin && pinInput.trim() === targetPin) {
-      sessionStorage.setItem("tb_admin_auth", "verified");
-      setIsAdminAuthenticated(true);
-      setIsPinOnly(true);
-      setError(null);
-    } else {
+    // The PIN is verified server-side (never shipped to the client bundle).
+    // A correct PIN sets a signed httpOnly cookie that authorizes the panel.
+    try {
+      const res = await fetch("/api/admin-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: pinInput.trim() }),
+      });
+      if (res.ok) {
+        sessionStorage.setItem("tb_admin_auth", "verified");
+        setIsAdminAuthenticated(true);
+        setError(null);
+      } else {
+        setError("অননুমোদিত প্রবেশাধিকার। সঠিক অ্যাডমিন পিন প্রদান করুন।");
+      }
+    } catch {
       setError("অননুমোদিত প্রবেশাধিকার। সঠিক অ্যাডমিন পিন প্রদান করুন।");
     }
   };
@@ -135,17 +139,6 @@ export default function AdminPage() {
       </header>
 
       <main className="pt-6">
-        {isPinOnly && (
-          <div className="max-w-5xl mx-auto px-4 mb-4">
-            <p className="text-xs sm:text-sm bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 rounded-xl p-3">
-              আপনি PIN দিয়ে প্রবেশ করেছেন — এই অবস্থায় প্যানেলের ডেটা লোড হবে না। ডেটা দেখতে{" "}
-              <Link href="/" className="font-bold underline">
-                হোমপেজে গিয়ে অ্যাডমিন Google অ্যাকাউন্ট
-              </Link>{" "}
-              (nmtaief05@gmail.com / taief1235@gmail.com) দিয়ে লগইন করে আবার এখানে আসুন।
-            </p>
-          </div>
-        )}
         <AdminPanelView lang="bn" />
       </main>
     </div>

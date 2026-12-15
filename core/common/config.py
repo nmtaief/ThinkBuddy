@@ -345,6 +345,10 @@ class CoreSettings(BaseSettings):
         default="https://thinkbuddy-gateway.onrender.com/v1/admin/drive/callback",
         description="OAuth redirect URI registered in Google Cloud Console for Drive connect",
     )
+    ADMIN_PANEL_PIN: str = Field(
+        default="",
+        description="Server-side-only admin panel PIN; accepted (with X-Admin-Panel-Pin) as admin auth when set. Never expose to the client bundle.",
+    )
     VOICE_CLOUD_ENABLED: bool = Field(
         default=False,
         description="Whether cloud voice (Gemini STT/TTS) is enabled. True only when GEMINI_API_KEY is provided and VOICE_CLOUD_ENABLED=true",

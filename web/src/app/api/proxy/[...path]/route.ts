@@ -6,6 +6,7 @@ import {
   CSRF_HEADER_NAME,
 } from "@/lib/session";
 import { readBackendText } from "@/lib/backend-response";
+import { ADMIN_PANEL_COOKIE, verifyAdminPanelCookie } from "@/lib/admin-pin";
 
 export interface EndpointRule {
   name: string;
@@ -153,13 +154,16 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
         { status: 403 }
       );
     }
-    if (session && session.user?.role !== "admin") {
+    // Code-only panel access: a valid signed PIN cookie also authorizes
+    // admin endpoints (Core maps the forwarded PIN to the bootstrap admin).
+    const pinAuthorized = verifyAdminPanelCookie(req.cookies.get(ADMIN_PANEL_COOKIE)?.value);
+    if (!pinAuthorized && session && session.user?.role !== "admin") {
       // Self-heal stale snapshots: one refresh rotation picks up a promoted
       // role (allowlist bootstrap) before we reject the admin request.
       const refreshed = await refreshThinkBuddySession(session).catch(() => null);
       if (refreshed) session = refreshed;
     }
-    if (session?.user?.role !== "admin") {
+    if (session?.user?.role !== "admin" && !pinAuthorized) {
       return NextResponse.json(
         { error: { code: "FORBIDDEN_PATH", message: "Admin access required" } },
         { status: 403 }
@@ -265,6 +269,20 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
 
   if (session?.accessToken) {
     headers["Authorization"] = `Bearer ${session.accessToken}`;
+  }
+
+  // For PIN-authorized admin calls, forward the server-side panel PIN so
+  // Core can authorize without an admin-role user token.
+  const isAdminEndpoint =
+    lowerEndpoint.startsWith("admin") ||
+    lowerEndpoint.includes("/admin") ||
+    lowerEndpoint.startsWith("v1/admin");
+  if (
+    isAdminEndpoint &&
+    verifyAdminPanelCookie(req.cookies.get(ADMIN_PANEL_COOKIE)?.value) &&
+    process.env.ADMIN_PANEL_PIN
+  ) {
+    headers["X-Admin-Panel-Pin"] = process.env.ADMIN_PANEL_PIN;
   }
 
   const contentType = req.headers.get("content-type");

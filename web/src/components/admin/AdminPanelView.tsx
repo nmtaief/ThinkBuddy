@@ -180,8 +180,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
           msg.includes("Admin access required")
             ? `${msg} — ${
                 isBn
-                  ? "অ্যাডমিন ইমেইল দিয়ে লগইন করে পেজটি রিলোড করুন।"
-                  : "Please log in with an allowlisted admin email and reload this page."
+                  ? "সঠিক অ্যাডমিন PIN দিয়ে আবার প্রবেশ করুন অথবা অ্যাডমিন ইমেইল দিয়ে লগইন করুন।"
+                  : "Please re-enter the admin PIN or log in with an allowlisted admin email."
               }`
             : msg
         );

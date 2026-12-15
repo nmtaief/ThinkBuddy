@@ -160,6 +160,39 @@ async def test_admin_users_activity_and_issues(gateway_client: AsyncClient) -> N
 
 
 @pytest.mark.asyncio
+async def test_admin_panel_pin_grants_access(
+    gateway_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Server-side panel PIN (X-Admin-Panel-Pin) authorizes admin routes."""
+    from core.common.config import settings
+
+    await create_user(role="admin", display_name="Pin Bootstrap Admin")
+    monkeypatch.setattr(settings, "ADMIN_PANEL_PIN", "test-pin-987654")
+
+    # No token + correct PIN -> 200 (acts as the bootstrap admin account).
+    res_ok = await gateway_client.get(
+        "/v1/admin/users?limit=5",
+        headers={**CLIENT_HEADERS_WEB, "X-Admin-Panel-Pin": "test-pin-987654"},
+    )
+    assert res_ok.status_code == 200, res_ok.text
+
+    # Wrong PIN + no token -> 401 (unchanged unauthenticated behaviour).
+    res_bad = await gateway_client.get(
+        "/v1/admin/users?limit=5",
+        headers={**CLIENT_HEADERS_WEB, "X-Admin-Panel-Pin": "wrong-pin"},
+    )
+    assert res_bad.status_code == 401, res_bad.text
+
+    # Student token + wrong PIN -> 403 (unchanged forbidden behaviour).
+    student = await create_user(role="student", display_name="Pin Student")
+    res_student = await gateway_client.get(
+        "/v1/admin/users?limit=5",
+        headers={**_headers(student), "X-Admin-Panel-Pin": "wrong-pin"},
+    )
+    assert res_student.status_code == 403, res_student.text
+
+
+@pytest.mark.asyncio
 async def test_refresh_promotes_allowlisted_user(
     gateway_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
