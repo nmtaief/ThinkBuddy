@@ -30,8 +30,8 @@ def _maybe_decompress(response: httpx.Response) -> httpx.Response:
     try:
         json.loads(content.decode("utf-8"))
         return response
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Response body is not plain JSON (%s); trying decompressors", exc)
     decompressors = [gzip.decompress, zlib.decompress]
     try:
         import brotli
@@ -43,14 +43,11 @@ def _maybe_decompress(response: httpx.Response) -> httpx.Response:
         try:
             decoded = decompress(content)
             json.loads(decoded.decode("utf-8"))
-        except Exception:
+        except Exception as exc:
+            logger.debug("Decompressor %r did not decode response body: %s", decompress, exc)
             continue
-        headers = {
-            k: v for k, v in response.headers.items() if k.lower() != "content-encoding"
-        }
-        return httpx.Response(
-            status_code=response.status_code, content=decoded, headers=headers
-        )
+        headers = {k: v for k, v in response.headers.items() if k.lower() != "content-encoding"}
+        return httpx.Response(status_code=response.status_code, content=decoded, headers=headers)
     return response
 
 
