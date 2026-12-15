@@ -8,6 +8,7 @@ import { apiClient } from "@/lib/api-client";
 
 export default function AdminPage() {
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
+  const [isPinOnly, setIsPinOnly] = useState<boolean>(false);
   const [pinInput, setPinInput] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -18,11 +19,13 @@ export default function AdminPage() {
         const auth = await apiClient.getAuthStatus();
         if (auth.authenticated && auth.user?.role === "admin") {
           setIsAdminAuthenticated(true);
+          setIsPinOnly(false);
         } else {
           // Check local session key
           const storedPin = sessionStorage.getItem("tb_admin_auth");
           if (storedPin === "verified") {
             setIsAdminAuthenticated(true);
+            setIsPinOnly(true);
           }
         }
       } catch {
@@ -43,6 +46,7 @@ export default function AdminPage() {
     if (targetPin && pinInput.trim() === targetPin) {
       sessionStorage.setItem("tb_admin_auth", "verified");
       setIsAdminAuthenticated(true);
+      setIsPinOnly(true);
       setError(null);
     } else {
       setError("অননুমোদিত প্রবেশাধিকার। সঠিক অ্যাডমিন পিন প্রদান করুন।");
@@ -131,6 +135,17 @@ export default function AdminPage() {
       </header>
 
       <main className="pt-6">
+        {isPinOnly && (
+          <div className="max-w-5xl mx-auto px-4 mb-4">
+            <p className="text-xs sm:text-sm bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 rounded-xl p-3">
+              আপনি PIN দিয়ে প্রবেশ করেছেন — এই অবস্থায় প্যানেলের ডেটা লোড হবে না। ডেটা দেখতে{" "}
+              <Link href="/" className="font-bold underline">
+                হোমপেজে গিয়ে অ্যাডমিন Google অ্যাকাউন্ট
+              </Link>{" "}
+              (nmtaief05@gmail.com / taief1235@gmail.com) দিয়ে লগইন করে আবার এখানে আসুন।
+            </p>
+          </div>
+        )}
         <AdminPanelView lang="bn" />
       </main>
     </div>

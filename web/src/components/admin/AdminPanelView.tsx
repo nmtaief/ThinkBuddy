@@ -172,10 +172,18 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
         (r) => r.status === "rejected"
       );
       if (firstFailure?.status === "rejected") {
-        setErrorMsg(
+        const msg =
           firstFailure.reason instanceof Error
             ? firstFailure.reason.message
-            : "Failed to load admin data."
+            : "Failed to load admin data.";
+        setErrorMsg(
+          msg.includes("Admin access required")
+            ? `${msg} — ${
+                isBn
+                  ? "অ্যাডমিন ইমেইল দিয়ে লগইন করে পেজটি রিলোড করুন।"
+                  : "Please log in with an allowlisted admin email and reload this page."
+              }`
+            : msg
         );
       }
     } catch (err) {

@@ -552,6 +552,26 @@ async def refresh_session(
             detail={"code": "USER_INACTIVE", "message": "User account inactive."},
         )
 
+    # Bootstrap promotion also applies on refresh, so an allowlisted account
+    # becomes admin without needing a fresh sign-in.
+    if (
+        user.role != "admin"
+        and user.email
+        and user.email.strip().lower() in _admin_allowlist_emails()
+    ):
+        user.role = "admin"
+        db.add(
+            AuditLog(
+                id=uuid.uuid4(),
+                actor_id=user.id,
+                action="admin.bootstrapped_allowlist",
+                target_type="user",
+                target_id=str(user.id),
+                meta={"email": user.email, "via": "refresh"},
+            )
+        )
+        await db.flush()
+
     # Issue new refresh token
     new_refresh = generate_secure_token(32)
     new_session = DbSession(

@@ -129,7 +129,7 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
 
   // 2. Explicitly block internal paths; admin paths require an admin session
   //    and must match the narrow admin allow-list.
-  const session = await getSession();
+  let session = await getSession();
   const lowerEndpoint = endpoint.toLowerCase();
   let adminRule: EndpointRule | undefined;
   if (
@@ -147,7 +147,19 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     lowerEndpoint.startsWith("v1/admin")
   ) {
     adminRule = ADMIN_ENDPOINT_RULES.find((r) => r.pattern.test(endpoint));
-    if (!adminRule || session?.user?.role !== "admin") {
+    if (!adminRule) {
+      return NextResponse.json(
+        { error: { code: "FORBIDDEN_PATH", message: "Admin access required" } },
+        { status: 403 }
+      );
+    }
+    if (session && session.user?.role !== "admin") {
+      // Self-heal stale snapshots: one refresh rotation picks up a promoted
+      // role (allowlist bootstrap) before we reject the admin request.
+      const refreshed = await refreshThinkBuddySession(session).catch(() => null);
+      if (refreshed) session = refreshed;
+    }
+    if (session?.user?.role !== "admin") {
       return NextResponse.json(
         { error: { code: "FORBIDDEN_PATH", message: "Admin access required" } },
         { status: 403 }

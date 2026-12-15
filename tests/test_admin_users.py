@@ -157,3 +157,39 @@ async def test_admin_users_activity_and_issues(gateway_client: AsyncClient) -> N
     assert issues["admins_count"] >= 1
     assert any("not completed onboarding" in item for item in issues["attention_items"])
     _ = suspended
+
+
+@pytest.mark.asyncio
+async def test_refresh_promotes_allowlisted_user(
+    gateway_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An allowlisted student becomes admin on token refresh (no fresh sign-in)."""
+    from datetime import UTC, datetime, timedelta
+
+    from core.auth.models import Session as DbSession
+    from core.auth.tokens import generate_secure_token, hash_token
+    from core.common.config import settings
+
+    user = await create_user(
+        role="student", display_name="Promote Me", email="promote.me@example.com"
+    )
+    monkeypatch.setattr(settings, "ADMIN_ALLOWLIST_EMAILS", "promote.me@example.com")
+
+    raw_refresh = generate_secure_token(32)
+    async with AsyncSessionLocal() as session:
+        session.add(
+            DbSession(
+                user_id=user.id,
+                refresh_token_hash=hash_token(raw_refresh),
+                expires_at=datetime.now(UTC) + timedelta(days=7),
+            )
+        )
+        await session.commit()
+
+    res = await gateway_client.post(
+        "/v1/auth/refresh",
+        headers=CLIENT_HEADERS_WEB,
+        json={"refresh_token": raw_refresh},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["user"]["role"] == "admin"

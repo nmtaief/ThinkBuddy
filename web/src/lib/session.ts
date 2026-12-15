@@ -284,6 +284,9 @@ export async function refreshThinkBuddySession(
         refreshToken: data.refresh_token,
         user: {
           ...session.user,
+          // Propagate role changes (e.g. allowlist promotion to admin) so the
+          // BFF session snapshot does not keep a stale student role forever.
+          role: data.user?.role || session.user.role,
           name: data.user?.display_name ?? session.user.name,
           onboarding_completed:
             data.user?.onboarding_completed ?? session.user.onboarding_completed,
