@@ -340,7 +340,7 @@ async def drive_callback_endpoint(
     try:
         tokens = await drive_service.exchange_code(code)
     except Exception as exc:  # noqa: BLE001 - redirect with a generic error, never leak details
-        logger.warning("Drive callback token exchange failed: %s", exc)
+        logger.warning("Drive callback with Google failed: %s", exc)
         return _redirect("error")
 
     refresh_token = tokens.get("refresh_token")
