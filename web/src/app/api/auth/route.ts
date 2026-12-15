@@ -9,6 +9,7 @@ import {
   CSRF_HEADER_NAME,
   ABSOLUTE_TIMEOUT_SECONDS,
 } from "@/lib/session";
+import { readBackendJson } from "@/lib/backend-response";
 import { SessionUser } from "@/lib/types";
 
 function validateOrigin(req: NextRequest): boolean {
@@ -53,7 +54,7 @@ export async function GET() {
       }
     }
     if (meRes.ok) {
-      const me = await meRes.json();
+      const me = await readBackendJson(meRes);
       user = {
         ...user,
         onboarding_completed: me.onboarding_completed ?? user.onboarding_completed,
@@ -75,7 +76,7 @@ export async function GET() {
             },
           });
           if (profRes.ok) {
-            const prof = await profRes.json();
+            const prof = await readBackendJson(profRes);
             user = { ...user, school: prof.school ?? user.school };
           }
         } catch {}
@@ -151,7 +152,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (!backendRes.ok) {
-      const errorData = await backendRes.json().catch(() => ({}));
+      const errorData = await readBackendJson(backendRes);
       const upstreamMessage =
         errorData.detail?.message ||
         (typeof errorData.error === "object" ? errorData.error?.message : undefined) ||
@@ -167,7 +168,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const data = await backendRes.json();
+    const data = await readBackendJson(backendRes);
     const accessToken: string = data.access_token;
     const refreshToken: string = data.refresh_token;
     if (!accessToken || !refreshToken) {

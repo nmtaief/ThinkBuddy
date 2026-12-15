@@ -5,6 +5,7 @@ import {
   BACKEND_GATEWAY_URL,
   CSRF_HEADER_NAME,
 } from "@/lib/session";
+import { readBackendText } from "@/lib/backend-response";
 
 export interface EndpointRule {
   name: string;
@@ -255,7 +256,7 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     try {
       const backendRes = await fetch(targetUrl.toString(), { method: req.method, headers });
       if (backendRes.ok) {
-        const data = await backendRes.text();
+        const data = await readBackendText(backendRes);
         return new NextResponse(data, {
           status: 200,
           headers: { "Content-Type": "application/json" },
@@ -294,7 +295,7 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
         backendRes = await doFetch(refreshed.accessToken);
       }
     }
-    const data = await backendRes.text();
+    const data = await readBackendText(backendRes);
 
     return new NextResponse(data, {
       status: backendRes.status,

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import gzip
+import json
 import logging
+import zlib
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -12,6 +15,43 @@ from core.common.logging import request_id_ctx
 from gateway.config import settings
 
 logger = logging.getLogger(__name__)
+
+
+def _maybe_decompress(response: httpx.Response) -> httpx.Response:
+    """Decode a proxy-compressed body that arrived without Content-Encoding.
+
+    Edge proxies (e.g. Cloudflare in front of Render) may brotli-compress
+    responses while stripping the encoding header, leaving relayed bytes
+    undecodable by clients. Detect non-JSON bodies and try common codecs.
+    """
+    content = response.content
+    if not content:
+        return response
+    try:
+        json.loads(content.decode("utf-8"))
+        return response
+    except Exception:
+        pass
+    decompressors = [gzip.decompress, zlib.decompress]
+    try:
+        import brotli
+
+        decompressors.insert(0, brotli.decompress)
+    except ImportError:
+        pass
+    for decompress in decompressors:
+        try:
+            decoded = decompress(content)
+            json.loads(decoded.decode("utf-8"))
+        except Exception:
+            continue
+        headers = {
+            k: v for k, v in response.headers.items() if k.lower() != "content-encoding"
+        }
+        return httpx.Response(
+            status_code=response.status_code, content=decoded, headers=headers
+        )
+    return response
 
 
 class CoreServiceClient:
@@ -59,14 +99,16 @@ class CoreServiceClient:
         """Forward an internal request to Core."""
         url = f"{self.base_url}/{path.lstrip('/')}"
         merged_headers = self._get_headers(headers)
+        merged_headers["Accept-Encoding"] = "identity"
         async with httpx.AsyncClient(transport=self.transport, timeout=10.0) as client:
-            return await client.request(
+            response = await client.request(
                 method=method,
                 url=url,
                 params=params,
                 json=json_data,
                 headers=merged_headers,
             )
+        return _maybe_decompress(response)
 
     async def stream_request(
         self,

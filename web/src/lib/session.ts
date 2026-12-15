@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 
 import { cookies } from "next/headers";
 import { SessionUser } from "./types";
+import { readBackendJson } from "./backend-response";
 import { getRedisClient } from "./redis";
 
 export interface ServerSession {
@@ -275,7 +276,7 @@ export async function refreshThinkBuddySession(
         body: JSON.stringify({ refresh_token: session.refreshToken }),
       });
       if (!res.ok) return null;
-      const data = await res.json();
+      const data = await readBackendJson(res);
       if (!data.access_token || !data.refresh_token) return null;
       const updated: ServerSession = {
         ...session,
