@@ -310,6 +310,49 @@ async def core_http_exception_handler(_request: Any, exc: HTTPException) -> JSON
     )
 
 
+@app.exception_handler(Exception)
+async def core_unhandled_exception_handler(_request: Any, exc: Exception) -> JSONResponse:
+    from fastapi.exceptions import RequestValidationError
+    from sqlalchemy.exc import SQLAlchemyError
+
+    request_id = request_id_ctx.get() or ""
+    if isinstance(exc, RequestValidationError):
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={
+                "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Request validation failed.",
+                    "details": exc.errors(),
+                    "request_id": request_id,
+                }
+            },
+        )
+    if isinstance(exc, SQLAlchemyError):
+        logger.error("Core DB error [%s]: %s", request_id, type(exc).__name__)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "ডেটাবেস সংযোগে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
+                    "request_id": request_id,
+                }
+            },
+        )
+    logger.exception("Core unhandled exception [%s]: %s", request_id, type(exc).__name__)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            "error": {
+                "code": "INTERNAL_ERROR",
+                "message": "সার্ভারে অপ্রত্যাশিত সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
+                "request_id": request_id,
+            }
+        },
+    )
+
+
 for router in internal_routers:
     # Mount with /v1 prefix per docs/04_API_CONTRACT.md
     app.include_router(

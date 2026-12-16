@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -9,6 +10,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.audit.models import AuditLog
@@ -23,8 +26,10 @@ from core.auth.provider import (
 )
 from core.auth.tokens import create_access_jwt, generate_secure_token, hash_link_code, hash_token
 from core.common.config import settings
-from core.common.database import get_db_session
+from core.common.database import get_db_session, with_db_retry
 from core.families.models import FamilyMember, ParentStudentLink, StudentProfile
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Auth"])
 
@@ -165,10 +170,13 @@ async def exchange_token(
             },
         )
 
-    # Locate or create user record
-    stmt = select(User).where(User.auth_uid == verified_user.uid)
-    result = await db.execute(stmt)
-    user = result.scalar_one_or_none()
+    # Locate or create user record (with Neon cold-start retry)
+    async def _find_user() -> User | None:
+        stmt = select(User).where(User.auth_uid == verified_user.uid)
+        res = await db.execute(stmt)
+        return res.scalar_one_or_none()
+
+    user = await with_db_retry(_find_user)
 
     if not user:
         # Check if student is registering via parent invitation link code
@@ -202,21 +210,55 @@ async def exchange_token(
         effective_role = _resolve_user_role(verified_user, requested_role)
         display_name = payload.display_name or verified_user.display_name or "ThinkBuddy User"
         initial_consent = False if effective_role == "parent" else True
-        user = User(
-            id=uuid.uuid4(),
-            auth_provider=verified_user.provider,
-            auth_uid=verified_user.uid,
-            role=effective_role,
-            display_name=display_name,
-            phone=verified_user.phone,
-            email=verified_user.email,
-            locale=payload.locale,
-            status="active",
-            has_parental_consent=initial_consent,
-            class_level=payload.class_level,
-            medium=payload.medium,
+        upsert_user_stmt = (
+            pg_insert(User)
+            .values(
+                id=uuid.uuid4(),
+                auth_provider=verified_user.provider,
+                auth_uid=verified_user.uid,
+                role=effective_role,
+                display_name=display_name,
+                phone=verified_user.phone,
+                email=verified_user.email,
+                locale=payload.locale,
+                status="active",
+                has_parental_consent=initial_consent,
+                class_level=payload.class_level,
+                medium=payload.medium,
+            )
+            .on_conflict_do_update(
+                index_elements=[User.auth_uid],
+                set_={
+                    "auth_provider": verified_user.provider,
+                    "email": verified_user.email,
+                    "display_name": display_name,
+                },
+            )
+            .returning(User.id)
         )
-        db.add(user)
+        try:
+            res = await db.execute(upsert_user_stmt)
+            uid_row = res.scalar_one()
+            user = (await db.execute(select(User).where(User.id == uid_row))).scalar_one()
+        except IntegrityError as exc:
+            logger.warning(
+                "Login user upsert conflict",
+                extra={
+                    "user_id": verified_user.uid,
+                    "step": "exchange_token",
+                    "error_type": type(exc).__name__,
+                },
+            )
+            await db.rollback()
+            if verified_user.email:
+                user = (
+                    await db.execute(select(User).where(User.email == verified_user.email))
+                ).scalar_one_or_none()
+            if not user:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={"code": "USER_CONFLICT", "message": "অ্যাকাউন্ট তৈরি করতে সমস্যা হয়েছে।"},
+                ) from exc
         await db.flush()
         set_firebase_custom_claims(user.auth_uid, {"role": user.role})
 
@@ -615,24 +657,70 @@ async def save_onboarding(
     db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> UserResponse:
     """Persist onboarding class, medium, exam type, and Bangla consent toggles."""
-    current_user.class_level = payload.class_level
-    current_user.medium = payload.medium
-    current_user.exam_type = payload.exam_type
-    current_user.consent_chat_analysis = payload.consent_chat_analysis
-    current_user.consent_drive_backup = payload.consent_drive_backup
-    current_user.onboarding_completed = True
+    try:
+        current_user.class_level = payload.class_level
+        current_user.medium = payload.medium
+        current_user.exam_type = payload.exam_type
+        current_user.consent_chat_analysis = payload.consent_chat_analysis
+        current_user.consent_drive_backup = payload.consent_drive_backup
+        current_user.onboarding_completed = True
 
-    if current_user.role == "student":
-        prof_res = await db.execute(
-            select(StudentProfile).where(StudentProfile.user_id == current_user.id)
+        if current_user.role == "student":
+            upsert_stmt = (
+                pg_insert(StudentProfile)
+                .values(
+                    user_id=current_user.id,
+                    class_level=payload.class_level,
+                    medium=payload.medium,
+                    optional_subject_ids=[],
+                    daily_minutes=45,
+                    time_zone="Asia/Dhaka",
+                    plan_version=0,
+                    available_days=["sat", "sun", "mon", "tue", "wed", "thu"],
+                )
+                .on_conflict_do_update(
+                    index_elements=[StudentProfile.user_id],
+                    set_={
+                        "class_level": payload.class_level,
+                        "medium": payload.medium,
+                    },
+                )
+            )
+            await db.execute(upsert_stmt)
+
+        await db.flush()
+        return _to_user_response(current_user)
+    except HTTPException:
+        raise
+    except IntegrityError as exc:
+        logger.error(
+            "Profile save integrity error",
+            extra={
+                "user_id": str(current_user.id),
+                "step": "save_onboarding",
+                "error_type": type(exc).__name__,
+            },
         )
-        prof = prof_res.scalar_one_or_none()
-        if prof:
-            prof.class_level = payload.class_level
-            prof.medium = payload.medium
-
-    await db.flush()
-    return _to_user_response(current_user)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "PROFILE_SAVE_CONFLICT", "message": "প্রোফাইল সংরক্ষণে ডেটা অসঙ্গতি হয়েছে।"},
+        ) from exc
+    except Exception as exc:
+        logger.error(
+            "Profile save failed",
+            extra={
+                "user_id": str(current_user.id),
+                "step": "save_onboarding",
+                "error_type": type(exc).__name__,
+            },
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={
+                "code": "PROFILE_SAVE_FAILED",
+                "message": "প্রোফাইল সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+            },
+        ) from exc
 
 
 @router.get("/internal/auth/status")

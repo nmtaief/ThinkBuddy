@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+
+export const maxDuration = 25;
 import {
   getSession,
   saveSession,
@@ -74,25 +76,42 @@ export async function POST(req: NextRequest) {
       ? xffHops[xffHops.length - 1]
       : (rawRealIp || "127.0.0.1");
 
-    const backendRes = await fetch(`${BACKEND_GATEWAY_URL}/v1/auth/exchange`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Client-Platform": "web",
-        "X-Client-Form-Factor": "desktop",
-        "X-App-Version": "1.0.0",
-        "X-Device-Id": deviceId,
-        "Accept-Language": "bn",
-        "X-Real-IP": clientIp,
-        "X-Forwarded-For": rawXff ? `${rawXff}, 127.0.0.1` : clientIp,
-        "ngrok-skip-browser-warning": "1",
-      },
-      body: JSON.stringify({
-        provider_token: id_token,
-        role: role,
-        display_name: name,
-      }),
-    });
+    let backendRes: Response;
+    try {
+      backendRes = await fetch(`${BACKEND_GATEWAY_URL}/v1/auth/exchange`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Client-Platform": "web",
+          "X-Client-Form-Factor": "desktop",
+          "X-App-Version": "1.0.0",
+          "X-Device-Id": deviceId,
+          "Accept-Language": "bn",
+          "X-Real-IP": clientIp,
+          "X-Forwarded-For": rawXff ? `${rawXff}, 127.0.0.1` : clientIp,
+          "ngrok-skip-browser-warning": "1",
+        },
+        body: JSON.stringify({
+          provider_token: id_token,
+          role: role,
+          display_name: name,
+        }),
+        signal: AbortSignal.timeout(18000),
+      });
+    } catch (fetchErr: unknown) {
+      const isTimeout =
+        fetchErr instanceof Error &&
+        (fetchErr.name === "TimeoutError" || fetchErr.name === "AbortError");
+      return NextResponse.json(
+        {
+          error: isTimeout
+            ? "সার্ভার চালু হচ্ছে, অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।"
+            : "সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি। আবার চেষ্টা করুন।",
+          retryable: true,
+        },
+        { status: isTimeout ? 504 : 502 }
+      );
+    }
 
     if (!backendRes.ok) {
       const errorData = await backendRes.json().catch(() => ({}));
