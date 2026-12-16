@@ -8,6 +8,9 @@ import {
 import { readBackendText } from "@/lib/backend-response";
 import { ADMIN_PANEL_COOKIE, verifyAdminPanelCookie } from "@/lib/admin-pin";
 
+// Allow data calls to wait through Render free-tier core cold starts.
+export const maxDuration = 60;
+
 export interface EndpointRule {
   name: string;
   pattern: RegExp;

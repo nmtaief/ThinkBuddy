@@ -38,9 +38,11 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
     // after idle, and the BFF function may be cut off mid-request. Retrying
     // lets the exchange succeed once the backend is awake. Definitive
     // errors (401 etc.) are not retried.
-    // Max 3 attempts: more retries trip the gateway auth rate limiter
-    // (20/min/IP) and lock the user out. 429s are never retried.
-    const retryDelays = [0, 3000, 7000];
+    // Ride out Render free-tier cold starts (core wake can take 60-90s after
+    // spin-down; each BFF attempt runs in its own serverless window).
+    // Attempts are spaced so total stays under the gateway 20/min/IP limit;
+    // 429s are never retried.
+    const retryDelays = [0, 3000, 6000, 10000, 15000, 20000, 25000];
     let res: Response | null = null;
     let lastErr: unknown = null;
     for (const delay of retryDelays) {

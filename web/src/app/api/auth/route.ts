@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+
+// Allow the exchange to wait through Render free-tier core cold starts.
+export const maxDuration = 60;
 import {
   getSession,
   saveSession,
