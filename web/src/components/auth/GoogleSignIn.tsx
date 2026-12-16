@@ -30,6 +30,7 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
   onError,
 }) => {
   const [isLoading, setIsLoading] = useState(false);
+  const [waitNote, setWaitNote] = useState<string>("");
   const exchangedRef = useRef(false);
 
   const exchangeNeonToken = async (jwtToken: string) => {
@@ -38,15 +39,22 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
     // after idle, and the BFF function may be cut off mid-request. Retrying
     // lets the exchange succeed once the backend is awake. Definitive
     // errors (401 etc.) are not retried.
-    // Ride out Render free-tier cold starts (core wake can take 60-90s after
-    // spin-down; each BFF attempt runs in its own serverless window).
-    // Attempts are spaced so total stays under the gateway 20/min/IP limit;
-    // 429s are never retried.
-    const retryDelays = [0, 3000, 6000, 10000, 15000, 20000, 25000];
+    // Ride out Render free-tier cold starts (core wake can take 60-120s
+    // after spin-down; each BFF attempt runs in its own serverless window).
+    // Backoff keeps total gateway hits under the 20/min/IP limit; 429s are
+    // never retried.
+    const retryDelays = [0, 3000, 6000, 10000, 15000, 20000, 25000, 30000];
     let res: Response | null = null;
     let lastErr: unknown = null;
     for (const delay of retryDelays) {
-      if (delay) await new Promise((r) => setTimeout(r, delay));
+      if (delay) {
+        setWaitNote(
+          lang === "bn"
+            ? "সার্ভার চালু হচ্ছে — একটু অপেক্ষা করুন (প্রায় ১ মিনিট লাগতে পারে)…"
+            : "Server is waking up — please wait (can take ~1 minute)…"
+        );
+        await new Promise((r) => setTimeout(r, delay));
+      }
       try {
         res = await fetch("/api/auth", {
           method: "POST",
@@ -236,10 +244,12 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
       if (onError) onError(mapAuthError(err, lang));
     } finally {
       setIsLoading(false);
+      setWaitNote("");
     }
   };
 
   return (
+    <>
     <button
       type="button"
       onClick={handleGoogleClick}
@@ -283,5 +293,11 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
         {lang === "bn" ? "গুগল দিয়ে প্রবেশ করো (Google Sign-In)" : "Sign in with Google"}
       </span>
     </button>
+    {waitNote && (
+      <p role="status" className="text-center" style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
+        {waitNote}
+      </p>
+    )}
+  </>
   );
 };
