@@ -287,6 +287,27 @@ class AdminIssuesResponse(BaseModel):
     attention_items: list[str]
 
 
+class RagImportRequest(BaseModel):
+    """Bulk-import rows into one RAG/curriculum table (admin panel data upload)."""
+
+    table: str = Field(
+        description="Target table: books|chapters|concepts|chunks|structural_chunks|book_topics"
+    )
+    mode: str = Field(
+        default="upsert",
+        description="upsert (insert or update by id) or replace (delete all rows first)",
+    )
+    rows: list[dict] = Field(default_factory=list, max_length=500)
+
+
+class RagImportResponse(BaseModel):
+    """Result of a RAG import call."""
+
+    table: str
+    mode: str
+    count: int
+
+
 class AITutorStatsResponse(BaseModel):
     """Knowledge base and AI Tutor statistics."""
 

@@ -193,6 +193,58 @@ async def test_admin_panel_pin_grants_access(
 
 
 @pytest.mark.asyncio
+async def test_rag_import_endpoint(gateway_client: AsyncClient) -> None:
+    """RAG import: admin/PIN upsert works; invalid table rejected; student 403."""
+    from sqlalchemy import delete
+
+    admin = await create_user(role="admin", display_name="Import Admin")
+    student = await create_user(role="student", display_name="Import Student")
+    book_id = uuid.uuid4()
+
+    payload = {
+        "table": "books",
+        "mode": "upsert",
+        "rows": [
+            {
+                "id": str(book_id),
+                "title": "IMPORT TEST BOOK",
+                "class_level": 8,
+                "subject": "Mathematics",
+                "medium": "bn",
+            }
+        ],
+    }
+
+    res_student = await gateway_client.post(
+        "/v1/admin/rag/import", headers=_headers(student), json=payload
+    )
+    assert res_student.status_code == 403, res_student.text
+
+    res = await gateway_client.post("/v1/admin/rag/import", headers=_headers(admin), json=payload)
+    assert res.status_code == 200, res.text
+    assert res.json()["count"] == 1
+    assert res.json()["table"] == "books"
+
+    # Upsert is idempotent by id.
+    res2 = await gateway_client.post("/v1/admin/rag/import", headers=_headers(admin), json=payload)
+    assert res2.status_code == 200, res2.text
+
+    res_bad = await gateway_client.post(
+        "/v1/admin/rag/import",
+        headers=_headers(admin),
+        json={"table": "users", "mode": "upsert", "rows": []},
+    )
+    assert res_bad.status_code == 422, res_bad.text
+
+    # Cleanup: remove the test book so the shared dev corpus is untouched.
+    from core.curriculum.models import Book
+
+    async with AsyncSessionLocal() as session:
+        await session.execute(delete(Book).where(Book.id == book_id))
+        await session.commit()
+
+
+@pytest.mark.asyncio
 async def test_refresh_promotes_allowlisted_user(
     gateway_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
