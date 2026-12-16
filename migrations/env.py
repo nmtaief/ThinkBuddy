@@ -50,6 +50,20 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
+    # Alembic's default version table uses VARCHAR(32), but several revision
+    # IDs in this project exceed 32 chars. Pre-create/widen it to VARCHAR(128)
+    # (mirrors the CI bootstrap) so fresh installs stamp correctly.
+    connection.exec_driver_sql(
+        "CREATE TABLE IF NOT EXISTS alembic_version "
+        "(version_num VARCHAR(128) NOT NULL, "
+        "CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num))"
+    )
+    connection.exec_driver_sql(
+        "ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(128)"
+    )
+    # Commit the widening now so it survives even if a migration below fails
+    # and its transaction rolls back.
+    connection.commit()
     context.configure(connection=connection, target_metadata=target_metadata)
 
     with context.begin_transaction():

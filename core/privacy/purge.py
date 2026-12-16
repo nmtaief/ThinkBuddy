@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.admin.models import GoogleDriveConnection
 from core.audit.models import AuditLog
 from core.auth.models import Session as UserSession
 from core.auth.models import User
@@ -40,6 +41,12 @@ from core.planner.models import (
 from core.privacy.constants import CONSENT_SUSPENSION_RETENTION_DAYS
 from core.privacy.models import AccountDeletion, DataExport, DeletionLedger, ParentalConsent
 from core.privacy.schemas import PurgeJobReport
+from core.progress.mastery_models import (
+    StudentInsight,
+    StudentProgressRollup,
+    StudentQuestionHistory,
+    StudentQuestionState,
+)
 from core.progress.models import Mastery, ProgressDaily, RevisionItem
 from core.quiz.models import (
     AttemptEvent,
@@ -245,6 +252,23 @@ async def execute_data_purge(
                     await db.execute(delete(ProgressDaily).where(ProgressDaily.student_id == u_id))
                     await db.execute(delete(Mastery).where(Mastery.student_id == u_id))
                     await db.execute(delete(RevisionItem).where(RevisionItem.student_id == u_id))
+                    await db.execute(
+                        delete(StudentQuestionHistory).where(StudentQuestionHistory.user_id == u_id)
+                    )
+                    await db.execute(
+                        delete(StudentQuestionState).where(StudentQuestionState.user_id == u_id)
+                    )
+                    await db.execute(
+                        delete(StudentProgressRollup).where(StudentProgressRollup.user_id == u_id)
+                    )
+                    await db.execute(
+                        delete(StudentInsight).where(StudentInsight.student_id == u_id)
+                    )
+                    await db.execute(
+                        delete(GoogleDriveConnection).where(
+                            GoogleDriveConnection.admin_user_id == u_id
+                        )
+                    )
 
                     # 6. AI Chat sessions, messages, citations, usage counters
                     stmt_cs = select(ChatSession.id).where(ChatSession.student_id == u_id)

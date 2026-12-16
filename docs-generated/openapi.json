@@ -348,6 +348,28 @@
         }
       }
     },
+    "/v1/auth/onboarding": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Save Onboarding",
+        "description": "Save onboarding class, medium, exam type, and Bangla consent toggles.",
+        "operationId": "save_onboarding_v1_auth_onboarding_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me": {
       "get": {
         "tags": [
@@ -6733,6 +6755,54 @@
           "status": {
             "type": "string",
             "title": "Status"
+          },
+          "class_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class Level"
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medium"
+          },
+          "exam_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Type"
+          },
+          "consent_chat_analysis": {
+            "type": "boolean",
+            "title": "Consent Chat Analysis",
+            "default": false
+          },
+          "consent_drive_backup": {
+            "type": "boolean",
+            "title": "Consent Drive Backup",
+            "default": false
+          },
+          "onboarding_completed": {
+            "type": "boolean",
+            "title": "Onboarding Completed",
+            "default": false
           }
         },
         "type": "object",

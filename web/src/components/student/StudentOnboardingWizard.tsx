@@ -2,7 +2,13 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { Language, translations, toBengaliDigits } from "@/lib/i18n";
-import { getSubjectsForClassAndGroup, SubjectItem, ChapterItem } from "@/lib/curriculum-data";
+import {
+  getSubjectsForClassAndGroup,
+  splitCombinedBanglaEnglish,
+  SubjectItem,
+  ChapterItem,
+} from "@/lib/curriculum-data";
+import { getCsrfToken } from "@/lib/api-client";
 import { computeClientAllocation, RoutineStrategy, DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
 import { getCQQuestions, CQQuestionItem } from "@/lib/cq-topic-mapping";
 import {
@@ -94,11 +100,21 @@ interface AIReviewData {
 
 interface StudentOnboardingWizardProps {
   lang: Language;
-  onComplete: () => void;
+  initialName?: string;
+  onComplete: () => void | Promise<void>;
 }
+
+const RELIGION_LABELS: Record<string, { bn: string; en: string }> = {
+  islam: { bn: "ইসলাম ও নৈতিক শিক্ষা", en: "Islam & Moral Education" },
+  hindu: { bn: "হিন্দুধর্ম ও নৈতিক শিক্ষা", en: "Hindu Religion & Moral Education" },
+  buddhist: { bn: "বৌদ্ধধর্ম ও নৈতিক শিক্ষা", en: "Buddhist Religion & Moral Education" },
+  christian: { bn: "খ্রিস্টধর্ম ও নৈতিক শিক্ষা", en: "Christian Religion & Moral Education" },
+  other: { bn: "ধর্ম ও নৈতিক শিক্ষা", en: "Religion & Moral Education" },
+};
 
 export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = ({
   lang,
+  initialName,
   onComplete,
 }) => {
   const t = translations[lang];
@@ -114,6 +130,10 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   // Step 1: Class & Medium
   const [selectedClass, setSelectedClass] = useState<number>(8);
   const [selectedMedium, setSelectedMedium] = useState<string>("bn");
+  const [schoolName, setSchoolName] = useState<string>("");
+  const [studentFullName, setStudentFullName] = useState<string>(initialName ?? "");
+  const [studentAge, setStudentAge] = useState<string>("");
+  const [religion, setReligion] = useState<string>("");
   const [selectedGroup, setSelectedGroup] = useState<string>("general");
 
   // Step 2: Subjects, Chapters, Weakness, Focus, Priorities
@@ -191,13 +211,26 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         if (res.ok) {
           const data: SubjectItem[] = await res.json();
           if (Array.isArray(data) && data.length > 0) {
-            setCatalogSubjects(data);
+            setCatalogSubjects(splitCombinedBanglaEnglish(data));
           }
         }
       } catch {}
     }
     fetchFromBackend();
   }, [selectedClass, selectedGroup]);
+
+  // Tailor the religion subject name to the student's own religion
+  useEffect(() => {
+    const label = RELIGION_LABELS[religion];
+    if (!label) return;
+    setCatalogSubjects((prev) =>
+      prev.map((s) =>
+        s.slug.includes("religion") || s.name_bn.includes("ধর্ম")
+          ? { ...s, name_bn: label.bn, name_en: label.en }
+          : s
+      )
+    );
+  }, [religion]);
 
   // Step 3: Exam Setup
   const [examName, setExamName] = useState<string>("অর্ধবার্ষিক পরীক্ষা (Half-Yearly Exam)");
@@ -235,7 +268,10 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     try {
       const res = await fetch("/api/proxy/planner/ai-review-and-plan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(getCsrfToken() ? { "x-csrf-token": getCsrfToken() as string } : {}),
+        },
         body: JSON.stringify({
           freeform_text: freeformPrompt,
           class_level: selectedClass,
@@ -341,7 +377,10 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     try {
       const res = await fetch("/api/proxy/planner/ai-review-and-plan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(getCsrfToken() ? { "x-csrf-token": getCsrfToken() as string } : {}),
+        },
         body: JSON.stringify({
           class_level: selectedClass,
           group: selectedClass >= 9 ? selectedGroup : "general",
@@ -573,17 +612,58 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     });
   };
 
+  // Profile fields live on Step 1; validate them there (Next button) as well
+  // as at final activation so students are not blocked only at the last step.
+  const validateProfileFields = (): boolean => {
+    if (!schoolName.trim()) {
+      setErrorMsg(
+        lang === "bn" ? "অনুগ্রহ করে স্কুলের নাম দিন।" : "Please enter your school name."
+      );
+      return false;
+    }
+    if (!studentFullName.trim()) {
+      setErrorMsg(lang === "bn" ? "অনুগ্রহ করে তোমার নাম দিন।" : "Please enter your full name.");
+      return false;
+    }
+    const ageValue = parseInt(studentAge, 10);
+    if (!Number.isFinite(ageValue) || ageValue < 5 || ageValue > 30) {
+      setErrorMsg(
+        lang === "bn" ? "অনুগ্রহ করে সঠিক বয়স দিন (৫-৩০)।" : "Please enter a valid age (5-30)."
+      );
+      return false;
+    }
+    if (!religion) {
+      setErrorMsg(
+        lang === "bn" ? "অনুগ্রহ করে ধর্ম নির্বাচন করো।" : "Please select your religion."
+      );
+      return false;
+    }
+    return true;
+  };
+
   const handleFinishOnboarding = async () => {
     setIsSubmitting(true);
     setErrorMsg(null);
+    if (!validateProfileFields()) {
+      setIsSubmitting(false);
+      return;
+    }
+    const ageValue = parseInt(studentAge, 10);
     try {
-      await fetch("/api/proxy/students/onboarding", {
+      const res = await fetch("/api/proxy/students/onboarding", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(getCsrfToken() ? { "x-csrf-token": getCsrfToken() as string } : {}),
+        },
         body: JSON.stringify({
           class_level: selectedClass,
           medium: selectedMedium,
           group: selectedClass >= 9 ? selectedGroup : "general",
+          school: schoolName.trim(),
+          name: studentFullName.trim(),
+          age: ageValue,
+          religion,
           selected_subject_slugs: selectedSubjects,
           weak_subject_slugs: weakSubjects,
           focus_subject_slugs: focusSubjects,
@@ -597,7 +677,29 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
           weekly_off_days: ["fri", "sat"],
         }),
       });
-    } catch {}
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        let displayMessage = errText;
+        try {
+          const parsed = JSON.parse(errText);
+          displayMessage =
+            parsed?.error?.message || parsed?.message || parsed?.error?.code || errText;
+        } catch {}
+        throw new Error(displayMessage || `Onboarding failed (${res.status})`);
+      }
+    } catch (err) {
+      // Server save failed: keep going so the routine is still saved on this
+      // device (localStorage below), but warn that it is not synced yet.
+      const baseMessage =
+        err instanceof Error ? err.message : "Onboarding failed. Please try again.";
+      setErrorMsg(
+        `${baseMessage} — ${
+          lang === "bn"
+            ? "রুটিন এই ডিভাইসে সংরক্ষণ করা হয়েছে; পরে আবার চেষ্টা করো।"
+            : "Routine saved on this device only; please retry sync later."
+        }`
+      );
+    }
 
     // Resilient local persistence
     try {
@@ -915,6 +1017,82 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                     English Version
                   </button>
                 </div>
+              </div>
+
+              {/* Your details (profile) — separated from class/medium so it is
+                  clear these 4 fields belong to the student profile, not the
+                  syllabus. Religion also names the student's own religion
+                  subject shown in Step 2. */}
+              <div className="space-y-1 pt-4 border-t border-slate-200 dark:border-slate-800">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                  {lang === "bn" ? "তোমার তথ্য (প্রোফাইলে সংরক্ষণ হবে)" : "Your details (saved to your profile)"}
+                </h4>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {lang === "bn"
+                    ? "নাম তোমার Google অ্যাকাউন্ট থেকে এসেছে — মিলিয়ে নাও। স্কুল, বয়স ও ধর্ম প্রোফাইলে সংরক্ষণ হবে; ধর্ম অনুযায়ী পরের ধাপে তোমার ধর্ম বিষয়ের নাম (যেমন ইসলাম ও নৈতিক শিক্ষা) দেখাবে।"
+                    : "Your name comes from your Google account — please check it. School, age and religion are saved to your student profile; your religion also labels your own religion subject (e.g. Islam & Moral Education) in the syllabus step."}
+                </p>
+              </div>
+
+              {/* School */}
+              <div className="space-y-3">
+                <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                  {lang === "bn" ? "স্কুলের নাম" : "School Name"}
+                </label>
+                <input
+                  type="text"
+                  value={schoolName}
+                  onChange={(e) => setSchoolName(e.target.value)}
+                  placeholder={lang === "bn" ? "যেমন: Ideal School, Dhaka" : "e.g. Ideal School, Dhaka"}
+                  className="w-full p-3 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              {/* Full Name, Age & Religion */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-3">
+                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                    {lang === "bn" ? "তোমার পুরো নাম" : "Your Full Name"}
+                  </label>
+                  <input
+                    type="text"
+                    value={studentFullName}
+                    onChange={(e) => setStudentFullName(e.target.value)}
+                    placeholder={lang === "bn" ? "যেমন: তাহমিদ আলিম" : "e.g. Tahmid Alim"}
+                    className="w-full p-3 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div className="space-y-3">
+                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                    {lang === "bn" ? "বয়স" : "Age"}
+                  </label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={30}
+                    value={studentAge}
+                    onChange={(e) => setStudentAge(e.target.value)}
+                    placeholder={lang === "bn" ? "যেমন: 14" : "e.g. 14"}
+                    className="w-full p-3 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+              <div className="space-y-3">
+                <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                  {lang === "bn" ? "ধর্ম (ধর্ম বিষয়ের জন্য)" : "Religion (for your religion subject)"}
+                </label>
+                <select
+                  value={religion}
+                  onChange={(e) => setReligion(e.target.value)}
+                  className="w-full p-3 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                >
+                  <option value="">{lang === "bn" ? "নির্বাচন করো…" : "Select religion…"}</option>
+                  <option value="islam">{lang === "bn" ? "ইসলাম" : "Islam"}</option>
+                  <option value="hindu">{lang === "bn" ? "হিন্দু" : "Hindu"}</option>
+                  <option value="buddhist">{lang === "bn" ? "বৌদ্ধ" : "Buddhist"}</option>
+                  <option value="christian">{lang === "bn" ? "খ্রিস্টান" : "Christian"}</option>
+                  <option value="other">{lang === "bn" ? "অন্যান্য" : "Other"}</option>
+                </select>
               </div>
             </div>
           )}
@@ -1798,7 +1976,11 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
             {currentStep < 5 ? (
               <button
                 type="button"
-                onClick={() => setCurrentStep((prev) => prev + 1)}
+                onClick={() => {
+                  if (currentStep === 1 && !validateProfileFields()) return;
+                  setErrorMsg(null);
+                  setCurrentStep((prev) => prev + 1);
+                }}
                 className="px-5 py-2.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1.5 shadow-md transition-all"
               >
                 {lang === "bn" ? "পরবর্তী ধাপ" : "Next Step"}

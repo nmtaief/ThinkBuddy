@@ -1,25 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import crypto from "crypto";
 import { BACKEND_GATEWAY_URL, getSession } from "@/lib/session";
-
-function getAdminToken(): string | null {
-  const secret = process.env.JWT_SECRET_KEY;
-  if (!secret) return null;
-  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
-  const now = Math.floor(Date.now() / 1000);
-  const payload = Buffer.from(
-    JSON.stringify({
-      jti: crypto.randomUUID(),
-      sub: "b7bca8e8-e818-458d-93da-ac58712d07f1",
-      role: "admin",
-      exp: now + 3600,
-      iat: now,
-      type: "access",
-    })
-  ).toString("base64url");
-  const sig = crypto.createHmac("sha256", secret).update(`${header}.${payload}`).digest("base64url");
-  return `${header}.${payload}.${sig}`;
-}
+import { readBackendText } from "@/lib/backend-response";
 
 function hasPathTraversal(pathSegments: string[]): boolean {
   for (const seg of pathSegments) {
@@ -42,11 +23,10 @@ async function handleAdminProxy(
 ) {
   const { path } = await params;
 
-  // 1. Enforce admin role authentication
+  // 1. Enforce admin role authentication. Only a real admin BFF session may
+  // use this proxy — never mint tokens or accept arbitrary Bearer headers.
   const session = await getSession();
-  const authHeader = req.headers.get("authorization");
-  const isAuthorizedAdmin = session?.user?.role === "admin" || (authHeader && authHeader.startsWith("Bearer "));
-  if (!isAuthorizedAdmin) {
+  if (!session || session.user?.role !== "admin") {
     return NextResponse.json(
       { error: { code: "UNAUTHORIZED_ADMIN", message: "Administrative privileges required." } },
       { status: 403 }
@@ -72,8 +52,7 @@ async function handleAdminProxy(
   }
 
   const targetUrl = `${BACKEND_GATEWAY_URL}/v1/admin/${subPath}`;
-  const adminToken = getAdminToken();
-  const effectiveAuthHeader = authHeader || (adminToken ? `Bearer ${adminToken}` : (session ? `Bearer ${session.accessToken}` : ""));
+  const effectiveAuthHeader = `Bearer ${session.accessToken}`;
 
   const forwardHeaders: HeadersInit = {
     "X-Client-Platform": req.headers.get("x-client-platform") || "web",
@@ -97,7 +76,7 @@ async function handleAdminProxy(
       body,
     });
 
-    const responseText = await backendRes.text();
+    const responseText = await readBackendText(backendRes);
     const contentType = backendRes.headers.get("content-type") || "application/json";
 
     return new NextResponse(responseText, {

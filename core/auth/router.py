@@ -19,7 +19,7 @@ from core.auth.provider import (
     AuthProviderUser,
     get_auth_provider,
     get_google_auth_provider,
-    set_firebase_custom_claims,
+    sync_provider_claims,
 )
 from core.auth.tokens import create_access_jwt, generate_secure_token, hash_link_code, hash_token
 from core.common.config import settings
@@ -34,7 +34,7 @@ def utcnow() -> datetime:
 
 
 class AuthExchangeRequest(BaseModel):
-    provider_token: str = Field(..., description="Firebase ID token or test token")
+    provider_token: str = Field(..., description="Neon Auth JWT or test token")
     role: str = Field(default="student", description="Role: student or parent")
     link_code: str | None = Field(
         default=None,
@@ -85,12 +85,22 @@ class UserResponse(BaseModel):
     consent_chat_analysis: bool = False
     consent_drive_backup: bool = False
     onboarding_completed: bool = False
+    age: int | None = None
+    religion: str | None = None
 
 
 class OnboardingRequest(BaseModel):
     class_level: int = Field(..., ge=6, le=12, description="Class level (6-12)")
     medium: str = Field(..., description="Medium: bn or en")
     exam_type: str = Field(..., description="Exam type: school, jsc, ssc, hsc, admission")
+    school: str | None = Field(default=None, max_length=255, description="School name (optional)")
+    name: str | None = Field(default=None, max_length=255, description="Full name (optional)")
+    age: int | None = Field(default=None, ge=5, le=30, description="Age (optional)")
+    religion: str | None = Field(
+        default=None,
+        max_length=32,
+        description="Religion key: islam|hindu|buddhist|christian|other (optional)",
+    )
     consent_chat_analysis: bool = Field(
         default=False, description="Bangla consent for chat analysis"
     )
@@ -99,15 +109,39 @@ class OnboardingRequest(BaseModel):
     )
 
 
-def _resolve_user_role(verified_user: AuthProviderUser, requested_role: str) -> str:
-    allowlist = {
+def _admin_allowlist_emails() -> set[str]:
+    return {
         e.strip().lower() for e in (settings.ADMIN_ALLOWLIST_EMAILS or "").split(",") if e.strip()
     }
-    if verified_user.email and verified_user.email.strip().lower() in allowlist:
+
+
+def _resolve_user_role(verified_user: AuthProviderUser, requested_role: str) -> str:
+    if verified_user.email and verified_user.email.strip().lower() in _admin_allowlist_emails():
         return "admin"
     if verified_user.custom_role in {"student", "parent", "admin"}:
         return verified_user.custom_role
     return requested_role
+
+
+async def _promote_allowlisted_admin(
+    db: AsyncSession, user: User, verified_user: AuthProviderUser
+) -> None:
+    """Bootstrap: an allowlisted verified email becomes admin on login."""
+    if user.role == "admin":
+        return
+    if verified_user.email and verified_user.email.strip().lower() in _admin_allowlist_emails():
+        user.role = "admin"
+        db.add(
+            AuditLog(
+                id=uuid.uuid4(),
+                actor_id=user.id,
+                action="admin.bootstrapped_allowlist",
+                target_type="user",
+                target_id=str(user.id),
+                meta={"email": verified_user.email},
+            )
+        )
+        await db.flush()
 
 
 def _to_user_response(user: User) -> UserResponse:
@@ -127,6 +161,8 @@ def _to_user_response(user: User) -> UserResponse:
         consent_chat_analysis=user.consent_chat_analysis,
         consent_drive_backup=user.consent_drive_backup,
         onboarding_completed=user.onboarding_completed,
+        age=user.age,
+        religion=user.religion,
     )
 
 
@@ -171,17 +207,11 @@ async def exchange_token(
     user = result.scalar_one_or_none()
 
     if not user:
-        # Check if student is registering via parent invitation link code
+        # Optional: a student may redeem a parent invitation link code if they
+        # have one. Registration never requires it — students without a code
+        # self-register below. A supplied code must still be valid.
         link: ParentStudentLink | None = None
-        if requested_role == "student":
-            if not payload.link_code:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail={
-                        "code": "LINK_CODE_REQUIRED",
-                        "message": "Student registration requires a valid parent invitation link code.",
-                    },
-                )
+        if requested_role == "student" and payload.link_code:
             code_hash = hash_link_code(payload.link_code)
             link_stmt = select(ParentStudentLink).where(
                 ParentStudentLink.link_code_hash == code_hash,
@@ -218,7 +248,7 @@ async def exchange_token(
         )
         db.add(user)
         await db.flush()
-        set_firebase_custom_claims(user.auth_uid, {"role": user.role})
+        sync_provider_claims(user.auth_uid, {"role": user.role})
 
         # If registering as a student with verified parent link, configure profile & redeem link
         if requested_role == "student" and link is not None:
@@ -314,6 +344,7 @@ async def exchange_token(
         expires_at=session_expiry,
     )
     db.add(new_session)
+    await _promote_allowlisted_admin(db, user, verified_user)
     await db.flush()
 
     access_token = create_access_jwt(user.id, user.role)
@@ -322,17 +353,7 @@ async def exchange_token(
         access_token=access_token,
         refresh_token=raw_refresh,
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        user=UserResponse(
-            id=user.id,
-            auth_provider=user.auth_provider,
-            auth_uid=user.auth_uid,
-            role=user.role,
-            display_name=user.display_name,
-            phone=user.phone,
-            email=user.email,
-            locale=user.locale,
-            status=user.status,
-        ),
+        user=_to_user_response(user),
     )
 
 
@@ -341,7 +362,7 @@ async def google_auth_exchange(
     payload: GoogleAuthRequest,
     db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> TokenResponse:
-    """Exchange verified Google OAuth2 ID token for ThinkBuddy session tokens."""
+    """Exchange a verified Neon Auth JWT for ThinkBuddy session tokens."""
     provider = get_google_auth_provider()
     try:
         verified_user = await provider.verify_token(payload.id_token)
@@ -375,7 +396,7 @@ async def google_auth_exchange(
         initial_consent = False if effective_role == "parent" else True
         user = User(
             id=uuid.uuid4(),
-            auth_provider="google",
+            auth_provider=verified_user.provider,
             auth_uid=verified_user.uid,
             role=effective_role,
             display_name=display_name,
@@ -389,7 +410,7 @@ async def google_auth_exchange(
         )
         db.add(user)
         await db.flush()
-        set_firebase_custom_claims(user.auth_uid, {"role": user.role})
+        sync_provider_claims(user.auth_uid, {"role": user.role})
 
         if effective_role == "student":
             profile = StudentProfile(
@@ -405,11 +426,11 @@ async def google_auth_exchange(
     else:
         # Update user auth_uid / auth_provider if previously unlinked or registered via email
         if (
-            user.auth_provider != "google"
+            user.auth_provider != verified_user.provider
             and verified_user.email
             and user.email == verified_user.email
         ):
-            user.auth_provider = "google"
+            user.auth_provider = verified_user.provider
             user.auth_uid = verified_user.uid
 
     # Create new session
@@ -424,6 +445,7 @@ async def google_auth_exchange(
         expires_at=session_expiry,
     )
     db.add(new_session)
+    await _promote_allowlisted_admin(db, user, verified_user)
     await db.flush()
 
     access_token = create_access_jwt(user.id, user.role)
@@ -432,17 +454,7 @@ async def google_auth_exchange(
         access_token=access_token,
         refresh_token=raw_refresh,
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        user=UserResponse(
-            id=user.id,
-            auth_provider=user.auth_provider,
-            auth_uid=user.auth_uid,
-            role=user.role,
-            display_name=user.display_name,
-            phone=user.phone,
-            email=user.email,
-            locale=user.locale,
-            status=user.status,
-        ),
+        user=_to_user_response(user),
     )
 
 
@@ -540,6 +552,26 @@ async def refresh_session(
             detail={"code": "USER_INACTIVE", "message": "User account inactive."},
         )
 
+    # Bootstrap promotion also applies on refresh, so an allowlisted account
+    # becomes admin without needing a fresh sign-in.
+    if (
+        user.role != "admin"
+        and user.email
+        and user.email.strip().lower() in _admin_allowlist_emails()
+    ):
+        user.role = "admin"
+        db.add(
+            AuditLog(
+                id=uuid.uuid4(),
+                actor_id=user.id,
+                action="admin.bootstrapped_allowlist",
+                target_type="user",
+                target_id=str(user.id),
+                meta={"email": user.email, "via": "refresh"},
+            )
+        )
+        await db.flush()
+
     # Issue new refresh token
     new_refresh = generate_secure_token(32)
     new_session = DbSession(
@@ -558,17 +590,7 @@ async def refresh_session(
         access_token=new_access,
         refresh_token=new_refresh,
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        user=UserResponse(
-            id=user.id,
-            auth_provider=user.auth_provider,
-            auth_uid=user.auth_uid,
-            role=user.role,
-            display_name=user.display_name,
-            phone=user.phone,
-            email=user.email,
-            locale=user.locale,
-            status=user.status,
-        ),
+        user=_to_user_response(user),
     )
 
 
@@ -621,6 +643,12 @@ async def save_onboarding(
     current_user.consent_chat_analysis = payload.consent_chat_analysis
     current_user.consent_drive_backup = payload.consent_drive_backup
     current_user.onboarding_completed = True
+    if payload.name:
+        current_user.display_name = payload.name
+    if payload.age is not None:
+        current_user.age = payload.age
+    if payload.religion:
+        current_user.religion = payload.religion.strip().lower()
 
     if current_user.role == "student":
         prof_res = await db.execute(
@@ -630,6 +658,8 @@ async def save_onboarding(
         if prof:
             prof.class_level = payload.class_level
             prof.medium = payload.medium
+            if payload.school:
+                prof.school = payload.school
 
     await db.flush()
     return _to_user_response(current_user)

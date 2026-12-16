@@ -1,0 +1,1350 @@
+{
+  "metadata": {
+    "version": "3.0.0",
+    "questions_per_session": 15,
+    "description": "Authentic 15-MCQ question pools for NCTB curriculum mastery check quizzes with detailed explanations",
+    "questions_per_pool": {
+      "bangla": 20,
+      "math": 20,
+      "science": 20,
+      "ict": 20,
+      "english": 20,
+      "bgs": 20
+    },
+    "total_questions": 120
+  },
+  "subject_pools": {
+    "bangla": [
+      {
+        "question_bn": "বাংলা ভাষার মৌলিক রূপ কয়টি ও কী কী?",
+        "options_bn": [
+          "২টি (আঞ্চলিক ও প্রমিত)",
+          "২টি (সাধু ও চলিত)",
+          "৩টি (সাধু, চলিত ও আঞ্চলিক)",
+          "৪টি"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বাংলা ভাষার প্রধান দুটি লিখিত রীতি বা রূপ হলো সাধু রীতি ও চলিত রীতি।"
+      },
+      {
+        "question_bn": "নিচের কোনটি তৎসম (সংস্কৃত) শব্দের সবচেয়ে সঠিক উদাহরণ?",
+        "options_bn": [
+          "হাত ও কান",
+          "সূর্য, চন্দ্র ও নক্ষত্র",
+          "চামচ ও কাঁচি",
+          "টেবিল ও চেয়ার"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "সূর্য, চন্দ্র, নক্ষত্র, ধর্ম ইত্যাদি শব্দ সরাসরি সংস্কৃত থেকে অপরিবর্তিতভাবে বাংলায় এসেছে।"
+      },
+      {
+        "question_bn": "বাক্যের অপরিহার্য অঙ্গ কয়টি ও কী কী?",
+        "options_bn": [
+          "১টি (উদ্দেশ্য)",
+          "২টি (উদ্দেশ্য ও বিধেয়)",
+          "৩টি (কর্তা, কর্ম ও ক্রিয়া)",
+          "৪টি"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "একটি সার্থক বাক্যের প্রধান দুটি অংশ থাকে: উদ্দেশ্য (Subject) এবং বিধেয় (Predicate)।"
+      },
+      {
+        "question_bn": "সন্ধির প্রধান উদ্দেশ্য বা সুবিধা কোনটি?",
+        "options_bn": [
+          "শব্দের দৈর্ঘ্য বৃদ্ধি করা",
+          "উচ্চারণের সুবিধা ও ধ্বনিগত মাধুর্য সৃষ্টি",
+          "বাক্য জটিল করা",
+          "বানান পরিবর্তন করা"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "পাশাপাশি অবস্থিত দুটি ধ্বনির দ্রুত উচ্চারণের ফলে ধ্বনিগত মাধুর্য ও সহজ উচ্চারণই সন্ধির উদ্দেশ্য।"
+      },
+      {
+        "question_bn": "'সূর্যোদয়' শব্দের সঠিক সন্ধি বিচ্ছেদ কোনটি?",
+        "options_bn": [
+          "সূর্য + উদয়",
+          "সূর্যা + উদয়",
+          "সূর্য + দিয়",
+          "সূর্যো + দয়"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "অ-কার কিংবা আ-কারের পর উ-কার বা ঊ-কার থাকলে উভয়ে মিলে ও-কার হয় (সূর্য + উদয় = সূর্যোদয়)।"
+      },
+      {
+        "question_bn": "'বিদ্যা অমূল্য ধন'—এখানে 'বিদ্যা' কোন ধরনের বিশেষ্য পদ?",
+        "options_bn": [
+          "সংজ্ঞাবাচক",
+          "জাতিবাচক",
+          "গুণবাচক বিশেষ্য",
+          "বস্তুবাচক"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "বিদ্যা, সততা, দয়া ইত্যাদি কোনো গুণ বা অবস্থার নাম প্রকাশ করায় গুণবাচক বিশেষ্য।"
+      },
+      {
+        "question_bn": "বাক্যে বিরামচিহ্ন 'কমা' (,) থাকলে কতক্ষণ থামতে হয়?",
+        "options_bn": [
+          "এক সেকেন্ড",
+          "১ বলার সময় পরিমাণ",
+          "এক মিনিট",
+          "থামার প্রয়োজন নেই"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "কমা (পাদচ্ছেদ) থাকলে ১ গণনার সময় পরিমাণ থামার নিয়ম।"
+      },
+      {
+        "question_bn": "'অগাধ জলের মাছ' বাগধারাটির সঠিক অর্থ কোনটি?",
+        "options_bn": [
+          "বড় মাছ",
+          "অত্যন্ত চালাক ব্যক্তি",
+          "সহজ-সরল ব্যক্তি",
+          "নদীচারী প্রাণী"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "'অগাধ জলের মাছ' বাগধারাটির প্রচলিত অর্থ হলো অত্যন্ত ধূর্ত বা কৌশলী ব্যক্তি।"
+      },
+      {
+        "question_bn": "কোন বানানটি শুদ্ধ?",
+        "options_bn": [
+          "পুরষ্কার",
+          "পুরস্কার",
+          "পুরষ্কার্য",
+          "পূরস্কার"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "অ-কার বা আ-কারের পর বিসর্গ থাকলে দন্ত্য-স (স) হয়; তাই 'পুরস্কার' সঠিক।"
+      },
+      {
+        "question_bn": "ক্রিয়ার মূল অংশকে ব্যাকরণে কী বলা হয়?",
+        "options_bn": [
+          "উপসর্গ",
+          "ধাতু বা প্রকৃতি",
+          "প্রত্যয়",
+          "বিভক্তি"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ক্রিয়াপদের অবিভাজ্য মৌলিক অংশটিকে ধাতু (Root) বলা হয়।"
+      },
+      {
+        "question_bn": "'আমার সন্তান যেন থাকে দুধে-ভাতে'—উক্তিটি কার?",
+        "options_bn": [
+          "ঈশ্বরচন্দ্র বিদ্যাসাগরের",
+          "ঈশ্বরী পাটুনীর",
+          "ভারতচন্দ্র রায়গুণাকরের",
+          "রবীন্দ্রনাথ ঠাকুরের"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "অন্নদামঙ্গল কাব্যে দেবী অন্নপূর্ণার কাছে খেয়াঘাটের মাঝি ঈশ্বরী পাটুনী এই প্রার্থনা করেছিল।"
+      },
+      {
+        "question_bn": "বাংলা সাহিত্যের প্রাচীনতম লিখিত নিদর্শন কোনটি?",
+        "options_bn": [
+          "শ্রীকৃষ্ণকীর্তন",
+          "চর্যাপদ",
+          "মনসামঙ্গল",
+          "পদ্মাবতী"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "হরপ্রসাদ শাস্ত্রী নেপালের রাজদরবার থেকে ১৯০৭ সালে চর্যাপদের পুথি আবিষ্কার করেন।"
+      },
+      {
+        "question_bn": "কোনটি দেশি শব্দের উদাহরণ?",
+        "options_bn": [
+          "চেয়ার",
+          "কুলা, ডাব, ঢেঁকি",
+          "চশমা",
+          "রোজা"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বাংলাদেশের আদিম অধিবাসীদের (অস্ট্রিক/দ্রাবিড়) ভাষা থেকে আগত শব্দ যেমন ঢেঁকি, কুলা, ডাব হলো দেশি শব্দ।"
+      },
+      {
+        "question_bn": "কবিতা বা গদ্যের মূলভাব অনুধাবনে সবচেয়ে গুরুত্বপূর্ণ ধাপ কোনটি?",
+        "options_bn": [
+          "কঠিন শব্দ বাদ দেওয়া",
+          "শব্দার্থ ও প্রেক্ষাপট বুঝে বারবার পাঠ করা",
+          "শুধু সারসংক্ষেপ মুখস্থ করা",
+          "অন্যের লেখা অনুকরণ করা"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "পাঠের মূল বার্তা ও কবির অন্তর্নিহিত সুর অনুধাবনে প্রতিটি শব্দের অর্থ ও প্রেক্ষাপট বোঝা আবশ্যক।"
+      },
+      {
+        "question_bn": "সৃজনশীল প্রশ্নের 'অনুধাবনমূলক' (খ) অংশের উত্তর কত প্যারায় লেখা আদর্শ?",
+        "options_bn": [
+          "১ প্যারায়",
+          "২ প্যারায় (১ম প্যারায় জ্ঞান ও ২য় প্যারায় ব্যাখ্যা)",
+          "৩ প্যারায়",
+          "৪ প্যারায়"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "অনুধাবনের ২ নম্বরের জন্য ১ম প্যারায় সরাসরি কারণ বা জ্ঞান এবং ২য় প্যারায় তার যুক্তিযুক্ত ব্যাখ্যা দেওয়া নিয়ম।"
+      },
+      {
+        "question_bn": "বাংলা ভাষায় খাঁটি বাংলা উপসর্গ মোট কয়টি?",
+        "options_bn": [
+          "২০টি",
+          "২১টি",
+          "২৫টি",
+          "১৯টি"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বাংলা ভাষায় খাঁটি বাংলা উপসর্গ ২১টি এবং তৎসম (সংস্কৃত) উপসর্গ ২০টি।"
+      },
+      {
+        "question_bn": "‘সিংহ চিহ্নিত আসন = সিংহাসন’—এটি কোন সমাসের উদাহরণ?",
+        "options_bn": [
+          "উপমান কর্মধারয়",
+          "মধ্যপদলোপী কর্মধারয়",
+          "রূপক কর্মধারয়",
+          "বহুব্রীহি সমাস"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "যে কর্মধারয় সমাসে ব্যাসবাক্যের মধ্যবর্তী ব্যাখ্যামূলক পদ লোপ পায় তাকে মধ্যপদলোপী কর্মধারয় সমাস বলে।"
+      },
+      {
+        "question_bn": "‘বাবাকে বড্ড ভয় পাই’—বাক্যে ‘বাবাকে’ কোন কারকে কোন বিভক্তি?",
+        "options_bn": [
+          "করণে ২য়া",
+          "অপাদানে ২য়া",
+          "কর্মে ২য়া",
+          "অধিকরণে ২য়া"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "যা থেকে কোনো ভয় বা ভীতি উৎপন্ন হয় তাকে অপাদান কারক বলে এবং কে বিভক্তি হলো দ্বিতীয় বিভক্তি।"
+      },
+      {
+        "question_bn": "‘অনুরাগ’ শব্দের সঠিক বিপরীতার্থক শব্দ কোনটি?",
+        "options_bn": [
+          "বিরাগ",
+          "রাগ",
+          "সুরাগ",
+          "অনুরক্ত"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "অনুরাগ শব্দের অর্থ প্রীতি বা ভালোবাসা, আর এর বিপরীত শব্দ হলো বিরাগ বা অনীহা।"
+      },
+      {
+        "question_bn": "কোন বিরামচিহ্নে থামার কোনো প্রয়োজন নেই?",
+        "options_bn": [
+          "কমা",
+          "দাঁড়ি",
+          "হাইফেন ও ড্যাশ",
+          "হাইফেন ও ইলেক/লোপচিহ্ন"
+        ],
+        "correctIndex": 3,
+        "explanation_bn": "হাইফেন ও ইলেক (লোপচিহ্ন) ব্যবহারে কোনো বিরতি বা থামার প্রয়োজন হয় না।"
+      }
+    ],
+    "math": [
+      {
+        "question_bn": "গণিতে সবচেয়ে ছোট স্বাভাবিক মৌলিক সংখ্যা কোনটি?",
+        "options_bn": [
+          "০",
+          "১",
+          "২",
+          "৩"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "২ হলো গণিতের ক্ষুদ্রতম এবং একমাত্র জোড় মৌলিক সংখ্যা।"
+      },
+      {
+        "question_bn": "১ থেকে ১০০ পর্যন্ত মোট কয়টি মৌলিক সংখ্যা রয়েছে?",
+        "options_bn": [
+          "২০টি",
+          "২৫টি",
+          "৩০টি",
+          "১৫টি"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "১ থেকে ১০০ পর্যন্ত মৌলিক সংখ্যার সংখ্যা মোট ২৫টি।"
+      },
+      {
+        "question_bn": "ফিবোনাক্কি ধারার ০, ১, ১, ২, ৩, ৫, ৮, ১৩... পরবর্তী সংখ্যাটি কত?",
+        "options_bn": [
+          "১৯",
+          "২০",
+          "২১",
+          "২৪"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "ফিবোনাক্কি ধারায় পূর্ববর্তী দুটি পদের সমষ্টি পরবর্তী পদ হয়: ৮ + ১৩ = ২১।"
+      },
+      {
+        "question_bn": "প্রথম n-সংখ্যক ক্রমিক স্বাভাবিক বিজোড় সংখ্যার সমষ্টির সূত্র কোনটি?",
+        "options_bn": [
+          "n(n + 1)/2",
+          "n²",
+          "2n - 1",
+          "n(n - 1)"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "প্রথম n-সংখ্যক ক্রমিক স্বাভাবিক বিজোড় সংখ্যার যোগফল সর্বদা n²।"
+      },
+      {
+        "question_bn": "৩ ক্রমের ম্যাজিক বর্গের ম্যাজিক সংখ্যা কত?",
+        "options_bn": [
+          "১২",
+          "১৫",
+          "৩৪",
+          "৬৫"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ম্যাজিক সংখ্যার সূত্র [n(n² + 1)] / ২ অনুযায়ী: [৩(৯ + ১)] / ২ = ১৫।"
+      },
+      {
+        "question_bn": "সরল মুনাফা নির্ণয়ের সঠিক সূত্র কোনটি?",
+        "options_bn": [
+          "I = Prn",
+          "I = P(1 + r)ⁿ",
+          "I = P / rn",
+          "I = Pr / n"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "সরল মুনাফা I = Prn (যেখানে P আসল, r মুনাফার হার এবং n সময়)।"
+      },
+      {
+        "question_bn": "চক্রবৃদ্ধি মূলধন C নির্ণয়ের গাণিতিক সূত্র কোনটি?",
+        "options_bn": [
+          "C = P(1 + r)ⁿ",
+          "C = P(1 - r)ⁿ",
+          "C = Prn",
+          "C = P + rn"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "চক্রবৃদ্ধি মূলধন C = P(1 + r)ⁿ (যেখানে r বাৎসরিক মুনাফার হার)।"
+      },
+      {
+        "question_bn": "দুটি সংখ্যার গ.সা.গু ৪ এবং ল.সা.গু ৬০ হলে সংখ্যা দুটির গুণফল কত?",
+        "options_bn": [
+          "১৫",
+          "৬৪",
+          "২৪০",
+          "১২০"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "সূত্র: দুটি সংখ্যার গুণফল = গ.সা.গু × ল.সা.গু = ৪ × ৬০ = ২৪০।"
+      },
+      {
+        "question_bn": "(a + b)² - (a - b)² এর মান নিচের কোনটির সমান?",
+        "options_bn": [
+          "2(a² + b²)",
+          "4ab",
+          "2ab",
+          "a² - b²"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বীজগাণিতিক অনুসিদ্ধান্ত অনুযায়ী: (a + b)² - (a - b)² = 4ab।"
+      },
+      {
+        "question_bn": "যদি x + 1/x = 3 হয়, তবে x² + 1/x² এর মান কত?",
+        "options_bn": [
+          "৯",
+          "৭",
+          "১১",
+          "৬"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "x² + 1/x² = (x + 1/x)² - 2 = ৩² - ২ = ৯ - ২ = ৭।"
+      },
+      {
+        "question_bn": "সমকোণী ত্রিভুজের ক্ষেত্রে পিথাগোরাসের উপপাদ্যটি কী?",
+        "options_bn": [
+          "অতিভুজ² = ভূমি² + লম্ব²",
+          "অতিভুজ = ভূমি + লম্ব",
+          "ভূমি² = অতিভুজ² + লম্ব²",
+          "ক্ষেত্রফল = ১/২ × ভূমি"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "পিথাগোরাসের উপপাদ্য: সমকোণী ত্রিভুজের অতিভুজের ওপর অঙ্কিত বর্গক্ষেত্রের ক্ষেত্রফল অপর দুই বাহুর ওপর অঙ্কিত বর্গক্ষেত্রদ্বয়ের ক্ষেত্রফলের সমষ্টির সমান।"
+      },
+      {
+        "question_bn": "একটি বৃত্তের ব্যাসার্ধ r হলে তার ক্ষেত্রফল নির্ণয়ের সূত্র কোনটি?",
+        "options_bn": [
+          "২πr",
+          "πr²",
+          "৪/৩ πr³",
+          "πd"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বৃত্তের ক্ষেত্রফল = πr² এবং পরিধি = ২πr।"
+      },
+      {
+        "question_bn": "পরিসংখ্যানের উপাত্তগুলোর সর্বোচ্চ ও সর্বনিম্ন মানের ব্যবধানকে কী বলে?",
+        "options_bn": [
+          "শ্রেণিব্যাপ্তি",
+          "পরিসর (Range)",
+          "মধ্যক",
+          "প্রচুরক"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "পরিসর = (সর্বোচ্চ মান - সর্বনিম্ন মান) + ১।"
+      },
+      {
+        "question_bn": "কোনো ত্রিভুজের তিন কোণের সমষ্টি কত ডিগ্রি?",
+        "options_bn": [
+          "৯০°",
+          "১৮০°",
+          "২৭০°",
+          "৩৬০°"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "যেকোনো ত্রিভুজের তিন কোণের সমষ্টি সর্বদা দুই সমকোণ বা ১৮০°।"
+      },
+      {
+        "question_bn": "বার্ষিক ১০% হারে ৫০০০ টাকার ২ বছরের সরল মুনাফা কত টাকা?",
+        "options_bn": [
+          "৫০০ টাকা",
+          "৮০০ টাকা",
+          "১০০০ টাকা",
+          "১২০০ টাকা"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "I = Prn = ৫০০০ × (১০/১০০) × ২ = ১০০০ টাকা।"
+      },
+      {
+        "question_bn": "দুটি রাশির অনুপাত ৫:৩ এবং পূর্ব রাশি ২৫ হলে উত্তর রাশি কত?",
+        "options_bn": [
+          "৯",
+          "১২",
+          "১৫",
+          "১৮"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "অনুপাত = পূর্ব রাশি / উত্তর রাশি = ৫ / ৩। অতএব উত্তর রাশি = (২৫ × ৩) ÷ ৫ = ১৫।"
+      },
+      {
+        "question_bn": "সরল সমীকরণ 2x + 5 = 15 হলে x এর মান কত?",
+        "options_bn": [
+          "৩",
+          "৪",
+          "৫",
+          "১০"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "2x = 15 - 5 = 10, সুতরাং x = 10 / 2 = 5।"
+      },
+      {
+        "question_bn": "যেকোনো ত্রিভুজের তিন কোণের সমষ্টি কত সমকোণের সমান?",
+        "options_bn": [
+          "১ সমকোণ",
+          "২ সমকোণ (১৮০°)",
+          "৩ সমকোণ",
+          "৪ সমকোণ"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "জ্যামিতির মৌলিক উপপাদ্য অনুযায়ী যেকোনো ত্রিভুজের তিন কোণের সমষ্টি ১৮০° বা দুই সমকোণ।"
+      },
+      {
+        "question_bn": "একটি বই ১০০ টাকায় কিনে ১২৫ টাকায় বিক্রয় করলে শতকরা কত লাভ হয়?",
+        "options_bn": [
+          "১৫%",
+          "২০%",
+          "২৫%",
+          "৩০%"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "লাভ = ১২৫ - ১০০ = ২৫ টাকা। যেহেতু ক্রয়মূল্য ১০০ টাকা, তাই লাভ ২৫%।"
+      },
+      {
+        "question_bn": "x² - 9 এর উৎপাদকে বিশ্লেষিত রূপ কোনটি?",
+        "options_bn": [
+          "(x - 3)²",
+          "(x + 3)(x - 3)",
+          "(x + 9)(x - 9)",
+          "(x + 3)²"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "a² - b² = (a + b)(a - b) সূত্রানুসারে x² - 3² = (x + 3)(x - 3)।"
+      }
+    ],
+    "science": [
+      {
+        "question_bn": "আন্তর্জাতিক পদ্ধতিতে (SI) তাপমাত্রার একক কোনটি?",
+        "options_bn": [
+          "সেলসিয়াস",
+          "কেলভিন (K)",
+          "ফারেনহাইট",
+          "জুল"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "এসআই পদ্ধতিতে তাপমাত্রার পরম বা আদর্শ একক হলো কেলভিন (K)।"
+      },
+      {
+        "question_bn": "উদ্ভিদ কোষের কোন অঙ্গাণু সালোকসংশ্লেষণের জন্য সূর্যালোক শোষণ করে?",
+        "options_bn": [
+          "মাইটোকন্ড্রিয়া",
+          "ক্লোরোপ্লাস্ট",
+          "গলজি বডি",
+          "রাইবোসোম"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ক্লোরোপ্লাস্টের ভেতরের ক্লোরোফিল রঞ্জক সূর্যালোকের ফোটন কণা শোষণ করে আলোক বিক্রিয়া শুরু করে।"
+      },
+      {
+        "question_bn": "একটি আদর্শ সম্পূর্ণ ফুলের কয়টি স্তবক থাকে?",
+        "options_bn": [
+          "৩টি",
+          "৪টি",
+          "৫টি",
+          "৬টি"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "আদর্শ ফুলের ৫টি অংশ: পুষ্পাক্ষ, বৃত্তি, দলমণ্ডল, পুংস্তবক এবং স্ত্রীস্তবক।"
+      },
+      {
+        "question_bn": "নিষেকের পর উদ্ভিদের গর্ভাশয় কিসে রূপান্তরিত হয়?",
+        "options_bn": [
+          "বীজে",
+          "ফলে",
+          "পাতায়",
+          "কাণ্ডে"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "নিষেকের পর গর্ভাশয় ফলে এবং ডিম্বক বীজে রূপান্তরিত হয়।"
+      },
+      {
+        "question_bn": "সালোকসংশ্লেষণ প্রক্রিয়ার পূর্ণাঙ্গ সমীকরণে উপজাত হিসেবে কোনটি তৈরি হয়?",
+        "options_bn": [
+          "অক্সিজেন ও পানি",
+          "কার্বন ডাই-অক্সাইড",
+          "নাইট্রোজেন",
+          "মিথেন"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "6CO₂ + 12H₂O ⟶ C₆H₁₂O₆ + 6H₂O + 6O₂; উপজাত হিসেবে পানি ও অক্সিজেন মুক্ত হয়।"
+      },
+      {
+        "question_bn": "পরমাণুর নিউক্লিয়াসে কোন দুটি মূল কণিকা অবস্থান করে?",
+        "options_bn": [
+          "প্রোটন ও ইলেকট্রন",
+          "প্রোটন ও নিউট্রন",
+          "ইলেকট্রন ও নিউট্রন",
+          "শুধু ইলেকট্রন"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "পরমাণুর ভারী কেন্দ্রে থাকে ধনাত্মক প্রোটন ও চার্জহীন নিউট্রন; ইলেকট্রনগুলো বাইরে ঘোরে।"
+      },
+      {
+        "question_bn": "নিউটনের দ্বিতীয় গতিসূত্র থেকে বলের কোন সমীকরণটি পাওয়া যায়?",
+        "options_bn": [
+          "F = ma",
+          "v = u + at",
+          "W = Fs",
+          "s = vt"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "বস্তুর ভরবেগের পরিবর্তনের হার প্রযুক্ত বলের সমানুপাতিক; ফলে F = ma।"
+      },
+      {
+        "question_bn": "আধুনিক পর্যায় সারণির মূল ভিত্তি কোনটি?",
+        "options_bn": [
+          "পারমাণবিক ভর",
+          "মৌলের ইলেকট্রন বিন্যাস",
+          "ভর সংখ্যা",
+          "ঘনত্ব"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "মৌলসমূহের ইলেকট্রন বিন্যাসই আধুনিক পর্যায় সারণির পর্যায় ও গ্রুপ বিন্যাসের মূল ভিত্তি।"
+      },
+      {
+        "question_bn": "মানবদেহে রক্তচাপ মাপার যন্ত্রের নাম কী?",
+        "options_bn": [
+          "ব্যারোমিটার",
+          "স্ফিগমোম্যানোমিটার",
+          "থার্মোমিটার",
+          "অ্যামিটার"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "স্ফিগমোম্যানোমিটার দিয়ে মানবদেহের রক্তচাপ (সিস্টোলিক ও ডায়াস্টোলিক) মাপা হয়।"
+      },
+      {
+        "question_bn": "বায়ুমণ্ডলে কোন গ্যাসের পরিমাণ সবচেয়ে বেশি?",
+        "options_bn": [
+          "অক্সিজেন",
+          "নাইট্রোজেন (প্রায় ৭৮%)",
+          "কার্বন ডাই-অক্সাইড",
+          "আর্গন"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বায়ুমণ্ডলের প্রায় ৭৮.০৮% অংশ জুড়ে থাকে নাইট্রোজেন গ্যাস।"
+      },
+      {
+        "question_bn": "নিচের কোনটি অম্ল বা এসিডের সাধারণ বৈশিষ্ট্য?",
+        "options_bn": [
+          "স্বাদে তিক্ত ও পিচ্ছিল",
+          "নীল লিটমাসকে লাল করে এবং স্বাদে টক",
+          "লাল লিটমাসকে নীল করে",
+          "ক্ষারীয় ধর্ম প্রকাশ করে"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "এসিড জলীয় দ্রবণে হাইড্রোজেন আয়ন (H+) দেয়, নীল লিটমাসকে লাল করে এবং টক স্বাদযুক্ত।"
+      },
+      {
+        "question_bn": "মহাকর্ষীয় ধ্রুবক G এর এসআই একক কোনটি?",
+        "options_bn": [
+          "N m²/kg²",
+          "N/kg",
+          "m/s²",
+          "Joule"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "নিউটনের মহাকর্ষ সূত্র F = G(m₁m₂/d²) থেকে G এর একক N m²/kg²।"
+      },
+      {
+        "question_bn": "কোন কোষ অঙ্গাণুকে কোষের 'শক্তিঘর' (Powerhouse) বলা হয়?",
+        "options_bn": [
+          "রাইবোসোম",
+          "মাইটোকন্ড্রিয়া",
+          "লাইসোজম",
+          "সেন্ট্রোসোম"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "মাইটোকন্ড্রিয়াতে শ্বসনের ক্রেবস চক্র সংঘটিত হয়ে অধিক পরিমাণে এটিপি (ATP) শক্তি উৎপন্ন হয়।"
+      },
+      {
+        "question_bn": "শব্দ কোন ধরনের তরঙ্গের উদাহরণ?",
+        "options_bn": [
+          "আড় তরঙ্গ (Transverse)",
+          "অনুদৈর্ঘ্য বা লম্বিক তরঙ্গ (Longitudinal)",
+          "তড়িৎচৌম্বকীয় তরঙ্গ",
+          "স্থির তরঙ্গ"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "শব্দ তরঙ্গ মাধ্যমের কণার কম্পনের সমান্তরালে সংকোচন ও প্রসারণের মাধ্যমে অগ্রসর হয়।"
+      },
+      {
+        "question_bn": "মেন্ডেলের বংশগতির প্রথম সূত্রের অনুপাত কোনটি?",
+        "options_bn": [
+          "৯:৩:৩:১",
+          "৩:১",
+          "১:২:১",
+          "২:১"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "মেন্ডেলের পৃথকীকরণ সূত্র বা প্রথম সূত্রে দ্বিতীয় বংশধরে ফিনোটাইপিক অনুপাত ৩:১।"
+      },
+      {
+        "question_bn": "শব্দের গতিবেগ কোন মাধ্যমে সবচেয়ে দ্রুত সঞ্চালিত হয়?",
+        "options_bn": [
+          "বায়বীয় মাধ্যমে",
+          "তরল মাধ্যমে",
+          "কঠিন মাধ্যমে (যেমন লোহা)",
+          "শূন্য মাধ্যমে"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "কঠিন পদার্থের অণুগুলো পরস্পরের খুব কাছাকাছি থাকায় শব্দ কঠিন মাধ্যমে সর্বাধিক গতিতে পরিবাহিত হয়।"
+      },
+      {
+        "question_bn": "পদার্থবিজ্ঞানে আন্তর্জাতিক পদ্ধতিতে (SI) কাজের একক কোনটি?",
+        "options_bn": [
+          "ওয়াট",
+          "জুল (Joule)",
+          "নিউটন",
+          "প্যাসকেল"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বল এবং সরণের গুণফল হলো কাজ, যার আন্তর্জাতিক আদর্শ একক হলো জুল (J)।"
+      },
+      {
+        "question_bn": "বায়ুমণ্ডলে সর্বাধিক পরিমাণে উপস্থিত গ্যাসের নাম কী?",
+        "options_bn": [
+          "অক্সিজেন",
+          "নাইট্রোজেন (প্রায় ৭৮%)",
+          "কার্বন ডাই-অক্সাইড",
+          "আর্গন"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বায়ুমণ্ডলের মোট আয়তনের প্রায় ৭৮.০৮ শতাংশই নাইট্রোজেন গ্যাস।"
+      },
+      {
+        "question_bn": "মানুষের সংবহনতন্ত্রে রক্ত পাম্প করার মূল চালিকা অঙ্গ কোনটি?",
+        "options_bn": [
+          "ফুসফুস",
+          "যকৃৎ",
+          "হৃৎপিণ্ড (Heart)",
+          "বৃক্ক (Kidney)"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "হৃৎপিণ্ড স্বয়ংক্রিয় পেশীবহুল সংকোচন-প্রসারণের মাধ্যমে পুরো শরীরে অবিরাম রক্ত সঞ্চালন বজায় রাখে।"
+      },
+      {
+        "question_bn": "বিশুদ্ধ পানির pH মান কত?",
+        "options_bn": [
+          "০",
+          "৫",
+          "৭ (নিরপেক্ষ)",
+          "১৪"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "বিশুদ্ধ পানি সম্পূর্ণ নিরপেক্ষ, তাই ২৫° সেলসিয়াসে এর pH মান হলো ঠিক ৭।"
+      }
+    ],
+    "ict": [
+      {
+        "question_bn": "উপাত্ত (Data) ও তথ্যের (Information) প্রধান সম্পর্ক কোনটি?",
+        "options_bn": [
+          "তথ্যকে প্রক্রিয়াকরণ করলে উপাত্ত হয়",
+          "উপাত্তকে প্রক্রিয়াকরণ করলে অর্থপূর্ণ তথ্য হয়",
+          "উপাত্ত ও তথ্য একই অর্থ বহন করে",
+          "উভয়ই অর্থহীন"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "কাঁচামাল বা বিচ্ছিন্ন উপাদান হলো উপাত্ত; প্রক্রিয়াজাত অর্থপূর্ণ ফলাফল হলো তথ্য।"
+      },
+      {
+        "question_bn": "কম্পিউটারের কোন অংশটিকে কম্পিউটারের 'মস্তিষ্ক' বলা হয়?",
+        "options_bn": [
+          "মনিটর",
+          "কিবোর্ড",
+          "সিপিইউ (CPU / প্রসেসর)",
+          "হার্ডডিস্ক"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "সেন্ট্রাল প্রসেসিং ইউনিট (CPU) কম্পিউটারের নির্দেশ বিশ্লেষণ ও গাণিতিক গণনা সম্পন্ন করে।"
+      },
+      {
+        "question_bn": "নিচের কোনটি কম্পিউটারের একটি প্রধান ইনপুট ডিভাইস?",
+        "options_bn": [
+          "প্রিন্টার",
+          "কিবোর্ড ও মাউস",
+          "মনিটর",
+          "স্পিকার"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "কিবোর্ড, মাউস, স্ক্যানার হলো ইনপুট ডিভাইস যার মাধ্যমে উপাত্ত প্রবেশ করানো হয়।"
+      },
+      {
+        "question_bn": "কম্পিউটারের অস্থায়ী বা প্রধান মেমোরি কোনটি?",
+        "options_bn": [
+          "রম (ROM)",
+          "র‍্যাম (RAM)",
+          "পেনড্রাইভ",
+          "সিডি-রম"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "র‍্যাম (RAM) হলো বিদ্যুৎ চলে গেলে ডেটা মুছে যাওয়া ভোলাটাইল বা অস্থায়ী মেমোরি।"
+      },
+      {
+        "question_bn": "কোন নেটওয়ার্ক টপোলজিতে একটি কেন্দ্রীয় হাব বা সুইচের সাথে সব কম্পিউটার যুক্ত থাকে?",
+        "options_bn": [
+          "বাস টপোলজি",
+          "স্টার টপোলজি",
+          "রিং টপোলজি",
+          "ট্রি টপোলজি"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "স্টার টপোলজিতে কেন্দ্রীয় সুইচ বা হাব নষ্ট হলে পুরো নেটওয়ার্ক অচল হয়ে পড়ে।"
+      },
+      {
+        "question_bn": "সরকারি সেবা ও কাজের গতি বৃদ্ধিতে তথ্যপ্রযুক্তির প্রয়োগকে কী বলা হয়?",
+        "options_bn": [
+          "ই-কমার্স",
+          "ই-গভর্ন্যান্স",
+          "ই-বুক",
+          "টেলিমেডিসিন"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "সুশাসন প্রতিষ্ঠা ও স্বচ্ছতার জন্য সরকারি কর্মকাণ্ডে প্রযুক্তির প্রয়োগই ই-গভর্ন্যান্স।"
+      },
+      {
+        "question_bn": "দূরবর্তী স্থান থেকে বিশেষজ্ঞ চিকিৎসকের স্বাস্থ্য পরামর্শ গ্রহণ প্রক্রিয়াকে কী বলে?",
+        "options_bn": [
+          "টেলিমেডিসিন",
+          "ই-পর্চা",
+          "এমটিএস",
+          "ডিজিটাল পোস্টাল সার্ভিস"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "ইন্টারনেট ও ভিডিও কনফারেন্সিংয়ের মাধ্যমে দূর থেকে চিকিৎসা পরামর্শ গ্রহণ হলো টেলিমেডিসিন।"
+      },
+      {
+        "question_bn": "অনলাইনে পণ্য বা সেবা ক্রয়-বিক্রয় করার প্রক্রিয়াকে কী বলে?",
+        "options_bn": [
+          "ই-লার্নিং",
+          "ই-কমার্স (E-Commerce)",
+          "ই-ট্যাক্স",
+          "ই-ভোটিং"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ইন্টারনেটের মাধ্যমে ডিজিটাল পেমেন্ট ও বাণিজ্যিক পণ্য কেনাবেচাকে ই-কমার্স বলে।"
+      },
+      {
+        "question_bn": "নিচের কোন পাসওয়ার্ডটি সবচেয়ে বেশি শক্তিশালী ও নিরাপদ?",
+        "options_bn": [
+          "12345678",
+          "password",
+          "Ab#89&mZ!",
+          "rahim123"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "বড় ও ছোট হাতের অক্ষর, সংখ্যা ও বিশেষ চিহ্নের সংমিশ্রণে তৈরি পাসওয়ার্ড ভাঙা সবচেয়ে কঠিন।"
+      },
+      {
+        "question_bn": "কম্পিউটারে ভাইরাস (VIRUS) এর পূর্ণরূপ কোনটি?",
+        "options_bn": [
+          "Vital Information Resources Under Siege",
+          "Very Important Resource Unit System",
+          "Virtual Internet Routing Unified Server",
+          "Visual Image Rendering Utility System"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "প্রখ্যাত গবেষক ফ্রেড কোহেন VIRUS এর পূর্ণরূপ দিয়েছিলেন Vital Information Resources Under Siege।"
+      },
+      {
+        "question_bn": "স্প্রেডশিট প্রোগ্রামে (যেমন: এমএস এক্সেল) যোগ করার সঠিক ফর্মুলা কোনটি?",
+        "options_bn": [
+          "=ADD(A1:A5)",
+          "=SUM(A1:A5)",
+          "=TOTAL(A1:A5)",
+          "SUM=A1+A5"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "এক্সেলে সেল রেঞ্জের যোগফলের প্রি-বিল্ট ফাংশন হলো =SUM(শুরু_সেল:শেষ_সেল)।"
+      },
+      {
+        "question_bn": "ইন্টারনেটে তথ্য খোঁজার জন্য ব্যবহৃত বিশেষ ওয়েবসাইটকে কী বলে?",
+        "options_bn": [
+          "ব্রাউজার",
+          "সার্চ ইঞ্জিন (Search Engine)",
+          "ওয়েব সার্ভার",
+          "অপারেটিং সিস্টেম"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "গুগল, বিং, ইয়াহু হলো জনপ্রিয় সার্চ ইঞ্জিন যা দিয়ে কাঙ্ক্ষিত তথ্য খুঁজে পাওয়া যায়।"
+      },
+      {
+        "question_bn": "কারো তৈরি করা লেখা বা সফটওয়্যার বিনা অনুমতিতে নিজের নামে চালানোকে কী বলে?",
+        "options_bn": [
+          "প্লেজারিজম বা মেধা চুরি",
+          "হ্যাকিং",
+          "স্প্যামিং",
+          "সাইবার নিরাপত্তা"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "অন্যের বুদ্ধিবৃত্তিক সম্পদ অনুমতি ছাড়া কপি করাকে প্লেজারিজম (Plagiarism) বলে।"
+      },
+      {
+        "question_bn": "ক্লাউড কম্পিউটিং (Cloud Computing) এর সবচেয়ে বড় সুবিধা কোনটি?",
+        "options_bn": [
+          "ইন্টারনেট ছাড়া সব ফাইল খোলা যায়",
+          "যেকোনো স্থান ও ডিভাইস থেকে ইন্টারনেটে ডেটা ও সফটওয়্যার ব্যবহার করা যায়",
+          "কম্পিউটারের দাম কমে যায়",
+          "বিদ্যুৎ খরচ হয় না"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ক্লাউডে সংরক্ষিত ডেটা যেকোনো প্রান্ত থেকে যেকোনো স্মার্ট ডিভাইসে অ্যাক্সেস করা সম্ভব।"
+      },
+      {
+        "question_bn": "একটি পূর্ণাঙ্গ আইসিটি সিস্টেমের মৌলিক উপাদান কয়টি?",
+        "options_bn": [
+          "২টি",
+          "৩টি",
+          "৫টি (হার্ডওয়্যার, সফটওয়্যার, ডেটা, মানুষ ও পদ্ধতি)",
+          "১০টি"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "আইসিটি সিস্টেম ৫টি উপাদানের সমন্বয়ে গঠিত: হার্ডওয়্যার, সফটওয়্যার, ডেটা, ব্যবহারকারী (মানুষ) এবং কার্যপদ্ধতি।"
+      },
+      {
+        "question_bn": "ইন্টারনেটে তথ্য অনুসন্ধানের জন্য বহুল ব্যবহৃত সার্চ ইঞ্জিন কোনটি?",
+        "options_bn": [
+          "গুগল (Google)",
+          "উইন্ডোজ",
+          "মাইক্রোসফট ওয়ার্ড",
+          "ফটোশপ"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "গুগল একটি বিশ্বখ্যাত ওয়েব সার্চ ইঞ্জিন যার মাধ্যমে ইন্টারনেটের সকল তথ্য খুঁজে পাওয়া যায়।"
+      },
+      {
+        "question_bn": "সামাজিক যোগাযোগ মাধ্যমে অ্যাকাউন্ট নিরাপদ রাখতে সবচেয়ে জরুরি কোনটি?",
+        "options_bn": [
+          "সবাইকে পাসওয়ার্ড জানানো",
+          "দৃঢ় পাসওয়ার্ড ও ২-ধাপ যাচাই (2FA)",
+          "সহজ পাসওয়ার্ড দেওয়া",
+          "বারবার লগইন রাখা"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বড় ও ছোট হাতের অক্ষর, সংখ্যা ও চিহ্নের সমন্বয়ে গঠিত পাসওয়ার্ড ও 2FA সাইবার নিরাপত্তা নিশ্চিত করে।"
+      },
+      {
+        "question_bn": "রম (ROM - Read Only Memory) এর প্রধান বৈশিষ্ট্য কোনটি?",
+        "options_bn": [
+          "বিদ্যুৎ চলে গেলে ডেটা মুছে যায়",
+          "স্থায়ী মেমোরি ও বিদ্যুৎ চলে গেলেও ডেটা মুছে যায় না",
+          "খুব দ্রুত পরিবর্তনশীল",
+          "কেবল গেম খেলা যায়"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "রম হলো নন-ভোলাটাইল বা স্থায়ী মেমোরি যা কম্পিউটার বন্ধ করলেও ভেতরের ফার্মওয়্যার অক্ষুণ্ণ রাখে।"
+      },
+      {
+        "question_bn": "গুগল ড্রাইভ (Google Drive) বা ওয়ানড্রাইভ কোন ধরনের প্রযুক্তির সেবা?",
+        "options_bn": [
+          "ক্লাউড স্টোরেজ (Cloud Storage)",
+          "হার্ডওয়্যার ম্যানুফ্যাকচারিং",
+          "অ্যানালগ ব্রডকাস্টিং",
+          "কেবল টিভি নেটওয়ার্ক"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "দূরবর্তী সার্ভারে ইন্টারনেট সংযোগের মাধ্যমে নিরাপদে ফাইল সংরক্ষণ করার ব্যবস্থাই ক্লাউড স্টোরেজ।"
+      },
+      {
+        "question_bn": "সমগ্র বিশ্বের কম্পিউটারগুলোকে একে অপরের সাথে সংযুক্তকারী বিশালাকার নেটওয়ার্কের নাম কী?",
+        "options_bn": [
+          "লোকাল এরিয়া নেটওয়ার্ক",
+          "ইন্টারনেট (Internet)",
+          "ব্লুটুথ",
+          "ইনফ্রারেড"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ইন্টারনেট হলো বিশ্বব্যাপী ইন্টারকানেক্টেড কম্পিউটার নেটওয়ার্কের গ্লোবাল সিস্টেম।"
+      }
+    ],
+    "english": [
+      {
+        "question_bn": "Choose the correct sentence in Present Perfect Continuous tense:",
+        "options_bn": [
+          "I am reading for two hours.",
+          "I have been reading for two hours.",
+          "I had read for two hours.",
+          "I read since two hours."
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "Present Perfect Continuous takes: Subject + have/has been + Verb-ing + for/since."
+      },
+      {
+        "question_bn": "What is the antonym of the word 'Courageous'?",
+        "options_bn": [
+          "Brave",
+          "Timid / Cowardly",
+          "Heroic",
+          "Valiant"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "Courageous means brave; its antonym is timid or cowardly."
+      },
+      {
+        "question_bn": "Neither Rahim nor his friends _____ present in the classroom yesterday.",
+        "options_bn": [
+          "was",
+          "were",
+          "is",
+          "are"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "With 'Neither... nor', the verb agrees with the closer subject ('friends' is plural, so 'were' in past)."
+      },
+      {
+        "question_bn": "Change the voice: 'The police caught the thief.'",
+        "options_bn": [
+          "The thief was caught by the police.",
+          "The thief is caught by the police.",
+          "The thief had been caught.",
+          "The thief caught by police."
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "Past simple passive takes: Object + was/were + V3 + by + Subject."
+      },
+      {
+        "question_bn": "Choose the correct preposition: 'She is proficient _____ English.'",
+        "options_bn": [
+          "at",
+          "in",
+          "with",
+          "on"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "The appropriate preposition after 'proficient' is 'in' (proficient in something)."
+      },
+      {
+        "question_bn": "Identify the noun clause in: 'I know that he is honest.'",
+        "options_bn": [
+          "I know",
+          "that he is honest",
+          "honest",
+          "he is"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "'that he is honest' acts as the direct object of the verb 'know', functioning as a noun clause."
+      },
+      {
+        "question_bn": "What is the synonym of the word 'Abundant'?",
+        "options_bn": [
+          "Scare",
+          "Plentiful / Copious",
+          "Tiny",
+          "Empty"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "Abundant means existing in large quantities (plentiful)."
+      },
+      {
+        "question_bn": "Choose the correct tag question: 'Let us arrange a study picnic, _____?'",
+        "options_bn": [
+          "will we",
+          "shall we",
+          "don't we",
+          "can we"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "Proposals starting with 'Let us' take the tag question 'shall we?'."
+      },
+      {
+        "question_bn": "Which sentence is punctuated correctly?",
+        "options_bn": [
+          "Where are you going, he asked.",
+          "\"Where are you going?\" he asked.",
+          "\"Where are you going\"? he asked.",
+          "Where are you going? he asked"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "Direct speech should have question marks inside quotation marks followed by reporting verb."
+      },
+      {
+        "question_bn": "He ran fast lest he _____ miss the morning train.",
+        "options_bn": [
+          "will",
+          "should",
+          "might",
+          "can"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "The conjunction 'lest' is conventionally followed by 'should' + base verb."
+      },
+      {
+        "question_bn": "What type of sentence is: 'Though he worked hard, he could not succeed.'?",
+        "options_bn": [
+          "Simple sentence",
+          "Compound sentence",
+          "Complex sentence",
+          "Optative sentence"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "Sentences containing subordinate conjunctions like 'Though/Although' are Complex sentences."
+      },
+      {
+        "question_bn": "Change into indirect speech: The teacher said to the boys, 'Do not make a noise.'",
+        "options_bn": [
+          "The teacher forbade the boys to make a noise.",
+          "The teacher said to make a noise.",
+          "The teacher told not make noise.",
+          "The teacher asked why they make noise."
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "Imperative negative orders can be reported with 'forbade + to + base verb'."
+      },
+      {
+        "question_bn": "Choose the word with the correct spelling:",
+        "options_bn": [
+          "Accomodation",
+          "Accommodation",
+          "Acommodation",
+          "Accomadation"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "Accommodation is spelled with double 'c' and double 'm'."
+      },
+      {
+        "question_bn": "In writing a formal letter or email, what is the opening salutation for an unknown recipient?",
+        "options_bn": [
+          "Dear Friend,",
+          "Dear Sir/Madam,",
+          "Hey there,",
+          "Hello Buddy,"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "In standard formal British English correspondence, 'Dear Sir/Madam,' is the polite convention."
+      },
+      {
+        "question_bn": "Reading comprehension: What is the primary purpose of identifying the 'topic sentence' in a paragraph?",
+        "options_bn": [
+          "To count the number of words",
+          "To grasp the central idea or core argument of the paragraph",
+          "To find difficult vocabulary",
+          "To translate every word literally"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "The topic sentence states the main idea around which all supporting details in the paragraph revolve."
+      },
+      {
+        "question_bn": "Which sentence is in the correct passive voice of \"She wrote a letter\"?",
+        "options_bn": [
+          "A letter is written by her.",
+          "A letter was written by her.",
+          "A letter has been written by her.",
+          "A letter wrote by her."
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "Past Indefinite passive structure: Object + was/were + V3 (past participle) + by + Subject."
+      },
+      {
+        "question_bn": "Choose the appropriate preposition: \"He is proficient ___ Mathematics.\"",
+        "options_bn": [
+          "in",
+          "at",
+          "on",
+          "with"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "'Proficient in' indicates expertise in a subject or discipline."
+      },
+      {
+        "question_bn": "Select the correct sentence with subject-verb agreement:",
+        "options_bn": [
+          "Either the teacher or the students is present.",
+          "Either the teacher or the students are present.",
+          "Neither of the boys were ready.",
+          "Ten miles are a long distance."
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "When subjects are joined by 'either...or', the verb agrees with the closer subject ('students' is plural)."
+      },
+      {
+        "question_bn": "What is the synonym of the word \"Essential\"?",
+        "options_bn": [
+          "Optional",
+          "Vital / Crucial",
+          "Trivial",
+          "Secondary"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "Essential means absolutely necessary, vital, or extremely important."
+      },
+      {
+        "question_bn": "Fill in the blank with correct conditional: \"If it rains tomorrow, we ___ stay home.\"",
+        "options_bn": [
+          "would",
+          "will",
+          "had",
+          "have"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "First conditional pattern: If + Present Indefinite, Future Indefinite (will + V1)."
+      }
+    ],
+    "bgs": [
+      {
+        "question_bn": "ঐতিহাসিক ৭ই মার্চের ঐতিহাসিক ভাষণে বঙ্গবন্ধু শেখ মুজিবুর রহমান কোন রেসকোর্স ময়দানে বক্তব্য দেন?",
+        "options_bn": [
+          "পল্টন ময়দান",
+          "তৎকালীন রেসকোর্স ময়দান (বর্তমান সোহরাওয়ার্দী উদ্যান)",
+          "লালদিঘি ময়দান",
+          "উন্মুক্ত প্রাঙ্গণ"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "১৯৭১ সালের ৭ই মার্চ ঢাকার তৎকালীন রেসকোর্স ময়দানে বঙ্গবন্ধু মুক্তির ঐতিহাসিক ডাক দেন।"
+      },
+      {
+        "question_bn": "মুজিবনগর সরকার আনুষ্ঠানিকভাবে কবে শপথ গ্রহণ করে?",
+        "options_bn": [
+          "২৬শে মার্চ ১৯৭১",
+          "১০ই এপ্রিল ১৯৭১",
+          "১৭ই এপ্রিল ১৯৭১",
+          "১৬ই ডিসেম্বর ১৯৭১"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "১৯৭১ সালের ১৭ই এপ্রিল মেহেরপুরের বৈদ্যনাথতলার (মুজিবনগর) আম্রকাননে গণপ্রজাতন্ত্রী বাংলাদেশ সরকার শপথ গ্রহণ করে।"
+      },
+      {
+        "question_bn": "বাংলাদেশের সংবিধান প্রণয়ন কমিটির সভাপতি কে ছিলেন?",
+        "options_bn": [
+          "বঙ্গবন্ধু শেখ মুজিবুর রহমান",
+          "ড. কামাল হোসেন",
+          "তাজউদ্দীন আহমদ",
+          "সৈয়দ নজরুল ইসলাম"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "৩৪ সদস্যের খসড়া সংবিধান প্রণয়ন কমিটির সভাপতি ছিলেন ড. কামাল হোসেন।"
+      },
+      {
+        "question_bn": "বাংলাদেশের সংবিধানে বর্ণিত চারটি মূল জাতীয় নীতি কোনটি?",
+        "options_bn": [
+          "জাতীয়তাবাদ, সমাজতন্ত্র, গণতন্ত্র ও ধর্মনিরপেক্ষতা",
+          "স্বাধীনতা, সাম্য, ভ্রাতৃত্ব ও একতা",
+          "শান্তি, প্রগতি, উন্নয়ন ও শৃঙ্খলা",
+          "আইন, বিচার, প্রশাসন ও সার্বভৌমত্ব"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "১৯৭২ সালের মূল সংবিধানে রাষ্ট্র পরিচালনার চারটি মূলনীতি হলো জাতীয়তাবাদ, সমাজতন্ত্র, গণতন্ত্র ও ধর্মনিরপেক্ষতা।"
+      },
+      {
+        "question_bn": "বাংলাদেশের সর্ববৃহৎ ও দীর্ঘতম প্রাকৃতিক সমুদ্র সৈকত কোনটি?",
+        "options_bn": [
+          "কুয়াকাটা",
+          "কক্সবাজার সমুদ্র সৈকত (১২০ কিমি)",
+          "পতেঙ্গা",
+          "পারকি সৈকত"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "কক্সবাজারের সমুদ্র সৈকতটি অবিচ্ছিন্ন ১২০ কিলোমিটার দীর্ঘ পৃথিবীর দীর্ঘতম বালুকাময় সৈকত।"
+      },
+      {
+        "question_bn": "মেঘনা নদী কোন দুটি নদীর মিলিত স্রোতের সাথে মিশেছে?",
+        "options_bn": [
+          "পদ্মা ও যমুনা",
+          "সুরমা ও কুশিয়ারা",
+          "তিস্তা ও ব্রহ্মপুত্র",
+          "কর্ণফুলী ও হালদা"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ভারতের আসাম থেকে উৎপন্ন বরাক নদী বাংলাদেশে প্রবেশ করে সুরমা ও কুশিয়ারা নামে বিভক্ত হয়ে পরবর্তীতে মেঘনা নাম ধারণ করে।"
+      },
+      {
+        "question_bn": "বাংলাদেশের অর্থনীতিতে বৈদেশিক মুদ্রা আয়ের দ্বিতীয় প্রধান খাত কোনটি?",
+        "options_bn": [
+          "পাট ও পাটজাত দ্রব্য",
+          "প্রবাসী আয় বা রেমিট্যান্স",
+          "চা রপ্তানি",
+          "চামড়াশিল্প"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "তৈরি পোশাক শিল্পের পরই প্রবাসী বাংলাদেশীদের পাঠানো রেমিট্যান্স জাতীয় অর্থনীতির মূল ভিত্তি।"
+      },
+      {
+        "question_bn": "বাংলাদেশের আইনসভার সাংবিধানিক নাম কী?",
+        "options_bn": [
+          "জাতীয় পরিষদ",
+          "জাতীয় সংসদ",
+          "গণপরিষদ",
+          "কংগ্রেস"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "সংবিধানের ৬৫ অনুচ্ছেদ অনুযায়ী বাংলাদেশের আইনসভা এক কক্ষবিশিষ্ট এবং এর নাম 'জাতীয় সংসদ'।"
+      },
+      {
+        "question_bn": "জাতিসংঘ সাধারণ পরিষদ কত তারিখে আন্তর্জাতিক মাতৃভাষা দিবস ঘোষণা করে?",
+        "options_bn": [
+          "১৭ই নভেম্বর ১৯৯৯",
+          "২১শে ফেব্রুয়ারি ২০০০",
+          "২৬শে মার্চ ১৯৭১",
+          "১৬ই ডিসেম্বর ১৯৭১"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "ইউনেস্কো ১৯৯৯ সালের ১৭ই নভেম্বর ২১শে ফেব্রুয়ারিকে আন্তর্জাতিক মাতৃভাষা দিবস হিসেবে ঐতিহাসিক স্বীকৃতি প্রদান করে।"
+      },
+      {
+        "question_bn": "বাংলাদেশের পাহাড়ি অঞ্চলের প্রধান ভূ-প্রকৃতি কোন যুগের অন্তর্ভুক্ত?",
+        "options_bn": [
+          "টারশিয়ারি যুগের পাহাড়",
+          "প্লাইস্টোসিন কালের সোপান",
+          "সাম্প্রতিক কালের প্লাবন সমভূমি",
+          "বরেন্দ্রভূমি"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "চট্টগ্রাম ও সিলেট অঞ্চলের পাহাড়গুলো প্রায় ২ মিলিয়ন বছর পূর্বের টারশিয়ারি যুগে গঠিত।"
+      },
+      {
+        "question_bn": "সমাজে বাল্যবিয়ে প্রতিরোধের জন্য জাতীয় হেল্পলাইন নম্বর কোনটি?",
+        "options_bn": [
+          "৯৯৯",
+          "১০৯ ও ৩৩৩",
+          "১০০",
+          "১০১"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "১০৯ হলো নারী ও শিশু নির্যাতন প্রতিরোধ হেল্পলাইন এবং ৩৩৩ জাতীয় জরুরি সেবা কেন্দ্র।"
+      },
+      {
+        "question_bn": "বাংলাদেশের সুন্দরবনের প্রধান উদ্ভিদের নাম কী?",
+        "options_bn": [
+          "শাল ও সেগুন",
+          "সুন্দরী ও গেওয়া",
+          "মেহগনি",
+          "দেবদারু"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "সুন্দরবনের ম্যানগ্রোভ বনাঞ্চলের সবচেয়ে প্রাচুর্যময় উদ্ভিদ সুন্দরী (Heritiera fomes)।"
+      },
+      {
+        "question_bn": "বাংলাদেশের জনসংখ্যাকে মানবসম্পদে রূপান্তরের মূল উপাদান কোনটি?",
+        "options_bn": [
+          "বিদেশে পাঠানো",
+          "মানসম্মত শিক্ষা ও কারিগরি দক্ষতা প্রশিক্ষণ",
+          "সুদমুক্ত ঋণ",
+          "শহরায়ণ"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "জনসংখ্যাকে কারিগরি, তথ্যপ্রযুক্তি ও জীবনদক্ষতা শিক্ষা প্রদানের মাধ্যমেই দক্ষ মানবসম্পদে রূপান্তর করা যায়।"
+      },
+      {
+        "question_bn": "গ্রিনহাউস প্রতিক্রিয়ার ফলে বাংলাদেশে কোন প্রাকৃতিক দুর্যোগের ঝুঁকি সর্বাধিক বৃদ্ধি পাচ্ছে?",
+        "options_bn": [
+          "ভূমিকম্প",
+          "সমুদ্রপৃষ্ঠের উচ্চতা বৃদ্ধি ও উপকূলীয় প্লাবন",
+          "আগ্নেয়গিরি",
+          "তুষারপাত"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বৈশ্বিক উষ্ণায়নের ফলে বঙ্গোপসাগরের পানির উচ্চতা বৃদ্ধি পেয়ে নিম্ন উপকূলীয় এলাকা প্লাবিত হওয়ার চরম ঝুঁকি রয়েছে।"
+      },
+      {
+        "question_bn": "সুনাগরিকের তিনটি প্রধান আবশ্যকীয় গুণাবলী কী কী?",
+        "options_bn": [
+          "অর্থ, ক্ষমতা ও প্রভাব",
+          "বুদ্ধি, আত্মসংযম ও বিবেক-বিচার",
+          "সাহস, শক্তি ও উচ্চপদ",
+          "জনপ্রিয়তা, বক্তৃতা ও নেতৃত্ব"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "রাষ্ট্রবিজ্ঞানী লর্ড ব্রাইসের মতে সুনাগরিকের তিনটি প্রধান গুণ হলো: বুদ্ধি, আত্মসংযম এবং বিবেক-বিচার।"
+      },
+      {
+        "question_bn": "বাঙালি জাতির মুক্তির সনদ হিসেবে খ্যাত ঐতিহাসিক ৬ দফা দাবি কে উত্থাপন করেন?",
+        "options_bn": [
+          "শেরে বাংলা এ কে ফজলুল হক",
+          "বঙ্গবন্ধু শেখ মুজিবুর রহমান",
+          "মওলানা আব্দুল হামিদ খান ভাসানী",
+          "তাজউদ্দীন আহমদ"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "১৯৬৬ সালের ৫-৬ ফেব্রুয়ারি লাহোরে ঐতিহাসিক ৬ দফা কর্মসূচি পেশ করেন বঙ্গবন্ধু শেখ মুজিবুর রহমান।"
+      },
+      {
+        "question_bn": "বাংলাদেশের প্রধান প্রাকৃতিক ও বাণিজ্যিক খনিজ সম্পদ কোনটি?",
+        "options_bn": [
+          "কয়লা",
+          "প্রাকৃতিক গ্যাস",
+          "চুনাপাথর",
+          "লোহা"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বাংলাদেশের ভূ-গর্ভে মজুদ প্রাকৃতিক গ্যাস বিদ্যুৎ উৎপাদন ও কলকারখানার প্রধান জ্বালানি শক্তি।"
+      },
+      {
+        "question_bn": "বাংলাদেশের সংবিধানে বর্ণিত নাগরিকের ভোটাধিকার অর্জনের ন্যূনতম বয়স কত?",
+        "options_bn": [
+          "১৬ বছর",
+          "১৮ বছর",
+          "২১ বছর",
+          "২৫ বছর"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "সংবিধানের ১২২ অনুচ্ছেদ অনুযায়ী ১৮ বছর পূর্ণ হওয়া বাংলাদেশের প্রত্যেক নাগরিক ভোটার তালিকায় অন্তর্ভুক্তির যোগ্য।"
+      },
+      {
+        "question_bn": "জোয়ার-ভাটার পানিতে প্লাবিত বাংলাদেশের বিখ্যাত উপকূলীয় ম্যানগ্রোভ বনভূমির নাম কী?",
+        "options_bn": [
+          "মধুপুর গড়",
+          "সুন্দরবন",
+          "রেমা-কালেঙ্গা",
+          "ভাওয়াল উদ্যান"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "দক্ষিণ-পশ্চিম উপকূলের সুন্দরবন হলো ইউনেস্কো ঘোষিত বিশ্ব ঐতিহ্য ও বৃহত্তম প্রাকৃতিক ম্যানগ্রোভ বন।"
+      },
+      {
+        "question_bn": "বাংলাদেশের সংবিধানে রাষ্ট্রের সর্বোচ্চ আইনগত অভিভাবক ও সংবিধানের ব্যাখ্যাকারী কে?",
+        "options_bn": [
+          "জাতীয় সংসদ",
+          "বাংলাদেশ সুপ্রিম কোর্ট",
+          "আইন মন্ত্রণালয়",
+          "অ্যাটর্নি জেনারেল"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "সুপ্রিম কোর্ট সংবিধানের অভিভাবক ও চরম ব্যাখ্যাকারী হিসেবে সাংবিধানিক শাসন সুরক্ষিত রাখে।"
+      }
+    ]
+  }
+}

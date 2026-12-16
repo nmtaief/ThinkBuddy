@@ -6,6 +6,7 @@ import {
   BACKEND_GATEWAY_URL,
   ABSOLUTE_TIMEOUT_SECONDS,
 } from "@/lib/session";
+import { readBackendJson } from "@/lib/backend-response";
 import { SessionUser } from "@/lib/types";
 
 function validateOrigin(req: NextRequest): boolean {
@@ -56,12 +57,12 @@ export async function POST(req: NextRequest) {
     });
 
     if (!backendRes.ok) {
-      const errData = await backendRes.json().catch(() => ({}));
+      const errData = await readBackendJson(backendRes);
       const msg = errData?.detail?.message || errData?.error?.message || "Google authentication failed";
       return NextResponse.json({ error: msg }, { status: backendRes.status });
     }
 
-    const data = await backendRes.json();
+    const data = await readBackendJson(backendRes);
     const accessToken = data.access_token;
     const refreshToken = data.refresh_token;
 
@@ -71,6 +72,9 @@ export async function POST(req: NextRequest) {
       role: (data.user?.role || role) as "student" | "parent",
       student_id: data.user?.role === "student" ? data.user.id : undefined,
       active_child_id: data.user?.role === "parent" ? (data.user?.active_child_id || "stu_101") : undefined,
+      onboarding_completed: data.user?.onboarding_completed ?? false,
+      class_level: data.user?.class_level ?? null,
+      medium: data.user?.medium,
     };
 
     // Session rotation: generate new session ID and revoke old session

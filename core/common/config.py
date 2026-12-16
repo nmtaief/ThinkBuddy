@@ -1,6 +1,8 @@
 """Core application configuration via pydantic-settings."""
 
-from pydantic import Field, model_validator
+from urllib.parse import parse_qsl, urlencode
+
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -62,18 +64,14 @@ class CoreSettings(BaseSettings):
         description="Public domain for API and client ingress (e.g. api.thinkbuddy.com)",
     )
 
-    # Firebase Auth & Admin Allowlist
-    FIREBASE_PROJECT_ID: str = Field(
-        default="thinkbuddy-517705",
-        description="Firebase Project ID used as expected audience for ID token verification",
-    )
-    FIREBASE_CREDENTIALS_JSON: str = Field(
+    # Neon Auth (Managed Better Auth) & Admin Allowlist
+    NEON_AUTH_BASE_URL: str = Field(
         default="",
-        description="Firebase service account JSON string or file path (never commit secrets)",
+        description="Neon Auth base URL (includes path); JWT issuer/audience are its origin",
     )
-    FIREBASE_AUTH_EMULATOR_HOST: str = Field(
+    NEON_AUTH_JWKS_URL: str = Field(
         default="",
-        description="Optional host:port for Firebase Auth Emulator (e.g. 127.0.0.1:9099)",
+        description="Neon Auth JWKS endpoint for verifying access tokens",
     )
     ADMIN_ALLOWLIST_EMAILS: str = Field(
         default="",
@@ -331,6 +329,26 @@ class CoreSettings(BaseSettings):
         default=None,
         description="Anthropic Claude API key for anthropic SDK",
     )
+    OPENROUTER_API_KEY: str | None = Field(
+        default=None,
+        description="OpenRouter API key; enables free-tier AI guidance in the study planner",
+    )
+    GOOGLE_CLIENT_ID: str = Field(
+        default="",
+        description="Google OAuth Web client ID for Admin Drive connect (drive.file scope)",
+    )
+    GOOGLE_CLIENT_SECRET: str = Field(
+        default="",
+        description="Google OAuth Web client secret (never commit)",
+    )
+    GOOGLE_DRIVE_REDIRECT_URI: str = Field(
+        default="https://thinkbuddy-gateway.onrender.com/v1/admin/drive/callback",
+        description="OAuth redirect URI registered in Google Cloud Console for Drive connect",
+    )
+    ADMIN_PANEL_PIN: str = Field(
+        default="",
+        description="Server-side-only admin panel PIN; accepted (with X-Admin-Panel-Pin) as admin auth when set. Never expose to the client bundle.",
+    )
     VOICE_CLOUD_ENABLED: bool = Field(
         default=False,
         description="Whether cloud voice (Gemini STT/TTS) is enabled. True only when GEMINI_API_KEY is provided and VOICE_CLOUD_ENABLED=true",
@@ -366,6 +384,25 @@ class CoreSettings(BaseSettings):
         ],
         description="Allowed CORS origins for frontend web clients",
     )
+
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def _normalize_asyncpg_url(cls, value: object) -> object:
+        """Hosted Postgres URLs (Render/Neon) use postgresql:// — force asyncpg."""
+        if not isinstance(value, str) or "://" not in value:
+            return value
+        scheme, rest = value.split("://", 1)
+        if scheme not in {"postgresql", "postgres", "postgresql+asyncpg"}:
+            return value
+        base, _, query = rest.partition("?")
+        params = dict(parse_qsl(query)) if query else {}
+        sslmode = params.pop("sslmode", None)
+        params.pop("channel_binding", None)
+        params.pop("application_name", None)
+        if sslmode and sslmode != "disable":
+            params.setdefault("ssl", "require")
+        qs = urlencode(params)
+        return f"postgresql+asyncpg://{base}" + (f"?{qs}" if qs else "")
 
     @property
     def is_local(self) -> bool:

@@ -16,6 +16,8 @@ RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/wh
 
 COPY core/ ./core/
 COPY rag/ ./rag/
+COPY api/ ./api/
+COPY services/ ./services/
 COPY migrations/ ./migrations/
 COPY alembic.ini .
 
@@ -28,4 +30,4 @@ EXPOSE 8001
 HEALTHCHECK --interval=15s --timeout=5s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:8001/healthz || exit 1
 
-CMD ["uvicorn", "core.main:app", "--host", "0.0.0.0", "--port", "8001"]
+CMD ["sh", "-c", "alembic upgrade head && uvicorn core.main:app --host 0.0.0.0 --port ${PORT:-8001}"]

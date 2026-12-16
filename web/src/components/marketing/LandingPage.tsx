@@ -28,9 +28,7 @@ interface LandingPageProps {
   theme: "light" | "dark";
   onToggleLang: () => void;
   onToggleTheme: () => void;
-  onLogin: (role: "student" | "parent", displayName: string) => Promise<void>;
   onGoogleSuccess?: (user: SessionUser) => void;
-  onOpenFirebaseModal: () => void;
 }
 
 export default function LandingPage({
@@ -38,20 +36,19 @@ export default function LandingPage({
   theme,
   onToggleLang,
   onToggleTheme,
-  onLogin,
   onGoogleSuccess,
-  onOpenFirebaseModal,
 }: LandingPageProps) {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [modalRole, setModalRole] = useState<"student" | "parent">("student");
   const [selectedDemoClass, setSelectedDemoClass] = useState<number>(8);
+  const [googleError, setGoogleError] = useState<string | null>(null);
+
+  const handleGoogleError = (err: string) => {
+    console.error("[GoogleSignIn]", err);
+    setGoogleError(err);
+  };
 
   const isBn = lang === "bn";
-
-  const handleQuickDemoLogin = async (role: "student" | "parent") => {
-    const name = role === "student" ? (isBn ? "তাহমিদ আলিম" : "Tahmid Alim") : (isBn ? "রফিকুল ইসলাম" : "Rafiqul Islam");
-    await onLogin(role, name);
-  };
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors">
@@ -149,19 +146,18 @@ export default function LandingPage({
                 role="student"
                 lang={lang}
                 onSuccess={(user) => {
+                  setGoogleError(null);
                   if (onGoogleSuccess) onGoogleSuccess(user);
                 }}
-                onError={(err) => console.error(err)}
+                onError={handleGoogleError}
               />
+              {googleError && (
+                <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
+                  {googleError}
+                </p>
+              )}
             </div>
 
-            <button
-              onClick={() => handleQuickDemoLogin("student")}
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition-all flex items-center justify-center gap-1.5 shadow-sm"
-            >
-              <span>{isBn ? "ছাত্র ডেমো অ্যাকাউন্ট" : "Try Student Demo"}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
           </div>
 
           {/* Interactive Chat / Solution Mock Preview Card */}
@@ -385,10 +381,17 @@ export default function LandingPage({
             role="student"
             lang={lang}
             onSuccess={(user) => {
+              setGoogleError(null);
               if (onGoogleSuccess) onGoogleSuccess(user);
             }}
+            onError={handleGoogleError}
           />
         </div>
+        {googleError && (
+          <p role="alert" className="text-center text-xs text-red-600 dark:text-red-400">
+            {googleError}
+          </p>
+        )}
       </section>
 
       {/* Footer */}
@@ -451,33 +454,19 @@ export default function LandingPage({
                 role={modalRole}
                 lang={lang}
                 onSuccess={(u) => {
+                  setGoogleError(null);
                   setShowAuthModal(false);
                   if (onGoogleSuccess) onGoogleSuccess(u);
                 }}
+                onError={handleGoogleError}
               />
             </div>
+            {googleError && (
+              <p role="alert" className="text-center text-xs text-red-600 dark:text-red-400">
+                {googleError}
+              </p>
+            )}
 
-            <div className="relative text-center my-3">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-200 dark:border-slate-800" />
-              </div>
-              <span className="relative bg-white dark:bg-slate-900 px-3 text-[11px] text-slate-400">
-                {isBn ? "অথবা" : "or"}
-              </span>
-            </div>
-
-            {/* Quick Demo Access */}
-            <button
-              onClick={() => {
-                setShowAuthModal(false);
-                handleQuickDemoLogin(modalRole);
-              }}
-              className="w-full py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
-            >
-              {isBn
-                ? `${modalRole === "student" ? "তাহমিদ আলিম (শিক্ষার্থী)" : "রফিকুল ইসলাম (অভিভাবক)"} হিসেবে ডেমো প্রবেশ`
-                : `Quick Demo as ${modalRole === "student" ? "Student" : "Parent"}`}
-            </button>
           </div>
         </div>
       )}

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, ShieldAlert, Lock, KeyRound } from "lucide-react";
-import { AdminAITutorView } from "@/components/admin/AdminAITutorView";
+import { AdminPanelView } from "@/components/admin/AdminPanelView";
 import { apiClient } from "@/lib/api-client";
 
 export default function AdminPage() {
@@ -19,7 +19,8 @@ export default function AdminPage() {
         if (auth.authenticated && auth.user?.role === "admin") {
           setIsAdminAuthenticated(true);
         } else {
-          // Check local session key
+          // Check local session key (convenience only; the signed PIN cookie
+          // is what actually authorizes admin API calls server-side)
           const storedPin = sessionStorage.getItem("tb_admin_auth");
           if (storedPin === "verified") {
             setIsAdminAuthenticated(true);
@@ -34,15 +35,24 @@ export default function AdminPage() {
     checkAuth();
   }, []);
 
-  const handleVerifyPin = (e: React.FormEvent) => {
+  const handleVerifyPin = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Default admin pin guard against unauthorized student navigation
-    const targetPin = process.env.NEXT_PUBLIC_ADMIN_PIN || "202688";
-    if (pinInput.trim() === targetPin) {
-      sessionStorage.setItem("tb_admin_auth", "verified");
-      setIsAdminAuthenticated(true);
-      setError(null);
-    } else {
+    // The PIN is verified server-side (never shipped to the client bundle).
+    // A correct PIN sets a signed httpOnly cookie that authorizes the panel.
+    try {
+      const res = await fetch("/api/admin-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: pinInput.trim() }),
+      });
+      if (res.ok) {
+        sessionStorage.setItem("tb_admin_auth", "verified");
+        setIsAdminAuthenticated(true);
+        setError(null);
+      } else {
+        setError("অননুমোদিত প্রবেশাধিকার। সঠিক অ্যাডমিন পিন প্রদান করুন।");
+      }
+    } catch {
       setError("অননুমোদিত প্রবেশাধিকার। সঠিক অ্যাডমিন পিন প্রদান করুন।");
     }
   };
@@ -129,7 +139,7 @@ export default function AdminPage() {
       </header>
 
       <main className="pt-6">
-        <AdminAITutorView />
+        <AdminPanelView lang="bn" />
       </main>
     </div>
   );

@@ -7,21 +7,24 @@ __pycache__/
 *.so
 
 # Distribution / packaging
+# NOTE: anchored to repo root — unanchored lib/, build/, dist/ etc. also match
+# web/src/lib/, web/build/ ... and silently keep Next.js sources out of git
+# (Vercel git builds then fail with "Module not found: @/lib/session").
 .Python
-build/
+/build/
 develop-eggs/
-dist/
+/dist/
 downloads/
-eggs/
+/eggs/
 .eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
+/lib/
+/lib64/
+/parts/
+/sdist/
+/var/
+/wheels/
 share/python-wheels/
-*.egg-info/
+/*.egg-info/
 .installed.cfg
 *.egg
 MANIFEST
@@ -105,3 +108,4 @@ dist/
 .wrangler/
 
 
+.neon

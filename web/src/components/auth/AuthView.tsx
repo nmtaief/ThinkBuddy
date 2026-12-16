@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Language, translations } from "@/lib/i18n";
-import { BookOpen, User, Users, Shield, ArrowRight, Smartphone, Sparkles, Moon, Sun, Globe } from "lucide-react";
+import { BookOpen, User, Users, Shield, Sparkles, Moon, Sun, Globe } from "lucide-react";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 import { SessionUser } from "@/lib/types";
 
@@ -11,9 +11,7 @@ interface AuthViewProps {
   theme: "light" | "dark";
   onToggleLang: () => void;
   onToggleTheme: () => void;
-  onLogin: (role: "student" | "parent", displayName: string) => Promise<void>;
   onGoogleSuccess?: (user: SessionUser) => void;
-  onOpenFirebaseModal: () => void;
 }
 
 export const AuthView: React.FC<AuthViewProps> = ({
@@ -21,27 +19,11 @@ export const AuthView: React.FC<AuthViewProps> = ({
   theme,
   onToggleLang,
   onToggleTheme,
-  onLogin,
   onGoogleSuccess,
-  onOpenFirebaseModal,
 }) => {
   const t = translations[lang];
   const [selectedRole, setSelectedRole] = useState<"student" | "parent">("student");
-  const [phone, setPhone] = useState("");
-  const [studentName, setStudentName] = useState(lang === "bn" ? "তাহমিদ আলিম" : "Tahmid Alim");
-  const [parentName, setParentName] = useState(lang === "bn" ? "রফিকুল ইসলাম" : "Rafiqul Islam");
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    try {
-      const displayName = selectedRole === "student" ? studentName : parentName;
-      await onLogin(selectedRole, displayName);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const [googleError, setGoogleError] = useState<string | null>(null);
 
   return (
     <div
@@ -181,10 +163,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             <button
               type="button"
               id="role-tab-student"
-              onClick={() => {
-                setSelectedRole("student");
-                onLogin("student", studentName);
-              }}
+              onClick={() => setSelectedRole("student")}
               className="touch-target"
               style={{
                 display: "flex",
@@ -210,10 +189,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             <button
               type="button"
               id="role-tab-parent"
-              onClick={() => {
-                setSelectedRole("parent");
-                onLogin("parent", parentName);
-              }}
+              onClick={() => setSelectedRole("parent")}
               className="touch-target"
               style={{
                 display: "flex",
@@ -243,185 +219,21 @@ export const AuthView: React.FC<AuthViewProps> = ({
               role={selectedRole}
               lang={lang}
               onSuccess={(user) => {
-                if (onGoogleSuccess) {
-                  onGoogleSuccess(user);
-                } else {
-                  onLogin((user.role === "parent" ? "parent" : "student"), user.name);
-                }
+                setGoogleError(null);
+                onGoogleSuccess?.(user);
+              }}
+              onError={(err) => {
+                console.error("[GoogleSignIn]", err);
+                setGoogleError(err);
               }}
             />
+            {googleError && (
+              <p role="alert" style={{ color: "var(--color-danger, #dc2626)", fontSize: "var(--text-xs)", marginTop: "var(--space-2)" }}>
+                {googleError}
+              </p>
+            )}
           </div>
 
-          {/* Or divider */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "var(--space-3)",
-              marginBottom: "var(--space-4)",
-            }}
-          >
-            <div style={{ flex: 1, height: 1, backgroundColor: "var(--color-border)" }} />
-            <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)", whiteSpace: "nowrap" }}>
-              {lang === "bn" ? "অথবা নাম দিয়ে প্রবেশ করো" : "or continue with name"}
-            </span>
-            <div style={{ flex: 1, height: 1, backgroundColor: "var(--color-border)" }} />
-          </div>
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-            <div>
-              <label
-                htmlFor="user-name-input"
-                style={{
-                  display: "block",
-                  fontSize: "var(--text-xs)",
-                  fontWeight: 600,
-                  color: "var(--color-text-secondary)",
-                  marginBottom: "var(--space-1)",
-                }}
-              >
-                {selectedRole === "student"
-                  ? lang === "bn"
-                    ? "শিক্ষার্থীর নাম"
-                    : "Student Name"
-                  : lang === "bn"
-                  ? "অভিভাবকের নাম"
-                  : "Parent Name"}
-              </label>
-              <input
-                id="user-name-input"
-                type="text"
-                required
-                value={selectedRole === "student" ? studentName : parentName}
-                onChange={(e) =>
-                  selectedRole === "student" ? setStudentName(e.target.value) : setParentName(e.target.value)
-                }
-                style={{
-                  width: "100%",
-                  padding: "var(--space-3)",
-                  borderRadius: "var(--radius-md)",
-                  border: "1px solid var(--color-border)",
-                  backgroundColor: "var(--color-bg)",
-                  color: "var(--color-text)",
-                  fontSize: "var(--text-sm)",
-                }}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="user-phone-input"
-                style={{
-                  display: "block",
-                  fontSize: "var(--text-xs)",
-                  fontWeight: 600,
-                  color: "var(--color-text-secondary)",
-                  marginBottom: "var(--space-1)",
-                }}
-              >
-                {lang === "bn" ? "মোবাইল নম্বর (ঐচ্ছিক)" : "Mobile Number (Optional)"}
-              </label>
-              <div style={{ position: "relative" }}>
-                <input
-                  id="user-phone-input"
-                  type="tel"
-                  placeholder="+88017XXXXXXXX"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  style={{
-                    width: "100%",
-                    padding: "var(--space-3)",
-                    paddingLeft: "36px",
-                    borderRadius: "var(--radius-md)",
-                    border: "1px solid var(--color-border)",
-                    backgroundColor: "var(--color-bg)",
-                    color: "var(--color-text)",
-                    fontSize: "var(--text-sm)",
-                  }}
-                />
-                <Smartphone
-                  size={16}
-                  style={{
-                    position: "absolute",
-                    left: 12,
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    color: "var(--color-text-muted)",
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Submit Button */}
-            <button
-              type="submit"
-              id="btn-login-submit"
-              disabled={isLoading}
-              className="btn-primary touch-target"
-              style={{
-                width: "100%",
-                padding: "var(--space-3)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "var(--space-2)",
-                fontSize: "var(--text-base)",
-                fontWeight: 600,
-                marginTop: "var(--space-2)",
-              }}
-            >
-              <span>
-                {selectedRole === "student"
-                  ? lang === "bn"
-                    ? "শিক্ষার্থী পোর্টালে প্রবেশ করুন"
-                    : "Enter Student Portal"
-                  : lang === "bn"
-                  ? "অভিভাবক ড্যাশবোর্ডে প্রবেশ করুন"
-                  : "Enter Parent Dashboard"}
-              </span>
-              <ArrowRight size={18} />
-            </button>
-
-            {/* Or divider */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "var(--space-3)",
-                margin: "var(--space-2) 0",
-              }}
-            >
-              <div style={{ flex: 1, height: 1, backgroundColor: "var(--color-border)" }} />
-              <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                {lang === "bn" ? "অথবা" : "or"}
-              </span>
-              <div style={{ flex: 1, height: 1, backgroundColor: "var(--color-border)" }} />
-            </div>
-
-            {/* Firebase Auth Modal trigger */}
-            <button
-              type="button"
-              id="btn-firebase-signin"
-              onClick={onOpenFirebaseModal}
-              className="btn-outline touch-target"
-              style={{
-                width: "100%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "var(--space-2)",
-                fontSize: "var(--text-sm)",
-              }}
-            >
-              <Sparkles size={16} style={{ color: "var(--color-primary)" }} />
-              <span>
-                {lang === "bn"
-                  ? "Firebase ওটিপি / গুগল সাইন-ইন"
-                  : "Firebase Phone OTP / Google Sign-In"}
-              </span>
-            </button>
-          </form>
 
           {/* Security Note */}
           <div

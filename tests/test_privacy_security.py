@@ -1,7 +1,6 @@
 """Consolidated test suite: test_privacy_security.py."""
 from __future__ import annotations
 
-
 # ========================================================================
 # Consolidated from: tests/test_p07b_privacy_consent_export_deletion.py
 # ========================================================================
@@ -21,16 +20,17 @@ from httpx import AsyncClient
 from sqlalchemy import select
 
 from core.audit.models import AuditLog
-from core.auth.models import Session as UserSession, User
+from core.auth.models import Session as UserSession
+from core.auth.models import User
 from core.auth.tokens import create_access_jwt
-from core.common.database import AsyncSessionLocal, get_db_session
+from core.common.database import AsyncSessionLocal
 from core.devices.models import Device
 from core.families.models import Family, FamilyMember, ParentStudentLink, StudentProfile
 from core.notifications.models import Notification, NotificationDelivery, NotificationPreference
 from core.notifications.service import NotificationService
 from core.planner.models import AiPlannerShadowRun, Plan, PlanDay, StudySetup, Task
 from core.privacy.constants import CURRENT_CONSENT_TEXT_HASH
-from core.privacy.models import AccountDeletion, DataExport, ParentalConsent
+from core.privacy.models import AccountDeletion, DataExport
 from core.privacy.purge import execute_data_purge
 from core.progress.models import Mastery, ProgressDaily, RevisionItem
 from core.quiz.models import AttemptEvent, AttemptItem, BroadSubmission, LearningSignal, QuizAttempt
@@ -750,6 +750,7 @@ def test_schema_driven_purge_coverage_and_retention_allowlist() -> None:
     """Automated schema-driven test ensuring every table referencing users or students is purged or on documented retention allowlist."""
     import importlib
     import inspect
+
     from core.common.database import Base
     from core.privacy import purge
 
@@ -764,7 +765,7 @@ def test_schema_driven_purge_coverage_and_retention_allowlist() -> None:
         importlib.import_module(m)
 
     handled_tables = {obj.__tablename__ for name, obj in inspect.getmembers(purge) if hasattr(obj, "__tablename__")}
-    
+
     # Documented retention allowlist:
     # - audit_log: actor_id is anonymized to NULL and metadata scrubbed, but entry retained for regulatory compliance
     # - admin_policies: platform-wide admin policy limits (not student-owned data)
@@ -800,9 +801,10 @@ def test_schema_driven_purge_coverage_and_retention_allowlist() -> None:
 @pytest.mark.asyncio
 async def test_reauth_token_action_binding_and_single_use(gateway_client: AsyncClient) -> None:
     """Verify that re-auth tokens are cryptographically bound to a single action and single-use."""
-    from core.privacy.service import PrivacyService
-    from core.auth.tokens import create_reauth_jwt
     from fastapi import HTTPException
+
+    from core.auth.tokens import create_reauth_jwt
+    from core.privacy.service import PrivacyService
 
     user_id = uuid.uuid4()
 
@@ -955,7 +957,11 @@ async def test_export_encryption_at_rest_and_dual_auth_download(gateway_client: 
 @pytest.mark.asyncio
 async def test_consent_versions_current_text_endpoint(gateway_client: AsyncClient) -> None:
     """Verify GET /v1/parents/consent/current returns full Bengali and English legal text with matching terms hash."""
-    from core.privacy.constants import PARENTAL_CONSENT_TEXT_BN, PARENTAL_CONSENT_TEXT_EN, CURRENT_CONSENT_TEXT_HASH
+    from core.privacy.constants import (
+        CURRENT_CONSENT_TEXT_HASH,
+        PARENTAL_CONSENT_TEXT_BN,
+        PARENTAL_CONSENT_TEXT_EN,
+    )
 
     res = await gateway_client.get("/v1/parents/consent/current", headers=CLIENT_HEADERS_ANDROID)
     assert res.status_code == 200
@@ -970,6 +976,7 @@ async def test_consent_versions_current_text_endpoint(gateway_client: AsyncClien
 async def test_deletion_ledger_recorded_on_purge_and_replayed() -> None:
     """Verify SHA-256 hash is inserted into deletion_ledger during purge, and replay_ledger re-purges resurrected accounts."""
     import hashlib
+
     from core.privacy.models import DeletionLedger
     from core.privacy.replay_ledger import replay_deletion_ledger
 
@@ -1024,9 +1031,11 @@ async def test_deletion_ledger_recorded_on_purge_and_replayed() -> None:
 async def test_reauth_single_use_fails_closed_when_redis_unavailable() -> None:
     """Verify that re-auth token verification strictly fails closed (503 REAUTH_CONFIRMATION_FAILED) when Redis cannot confirm freshness."""
     from unittest.mock import AsyncMock
+
     from fastapi import HTTPException
-    from core.privacy.service import PrivacyService
+
     from core.auth.tokens import create_reauth_jwt
+    from core.privacy.service import PrivacyService
 
     test_user_id = uuid.uuid4()
     tok = create_reauth_jwt(user_id=test_user_id, action="account_delete")
@@ -1049,11 +1058,22 @@ async def test_reauth_single_use_fails_closed_when_redis_unavailable() -> None:
 @pytest.mark.asyncio
 async def test_seeded_user_purge_fk_chains_zero_remaining_rows() -> None:
     """Follow full foreign key chains from User down to leaf tables, verifying 0 remaining rows after purge."""
-    from core.planner.models import AiPlannerShadowRun, StudentChangeRequest, StudentStudySettings, SyllabusItem
-    from core.curriculum.models import Book, Chapter
-    from core.quiz.models import Question, Quiz
-    from core.chat.models import ChatCitation, ChatIdempotencyRecord, ChatMessage, ChatSession, UsageCounter
     from sqlalchemy import func
+
+    from core.chat.models import (
+        ChatCitation,
+        ChatIdempotencyRecord,
+        ChatMessage,
+        ChatSession,
+        UsageCounter,
+    )
+    from core.curriculum.models import Chapter
+    from core.planner.models import (
+        AiPlannerShadowRun,
+        StudentChangeRequest,
+        StudentStudySettings,
+    )
+    from core.quiz.models import Question, Quiz
 
     async with AsyncSessionLocal() as session:
         # Load an existing chapter and question from seed data
@@ -1240,9 +1260,10 @@ async def test_seeded_user_purge_fk_chains_zero_remaining_rows() -> None:
 @pytest.mark.asyncio
 async def test_central_consent_guard_and_suspended_retention_purge() -> None:
     """Verify central consent guard enforcement on planner and notifications, and automatic 30-day suspension purge."""
-    from core.privacy.consent_guard import assert_consent_active, is_suspension_retention_expired
-    from core.notifications.service import NotificationService
     from fastapi import HTTPException
+
+    from core.notifications.service import NotificationService
+    from core.privacy.consent_guard import assert_consent_active, is_suspension_retention_expired
 
     async with AsyncSessionLocal() as session:
         # 1. Suspended student is rejected by assert_consent_active
@@ -1325,12 +1346,17 @@ Verifies that:
 """
 
 from unittest.mock import MagicMock
+
 import pytest
-from httpx import AsyncClient
 
 from core.common.config import settings
+from core.common.rate_limit import (
+    RateLimiter,
+    build_rate_limit_key,
+    get_trusted_client_ip,
+    is_peer_trusted_proxy,
+)
 from gateway.config import settings as gw_settings
-from core.common.rate_limit import RateLimiter, build_rate_limit_key, get_trusted_client_ip, is_peer_trusted_proxy
 
 
 def make_mock_request(peer_ip: str, headers: dict[str, str]) -> MagicMock:
@@ -1463,6 +1489,7 @@ async def test_per_ip_rate_limits_apply_per_user_not_per_web_server(gateway_clie
     }
 
     from unittest.mock import AsyncMock, patch
+
     import httpx
 
     mock_core_response = httpx.Response(
@@ -1471,8 +1498,8 @@ async def test_per_ip_rate_limits_apply_per_user_not_per_web_server(gateway_clie
     )
 
     with patch("gateway.router.core_client.request", new_callable=AsyncMock, return_value=mock_core_response):
-        # Simulate 10 exchange attempts for User A (rate limit ceiling is 10/min)
-        for _ in range(10):
+        # Simulate 20 exchange attempts for User A (rate limit ceiling is 20/min)
+        for _ in range(20):
             res = await gateway_client.post(
                 "/v1/auth/exchange",
                 json={"provider_token": "fake:phone:+8801711111111", "role": "parent"},
@@ -1480,7 +1507,7 @@ async def test_per_ip_rate_limits_apply_per_user_not_per_web_server(gateway_clie
             )
             assert res.status_code == 200
 
-        # 11th attempt for User A must trigger rate limit (429)
+        # 21st attempt for User A must trigger rate limit (429)
         res_a_blocked = await gateway_client.post(
             "/v1/auth/exchange",
             json={"provider_token": "fake:phone:+8801711111111", "role": "parent"},
@@ -1514,11 +1541,7 @@ Validates the full lifecycles:
 7. Assessed quiz guard enforcement (Rule 4 & 18)
 """
 
-import uuid
 import pytest
-from httpx import AsyncClient
-
-from core.common.rate_limit import RateLimiter
 
 CLIENT_HEADERS_WEB = {
     "X-Client-Platform": "web",
@@ -1669,9 +1692,7 @@ Deliverables 4 & Acceptance:
 - CORS and rate-limit security invariants.
 """
 
-import uuid
 import pytest
-from httpx import AsyncClient
 
 CLIENT_HEADERS_ANDROID = {
     "X-Client-Platform": "android",
@@ -1819,9 +1840,10 @@ async def test_platform_isolation_rule_18_web_practice_only(gateway_client: Asyn
     headers_w = {**CLIENT_HEADERS_WEB, "Authorization": f"Bearer {token}"}
 
     # Fetch or create a valid quiz for the student
+    from sqlalchemy import select
+
     from core.common.database import AsyncSessionLocal
     from core.quiz.models import Quiz
-    from sqlalchemy import select
 
     student_uuid = uuid.UUID(res_auth.json()["user"]["id"])
     async with AsyncSessionLocal() as session:
@@ -1910,6 +1932,7 @@ async def test_rule_15_pii_and_token_scrubbing(gateway_client: AsyncClient) -> N
 async def test_route_inventory_requires_auth_on_every_route() -> None:
     """Rule 9: Dynamic route-inventory test asserting auth on every non-public endpoint."""
     from fastapi.routing import APIRoute
+
     from core.main import app as core_app
 
     public_allowlist = {
@@ -1970,6 +1993,7 @@ async def test_route_inventory_requires_auth_on_every_route() -> None:
 async def test_redis_outage_rate_limit_fails_closed() -> None:
     """Item 3: Sensitive endpoints (auth, reauth, OTP) fail closed or apply strict in-process limits during Redis outage."""
     from unittest.mock import patch
+
     from core.common.rate_limit import RateLimiter, _mem_counters
 
     _mem_counters.clear()
@@ -2012,12 +2036,14 @@ async def test_redis_outage_rate_limit_fails_closed() -> None:
 async def test_consent_guard_background_jobs_and_dashboards() -> None:
     """Item 8: Background planner tasks and parent dashboards block access when student parental consent is withdrawn."""
     from datetime import UTC, datetime
-    from core.common.database import AsyncSessionLocal
+
+    from fastapi import HTTPException
+
     from core.auth.models import User
-    from core.families.models import Family, ParentStudentLink
+    from core.common.database import AsyncSessionLocal
+    from core.families.models import ParentStudentLink
     from core.parent.service import ParentService
     from workers.planner_tasks import _async_regenerate_plan
-    from fastapi import HTTPException
 
     async with AsyncSessionLocal() as session:
         # Create parent and student with valid auth_provider/auth_uid
@@ -2072,10 +2098,12 @@ async def test_consent_guard_background_jobs_and_dashboards() -> None:
 async def test_day23_warning_task_before_day30_purge() -> None:
     """Item 8: Day-23 warning task sends notification to parents before day-30 permanent purge."""
     from datetime import UTC, datetime, timedelta
+
     from sqlalchemy import select
-    from core.common.database import AsyncSessionLocal
+
     from core.auth.models import User
-    from core.families.models import Family, ParentStudentLink
+    from core.common.database import AsyncSessionLocal
+    from core.families.models import ParentStudentLink
     from core.notifications.models import Notification
     from core.privacy.purge import dispatch_consent_suspension_warnings
 
@@ -2145,7 +2173,6 @@ async def test_day23_warning_task_before_day30_purge() -> None:
 
 """Tests for structured JSON logging and sensitive data masking."""
 
-import json
 import logging
 
 from core.common.logging import JSONFormatter, mask_sensitive_data

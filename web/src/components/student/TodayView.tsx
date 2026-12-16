@@ -263,7 +263,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   }
 
   const completedBlocksCount = (examPlan?.blocks || []).filter((b) => completedTaskIds.has(b.id)).length;
-  const totalBlocksCount = examPlan?.blocks.length || todayData.tasks.length || 1;
+  const totalBlocksCount = examPlan?.blocks.length || todayData.tasks?.length || 1;
   const dailyProgressPct = Math.round((completedBlocksCount / Math.max(1, totalBlocksCount)) * 100);
   const todayMascotState: MascotState =
     dailyProgressPct >= 75 ? "happy" : completedBlocksCount > 0 ? "idle" : "idle";

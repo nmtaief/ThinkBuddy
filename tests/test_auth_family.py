@@ -13,8 +13,8 @@ Verifies:
 1. Real Compose Postgres and Redis DB-backed migrations, schema, and ownership policy
 2. FakeAuthProvider guard refusing non-local environments
 3. Client cannot self-assign teacher/admin roles (INVALID_ROLE)
-4. Student registration strictly requires a valid parent link code (LINK_CODE_REQUIRED)
-5. Firebase provider cryptographic verification parameters (signature, issuer, audience, expiry)
+4. Student registration works without a parent link code; a supplied code must be valid and is redeemed
+5. Neon Auth provider cryptographic verification parameters (signature, issuer, audience, expiry)
 6. Refresh-token reuse detection revokes all active sessions (REFRESH_TOKEN_REUSE_DETECTED)
 7. Rate limiter: Redis backend, trusted IP resolution, composite keys, and 15-minute lockout
 8. Explicit isolation: revoked parent immediately blocked, cross-family parent blocked,
@@ -33,7 +33,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from core.auth.models import User
-from core.auth.provider import FirebaseAuthProvider, get_auth_provider
+from core.auth.provider import NeonAuthProvider, get_auth_provider
 from core.auth.tokens import hash_link_code
 from core.common.config import settings
 from core.common.database import AsyncSessionLocal
@@ -127,14 +127,14 @@ async def test_client_config_platform_differences(gateway_client: AsyncClient) -
 # 2. FakeAuthProvider Guard Test
 # =============================================================================
 def test_fake_auth_provider_guard_rejects_non_local() -> None:
-    """Verify get_auth_provider always returns FirebaseAuthProvider across all environments."""
+    """Verify get_auth_provider always returns NeonAuthProvider across all environments."""
     original_env = settings.ENV
 
     try:
         for env_name in ("staging", "production", "local"):
             settings.ENV = env_name
             provider = get_auth_provider()
-            assert isinstance(provider, FirebaseAuthProvider)
+            assert isinstance(provider, NeonAuthProvider)
     finally:
         settings.ENV = original_env
 
@@ -176,23 +176,25 @@ async def test_clients_cannot_self_assign_teacher_or_admin(gateway_client: Async
 
 
 @pytest.mark.asyncio
-async def test_student_cannot_register_without_parent_link(gateway_client: AsyncClient) -> None:
-    """Prove a student cannot register without a parent invitation link code."""
-    # 1. Attempt student registration with no link code -> 400 LINK_CODE_REQUIRED
+async def test_student_can_register_without_parent_link(gateway_client: AsyncClient) -> None:
+    """Prove a student can self-register without a link code; an invalid supplied code is still rejected."""
+    # 1. Student registration with no link code -> 200 OK (self-registered)
     phone_s1 = f"+88017{uuid.uuid4().hex[:8]}"
     res_no_link = await gateway_client.post(
         "/v1/auth/exchange",
         json={"provider_token": f"fake:phone:{phone_s1}", "role": "student"},
         headers=CLIENT_HEADERS_ANDROID,
     )
-    assert res_no_link.status_code == 400
-    assert res_no_link.json()["error"]["code"] == "LINK_CODE_REQUIRED"
+    assert res_no_link.status_code == 200
+    assert res_no_link.json()["access_token"]
+    assert res_no_link.json()["user"]["role"] == "student"
 
     # 2. Attempt student registration with an invalid link code -> 400 INVALID_OR_EXPIRED_CODE
+    phone_s2 = f"+88017{uuid.uuid4().hex[:8]}"
     res_bad_link = await gateway_client.post(
         "/v1/auth/exchange",
         json={
-            "provider_token": f"fake:phone:{phone_s1}",
+            "provider_token": f"fake:phone:{phone_s2}",
             "role": "student",
             "link_code": "INVALID99",
         },
@@ -223,11 +225,11 @@ async def test_student_cannot_register_without_parent_link(gateway_client: Async
     )
     valid_link_code = res_child.json()["link_code"]
 
-    # 4. Student registers with the valid link code -> 200 OK
+    # 4. Student registers with the valid link code -> 200 OK (link redeemed)
     res_valid = await gateway_client.post(
         "/v1/auth/exchange",
         json={
-            "provider_token": f"fake:phone:{phone_s1}",
+            "provider_token": f"fake:phone:{phone_s2}",
             "role": "student",
             "link_code": valid_link_code,
             "display_name": "Linked Child User",
@@ -627,6 +629,12 @@ async def test_db_backed_migrations_and_ownership_policy() -> None:
             "0024_chat_idempotency_expires_at",
             "0025_ai_tutor_and_rag_config",
             "0029_math_solution_approval_hash_and_triggers",
+            "0030_step1_firebase_auth_onboarding",
+            "0031_student_insights",
+            "0032_user_age_religion",
+            "0033_google_drive_connections",
+            "0034_structural_chunks",
+            "0035_book_topics",
         )
 
         # 3. Test policy directly against live Postgres DB rows

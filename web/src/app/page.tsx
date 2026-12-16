@@ -18,8 +18,9 @@ import { ParentOnboardingView } from "@/components/parent/ParentOnboardingView";
 import { NotificationPreferencesView } from "@/components/parent/NotificationPreferencesView";
 import { BroadAnswerView } from "@/components/student/BroadAnswerView";
 import { StudentOnboardingWizard } from "@/components/student/StudentOnboardingWizard";
-import { FirebaseSignInModal } from "@/components/auth/FirebaseSignInModal";
 import { AuthView } from "@/components/auth/AuthView";
+import { ProfileView } from "@/components/profile/ProfileView";
+import { AdminPanelView } from "@/components/admin/AdminPanelView";
 import { Language, translations } from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import { enrichStudyTaskWithCurriculumData } from "@/lib/curriculum-study-engine";
@@ -29,7 +30,6 @@ export default function Home() {
   const [lang, setLang] = useState<Language>("bn");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [user, setUser] = useState<SessionUser | null>(null);
-  const [isFirebaseModalOpen, setFirebaseModalOpen] = useState(false);
   const [config, setConfig] = useState<ClientConfig>({
     min_supported_version: "1.0.0",
     quiz_security_mode: "assessed_app_only",
@@ -72,24 +72,14 @@ export default function Home() {
         setUser(authStatus.user);
         if (authStatus.user.role === "parent") {
           setCurrentTab("dashboard");
+        } else if (authStatus.user.role === "admin") {
+          setCurrentTab("admin");
         } else {
           setCurrentTab("today");
         }
-      } else {
-        try {
-          const loginRes = await apiClient.login("student", "তাহমিদ আলিম");
-          setUser(loginRes.user);
-          setCurrentTab("today");
-        } catch {
-          setUser({
-            id: "stu_101",
-            role: "student",
-            name: "তাহমিদ আলিম",
-            student_id: "stu_101",
-          });
-          setCurrentTab("today");
-        }
       }
+      // Unauthenticated: remain on the login portal (AuthView below).
+      // No demo/auto login - access requires real Neon Auth sign-in.
 
       const tabParam = new URLSearchParams(window.location.search).get("tab");
       if (tabParam) {
@@ -232,23 +222,6 @@ export default function Home() {
     });
   };
 
-  const handleLogin = async (role: "student" | "parent", displayName: string) => {
-    const res = await apiClient.login(role, displayName);
-    setUser(res.user);
-    if (role === "parent") {
-      const kids = await apiClient.getChildren();
-      setChildrenList(kids);
-      if (kids.length > 0) {
-        setActiveChildId(kids[0].student_id);
-      }
-      setCurrentTab("dashboard");
-    } else {
-      const td = await apiClient.getToday(res.user.student_id || "stu_101");
-      setTodayData(td);
-      setCurrentTab("today");
-    }
-  };
-
   const handleLogout = async () => {
     await apiClient.logout();
     setUser(null);
@@ -267,31 +240,40 @@ export default function Home() {
           theme={theme}
           onToggleLang={toggleLang}
           onToggleTheme={toggleTheme}
-          onLogin={handleLogin}
           onGoogleSuccess={(newUser) => {
             setUser(newUser);
             if (newUser.role === "parent") {
               setCurrentTab("dashboard");
+            } else if (newUser.role === "admin") {
+              setCurrentTab("admin");
             } else {
               setCurrentTab("today");
             }
           }}
-          onOpenFirebaseModal={() => setFirebaseModalOpen(true)}
-        />
-        <FirebaseSignInModal
-          isOpen={isFirebaseModalOpen}
-          onClose={() => setFirebaseModalOpen(false)}
-          onSuccess={(newUser) => {
-            setUser(newUser);
-            if (newUser.role === "parent") {
-              setCurrentTab("dashboard");
-            } else {
-              setCurrentTab("today");
-            }
-          }}
-          lang={lang}
         />
       </>
+    );
+  }
+
+  // First-login profile creation gate: students must complete onboarding
+  // (school, class, syllabus, exam date) before entering the app.
+  if (user.role === "student" && !user.onboarding_completed) {
+    return (
+      <div style={{ minHeight: "100vh", backgroundColor: "var(--color-bg)" }}>
+        <StudentOnboardingWizard
+          lang={lang}
+          initialName={user.name}
+          onComplete={async () => {
+            const status = await apiClient.getAuthStatus();
+            if (status.user) {
+              setUser({ ...status.user, onboarding_completed: true });
+            } else {
+              setUser({ ...user, onboarding_completed: true });
+            }
+            setCurrentTab("today");
+          }}
+        />
+      </div>
     );
   }
 
@@ -321,9 +303,25 @@ export default function Home() {
           <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0, 0, 0, 0)", border: 0 }}>
             ThinkBuddy Smart Learning Platform
           </h1>
+          {/* ADMIN PANEL */}
+          {user.role === "admin" && currentTab === "admin" && (
+            <AdminPanelView lang={lang} />
+          )}
           {/* STUDENT VIEWS */}
           {user?.role === "student" && (
             <>
+              {currentTab === "profile" && (
+                <ProfileView
+                  user={user}
+                  lang={lang}
+                  onSaved={async () => {
+                    const status = await apiClient.getAuthStatus();
+                    if (status.user) {
+                      setUser(status.user);
+                    }
+                  }}
+                />
+              )}
               {currentTab === "onboarding" && (
                 <StudentOnboardingWizard
                   lang={lang}
@@ -483,19 +481,6 @@ export default function Home() {
         />
       )}
 
-      <FirebaseSignInModal
-        isOpen={isFirebaseModalOpen}
-        onClose={() => setFirebaseModalOpen(false)}
-        onSuccess={(newUser) => {
-          setUser(newUser);
-          if (newUser.role === "parent") {
-            setCurrentTab("dashboard");
-          } else {
-            setCurrentTab("today");
-          }
-        }}
-        lang={lang}
-      />
     </div>
   );
 }

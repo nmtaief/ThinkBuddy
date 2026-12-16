@@ -1,5 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession, BACKEND_GATEWAY_URL, CSRF_HEADER_NAME } from "@/lib/session";
+import {
+  getSession,
+  refreshThinkBuddySession,
+  BACKEND_GATEWAY_URL,
+  CSRF_HEADER_NAME,
+} from "@/lib/session";
+import { readBackendText } from "@/lib/backend-response";
+import { ADMIN_PANEL_COOKIE, verifyAdminPanelCookie } from "@/lib/admin-pin";
+
+// Allow data calls to wait through Render free-tier core cold starts.
+export const maxDuration = 60;
 
 export interface EndpointRule {
   name: string;
@@ -15,6 +25,7 @@ export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "attempt_submit", pattern: /^attempts\/[^/]+\/submit$/, methods: ["POST"] },
   { name: "attempt_review", pattern: /^attempts\/[^/]+\/review$/, methods: ["GET"] },
   { name: "student_today", pattern: /^students\/[^/]+\/today$/, methods: ["GET"] },
+  { name: "student_profile", pattern: /^students\/[^/]+$/, methods: ["GET"] },
   { name: "task_detail", pattern: /^tasks\/[^/]+$/, methods: ["PATCH"] },
   { name: "student_plan", pattern: /^students\/[^/]+\/plan$/, methods: ["GET"] },
   { name: "study_settings", pattern: /^students\/[^/]+\/study-settings$/, methods: ["GET", "PUT"] },
@@ -38,9 +49,49 @@ export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "student_onboarding", pattern: /^students\/onboarding$/, methods: ["POST"] },
 ];
 
-export function matchEndpointRule(endpoint: string): EndpointRule | undefined {
-  return ALLOWED_ENDPOINT_RULES.find((rule) => rule.pattern.test(endpoint));
+export function matchEndpointRule(
+  endpoint: string,
+  method?: string
+): EndpointRule | undefined {
+  const byPattern = ALLOWED_ENDPOINT_RULES.filter((rule) => rule.pattern.test(endpoint));
+  if (!method) return byPattern[0];
+  // Prefer a pattern that also allows this method (e.g. POST students/onboarding
+  // must win over the GET students/{id} profile pattern).
+  return (
+    byPattern.find((rule) => rule.methods.includes(method.toUpperCase())) ?? byPattern[0]
+  );
 }
+
+// Admin-only endpoints (session role must be "admin"); handled separately from
+// the public allow-list above so admin paths stay blocked for everyone else.
+export const ADMIN_ENDPOINT_RULES: EndpointRule[] = [
+  { name: "admin_ai_tutor_config", pattern: /^admin\/ai-tutor\/config$/, methods: ["GET", "PUT"] },
+  { name: "admin_ai_tutor_test_llm", pattern: /^admin\/ai-tutor\/test-llm$/, methods: ["POST"] },
+  { name: "admin_ai_tutor_test_rag", pattern: /^admin\/ai-tutor\/test-rag$/, methods: ["POST"] },
+  { name: "admin_ai_tutor_stats", pattern: /^admin\/ai-tutor\/stats$/, methods: ["GET"] },
+  { name: "admin_analytics_overview", pattern: /^admin\/analytics\/overview$/, methods: ["GET"] },
+  { name: "admin_analytics_weakness", pattern: /^admin\/analytics\/weakness-strength$/, methods: ["GET"] },
+  { name: "admin_analytics_students", pattern: /^admin\/analytics\/students$/, methods: ["GET"] },
+  { name: "admin_analytics_student_detail", pattern: /^admin\/analytics\/students\/[^/]+$/, methods: ["GET"] },
+  { name: "admin_analytics_usage", pattern: /^admin\/analytics\/usage$/, methods: ["GET"] },
+  { name: "admin_analytics_signals", pattern: /^admin\/analytics\/signals$/, methods: ["GET"] },
+  { name: "admin_analytics_recompute", pattern: /^admin\/analytics\/recompute$/, methods: ["POST"] },
+  { name: "admin_policies", pattern: /^admin\/policies$/, methods: ["GET"] },
+  { name: "admin_ai_planner_status", pattern: /^admin\/ai-planner\/status$/, methods: ["GET"] },
+  { name: "admin_ai_planner_config", pattern: /^admin\/ai-planner\/config$/, methods: ["PUT"] },
+  { name: "admin_ai_planner_reset", pattern: /^admin\/ai-planner\/circuit-breaker\/reset$/, methods: ["POST"] },
+  { name: "admin_ai_planner_shadow", pattern: /^admin\/ai-planner\/shadow-metrics$/, methods: ["GET"] },
+  { name: "admin_drive_status", pattern: /^admin\/drive\/status$/, methods: ["GET"] },
+  { name: "admin_drive_connect", pattern: /^admin\/drive\/connect$/, methods: ["GET"] },
+  { name: "admin_drive_export", pattern: /^admin\/drive\/export$/, methods: ["POST"] },
+  { name: "admin_drive_disconnect", pattern: /^admin\/drive$/, methods: ["DELETE"] },
+  { name: "admin_users", pattern: /^admin\/users$/, methods: ["GET"] },
+  { name: "admin_user_detail", pattern: /^admin\/users\/[^/]+$/, methods: ["GET"] },
+  { name: "admin_user_activity", pattern: /^admin\/users\/[^/]+\/activity$/, methods: ["GET"] },
+  { name: "admin_issues", pattern: /^admin\/issues$/, methods: ["GET"] },
+  { name: "admin_rag_import", pattern: /^admin\/rag\/import$/, methods: ["POST"] },
+  { name: "admin_weekly_review", pattern: /^admin\/planner\/weekly-review$/, methods: ["POST"] },
+];
 
 function hasPathTraversal(pathSegments: string[]): boolean {
   for (const seg of pathSegments) {
@@ -82,23 +133,51 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
 
   const endpoint = path.join("/");
 
-  // 2. Explicitly block internal and admin paths
+  // 2. Explicitly block internal paths; admin paths require an admin session
+  //    and must match the narrow admin allow-list.
+  let session = await getSession();
   const lowerEndpoint = endpoint.toLowerCase();
+  let adminRule: EndpointRule | undefined;
   if (
     lowerEndpoint.startsWith("internal") ||
-    lowerEndpoint.includes("/internal") ||
+    lowerEndpoint.includes("/internal")
+  ) {
+    return NextResponse.json(
+      { error: { code: "FORBIDDEN_PATH", message: "Access to internal routes is forbidden" } },
+      { status: 403 }
+    );
+  }
+  if (
     lowerEndpoint.startsWith("admin") ||
     lowerEndpoint.includes("/admin") ||
     lowerEndpoint.startsWith("v1/admin")
   ) {
-    return NextResponse.json(
-      { error: { code: "FORBIDDEN_PATH", message: "Access to internal/admin routes is forbidden" } },
-      { status: 403 }
-    );
+    adminRule = ADMIN_ENDPOINT_RULES.find((r) => r.pattern.test(endpoint));
+    if (!adminRule) {
+      return NextResponse.json(
+        { error: { code: "FORBIDDEN_PATH", message: "Admin access required" } },
+        { status: 403 }
+      );
+    }
+    // Code-only panel access: a valid signed PIN cookie also authorizes
+    // admin endpoints (Core maps the forwarded PIN to the bootstrap admin).
+    const pinAuthorized = verifyAdminPanelCookie(req.cookies.get(ADMIN_PANEL_COOKIE)?.value);
+    if (!pinAuthorized && session && session.user?.role !== "admin") {
+      // Self-heal stale snapshots: one refresh rotation picks up a promoted
+      // role (allowlist bootstrap) before we reject the admin request.
+      const refreshed = await refreshThinkBuddySession(session).catch(() => null);
+      if (refreshed) session = refreshed;
+    }
+    if (session?.user?.role !== "admin" && !pinAuthorized) {
+      return NextResponse.json(
+        { error: { code: "FORBIDDEN_PATH", message: "Admin access required" } },
+        { status: 403 }
+      );
+    }
   }
 
   // 3. Anchored allow-list check and method check
-  const rule = matchEndpointRule(endpoint);
+  const rule = adminRule ?? matchEndpointRule(endpoint, req.method);
   if (!rule) {
     return NextResponse.json(
       { error: { code: "ENDPOINT_NOT_ALLOWED", message: `Endpoint '${endpoint}' is not permitted` } },
@@ -117,8 +196,6 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
       { status: 405 }
     );
   }
-
-  const session = await getSession();
 
   // 4. Block assessed quizzes at BFF layer per Rule 4, 05_SECURE_QUIZ.md, and P08 requirements
   if (endpoint.includes("attempts") && req.method === "POST") {
@@ -199,6 +276,20 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     headers["Authorization"] = `Bearer ${session.accessToken}`;
   }
 
+  // For PIN-authorized admin calls, forward the server-side panel PIN so
+  // Core can authorize without an admin-role user token.
+  const isAdminEndpoint =
+    lowerEndpoint.startsWith("admin") ||
+    lowerEndpoint.includes("/admin") ||
+    lowerEndpoint.startsWith("v1/admin");
+  if (
+    isAdminEndpoint &&
+    verifyAdminPanelCookie(req.cookies.get(ADMIN_PANEL_COOKIE)?.value) &&
+    process.env.ADMIN_PANEL_PIN
+  ) {
+    headers["X-Admin-Panel-Pin"] = process.env.ADMIN_PANEL_PIN;
+  }
+
   const contentType = req.headers.get("content-type");
   if (contentType) {
     headers["Content-Type"] = contentType;
@@ -217,7 +308,7 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     try {
       const backendRes = await fetch(targetUrl.toString(), { method: req.method, headers });
       if (backendRes.ok) {
-        const data = await backendRes.text();
+        const data = await readBackendText(backendRes);
         return new NextResponse(data, {
           status: 200,
           headers: { "Content-Type": "application/json" },
@@ -229,31 +320,34 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     return NextResponse.json(subjects, { status: 200 });
   }
 
-  // Built-in fallback for students onboarding activation
-  if (endpoint === "students/onboarding") {
-    try {
-      const fetchOptions: RequestInit = { method: req.method, headers, body: await req.text() };
-      const backendRes = await fetch(targetUrl.toString(), fetchOptions);
-      if (backendRes.ok) {
-        const data = await backendRes.text();
-        return new NextResponse(data, { status: 200, headers: { "Content-Type": "application/json" } });
-      }
-    } catch {}
-    return NextResponse.json({ status: "success", message: "Onboarding profile saved" }, { status: 200 });
-  }
-
   try {
-    const fetchOptions: RequestInit = {
-      method: req.method,
-      headers,
+    const bodyText = ["POST", "PUT", "PATCH"].includes(req.method)
+      ? await req.text()
+      : undefined;
+
+    const doFetch = (bearerToken?: string) => {
+      const h = { ...headers };
+      if (bearerToken) {
+        h["Authorization"] = `Bearer ${bearerToken}`;
+      } else {
+        delete h["Authorization"];
+      }
+      const fetchOptions: RequestInit = { method: req.method, headers: h };
+      if (bodyText !== undefined) {
+        fetchOptions.body = bodyText;
+      }
+      return fetch(targetUrl.toString(), fetchOptions);
     };
 
-    if (["POST", "PUT", "PATCH"].includes(req.method)) {
-      fetchOptions.body = await req.text();
+    let backendRes = await doFetch(session?.accessToken);
+    // ThinkBuddy access tokens expire after 15 minutes; refresh once and retry.
+    if (backendRes.status === 401 && session?.refreshToken) {
+      const refreshed = await refreshThinkBuddySession(session);
+      if (refreshed) {
+        backendRes = await doFetch(refreshed.accessToken);
+      }
     }
-
-    const backendRes = await fetch(targetUrl.toString(), fetchOptions);
-    const data = await backendRes.text();
+    const data = await readBackendText(backendRes);
 
     return new NextResponse(data, {
       status: backendRes.status,

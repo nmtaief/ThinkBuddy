@@ -158,6 +158,162 @@ class TestRAGResponse(BaseModel):
     latency_ms: int
 
 
+class DriveStatusResponse(BaseModel):
+    """Google Drive connect status for the Admin Panel."""
+
+    configured: bool = Field(description="Whether GOOGLE_CLIENT_ID/SECRET are set on the server")
+    connected: bool = Field(description="Whether the admin has connected their Google Drive")
+    google_email: str | None = Field(default=None, description="Connected Google account email")
+    folder_id: str | None = Field(
+        default=None, description="ThinkBuddy Drive folder id, if created"
+    )
+    redirect_uri: str = Field(
+        description="OAuth redirect URI that must be registered in Google Cloud"
+    )
+
+
+class DriveConnectResponse(BaseModel):
+    """Response for initiating Google Drive OAuth."""
+
+    configured: bool
+    auth_url: str | None = Field(
+        default=None, description="Google consent URL to redirect the admin to"
+    )
+    message: str | None = Field(
+        default=None, description="Human-readable guidance when not configured"
+    )
+
+
+class DriveExportRequest(BaseModel):
+    """Export one student's profile + insights to the admin's Google Drive."""
+
+    student_id: uuid.UUID
+
+
+class DriveExportResponse(BaseModel):
+    """Result of a Drive export upload."""
+
+    file_id: str | None
+    name: str
+    web_view_link: str | None
+    student_id: uuid.UUID
+
+
+class AdminUserListItem(BaseModel):
+    """One row in the admin user list."""
+
+    id: uuid.UUID
+    display_name: str
+    email: str | None
+    role: str
+    status: str
+    locale: str
+    class_level: int | None
+    medium: str | None
+    school: str | None
+    age: int | None
+    religion: str | None
+    onboarding_completed: bool
+    has_parental_consent: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class AdminUserDetailResponse(AdminUserListItem):
+    """Admin user detail with activity counters."""
+
+    chat_sessions_count: int
+    chat_messages_count: int
+    quiz_attempts_count: int
+    learning_signals_count: int
+    has_insight_snapshot: bool
+    drive_connected: bool
+
+
+class ActivitySignalItem(BaseModel):
+    id: uuid.UUID
+    source: str
+    concept_id: str | None
+    weight: float
+    at: datetime
+
+
+class ActivityAuditItem(BaseModel):
+    id: uuid.UUID
+    action: str
+    target_type: str
+    target_id: str
+    at: datetime
+
+
+class ActivityChatSessionItem(BaseModel):
+    id: uuid.UUID
+    title: str
+    subject: str | None
+    created_at: datetime
+
+
+class ActivityAttemptItem(BaseModel):
+    id: uuid.UUID
+    state: str
+    mode: str
+    score: float | None
+    created_at: datetime
+    started_at: datetime | None
+    submitted_at: datetime | None
+
+
+class UserActivityResponse(BaseModel):
+    """Recent activity buckets for one user ("what is this user doing?")."""
+
+    user_id: uuid.UUID
+    learning_signals: list[ActivitySignalItem]
+    audit_logs: list[ActivityAuditItem]
+    chat_sessions: list[ActivityChatSessionItem]
+    quiz_attempts: list[ActivityAttemptItem]
+
+
+class AdminIssuesResponse(BaseModel):
+    """Platform health counts + human-readable attention items."""
+
+    total_users: int
+    active_users: int
+    inactive_users: int
+    students_without_onboarding: int
+    pending_deletions: int
+    soft_deleted_users: int
+    admins_count: int
+    drive_connections_count: int
+    attention_items: list[str]
+
+
+class RagImportRequest(BaseModel):
+    """Bulk-import rows into one RAG/curriculum table (admin panel data upload)."""
+
+    table: str = Field(
+        description="Target table: books|chapters|concepts|chunks|structural_chunks|book_topics"
+    )
+    mode: str = Field(
+        default="upsert",
+        description="upsert (insert or update by id) or replace (delete all rows first)",
+    )
+    rows: list[dict] = Field(default_factory=list, max_length=500)
+
+
+class RagImportResponse(BaseModel):
+    """Result of a RAG import call."""
+
+    table: str
+    mode: str
+    count: int
+
+
+class WeeklyReviewRequest(BaseModel):
+    """Trigger weekly routine review for one student (or all when omitted)."""
+
+    student_id: uuid.UUID | None = None
+
+
 class AITutorStatsResponse(BaseModel):
     """Knowledge base and AI Tutor statistics."""
 
