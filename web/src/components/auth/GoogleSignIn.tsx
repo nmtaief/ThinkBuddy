@@ -33,15 +33,47 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
   const exchangedRef = useRef(false);
 
   const exchangeNeonToken = async (jwtToken: string) => {
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        role,
-        auth_provider: "neon",
-        id_token: jwtToken,
-      }),
-    });
+    // Retry transient failures (network abort / 502 / 503 / 504): on Render
+    // free tier the backend may be cold-starting (~30-60s) on first hit
+    // after idle, and the BFF function may be cut off mid-request. Retrying
+    // lets the exchange succeed once the backend is awake. Definitive
+    // errors (401 etc.) are not retried.
+    const retryDelays = [0, 2000, 4000, 8000];
+    let res: Response | null = null;
+    let lastErr: unknown = null;
+    for (const delay of retryDelays) {
+      if (delay) await new Promise((r) => setTimeout(r, delay));
+      try {
+        res = await fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            role,
+            auth_provider: "neon",
+            id_token: jwtToken,
+          }),
+        });
+        const isLast = delay === retryDelays[retryDelays.length - 1];
+        if (!isLast && [502, 503, 504].includes(res.status)) {
+          lastErr = new Error(`HTTP ${res.status}`);
+          res = null;
+          continue;
+        }
+        break;
+      } catch (err) {
+        lastErr = err;
+        res = null;
+      }
+    }
+    if (!res) {
+      throw lastErr instanceof Error
+        ? lastErr
+        : new Error(
+            lang === "bn"
+              ? "গুগল সাইন-ইন যাচাই ব্যর্থ হয়েছে।"
+              : "Google authentication failed."
+          );
+    }
 
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
@@ -161,6 +193,13 @@ export const GoogleSignIn: React.FC<GoogleSignInProps> = ({
   const handleGoogleClick = async () => {
     setIsLoading(true);
     try {
+      // Mobile browsers (Android Chrome etc.) often block the OAuth popup or
+      // the popup never returns a usable session. Go straight to the
+      // full-page redirect flow there; the mount effect exchanges on return.
+      const isMobileBrowser =
+        window.matchMedia("(pointer: coarse)").matches && window.innerWidth < 900;
+      if (isMobileBrowser && (await redirectToGoogle())) return;
+
       const popupFlow = (async () => {
         const { error } = await authClient.signIn.social({
           provider: "google",

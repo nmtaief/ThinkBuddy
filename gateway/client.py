@@ -97,7 +97,9 @@ class CoreServiceClient:
         url = f"{self.base_url}/{path.lstrip('/')}"
         merged_headers = self._get_headers(headers)
         merged_headers["Accept-Encoding"] = "identity"
-        async with httpx.AsyncClient(transport=self.transport, timeout=10.0) as client:
+        # 60s: Render free-tier Core may need ~30-60s to wake from spin-down
+        # on the first request after idle; a 10s timeout killed logins.
+        async with httpx.AsyncClient(transport=self.transport, timeout=60.0) as client:
             response = await client.request(
                 method=method,
                 url=url,
