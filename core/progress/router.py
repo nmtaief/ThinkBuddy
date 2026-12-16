@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
@@ -25,6 +26,7 @@ from core.progress.schemas import (
 )
 from core.progress.service import ProgressService
 
+logger = logging.getLogger("thinkbuddy.progress.router")
 router = APIRouter(tags=["Progress"])
 
 
@@ -127,6 +129,28 @@ async def get_strengths_weaknesses_endpoint(
     target_id = await resolve_student_access(current_user, db, student_id)
     snapshot = await latest_insight_snapshot(db, target_id)
     if snapshot is not None:
+        # Lazy weekly review: if the snapshot is older than 7 days, refresh
+        # routine + AI summary in the background for the next view.
+        try:
+            import asyncio
+            from datetime import UTC, datetime, timedelta
+
+            from core.progress.weekly_review import (
+                run_weekly_review_background,
+                weekly_review_inflight,
+            )
+
+            computed_at = snapshot.get("computed_at")
+            stale = True
+            if computed_at:
+                parsed = datetime.fromisoformat(str(computed_at))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=UTC)
+                stale = (datetime.now(UTC) - parsed) > timedelta(days=7)
+            if stale and not weekly_review_inflight(target_id):
+                asyncio.create_task(run_weekly_review_background(target_id))
+        except Exception as exc:  # noqa: BLE001 - lazy trigger must never break the GET
+            logger.debug("Lazy weekly review trigger skipped: %s", exc)
         return snapshot
     return await compute_strengths_weaknesses(db, target_id)
 

@@ -333,6 +333,34 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
     }
   };
 
+  const handleWeeklyReview = async () => {
+    setIsSaving(true);
+    setActionMsg(null);
+    setErrorMsg(null);
+    try {
+      const data = asRecord(
+        await adminFetch("/api/proxy/admin/planner/weekly-review", {
+          method: "POST",
+          body: JSON.stringify({}),
+        })
+      );
+      const results = Array.isArray(data.results) ? data.results : [];
+      const applied = results.filter(
+        (r) => asRecord(r).applied === true
+      ).length;
+      setActionMsg(
+        isBn
+          ? `সাপ্তাহিক পর্যালোচনা সম্পন্ন: ${String(data.reviewed ?? results.length)} জন শিক্ষার্থী যাচাই করা হয়েছে, ${applied} জনের রুটিন আপডেট হয়েছে।`
+          : `Weekly review complete: ${String(data.reviewed ?? results.length)} student(s) reviewed, ${applied} routine(s) updated.`
+      );
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Weekly review failed.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const handleResetCircuit = async () => {
     setActionMsg(null);
     setErrorMsg(null);
@@ -698,8 +726,22 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1">
             <label className={labelCls}>Provider</label>
-            <select value={provider} onChange={(e) => setProvider(e.target.value)} className={inputCls}>
-              {["openrouter", "openai", "gemini", "anthropic", "groq", "ollama", "custom"].map((p) => (
+            <select
+              value={provider}
+              onChange={(e) => {
+                const p = e.target.value;
+                setProvider(p);
+                if (p === "deepseek") {
+                  setApiBase("https://api.deepseek.com");
+                  setPrimaryModel("deepseek-chat");
+                  setFallbackModel("");
+                } else if (p === "openrouter") {
+                  setApiBase("https://openrouter.ai/api/v1");
+                }
+              }}
+              className={inputCls}
+            >
+              {["deepseek", "openrouter", "openai", "gemini", "anthropic", "groq", "ollama", "custom"].map((p) => (
                 <option key={p} value={p}>{p}</option>
               ))}
             </select>
@@ -832,13 +874,27 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
 
       <SectionCard title={isBn ? "AI প্ল্যানার অবস্থা" : "AI Planner Status"}>
         <KvTable record={plannerStatus} />
-        <button
-          type="button"
-          onClick={handleResetCircuit}
-          className="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold"
-        >
-          {isBn ? "সার্কিট ব্রেকার রিসেট করো" : "Reset Circuit Breaker"}
-        </button>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={handleWeeklyReview}
+            disabled={isSaving}
+            className="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-60"
+          >
+            {isSaving
+              ? "..."
+              : isBn
+                ? "সাপ্তাহিক রুটিন পর্যালোচনা চালাও (AI)"
+                : "Run Weekly AI Routine Review"}
+          </button>
+          <button
+            type="button"
+            onClick={handleResetCircuit}
+            className="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold"
+          >
+            {isBn ? "সার্কিট ব্রেকার রিসেট করো" : "Reset Circuit Breaker"}
+          </button>
+        </div>
       </SectionCard>
     </div>
   );

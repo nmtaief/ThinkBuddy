@@ -313,6 +313,21 @@ class OpenRouterGateway(LLMGateway):
         stream: bool = False,
         include_privacy: bool = True,
     ) -> dict[str, Any]:
+        # DeepSeek's OpenAI-compatible API takes a plain chat payload; the
+        # Ollama/OpenRouter extras below (num_ctx/options/provider) are not
+        # accepted there, so send a minimal payload for DeepSeek bases.
+        if "deepseek" in (self.api_base or ""):
+            deepseek_payload: dict[str, Any] = {
+                "model": model,
+                "messages": messages,
+                "temperature": self.temperature,
+                "max_tokens": self.max_tokens,
+                "stream": stream,
+            }
+            if tools:
+                deepseek_payload["tools"] = tools
+            return deepseek_payload
+
         payload: dict[str, Any] = {
             "model": model,
             "messages": messages,
@@ -335,7 +350,8 @@ class OpenRouterGateway(LLMGateway):
             payload["reasoning"] = {"max_tokens": 250}
 
         # Data collection protection: Strict fail-closed privacy enforcement
-        if include_privacy:
+        # (OpenRouter-specific field; only sent to OpenRouter bases.)
+        if include_privacy and "openrouter" in (self.api_base or ""):
             payload["provider"] = {"data_collection": "deny"}
 
         if tools:
@@ -723,9 +739,11 @@ async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
             result = await db.execute(stmt)
             config = result.scalar_one_or_none()
             if config and config.is_enabled and config.api_key and config.llm_provider != "mock":
-                base_url = config.api_base or (
-                    "https://openrouter.ai/api/v1" if config.llm_provider == "openrouter" else None
-                )
+                provider_bases = {
+                    "openrouter": "https://openrouter.ai/api/v1",
+                    "deepseek": "https://api.deepseek.com",
+                }
+                base_url = config.api_base or provider_bases.get(config.llm_provider)
                 return OpenRouterGateway(
                     primary_model=config.primary_model,
                     fallback_model=config.fallback_model,
@@ -735,6 +753,16 @@ async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
                 )
 
             import os
+
+            deepseek_key = os.getenv("DEEPSEEK_API_KEY")
+            if deepseek_key:
+                return OpenRouterGateway(
+                    primary_model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
+                    fallback_model="",
+                    api_key=deepseek_key,
+                    api_base="https://api.deepseek.com",
+                    temperature=0.4,
+                )
 
             env_key = os.getenv("OPENROUTER_API_KEY")
             if env_key:

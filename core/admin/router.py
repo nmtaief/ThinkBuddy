@@ -46,6 +46,7 @@ from core.admin.schemas import (
     TestRAGResponse,
     UpdateAITutorConfigRequest,
     UserActivityResponse,
+    WeeklyReviewRequest,
 )
 from core.admin.service import (
     get_or_create_ai_tutor_config,
@@ -66,6 +67,7 @@ from core.auth.dependencies import require_role
 from core.auth.models import User
 from core.common.config import settings
 from core.common.database import Base, get_db_session
+from core.families.models import StudentProfile
 from core.progress.service import ProgressService
 
 logger = logging.getLogger(__name__)
@@ -521,6 +523,31 @@ def _convert_import_value(column, value):  # type: ignore[no-untyped-def]
     if isinstance(column.type, DateTime) and isinstance(value, str):
         return datetime.fromisoformat(value.replace("Z", "+00:00"))
     return value
+
+
+@router.post("/planner/weekly-review", tags=["Admin - Planner"])
+async def trigger_weekly_review_endpoint(
+    payload: WeeklyReviewRequest,
+    _current_admin: Annotated[User, Depends(require_role("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
+    """Run the AI weekly routine review now (one student, or all students)."""
+    from core.progress.weekly_review import run_weekly_review
+
+    if payload.student_id:
+        targets = [payload.student_id]
+    else:
+        stmt = select(StudentProfile.user_id).limit(100)
+        targets = list((await db.execute(stmt)).scalars().all())
+
+    results: list[dict[str, Any]] = []
+    for sid in targets:
+        try:
+            results.append(await run_weekly_review(db, sid))
+        except Exception as exc:  # noqa: BLE001 - one failure must not stop the batch
+            logger.warning("Weekly review failed for %s: %s", sid, exc)
+            results.append({"student_id": str(sid), "applied": False, "error": str(exc)[:200]})
+    return {"reviewed": len(results), "results": results}
 
 
 @router.post("/rag/import", response_model=RagImportResponse, tags=["Admin - RAG Import"])

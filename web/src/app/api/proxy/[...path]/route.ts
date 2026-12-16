@@ -87,6 +87,7 @@ export const ADMIN_ENDPOINT_RULES: EndpointRule[] = [
   { name: "admin_user_activity", pattern: /^admin\/users\/[^/]+\/activity$/, methods: ["GET"] },
   { name: "admin_issues", pattern: /^admin\/issues$/, methods: ["GET"] },
   { name: "admin_rag_import", pattern: /^admin\/rag\/import$/, methods: ["POST"] },
+  { name: "admin_weekly_review", pattern: /^admin\/planner\/weekly-review$/, methods: ["POST"] },
 ];
 
 function hasPathTraversal(pathSegments: string[]): boolean {

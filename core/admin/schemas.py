@@ -308,6 +308,12 @@ class RagImportResponse(BaseModel):
     count: int
 
 
+class WeeklyReviewRequest(BaseModel):
+    """Trigger weekly routine review for one student (or all when omitted)."""
+
+    student_id: uuid.UUID | None = None
+
+
 class AITutorStatsResponse(BaseModel):
     """Knowledge base and AI Tutor statistics."""
 
