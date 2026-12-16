@@ -188,6 +188,64 @@ class Chunk(Base):
     )
 
 
+class StructuralChunk(Base):
+    """Page-level structural RAG chunk (table created by migration; model added for admin import)."""
+
+    __tablename__ = "structural_chunks"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    book_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("books.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    chapter_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("chapters.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    parent_page_chunk_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("chunks.id", ondelete="SET NULL"), nullable=True
+    )
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    chunk_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    context_header: Mapped[str] = mapped_column(Text, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    raw_text: Mapped[str] = mapped_column(Text, nullable=False)
+    printed_page: Mapped[int] = mapped_column(Integer, nullable=False)
+    embedding = mapped_column(Vector(settings.EMBEDDING_DIMENSION), nullable=True)
+    tsv = mapped_column(TSVECTOR, nullable=True)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=utcnow
+    )
+
+
+class BookTopic(Base):
+    """Textbook topic outline row (table created by migration; model added for admin import)."""
+
+    __tablename__ = "book_topics"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    class_level: Mapped[int] = mapped_column(Integer, nullable=False)
+    version: Mapped[str] = mapped_column(String, nullable=False, default="bn")
+    subject: Mapped[str] = mapped_column(String, nullable=False)
+    paper: Mapped[str | None] = mapped_column(String, nullable=True, default="1st")
+    book_name: Mapped[str] = mapped_column(String, nullable=False)
+    author: Mapped[str | None] = mapped_column(String, nullable=True, default="NCTB")
+    chapter_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    chapter_title: Mapped[str] = mapped_column(String, nullable=False)
+    topic_code: Mapped[str] = mapped_column(String, nullable=False)
+    book_topic_name: Mapped[str] = mapped_column(String, nullable=False)
+    parent_topic_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("book_topics.id", ondelete="SET NULL"), nullable=True
+    )
+    page_start: Mapped[int] = mapped_column(Integer, nullable=False)
+    page_end: Mapped[int] = mapped_column(Integer, nullable=False)
+    topic_embedding = mapped_column(Vector(settings.EMBEDDING_DIMENSION), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
 class ExerciseItem(Base):
     """Textbook exercise question item indexed by exercise label, question number, and printed page."""
 
