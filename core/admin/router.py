@@ -514,7 +514,7 @@ def _convert_import_value(column, value):  # type: ignore[no-untyped-def]
     type_name = type(column.type).__name__
     if type_name == "UUID":
         return value if isinstance(value, uuid.UUID) else uuid.UUID(str(value))
-    if type_name == "Vector":
+    if type_name.upper() == "VECTOR" or type(column.type).__module__.startswith("pgvector"):
         if isinstance(value, str):
             return [float(x) for x in value.strip("[]").split(",") if x.strip()]
         return value
