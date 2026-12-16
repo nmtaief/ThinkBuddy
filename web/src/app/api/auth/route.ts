@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-export const maxDuration = 25;
+export const maxDuration = 10;
 import {
   getSession,
   saveSession,
@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
           "X-Device-Id": deviceId,
           "Accept-Language": "bn",
           "X-Real-IP": clientIp,
-          "X-Forwarded-For": rawXff ? `${rawXff}, 127.0.0.1` : clientIp,
+          "X-Forwarded-For": clientIp,
           "ngrok-skip-browser-warning": "1",
         },
         body: JSON.stringify({
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
           role: role,
           display_name: name,
         }),
-        signal: AbortSignal.timeout(18000),
+        signal: AbortSignal.timeout(8500),
       });
     } catch (fetchErr: unknown) {
       const isTimeout =
@@ -115,10 +115,17 @@ export async function POST(req: NextRequest) {
 
     if (!backendRes.ok) {
       const errorData = await backendRes.json().catch(() => ({}));
-      return NextResponse.json(
-        { error: errorData.detail?.message || errorData.message || "Firebase টোকেন যাচাই ব্যর্থ হয়েছে।" },
-        { status: backendRes.status }
-      );
+      const retryAfter = backendRes.headers.get("Retry-After");
+      const headers = new Headers();
+      if (retryAfter) headers.set("Retry-After", retryAfter);
+      const msg =
+        backendRes.status === 429
+          ? `অনেকবার চেষ্টা করা হয়েছে। অনুগ্রহ করে ${retryAfter || "৬০"} সেকেন্ড পর আবার চেষ্টা করুন।`
+          : errorData.detail?.message ||
+            errorData.error?.message ||
+            errorData.message ||
+            "Firebase টোকেন যাচাই ব্যর্থ হয়েছে।";
+      return NextResponse.json({ error: msg, retryAfter: retryAfter ? Number(retryAfter) : undefined }, { status: backendRes.status, headers });
     }
 
     const data = await backendRes.json();
