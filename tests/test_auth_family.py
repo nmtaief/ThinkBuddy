@@ -634,6 +634,7 @@ async def test_db_backed_migrations_and_ownership_policy() -> None:
             "0032_user_age_religion",
             "0033_google_drive_connections",
             "0034_structural_chunks",
+            "0035_book_topics",
         )
 
         # 3. Test policy directly against live Postgres DB rows
