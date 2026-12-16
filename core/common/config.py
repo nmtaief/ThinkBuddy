@@ -79,6 +79,10 @@ class CoreSettings(BaseSettings):
         default="",
         description="Comma-separated list of admin email addresses",
     )
+    DEMO_MODE_ENABLED: bool = Field(
+        default=False,
+        description="Enable one-click demo login for judges (returns 404 when false)",
+    )
 
     # Database
     DATABASE_URL: str = Field(

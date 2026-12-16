@@ -383,6 +383,79 @@ export const AuthView: React.FC<AuthViewProps> = ({
               <ArrowRight size={18} />
             </button>
 
+            {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
+              <div
+                style={{
+                  marginTop: "var(--space-3)",
+                  padding: "var(--space-3)",
+                  borderRadius: "var(--radius-lg)",
+                  border: "1px dashed var(--color-primary)",
+                  backgroundColor: "var(--color-primary-surface)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "var(--space-2)",
+                }}
+              >
+                <div style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--color-primary)", textAlign: "center" }}>
+                  {lang === "bn" ? "ডেমো লগইন (বিচারকদের জন্য)" : "Demo Login (for judges)"}
+                </div>
+                <div style={{ display: "flex", gap: "var(--space-2)" }}>
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={async () => {
+                      setIsLoading(true);
+                      setError(null);
+                      try {
+                        const r = await fetch("/api/auth/demo", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ role: "student" }),
+                        });
+                        const d = await r.json().catch(() => ({}));
+                        if (!r.ok) throw new Error(d.error || "Demo login failed");
+                        if (onGoogleSuccess && d.user) onGoogleSuccess(d.user);
+                      } catch (e: unknown) {
+                        setError(e instanceof Error ? e.message : "Demo login failed");
+                      } finally {
+                        setIsLoading(false);
+                      }
+                    }}
+                    className="btn-outline touch-target"
+                    style={{ flex: 1, fontSize: "var(--text-xs)", fontWeight: 700 }}
+                  >
+                    {lang === "bn" ? "ডেমো শিক্ষার্থী" : "Demo Student"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={async () => {
+                      setIsLoading(true);
+                      setError(null);
+                      try {
+                        const r = await fetch("/api/auth/demo", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ role: "parent" }),
+                        });
+                        const d = await r.json().catch(() => ({}));
+                        if (!r.ok) throw new Error(d.error || "Demo login failed");
+                        if (onGoogleSuccess && d.user) onGoogleSuccess(d.user);
+                      } catch (e: unknown) {
+                        setError(e instanceof Error ? e.message : "Demo login failed");
+                      } finally {
+                        setIsLoading(false);
+                      }
+                    }}
+                    className="btn-outline touch-target"
+                    style={{ flex: 1, fontSize: "var(--text-xs)", fontWeight: 700 }}
+                  >
+                    {lang === "bn" ? "ডেমো অভিভাবক" : "Demo Parent"}
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Or divider */}
             <div
               style={{

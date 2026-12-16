@@ -378,6 +378,31 @@ async def save_onboarding(request: Request) -> Response:
     return await forward_to_core(request, json_body=body)
 
 
+@router.post("/auth/demo", response_model=TokenResponse, tags=["Auth"])
+async def demo_login(request: Request) -> Response:
+    """Env-gated one-click demo login for judges with its own 20/10m IP rate limit."""
+    trusted_ip = get_trusted_client_ip(request)
+    ip_key = f"rl:auth_demo:ip:{trusted_ip}"
+    allowed, retry_after = await RateLimiter.check_rate_limit(
+        ip_key, max_requests=20, window_seconds=600
+    )
+    if not allowed:
+        req_id = request_id_ctx.get() or ""
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(retry_after)},
+            content={
+                "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Too many demo login attempts. Please try again later.",
+                    "request_id": req_id,
+                }
+            },
+        )
+    body = await request.json()
+    return await forward_to_core(request, json_body=body)
+
+
 @router.get("/me", response_model=UserResponse, tags=["Auth"])
 async def get_me(request: Request) -> Response:
     """Return profile of currently authenticated user."""

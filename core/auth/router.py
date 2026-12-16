@@ -90,6 +90,11 @@ class UserResponse(BaseModel):
     consent_chat_analysis: bool = False
     consent_drive_backup: bool = False
     onboarding_completed: bool = False
+    is_demo: bool = False
+
+
+class DemoAuthRequest(BaseModel):
+    role: str = Field(..., description="Demo role: 'student' or 'parent'")
 
 
 class OnboardingRequest(BaseModel):
@@ -132,6 +137,7 @@ def _to_user_response(user: User) -> UserResponse:
         consent_chat_analysis=user.consent_chat_analysis,
         consent_drive_backup=user.consent_drive_backup,
         onboarding_completed=user.onboarding_completed,
+        is_demo=getattr(user, "is_demo", False),
     )
 
 
@@ -728,6 +734,108 @@ async def save_onboarding(
 async def auth_status() -> dict[str, str]:
     """Module status endpoint for internal health and service verification."""
     return {"module": "auth", "status": "active"}
+
+
+@router.post("/auth/demo", response_model=TokenResponse)
+async def demo_login(
+    payload: DemoAuthRequest,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> TokenResponse:
+    """Env-gated one-click demo login for judges (returns 404 when DEMO_MODE_ENABLED=false)."""
+    if not settings.DEMO_MODE_ENABLED:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "NOT_FOUND", "message": "Not found"},
+        )
+
+    role = payload.role.strip().lower()
+    if role not in {"student", "parent"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "INVALID_ROLE", "message": "Demo role must be 'student' or 'parent'."},
+        )
+
+    demo_uid = f"demo-{role}"
+    demo_name = "ডেমো শিক্ষার্থী (Tahmid)" if role == "student" else "ডেমো অভিভাবক (Rahman)"
+    demo_email = f"demo-{role}@demo.thinkbuddy.local"
+
+    async def _upsert_demo() -> User:
+        stmt = (
+            pg_insert(User)
+            .values(
+                id=uuid.uuid4(),
+                auth_provider="demo",
+                auth_uid=demo_uid,
+                role=role,
+                display_name=demo_name,
+                email=demo_email,
+                locale="bn",
+                status="active",
+                has_parental_consent=True,
+                class_level=8 if role == "student" else None,
+                medium="bn" if role == "student" else None,
+                exam_type="school" if role == "student" else None,
+                onboarding_completed=True,
+                is_demo=True,
+            )
+            .on_conflict_do_update(
+                index_elements=[User.auth_uid],
+                set_={
+                    "is_demo": True,
+                    "onboarding_completed": True,
+                },
+            )
+            .returning(User.id)
+        )
+        res = await db.execute(stmt)
+        uid_row = res.scalar_one()
+        u = (await db.execute(select(User).where(User.id == uid_row))).scalar_one()
+        if role == "student":
+            prof_stmt = (
+                pg_insert(StudentProfile)
+                .values(
+                    user_id=u.id,
+                    class_level=8,
+                    medium="bn",
+                    optional_subject_ids=[],
+                    daily_minutes=45,
+                    time_zone="Asia/Dhaka",
+                    plan_version=0,
+                    available_days=["sat", "sun", "mon", "tue", "wed", "thu"],
+                )
+                .on_conflict_do_nothing(index_elements=[StudentProfile.user_id])
+            )
+            await db.execute(prof_stmt)
+        return u
+
+    user = await with_db_retry(_upsert_demo)
+
+    raw_refresh = generate_secure_token()
+    refresh_hash = hash_token(raw_refresh)
+    demo_ttl_seconds = 7200  # 2-hour short-lived demo session
+    session_expiry = utcnow() + timedelta(seconds=demo_ttl_seconds)
+
+    new_session = DbSession(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        device_id=None,
+        refresh_token_hash=refresh_hash,
+        expires_at=session_expiry,
+    )
+    db.add(new_session)
+    await db.flush()
+
+    access_token = create_access_jwt(user.id, user.role)
+    logger.info(
+        "Demo login succeeded",
+        extra={"user_id": str(user.id), "role": user.role, "is_demo": True, "step": "demo_login"},
+    )
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=raw_refresh,
+        expires_in=demo_ttl_seconds,
+        user=_to_user_response(user),
+    )
 
 
 class ReauthenticateRequest(BaseModel):

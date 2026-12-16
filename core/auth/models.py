@@ -46,6 +46,7 @@ class User(Base):
     consent_chat_analysis: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     consent_drive_backup: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     onboarding_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
