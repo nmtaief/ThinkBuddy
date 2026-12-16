@@ -1,6 +1,7 @@
 import {
   ClientConfig,
   SessionUser,
+  StudyTask,
   TodayPayload,
   PlanDay,
   StudySetup,
@@ -71,6 +72,74 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   }
 
   return res.json() as Promise<T>;
+}
+
+/**
+ * Normalize the core TodayHomePayload (study/revision/homework/quiz task
+ * buckets, exam_countdown_days map, streak) into the web TodayPayload shape
+ * (merged tasks[], exam_countdown object, streak_days). Without this, fresh
+ * accounts (no localStorage plan override) crash TodayView on tasks.length.
+ */
+function normalizeTodayPayload(raw: any, studentId: string): TodayPayload {
+  if (!raw || typeof raw !== "object") throw new Error("invalid today payload");
+  if (Array.isArray(raw.tasks)) {
+    return raw as TodayPayload;
+  }
+  const mapStatus = (s: string): "pending" | "completed" | "skipped" =>
+    s === "done" || s === "completed" ? "completed" : s === "skipped" ? "skipped" : "pending";
+  const mapType = (t: string): StudyTask["task_type"] => {
+    if (t === "broad") return "broad_question";
+    if (t === "review_quiz") return "quiz";
+    return (["study", "revision", "homework", "quiz"].includes(t) ? t : "study") as StudyTask["task_type"];
+  };
+  const mapTask = (t: any): StudyTask => ({
+    id: String(t.id),
+    subject: t.subject || t.refs?.subject || "",
+    title: t.refs?.title || t.refs?.chapter_title || t.refs?.book_title || t.subject || t.type || "Study task",
+    task_type: mapType(t.type || "study"),
+    estimated_minutes: t.est_minutes ?? t.estimated_minutes ?? 30,
+    status: mapStatus(t.status || "todo"),
+    guidelines: t.refs?.guidelines,
+    book_title: t.refs?.book_title,
+    chapter_title: t.refs?.chapter_title,
+    printed_page_start: t.refs?.printed_page_start,
+    printed_page_end: t.refs?.printed_page_end,
+    chapter_part: t.refs?.chapter_part,
+    chapter_total_parts: t.refs?.chapter_total_parts,
+  });
+  const buckets = [
+    ...(raw.study_tasks || []),
+    ...(raw.revision_tasks || []),
+    ...(raw.homework_tasks || []),
+    ...(raw.quiz_tasks || []),
+  ];
+  const tasks = buckets.map(mapTask);
+  let examCountdown: TodayPayload["exam_countdown"];
+  const countdowns = raw.exam_countdown_days || raw.exam_countdownDays;
+  if (countdowns && typeof countdowns === "object") {
+    const entries = Object.entries(countdowns).filter(([, v]) => typeof v === "number") as [string, number][];
+    if (entries.length > 0) {
+      entries.sort((a, b) => a[1] - b[1]);
+      const [subject, days] = entries[0];
+      const examDate = new Date(Date.now() + days * 86400000).toISOString().split("T")[0];
+      examCountdown = { exam_name: subject, days_left: days, exam_date: examDate };
+    }
+  } else if (raw.exam_countdown) {
+    examCountdown = raw.exam_countdown;
+  }
+  return {
+    student_id: raw.student_id || studentId,
+    date: raw.date || new Date().toISOString().split("T")[0],
+    day_type: raw.day_type || "school_day",
+    streak_days: raw.streak_days ?? raw.streak ?? 0,
+    tasks_completed_count: tasks.filter((t) => t.status === "completed").length,
+    tasks_total_count: tasks.length,
+    remaining_minutes: tasks
+      .filter((t) => t.status === "pending")
+      .reduce((acc, t) => acc + (t.estimated_minutes || 0), 0),
+    exam_countdown: examCountdown,
+    tasks,
+  };
 }
 
 export const apiClient = {
@@ -182,7 +251,8 @@ export const apiClient = {
   // Student Features
   async getToday(studentId: string): Promise<TodayPayload> {
     try {
-      return await request<TodayPayload>(`students/${studentId}/today`);
+      const raw = await request<any>(`students/${studentId}/today`);
+      return normalizeTodayPayload(raw, studentId);
     } catch {
       // Deterministic fallback today schedule
       return {
