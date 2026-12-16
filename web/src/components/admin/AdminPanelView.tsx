@@ -210,7 +210,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
       );
     } else {
       setErrorMsg(
-        isBn ? "Drive সংযোগ ব্যর্থ হয়েছে। আবার চেষ্টা করো।" : "Drive connection failed. Please try again."
+        isBn
+          ? "Drive সংযোগ ব্যর্থ হয়েছে। Google-এর consent screen-এ তোমার ইমেইল Test user হিসেবে যোগ আছে কিনা দেখো (Google Cloud Console → OAuth consent screen → Audience → Test users), তারপর আবার চেষ্টা করো।"
+          : "Drive connection failed. Make sure your email is added as a Test user in Google Cloud Console (OAuth consent screen → Audience → Test users), then try again."
       );
     }
     params.delete("drive");
@@ -473,6 +475,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ lang }) => {
               >
                 {isDriveBusy ? "..." : isBn ? "Google Drive সংযুক্ত করো" : "Connect Google Drive"}
               </button>
+              <p className="text-[11px] text-slate-500">
+                {isBn
+                  ? "Google যদি “app is being tested / blocked” দেখায়: Google Cloud Console (project: thinkbuddy-517705) → APIs & Services → OAuth consent screen → Audience → Test users-এ তোমার Google ইমেইল যোগ করো, এবং Library থেকে Google Drive API Enable করো।"
+                  : "If Google shows “app is being tested / blocked”: in Google Cloud Console (project: thinkbuddy-517705) go to APIs & Services → OAuth consent screen → Audience → Test users and add your Google email; also enable the Google Drive API under Library."}
+              </p>
             </div>
           )
         ) : (

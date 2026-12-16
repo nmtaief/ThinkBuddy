@@ -118,7 +118,16 @@ async def _token_request(form: dict[str, str]) -> dict[str, Any]:
 
     async with httpx.AsyncClient(timeout=30.0) as client:
         resp = await client.post(GOOGLE_TOKEN_URL, data=form)
-        resp.raise_for_status()
+        if resp.is_error:
+            # Surface Google's error code/description for diagnosability.
+            # The error body never contains client secrets.
+            detail = ""
+            try:
+                err = resp.json()
+                detail = f"{err.get('error', '')}: {err.get('error_description', '')}".strip()
+            except Exception:  # noqa: BLE001 - non-JSON error body
+                detail = resp.text[:200]
+            raise RuntimeError(f"Google token endpoint HTTP {resp.status_code} {detail}".strip())
         result: dict[str, Any] = resp.json()
         return result
 
