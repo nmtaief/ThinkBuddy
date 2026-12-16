@@ -66,7 +66,4 @@ def downgrade() -> None:
     inspector = sa.inspect(bind)
     if not inspector.has_table("structural_chunks"):
         return
-    op.drop_index("idx_structural_chunks_tsv", table_name="structural_chunks")
-    op.drop_index("idx_structural_chunks_embedding", table_name="structural_chunks")
-    op.drop_index("idx_structural_chunks_book_chapter", table_name="structural_chunks")
     op.drop_table("structural_chunks")

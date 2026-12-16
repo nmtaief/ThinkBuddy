@@ -64,7 +64,16 @@ def downgrade() -> None:
     inspector = sa.inspect(bind)
     if not inspector.has_table("book_topics"):
         return
-    op.drop_index("idx_book_topics_name", table_name="book_topics")
-    op.drop_index("idx_book_topics_lookup", table_name="book_topics")
-    op.drop_index("uq_book_topic", table_name="book_topics")
+    # Drop FK constraints from other tables that reference book_topics
+    # (e.g. questions.book_topic_id on long-lived local DBs), then the table.
+    # Dropping indexes first fails where uq_book_topic is a UNIQUE constraint.
+    rows = bind.execute(
+        sa.text(
+            "SELECT conrelid::regclass::text AS tbl, conname FROM pg_constraint "
+            "WHERE confrelid = 'book_topics'::regclass AND contype = 'f' "
+            "AND conrelid <> 'book_topics'::regclass"
+        )
+    ).fetchall()
+    for tbl, conname in rows:
+        op.execute(f'ALTER TABLE {tbl} DROP CONSTRAINT IF EXISTS "{conname}"')
     op.drop_table("book_topics")
