@@ -236,6 +236,30 @@ async def test_rag_import_endpoint(gateway_client: AsyncClient) -> None:
     )
     assert res_bad.status_code == 422, res_bad.text
 
+    # Structural chunks table (no pre-existing model) imports via metadata.
+    res_struct = await gateway_client.post(
+        "/v1/admin/rag/import",
+        headers=_headers(admin),
+        json={
+            "table": "structural_chunks",
+            "mode": "upsert",
+            "rows": [
+                {
+                    "id": str(uuid.uuid4()),
+                    "book_id": str(book_id),
+                    "chunk_index": 0,
+                    "chunk_type": "page",
+                    "context_header": "IMPORT TEST",
+                    "text": "test structural text",
+                    "raw_text": "test structural text",
+                    "printed_page": 1,
+                }
+            ],
+        },
+    )
+    assert res_struct.status_code == 200, res_struct.text
+    assert res_struct.json()["count"] == 1
+
     # Cleanup: remove the test book so the shared dev corpus is untouched.
     from core.curriculum.models import Book
 

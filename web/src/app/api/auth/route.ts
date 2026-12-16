@@ -131,25 +131,43 @@ export async function POST(req: NextRequest) {
       ? xffHops[xffHops.length - 1]
       : (rawRealIp || "127.0.0.1");
 
-    const backendRes = await fetch(`${BACKEND_GATEWAY_URL}/v1/auth/exchange`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Client-Platform": "web",
-        "X-Client-Form-Factor": "desktop",
-        "X-App-Version": "1.0.0",
-        "X-Device-Id": deviceId,
-        "Accept-Language": "bn",
-        "X-Real-IP": clientIp,
-        "X-Forwarded-For": rawXff ? `${rawXff}, 127.0.0.1` : clientIp,
-        "ngrok-skip-browser-warning": "1",
-      },
-      body: JSON.stringify({
-        provider_token: id_token,
-        role: role,
-        display_name: name,
-      }),
-    });
+    const callExchange = () =>
+      fetch(`${BACKEND_GATEWAY_URL}/v1/auth/exchange`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Client-Platform": "web",
+          "X-Client-Form-Factor": "desktop",
+          "X-App-Version": "1.0.0",
+          "X-Device-Id": deviceId,
+          "Accept-Language": "bn",
+          "X-Real-IP": clientIp,
+          "X-Forwarded-For": rawXff ? `${rawXff}, 127.0.0.1` : clientIp,
+          "ngrok-skip-browser-warning": "1",
+        },
+        body: JSON.stringify({
+          provider_token: id_token,
+          role: role,
+          display_name: name,
+        }),
+      });
+
+    let backendRes = await callExchange().catch(() => null);
+    // One quick retry on upstream 5xx/network failure (e.g. Render core
+    // mid-wake); the client-side retry loop handles longer cold starts.
+    if (!backendRes || backendRes.status >= 502) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const retryRes = await callExchange().catch(() => null);
+      if (retryRes && (backendRes === null || retryRes.status < backendRes.status)) {
+        backendRes = retryRes;
+      }
+    }
+    if (!backendRes) {
+      return NextResponse.json(
+        { error: "Neon Auth টোকেন যাচাই ব্যর্থ হয়েছে।" },
+        { status: 502 }
+      );
+    }
 
     if (!backendRes.ok) {
       const errorData = await readBackendJson(backendRes);

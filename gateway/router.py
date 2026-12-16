@@ -316,8 +316,10 @@ async def exchange_auth_token(payload: AuthExchangeRequest, request: Request) ->
     """
     trusted_ip = get_trusted_client_ip(request)
     ip_key = f"rl:auth_exchange:ip:{trusted_ip}"
+    # 20/min: exchange tokens are unguessable JWTs, and legitimate clients
+    # retry during Render cold starts; 10/min self-locked-out real logins.
     allowed, retry_after = await RateLimiter.check_rate_limit(
-        ip_key, max_requests=10, window_seconds=60
+        ip_key, max_requests=20, window_seconds=60
     )
     if not allowed:
         req_id = request_id_ctx.get() or ""
@@ -341,7 +343,7 @@ async def exchange_google_token(payload: GoogleAuthRequest, request: Request) ->
     trusted_ip = get_trusted_client_ip(request)
     ip_key = f"rl:auth_google:ip:{trusted_ip}"
     allowed, retry_after = await RateLimiter.check_rate_limit(
-        ip_key, max_requests=10, window_seconds=60
+        ip_key, max_requests=20, window_seconds=60
     )
     if not allowed:
         req_id = request_id_ctx.get() or ""

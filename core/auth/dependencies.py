@@ -108,7 +108,7 @@ def require_role(*allowed_roles: str) -> Callable[[User], Awaitable[User]]:
     """
     if "admin" in allowed_roles:
 
-        async def admin_checker(
+        async def role_checker(
             authorization: Annotated[str | None, Header()] = None,
             x_admin_panel_pin: Annotated[str | None, Header(alias="X-Admin-Panel-Pin")] = None,
             session: Annotated[AsyncSession, Depends(get_db_session)] = None,  # type: ignore[assignment]
@@ -159,7 +159,7 @@ def require_role(*allowed_roles: str) -> Callable[[User], Awaitable[User]]:
                 },
             )
 
-        return admin_checker  # type: ignore[return-value]
+        return role_checker  # type: ignore[return-value]
 
     async def role_checker(user: Annotated[User, Depends(get_current_user)]) -> User:
         if user.role not in allowed_roles:
