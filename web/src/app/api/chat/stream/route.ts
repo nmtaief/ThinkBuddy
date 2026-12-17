@@ -71,7 +71,12 @@ export async function POST(req: NextRequest) {
       : "desktop";
   const acceptLang = req.headers.get("accept-language")?.includes("en") ? "en" : "bn";
 
-  const studentToken = getStudentToken(session?.user?.student_id || session?.user?.id);
+  // Prefer the real session access token (matches core's signing secret).
+  // Only mint a token for the legacy mock-user fallback without a session token.
+  const studentToken =
+    session?.accessToken && session?.user?.role === "student"
+      ? session.accessToken
+      : getStudentToken(session?.user?.student_id || session?.user?.id);
 
   const headers: Record<string, string> = {
     "X-Client-Platform": "web",

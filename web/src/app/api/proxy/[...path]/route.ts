@@ -81,7 +81,10 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     );
   }
 
-  const endpoint = path.join("/");
+  const rawEndpoint = path.join("/");
+  // Clients call proxyFetch("/v1/...") -> /api/proxy/v1/... arrives here with a
+  // leading "v1" segment. Allow-list rules are written without it; strip once.
+  const endpoint = rawEndpoint.startsWith("v1/") ? rawEndpoint.slice(3) : rawEndpoint;
 
   // 2. Explicitly block internal and admin paths
   const lowerEndpoint = endpoint.toLowerCase();
