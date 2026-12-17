@@ -59,7 +59,20 @@ export function getQuizQuestionsForSubjectAndChapter(params: {
   ];
 
   const numSeed = typeof seed === "number" ? seed : Date.now();
-  return pool.slice(0, Math.min(count, pool.length)).map((q, idx) => ({
+
+  // Deterministic seeded shuffle so each session can refresh its question set.
+  const shuffled = [...pool];
+  let state = (numSeed >>> 0) || 1;
+  const nextRandom = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRandom() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
+  return shuffled.slice(0, Math.min(count, shuffled.length)).map((q, idx) => ({
     id: `q_${poolKey}_${idx + 1}_${numSeed % 100000}`,
     question_bn: q.question_bn,
     options_bn: [...q.options_bn],
