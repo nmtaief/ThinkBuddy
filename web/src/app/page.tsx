@@ -306,6 +306,25 @@ export default function Home() {
         onLogout={handleLogout}
       />
 
+      {user.is_demo && (
+        <div
+          role="status"
+          style={{
+            backgroundColor: "var(--color-warning-surface, #fef3c7)",
+            color: "var(--color-warning, #92400e)",
+            borderBottom: "1px solid var(--color-warning, #b45309)",
+            textAlign: "center",
+            fontSize: "var(--text-xs)",
+            fontWeight: 700,
+            padding: "var(--space-2) var(--space-4)",
+          }}
+        >
+          {lang === "bn"
+            ? "🎓 ডেমো মোড — বিচারকদের জন্য তৈরি নমুনা অ্যাকাউন্ট। আপনার পরিবর্তন সংরক্ষিত হবে না।"
+            : "🎓 Demo mode — sample judge account. Your changes will not be saved."}
+        </div>
+      )}
+
 
       <div className="app-container">
         {user && (

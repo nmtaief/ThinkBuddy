@@ -522,6 +522,37 @@ class ChatOrchestrator:
             payload.language or (student_profile.get("medium") if student_profile else "bn") or "bn"
         )
 
+        # 3.5. Demo AI call cap (judges cannot burn API quota): fixed 2h window per demo user,
+        # aligned with the short-lived demo session. Fails open if Redis is unavailable.
+        try:
+            from core.auth.models import User as _User
+            from core.common.config import settings as _settings
+
+            _is_demo = (
+                await self.db.execute(select(_User.is_demo).where(_User.id == student_id))
+            ).scalar_one_or_none()
+            if _is_demo:
+                from core.common.redis import get_redis_client
+
+                _cap_key = f"demo:ai_cap:{student_id}"
+                _r = get_redis_client()
+                _count = await _r.incr(_cap_key)
+                if _count == 1:
+                    await _r.expire(_cap_key, 7200)
+                if _count > _settings.DEMO_AI_CALL_CAP:
+                    cap_text = (
+                        "ডেমো মোডে এই সেশনের জন্য এআই প্রশ্নের সীমা শেষ হয়ে গেছে। "
+                        "অনুগ্রহ করে ডেমো শিক্ষার্থী হিসেবে আবার লগইন করো।"
+                        if language == "bn"
+                        else "The demo AI question limit for this session has been reached. Please log in again as the demo student."
+                    )
+                    yield f"event: meta\ndata: {json.dumps({'message_id': str(message_id), 'retrieval_confidence': 0.0})}\n\n"
+                    yield f"event: token\ndata: {json.dumps({'delta': cap_text}, ensure_ascii=False)}\n\n"
+                    yield f"event: done\ndata: {json.dumps({'tokens_in': 0, 'tokens_out': 0, 'latency_ms': 0})}\n\n"
+                    return
+        except Exception as exc:  # noqa: BLE001 - cap must never crash chat
+            logger.debug("Demo AI cap check skipped: %s", exc)
+
         # 4. Query Intent Classification
         gateway = await self._get_gateway()
         intent = await gateway.classify_query(payload.content)

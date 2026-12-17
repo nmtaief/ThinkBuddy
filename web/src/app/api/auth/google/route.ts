@@ -7,6 +7,7 @@ import {
   ABSOLUTE_TIMEOUT_SECONDS,
 } from "@/lib/session";
 import { SessionUser } from "@/lib/types";
+import { GATEWAY_WAKEUP_MESSAGE_BN, isJsonResponse } from "@/lib/upstream";
 
 function validateOrigin(req: NextRequest): boolean {
   const origin = req.headers.get("origin");
@@ -48,12 +49,17 @@ export async function POST(req: NextRequest) {
         "X-App-Version": "1.0.0",
         "X-Device-Id": deviceId,
         "Accept-Language": "bn",
+        "ngrok-skip-browser-warning": "1",
       },
       body: JSON.stringify({
         id_token,
         role,
       }),
     });
+
+    if (!isJsonResponse(backendRes)) {
+      return NextResponse.json({ error: GATEWAY_WAKEUP_MESSAGE_BN, retryable: true }, { status: 502 });
+    }
 
     if (!backendRes.ok) {
       const errData = await backendRes.json().catch(() => ({}));

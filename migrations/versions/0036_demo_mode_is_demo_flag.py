@@ -1,7 +1,7 @@
 """Add is_demo flag to users table for judge demo accounts
 
-Revision ID: 0031_demo_mode_is_demo_flag
-Revises: 0030_step1_firebase_auth_onboarding
+Revision ID: 0036_demo_mode_is_demo_flag
+Revises: 0035_book_topics
 Create Date: 2026-12-16 22:15:00.000000
 """
 
@@ -10,8 +10,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0031_demo_mode_is_demo_flag"
-down_revision: str | None = "0030_step1_firebase_auth_onboarding"
+revision: str = "0036_demo_mode_is_demo_flag"
+down_revision: str | None = "0035_book_topics"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

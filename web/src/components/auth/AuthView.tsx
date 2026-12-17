@@ -454,6 +454,20 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     {lang === "bn" ? "ডেমো অভিভাবক" : "Demo Parent"}
                   </button>
                 </div>
+                {error && (
+                  <div
+                    role="alert"
+                    style={{
+                      marginTop: "var(--space-2)",
+                      fontSize: "var(--text-xs)",
+                      fontWeight: 600,
+                      color: "var(--color-danger, #b91c1c)",
+                      textAlign: "center",
+                    }}
+                  >
+                    {error}
+                  </div>
+                )}
               </div>
             )}
 

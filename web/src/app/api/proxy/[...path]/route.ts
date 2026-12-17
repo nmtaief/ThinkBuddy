@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession, BACKEND_GATEWAY_URL, CSRF_HEADER_NAME } from "@/lib/session";
+import { normalizeUpstreamResponse, gatewayUnavailableResponse, isJsonResponse } from "@/lib/upstream";
 
 export interface EndpointRule {
   name: string;
@@ -216,7 +217,7 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     const group = req.nextUrl.searchParams.get("group") || "general";
     try {
       const backendRes = await fetch(targetUrl.toString(), { method: req.method, headers });
-      if (backendRes.ok) {
+      if (backendRes.ok && isJsonResponse(backendRes)) {
         const data = await backendRes.text();
         return new NextResponse(data, {
           status: 200,
@@ -234,7 +235,7 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     try {
       const fetchOptions: RequestInit = { method: req.method, headers, body: await req.text() };
       const backendRes = await fetch(targetUrl.toString(), fetchOptions);
-      if (backendRes.ok) {
+      if (backendRes.ok && isJsonResponse(backendRes)) {
         const data = await backendRes.text();
         return new NextResponse(data, { status: 200, headers: { "Content-Type": "application/json" } });
       }
@@ -253,20 +254,9 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     }
 
     const backendRes = await fetch(targetUrl.toString(), fetchOptions);
-    const data = await backendRes.text();
-
-    return new NextResponse(data, {
-      status: backendRes.status,
-      headers: {
-        "Content-Type": backendRes.headers.get("content-type") || "application/json",
-      },
-    });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Gateway connection error";
-    return NextResponse.json(
-      { error: { code: "GATEWAY_UNAVAILABLE", message } },
-      { status: 503 }
-    );
+    return normalizeUpstreamResponse(backendRes);
+  } catch {
+    return gatewayUnavailableResponse(503);
   }
 }
 

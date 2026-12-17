@@ -105,6 +105,9 @@ services:
       DEFAULT_LLM_PROVIDER: ${DEFAULT_LLM_PROVIDER:-}
       QDRANT_URL: http://qdrant:6333
       QDRANT_API_KEY: ${QDRANT_API_KEY:-}
+      DEMO_MODE_ENABLED: ${DEMO_MODE_ENABLED:-false}
+      DEMO_AI_CALL_CAP: ${DEMO_AI_CALL_CAP:-25}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
     volumes:
       - ./core:/app/core
       - ./api:/app/api

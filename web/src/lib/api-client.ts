@@ -10,9 +10,20 @@ async function proxyFetch<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || err.message || `HTTP ${res.status}`);
+    const message =
+      (typeof err.error === "string" && err.error) ||
+      err.error?.message ||
+      err.message ||
+      (res.status === 502 || res.status === 503
+        ? "সার্ভার চালু হচ্ছে বা সাময়িকভাবে বন্ধ আছে। অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।"
+        : `HTTP ${res.status}`);
+    throw new Error(message);
   }
-  return res.json();
+  return res.json().catch(() => {
+    throw new Error(
+      "সার্ভার চালু হচ্ছে বা সাময়িকভাবে বন্ধ আছে। অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।"
+    );
+  });
 }
 
 export const apiClient = {

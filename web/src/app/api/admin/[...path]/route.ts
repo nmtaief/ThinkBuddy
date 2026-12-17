@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { BACKEND_GATEWAY_URL, getSession } from "@/lib/session";
+import { normalizeUpstreamResponse, gatewayUnavailableResponse } from "@/lib/upstream";
 
 function getAdminToken(): string | null {
   const secret = process.env.JWT_SECRET_KEY;
@@ -82,6 +83,7 @@ async function handleAdminProxy(
     "X-Device-Id": "dev-admin-web",
     "Accept-Language": req.headers.get("accept-language") || "bn",
     Authorization: effectiveAuthHeader,
+    "ngrok-skip-browser-warning": "1",
   };
 
   let body: BodyInit | undefined = undefined;
@@ -97,21 +99,9 @@ async function handleAdminProxy(
       body,
     });
 
-    const responseText = await backendRes.text();
-    const contentType = backendRes.headers.get("content-type") || "application/json";
-
-    return new NextResponse(responseText, {
-      status: backendRes.status,
-      headers: {
-        "Content-Type": contentType,
-      },
-    });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return NextResponse.json(
-      { error: { code: "GATEWAY_ERROR", message: "Failed to forward request to gateway: " + msg } },
-      { status: 502 }
-    );
+    return normalizeUpstreamResponse(backendRes);
+  } catch {
+    return gatewayUnavailableResponse(502);
   }
 }
 

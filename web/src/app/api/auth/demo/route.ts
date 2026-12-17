@@ -67,6 +67,8 @@ export async function POST(req: NextRequest) {
       role,
       student_id: data.user?.student_id,
       active_child_id: role === "parent" ? (data.user?.active_child_id || "stu_101") : undefined,
+      class_level: data.user?.class_level,
+      is_demo: true,
     };
 
     const now = Date.now();

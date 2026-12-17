@@ -15,6 +15,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const gwRes = await fetch(`${BACKEND_GATEWAY_URL}/healthz`, {
+      headers: { "ngrok-skip-browser-warning": "1" },
       signal: AbortSignal.timeout(8000),
       cache: "no-store",
     });
@@ -34,6 +35,7 @@ export async function GET(req: NextRequest) {
     }
 
     const coreRes = await fetch(`${BACKEND_CORE_URL}/health`, {
+      headers: { "ngrok-skip-browser-warning": "1" },
       signal: AbortSignal.timeout(15000),
       cache: "no-store",
     });

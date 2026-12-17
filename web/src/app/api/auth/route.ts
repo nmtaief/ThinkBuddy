@@ -11,6 +11,7 @@ import {
   ABSOLUTE_TIMEOUT_SECONDS,
 } from "@/lib/session";
 import { SessionUser } from "@/lib/types";
+import { GATEWAY_WAKEUP_MESSAGE_BN, isJsonResponse } from "@/lib/upstream";
 
 function validateOrigin(req: NextRequest): boolean {
   const origin = req.headers.get("origin");
@@ -111,6 +112,10 @@ export async function POST(req: NextRequest) {
         },
         { status: isTimeout ? 504 : 502 }
       );
+    }
+
+    if (!isJsonResponse(backendRes)) {
+      return NextResponse.json({ error: GATEWAY_WAKEUP_MESSAGE_BN, retryable: true }, { status: 502 });
     }
 
     if (!backendRes.ok) {
