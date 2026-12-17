@@ -203,8 +203,12 @@ async def comprehensive_health() -> JSONResponse:
                 headers = {"Authorization": f"Bearer {gw_key}"} if gw_key else {}
                 if gw_base:
                     async with httpx.AsyncClient(timeout=3.0) as client:
-                        # Check Ollama / local or OpenRouter
-                        if "11434" in str(gw_base) or "ollama" in str(gw_base):
+                        # Check Ollama / local, DeepSeek, or OpenRouter
+                        if (
+                            "11434" in str(gw_base)
+                            or "ollama" in str(gw_base)
+                            or "deepseek" in str(gw_base)
+                        ):
                             resp = await client.get(f"{gw_base}/models", headers=headers)
                         else:
                             resp = await client.get(f"{gw_base}/auth/key", headers=headers)

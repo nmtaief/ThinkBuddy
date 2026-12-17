@@ -65,7 +65,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
   const [chatMode, setChatMode] = useState<"curriculum" | "english_writing">("curriculum");
   const [savedVocabWords, setSavedVocabWords] = useState<Record<string, boolean>>({});
   const [selectedClass, setSelectedClass] = useState<number>(8);
-  const [selectedProvider, setSelectedProvider] = useState<"gemini" | "deepseek" | "claude">("gemini");
+  const [selectedProvider, setSelectedProvider] = useState<"gemini" | "deepseek" | "claude">("deepseek");
   const [toolStatus, setToolStatus] = useState<string | null>(null);
   const [buddyVoiceEnabled, setBuddyVoiceEnabled] = useState<boolean>(true);
   const [autoSendVoice, setAutoSendVoice] = useState<boolean>(false);

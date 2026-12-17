@@ -874,7 +874,24 @@ class ChatOrchestrator:
                 return
 
         # 4.5. Decoupled Multi-Provider Tool Routing (when provider is explicitly selected)
-        if getattr(payload, "provider", None) in ("gemini", "deepseek", "claude"):
+        _provider = getattr(payload, "provider", None)
+        if _provider in ("gemini", "deepseek", "claude"):
+            # If the requested provider has no key configured, fall through to the
+            # normal RAG + configured-gateway path instead of failing the turn.
+            from core.common.config import settings as _cfg
+
+            _provider_key = {
+                "gemini": _cfg.GEMINI_API_KEY,
+                "deepseek": _cfg.DEEPSEEK_API_KEY,
+                "claude": _cfg.ANTHROPIC_API_KEY,
+            }.get(_provider, "")
+            if not (_provider_key or "").strip():
+                logger.info(
+                    "Provider '%s' has no API key configured; falling back to configured LLM gateway.",
+                    _provider,
+                )
+                _provider = None
+        if _provider in ("gemini", "deepseek", "claude"):
             from core.chat.tool_orchestrator import LLMToolOrchestrator
 
             tool_orch = LLMToolOrchestrator()
