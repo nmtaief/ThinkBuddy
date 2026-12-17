@@ -6,6 +6,7 @@ import { setSessionValue, getSessionValue, deleteSessionValue } from "./redis";
 export const BACKEND_GATEWAY_URL =
   process.env.BACKEND_GATEWAY_URL || "http://127.0.0.1:8000";
 export const SESSION_COOKIE_NAME = "tb_session";
+export const SESSION_DATA_COOKIE_NAME = "tb_session_data";
 export const CSRF_COOKIE_NAME = "tb_csrf";
 export const CSRF_HEADER_NAME = "x-csrf-token";
 export const IDLE_TIMEOUT_SECONDS = 30 * 60;
@@ -64,6 +65,25 @@ export function verifySignedSessionId(cookieVal: string): string | null {
   return null;
 }
 
+function signValue(value: string): string {
+  const sig = crypto.createHmac("sha256", getSecret()).update(value).digest("hex");
+  return `${value}.${sig}`;
+}
+
+function verifySignedValue(cookieVal: string): string | null {
+  const idx = cookieVal.lastIndexOf(".");
+  if (idx <= 0) return null;
+  const value = cookieVal.slice(0, idx);
+  const sig = cookieVal.slice(idx + 1);
+  const expected = crypto.createHmac("sha256", getSecret()).update(value).digest("hex");
+  try {
+    if (sig.length !== expected.length) return null;
+    return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected)) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function saveSession(
   session: StoredSession,
   maxAgeSeconds: number | string = ABSOLUTE_TIMEOUT_SECONDS
@@ -90,6 +110,17 @@ export async function saveSession(
     path: "/",
     maxAge: ttl,
   });
+  // Signed-cookie fallback copy of the session payload. Serverless instances
+  // have no shared Redis in some deployments (in-memory store is per-instance),
+  // so getSession() can recover the session from this httpOnly cookie.
+  const payload = Buffer.from(JSON.stringify(session), "utf-8").toString("base64url");
+  cookieStore.set(SESSION_DATA_COOKIE_NAME, signValue(payload), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isProd,
+    path: "/",
+    maxAge: ttl,
+  });
 }
 
 export async function getSession(): Promise<StoredSession | null> {
@@ -99,9 +130,24 @@ export async function getSession(): Promise<StoredSession | null> {
     if (!raw) return null;
     const sid = verifySignedSessionId(raw);
     if (!sid) return null;
-    const jsonStr = await getSessionValue(`sess:${sid}`);
+    let jsonStr = await getSessionValue(`sess:${sid}`);
+    if (!jsonStr) {
+      // Fallback: signed session-data cookie (per-instance memory miss).
+      const dataCookie = cookieStore.get(SESSION_DATA_COOKIE_NAME)?.value;
+      if (dataCookie) {
+        const payload = verifySignedValue(dataCookie);
+        if (payload) {
+          try {
+            jsonStr = Buffer.from(payload, "base64url").toString("utf-8");
+          } catch {
+            jsonStr = null;
+          }
+        }
+      }
+    }
     if (!jsonStr) return null;
     const session = JSON.parse(jsonStr) as StoredSession;
+    if (session.sessionId !== sid) return null;
     const now = Date.now();
     const lastActive = session.lastActiveAt ?? session.lastActivityAt ?? session.createdAt;
     if (
@@ -125,5 +171,6 @@ export async function destroySession(): Promise<void> {
     if (sid) await deleteSessionValue(`sess:${sid}`);
   }
   cookieStore.delete(SESSION_COOKIE_NAME);
+  cookieStore.delete(SESSION_DATA_COOKIE_NAME);
   cookieStore.delete(CSRF_COOKIE_NAME);
 }
