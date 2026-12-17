@@ -42,8 +42,25 @@ export async function POST(req: NextRequest) {
   }
 
   const session = await getSession();
-  const body = await req.json();
+  const body = await req.json().catch(() => ({}));
   const { session_id, message, class_override, image_data, retry_message_id, provider } = body;
+
+  if (!message || typeof message !== "string" || !message.trim()) {
+    const encoder = new TextEncoder();
+    const emptyStream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode(
+            `event: error\ndata: ${JSON.stringify({ code: "VALIDATION_ERROR", message: "Message is required." })}\n\n`
+          )
+        );
+        controller.close();
+      },
+    });
+    return new NextResponse(emptyStream, {
+      headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform" },
+    });
+  }
 
   const rawFormFactor = req.headers.get("x-client-form-factor") || "desktop";
   const formFactor =
