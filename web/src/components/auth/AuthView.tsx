@@ -161,9 +161,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
               {lang === "bn" ? "ThinkBuddy স্মার্ট শিখন পোর্টাল" : "ThinkBuddy Smart Learning Portal"}
             </h1>
             <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", marginTop: "var(--space-1)" }}>
-              {lang === "bn"
-                ? "শিক্ষার্থী অথবা অভিভাবক হিসেবে প্রবেশ করুন"
-                : "Enter as a Student or Parent"}
+              {lang === "bn" ? "শিক্ষার্থী হিসেবে প্রবেশ করুন" : "Enter as a Student"}
             </p>
           </div>
 
@@ -171,7 +169,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "1fr 1fr",
+              gridTemplateColumns: "1fr",
               gap: "var(--space-2)",
               backgroundColor: "var(--color-bg)",
               padding: "var(--space-1)",
@@ -208,34 +206,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
               <span>{lang === "bn" ? "শিক্ষার্থী (Student)" : "Student"}</span>
             </button>
 
-            <button
-              type="button"
-              id="role-tab-parent"
-              onClick={() => {
-                setSelectedRole("parent");
-                onLogin("parent", parentName);
-              }}
-              className="touch-target"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "var(--space-2)",
-                padding: "var(--space-3)",
-                borderRadius: "var(--radius-md)",
-                border: "none",
-                fontWeight: 600,
-                fontSize: "var(--text-sm)",
-                cursor: "pointer",
-                backgroundColor: selectedRole === "parent" ? "var(--color-surface)" : "transparent",
-                color: selectedRole === "parent" ? "var(--color-primary)" : "var(--color-text-secondary)",
-                boxShadow: selectedRole === "parent" ? "0 2px 8px rgba(0,0,0,0.06)" : "none",
-                transition: "all 0.2s ease",
-              }}
-            >
-              <Users size={18} />
-              <span>{lang === "bn" ? "অভিভাবক (Parent)" : "Parent"}</span>
-            </button>
           </div>
 
           {/* Primary One-Click Google Sign-In */}
@@ -426,32 +396,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     style={{ flex: 1, fontSize: "var(--text-xs)", fontWeight: 700 }}
                   >
                     {lang === "bn" ? "ডেমো শিক্ষার্থী" : "Demo Student"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isLoading}
-                    onClick={async () => {
-                      setIsLoading(true);
-                      setError(null);
-                      try {
-                        const r = await fetch("/api/auth/demo", {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ role: "parent" }),
-                        });
-                        const d = await r.json().catch(() => ({}));
-                        if (!r.ok) throw new Error(d.error || "Demo login failed");
-                        if (onGoogleSuccess && d.user) onGoogleSuccess(d.user);
-                      } catch (e: unknown) {
-                        setError(e instanceof Error ? e.message : "Demo login failed");
-                      } finally {
-                        setIsLoading(false);
-                      }
-                    }}
-                    className="btn-outline touch-target"
-                    style={{ flex: 1, fontSize: "var(--text-xs)", fontWeight: 700 }}
-                  >
-                    {lang === "bn" ? "ডেমো অভিভাবক" : "Demo Parent"}
                   </button>
                 </div>
                 {error && (

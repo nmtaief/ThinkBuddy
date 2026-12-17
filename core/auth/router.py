@@ -91,6 +91,7 @@ class UserResponse(BaseModel):
     consent_drive_backup: bool = False
     onboarding_completed: bool = False
     is_demo: bool = False
+    student_id: uuid.UUID | None = None
 
 
 class DemoAuthRequest(BaseModel):
@@ -138,6 +139,7 @@ def _to_user_response(user: User) -> UserResponse:
         consent_drive_backup=user.consent_drive_backup,
         onboarding_completed=user.onboarding_completed,
         is_demo=getattr(user, "is_demo", False),
+        student_id=user.id if user.role == "student" else None,
     )
 
 

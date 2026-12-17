@@ -4,7 +4,7 @@ Usage:
     python scripts/seed_demo.py                 # seed demo users/profile/link
     python scripts/seed_demo.py --reset         # delete all demo users and their data
     python scripts/seed_demo.py --seed-llm-config
-        # upsert ai_tutor_configs from OPENROUTER_API_KEY env var (never printed/committed)
+        # upsert ai_tutor_configs from DEEPSEEK_API_KEY or OPENROUTER_API_KEY env (never printed)
 """
 
 from __future__ import annotations
@@ -160,17 +160,33 @@ async def reset_demo_data() -> None:
 
 
 async def seed_llm_config() -> None:
-    """Upsert the enabled ai_tutor_configs row from OPENROUTER_API_KEY (env only)."""
-    api_key = (os.getenv("OPENROUTER_API_KEY") or "").strip()
-    if not api_key:
+    """Upsert the enabled ai_tutor_configs row from env keys (never printed/committed).
+
+    Preference: DEEPSEEK_API_KEY (OpenAI-compatible api.deepseek.com) when set,
+    otherwise OPENROUTER_API_KEY.
+    """
+    deepseek_key = (os.getenv("DEEPSEEK_API_KEY") or "").strip()
+    openrouter_key = (os.getenv("OPENROUTER_API_KEY") or "").strip()
+    if deepseek_key:
+        provider = "deepseek"
+        api_key = deepseek_key
+        api_base = "https://api.deepseek.com/v1"
+        primary = os.getenv("DEFAULT_LLM_MODEL") or "deepseek-chat"
+        fallback = "deepseek-chat"
+    elif openrouter_key:
+        provider = "openrouter"
+        api_key = openrouter_key
+        api_base = "https://openrouter.ai/api/v1"
+        primary = os.getenv("DEFAULT_LLM_MODEL") or "nvidia/nemotron-3.5-super-vl:free"
+        fallback = "nvidia/nemotron-3.5-lightning:free"
+    else:
         raise SystemExit(
-            "OPENROUTER_API_KEY is not set. Put it in the local .env (never commit it), "
-            "then re-run: python scripts/seed_demo.py --seed-llm-config"
+            "Neither DEEPSEEK_API_KEY nor OPENROUTER_API_KEY is set. Put one in the "
+            "local .env (never commit it), then re-run: "
+            "python scripts/seed_demo.py --seed-llm-config"
         )
     from core.admin.models import AITutorConfig
 
-    primary = os.getenv("DEFAULT_LLM_MODEL") or "nvidia/nemotron-3.5-super-vl:free"
-    fallback = "nvidia/nemotron-3.5-lightning:free"
     async with async_session_factory() as db:
         existing = (
             await db.execute(
@@ -178,18 +194,18 @@ async def seed_llm_config() -> None:
             )
         ).scalar_one_or_none()
         if existing:
-            existing.llm_provider = "openrouter"
+            existing.llm_provider = provider
             existing.api_key = api_key
-            existing.api_base = "https://openrouter.ai/api/v1"
+            existing.api_base = api_base
             existing.primary_model = primary
             existing.fallback_model = fallback
             existing.is_enabled = True
         else:
             db.add(
                 AITutorConfig(
-                    llm_provider="openrouter",
+                    llm_provider=provider,
                     api_key=api_key,
-                    api_base="https://openrouter.ai/api/v1",
+                    api_base=api_base,
                     primary_model=primary,
                     fallback_model=fallback,
                     temperature=0.4,
@@ -197,7 +213,7 @@ async def seed_llm_config() -> None:
                 )
             )
         await db.commit()
-        print(f"Seeded ai_tutor_configs: provider=openrouter primary_model={primary} (key hidden)")
+        print(f"Seeded ai_tutor_configs: provider={provider} primary_model={primary} (key hidden)")
 
 
 if __name__ == "__main__":
