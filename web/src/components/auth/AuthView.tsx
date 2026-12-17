@@ -31,6 +31,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [studentName, setStudentName] = useState(lang === "bn" ? "তাহমিদ আলিম" : "Tahmid Alim");
   const [parentName, setParentName] = useState(lang === "bn" ? "রফিকুল ইসলাম" : "Rafiqul Islam");
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
