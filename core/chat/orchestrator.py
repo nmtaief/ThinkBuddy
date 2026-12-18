@@ -805,10 +805,10 @@ class ChatOrchestrator:
 
         if stream_math_intent.is_math_query:
             math_res = await lookup_math_item(self.db, stream_math_intent)
-            if math_res.status in ["single_match", "multiple_matches"] or (
-                math_res.status == "not_found"
-                and (stream_math_intent.question_no or stream_math_intent.exercise_label)
-            ):
+            # Only authoritative indexed matches short-circuit. A not_found lookup
+            # falls through to the normal RAG + LLM path so unindexed exercise
+            # references still get a grounded, solved answer instead of a dead end.
+            if math_res.status in ["single_match", "multiple_matches"]:
                 res_text = format_math_engine_response(math_res)
                 meta_json = json.dumps(
                     {
@@ -1336,10 +1336,8 @@ class ChatOrchestrator:
 
         if json_math_intent.is_math_query:
             math_res = await lookup_math_item(self.db, json_math_intent)
-            if math_res.status in ["single_match", "multiple_matches"] or (
-                math_res.status == "not_found"
-                and (json_math_intent.question_no or json_math_intent.exercise_label)
-            ):
+            # Indexed matches only; not_found falls through to RAG + LLM below.
+            if math_res.status in ["single_match", "multiple_matches"]:
                 res_text = format_math_engine_response(math_res)
                 cits = []
                 if math_res.status == "single_match" and math_res.item:
