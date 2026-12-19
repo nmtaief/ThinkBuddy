@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -392,6 +393,11 @@ async def google_auth_exchange(
     db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> TokenResponse:
     """Exchange verified Google OAuth2 ID token for ThinkBuddy session tokens."""
+    if os.environ.get("AUTH_GOOGLE_ENABLED", "true").lower() not in ("true", "1", "yes"):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "GOOGLE_AUTH_DISABLED", "message": "Google sign-in is disabled."},
+        )
     provider = get_google_auth_provider()
     try:
         verified_user = await provider.verify_token(payload.id_token)
@@ -925,3 +931,8 @@ async def reauthenticate_user(
         expires_in=600,
         reauthenticated_at=datetime.now(UTC),
     )
+
+
+from core.auth.email_router import router as email_auth_router  # noqa: E402
+
+router.include_router(email_auth_router)

@@ -371,6 +371,41 @@ async def logout(payload: RefreshTokenRequest, request: Request) -> Response:
     return await forward_to_core(request, json_body=payload.model_dump(mode="json"))
 
 
+@router.post("/auth/register", tags=["Auth"])
+async def register_with_email(request: Request) -> Response:
+    """Register a new user with email and password."""
+    body = await request.json()
+    return await forward_to_core(request, json_body=body)
+
+
+@router.post("/auth/login", tags=["Auth"])
+async def login_with_email(request: Request) -> Response:
+    """Authenticate with email and password."""
+    body = await request.json()
+    return await forward_to_core(request, json_body=body)
+
+
+@router.post("/auth/password/change", tags=["Auth"])
+async def change_password(request: Request) -> Response:
+    """Change or set user password."""
+    body = await request.json()
+    return await forward_to_core(request, json_body=body)
+
+
+@router.post("/auth/password/reset-request", tags=["Auth"])
+async def request_password_reset(request: Request) -> Response:
+    """Request a password reset email."""
+    body = await request.json()
+    return await forward_to_core(request, json_body=body)
+
+
+@router.post("/auth/password/reset-confirm", tags=["Auth"])
+async def confirm_password_reset(request: Request) -> Response:
+    """Confirm a password reset token."""
+    body = await request.json()
+    return await forward_to_core(request, json_body=body)
+
+
 @router.post("/auth/onboarding", response_model=UserResponse, tags=["Auth"])
 async def save_onboarding(request: Request) -> Response:
     """Save onboarding class, medium, exam type, and Bangla consent toggles."""

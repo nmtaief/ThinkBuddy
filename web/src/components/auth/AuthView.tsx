@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Language, translations } from "@/lib/i18n";
 import { BookOpen, User, Users, Shield, ArrowRight, Smartphone, Sparkles, Moon, Sun, Globe } from "lucide-react";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
+import { EmailPasswordAuthForm } from "@/components/auth/EmailPasswordAuthForm";
 import { SessionUser } from "@/lib/types";
 
 interface AuthViewProps {
@@ -208,20 +209,32 @@ export const AuthView: React.FC<AuthViewProps> = ({
 
           </div>
 
-          {/* Primary One-Click Google Sign-In */}
+          {/* Primary Email + Password Login / Register */}
           <div style={{ marginBottom: "var(--space-4)" }}>
-            <GoogleSignIn
+            <EmailPasswordAuthForm
               role={selectedRole}
-              lang={lang}
-              onSuccess={(user) => {
-                if (onGoogleSuccess) {
-                  onGoogleSuccess(user);
-                } else {
-                  onLogin((user.role === "parent" ? "parent" : "student"), user.name);
-                }
+              onSuccess={() => {
+                window.location.reload();
               }}
             />
           </div>
+
+          {/* Optional Google Sign-In (controlled by NEXT_PUBLIC_AUTH_GOOGLE_ENABLED) */}
+          {process.env.NEXT_PUBLIC_AUTH_GOOGLE_ENABLED !== "false" && (
+            <div style={{ marginBottom: "var(--space-4)" }}>
+              <GoogleSignIn
+                role={selectedRole}
+                lang={lang}
+                onSuccess={(user) => {
+                  if (onGoogleSuccess) {
+                    onGoogleSuccess(user);
+                  } else {
+                    onLogin((user.role === "parent" ? "parent" : "student"), user.name);
+                  }
+                }}
+              />
+            </div>
+          )}
 
           {/* Or divider */}
           <div
