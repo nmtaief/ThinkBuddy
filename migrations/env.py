@@ -54,19 +54,28 @@ def do_run_migrations(connection: Connection) -> None:
     # version_num column; widen it before running migrations.
     from sqlalchemy import text
 
-    connection.execute(
+    exists = connection.execute(
         text(
-            "CREATE TABLE IF NOT EXISTS alembic_version "
-            "(version_num VARCHAR(128) NOT NULL PRIMARY KEY)"
+            "SELECT character_maximum_length FROM information_schema.columns "
+            "WHERE table_name='alembic_version' AND column_name='version_num'"
         )
-    )
-    connection.execute(
-        text(
-            "ALTER TABLE alembic_version "
-            "ALTER COLUMN version_num TYPE VARCHAR(128)"
+    ).scalar()
+    if exists is None:
+        connection.execute(
+            text(
+                "CREATE TABLE alembic_version "
+                "(version_num VARCHAR(128) NOT NULL PRIMARY KEY)"
+            )
         )
-    )
-    connection.commit()
+        connection.commit()
+    elif exists < 128:
+        connection.execute(
+            text(
+                "ALTER TABLE alembic_version "
+                "ALTER COLUMN version_num TYPE VARCHAR(128)"
+            )
+        )
+        connection.commit()
     context.configure(connection=connection, target_metadata=target_metadata)
 
     with context.begin_transaction():
@@ -79,6 +88,10 @@ async def run_async_migrations() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args={
+            "statement_cache_size": 0,
+            "prepared_statement_cache_size": 0,
+        },
     )
 
     async with connectable.connect() as connection:
