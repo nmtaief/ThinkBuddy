@@ -49,7 +49,7 @@ async def api_get_syllabus_scope(payload: SyllabusScopeRequest) -> dict[str, Any
     )
 
 
-@router.post("/topic-concepts", summary="Retrieve textbook concepts via Qdrant hybrid search")
+@router.post("/topic-concepts", summary="Retrieve textbook concepts via GraphRAG")
 async def api_get_topic_concepts(payload: TopicConceptsRequest) -> list[dict[str, Any]]:
     return await get_topic_concepts(
         topic=payload.topic,

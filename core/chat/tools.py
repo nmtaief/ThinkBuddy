@@ -662,112 +662,42 @@ class ToolExecutor:
             ],
         }
 
-    async def _search_textbook(
-        self,
-        query: str,
-        class_level: int,
-        medium: str,
-        subject: str | None,
-        chapter: str | None,
-        top_k: int,
-    ) -> dict[str, Any]:
-        """Search textbook chunks with metadata scoping."""
-        from core.common.config import settings
-        from rag.embedding import get_embedding_provider
-        from rag.vector_store import PgVectorStore
-
-        store = PgVectorStore(self.db)
-        chapter_number: int | None = None
+    async def _search_textbook(self, query, class_level, medium, subject,
+                               chapter, top_k):
+        """Search textbook chunks in the knowledge graph, scoped."""
+        from rag.graph.loader import get_graph_store
+        from rag.graph.retrieval import HybridGraphRetriever
+        chapter_number = None
         if chapter:
             try:
                 chapter_number = int(chapter)
             except ValueError:
                 pass
-
-        filters: dict[str, Any] = {
-            "class_level": class_level,
-        }
-        if subject:
-            filters["subject"] = subject
-        if chapter_number:
-            filters["chapter_number"] = chapter_number
-
-        # If embedding provider cannot load or is mock outside tests, fail loudly
-        if settings.EMBEDDING_PROVIDER.lower() in ("mock", "test"):
-            if (
-                getattr(settings, "ENVIRONMENT", "development") not in ("test", "development")
-                and os.getenv("TESTING") != "true"
-            ):
-                logger.critical(
-                    "Mock embeddings are strictly forbidden in production. Vector search disabled."
-                )
-                return {
-                    "found": False,
-                    "status": "error",
-                    "error": "Mock embeddings forbidden in production.",
-                    "message": "পাঠ্যবই অনুসন্ধানে কারিগরি ত্রুটি হয়েছে। বইটি সরাসরি যাচাই করা সম্ভব হয়নি।",
-                }
-
         try:
-            provider = get_embedding_provider()
-            query_vector = await provider.embed_query(query)
-            hits = await store.search_hybrid(
-                query_text=query,
-                query_vector=query_vector,
-                limit=top_k,
-                filters=filters,
-            )
+            hits = await HybridGraphRetriever(get_graph_store()).search(
+                query, top_k=top_k, class_level=class_level,
+                subject=subject, chapter_number=chapter_number)
         except Exception as ex:
-            logger.warning(
-                "Embedding model or vector retrieval failed: %s. Attempting lexical fallback.",
-                ex,
-            )
-            try:
-                hits = await store.search_lexical(
-                    query_text=query,
-                    limit=top_k,
-                    filters=filters,
-                )
-            except Exception as lex_ex:
-                logger.critical("Lexical search fallback also failed: %s", lex_ex)
-                return {
-                    "found": False,
-                    "status": "error",
-                    "error": f"Vector search failure: {str(ex)}",
-                    "message": "পাঠ্যবই অনুসন্ধানে কারিগরি ত্রুটি হয়েছে। বইটি সরাসরি যাচাই করা সম্ভব হয়নি।",
-                    "passages": [],
-                }
-
+            logger.warning("Graph textbook search failed: %s", ex)
+            return {"found": False, "status": "error",
+                    "error": f"Graph search failure: {ex}",
+                    "message": "পাঠ্যবই অনুসন্ধানে কারিগরি ত্রুটি হয়েছে।",
+                    "passages": []}
         results = []
         for h in hits:
-            self.used_citations.append(
-                {
-                    "chunk_id": str(h.chunk_id),
-                    "book_title": h.book_title,
-                    "chapter_title": h.chapter_title,
-                    "chapter_number": h.chapter_number,
-                    "printed_page": h.printed_page,
-                    "score": round(float(h.score), 4),
-                }
-            )
-            results.append(
-                {
-                    "book_title": h.book_title,
-                    "chapter_title": h.chapter_title,
-                    "printed_page": h.printed_page,
-                    "text": getattr(h, "text", getattr(h, "snippet", "")),
-                    "score": round(float(h.score), 4),
-                }
-            )
-
-        return {
-            "found": len(results) > 0,
-            "query": query,
-            "class_level": class_level,
-            "subject": subject,
-            "total_matches": len(results),
-            "passages": results,
-        }
+            citation = {
+                "chunk_id": h["chunk_id"],
+                "book_title": h["citation"]["book"],
+                "chapter_title": h["citation"]["chapter_title"],
+                "chapter_number": h["citation"]["chapter_number"],
+                "printed_page": h["citation"]["printed_page"],
+                "score": h["score"],
+            }
+            self.used_citations.append(citation)
+            results.append({**citation, "text": h["text"]})
+        return {"found": len(results) > 0, "query": query,
+                "class_level": class_level, "subject": subject,
+                "total_matches": len(results), "passages": results}
 
     async def _get_page(
         self, class_level: int, medium: str, subject: str, printed_page: int

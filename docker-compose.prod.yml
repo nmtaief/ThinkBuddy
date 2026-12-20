@@ -37,22 +37,6 @@ services:
     networks:
       - thinkbuddy-net
 
-  qdrant:
-    image: qdrant/qdrant:v1.13.4
-    container_name: thinkbuddy-qdrant-prod
-    restart: unless-stopped
-    environment:
-      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY required}
-    volumes:
-      - qdrant_data_prod:/qdrant/storage
-    healthcheck:
-      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333' || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - thinkbuddy-net
-
   backend:
     build:
       context: .
@@ -67,9 +51,6 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-thinkbuddy}:${POSTGRES_PASSWORD:?Database password required}@postgres:5432/${POSTGRES_DB:-thinkbuddy}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?Internal service token required}
       HF_HOME: /cache/huggingface
-      QDRANT_URL: http://qdrant:6333
-      QDRANT_API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY required}
-      RAG_RERANKER_ENABLED: ${RAG_RERANKER_ENABLED:-auto}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -79,8 +60,6 @@ services:
       - ./data/syllabus_index.json:/app/data/syllabus_index.json:ro
     depends_on:
       postgres:
-        condition: service_healthy
-      qdrant:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health/rag"]
@@ -97,7 +76,6 @@ services:
 
 volumes:
   pg_data_prod:
-  qdrant_data_prod:
   hf_cache_prod:
   caddy_data:
   caddy_config:

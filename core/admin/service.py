@@ -49,7 +49,7 @@ async def get_or_create_ai_tutor_config(db: AsyncSession) -> AITutorConfig:
             system_prompt="You are Buddy, the friendly and encouraging AI study tutor for ThinkBuddy. "
             "You teach students according to the NCTB curriculum in Bangla and English. "
             "Always cite specific textbooks and printed pages when answering.",
-            embedding_provider=settings.EMBEDDING_PROVIDER or "bge-m3",
+            embedding_provider="graphrag",
             embedding_api_key=None,
             embedding_model="bge-m3",
             embedding_dimensions=1024,

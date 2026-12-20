@@ -15,7 +15,9 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from rag.qdrant_store import QdrantBookStore, get_qdrant_store
+from rag.graph.loader import get_graph_store
+from rag.graph.retrieval import HybridGraphRetriever
+from rag.graph.store import GraphStore
 from rag.query_normalizer import normalize_query
 from rag.syllabus_index import SyllabusIndexStore, get_syllabus_index_store
 
@@ -52,7 +54,7 @@ DECOUPLED_TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "get_topic_concepts",
         "description": (
-            "Run filtered hybrid search (BGE-M3 dense + sparse) on textbook concepts "
+            "Run graph retrieval (lexical seeding plus knowledge graph expansion) on textbook concepts "
             "(content_type == 'concept') to align with exact NCTB/HSC textbook terminology, "
             "notation, and Bangla/English definitions."
         ),
@@ -112,124 +114,61 @@ DECOUPLED_TOOL_DEFINITIONS: list[dict[str, Any]] = [
 
 
 class DecoupledRetrievalTools:
-    """Implements the 3 decoupled retrieval tools backed by SyllabusIndexStore and QdrantBookStore."""
+    """3 decoupled retrieval tools backed by SyllabusIndexStore and GraphRAG."""
 
-    def __init__(
-        self,
-        qdrant_store: QdrantBookStore | None = None,
-        syllabus_store: SyllabusIndexStore | None = None,
-    ) -> None:
-        self.qdrant_store = qdrant_store or get_qdrant_store()
+    def __init__(self, graph_store: GraphStore | None = None,
+                 syllabus_store: SyllabusIndexStore | None = None) -> None:
+        self.graph_store = graph_store or get_graph_store()
+        self.retriever = HybridGraphRetriever(self.graph_store)
         self.syllabus_store = syllabus_store or get_syllabus_index_store()
 
-    async def get_syllabus_scope(
-        self,
-        book_name: str,
-        subject: str,
-        topic_query: str,
-    ) -> dict[str, Any]:
-        """Query the Structural Syllabus Map for chapter boundaries and allowed formulas."""
+    async def get_syllabus_scope(self, book_name: str, subject: str,
+                                 topic_query: str) -> dict[str, Any]:
         normalized_topic = normalize_query(topic_query)
-        logger.debug("get_syllabus_scope raw_query=%r normalized=%r", topic_query, normalized_topic)
         return self.syllabus_store.query_scope(
-            book_name=book_name,
-            subject=subject,
-            topic_query=normalized_topic,
-        )
+            book_name=book_name, subject=subject,
+            topic_query=normalized_topic)
 
-    async def get_topic_concepts(
-        self,
-        topic: str,
-        query: str,
-        language: str = "bn",
-        top_k: int = 4,
-    ) -> list[dict[str, Any]]:
-        """Run BGE-M3 hybrid search in Qdrant filtered strictly to content_type == 'concept'."""
-        lang = language if language in ("bn", "en") else "bn"
+    async def get_topic_concepts(self, topic: str, query: str,
+                                 language: str = "bn",
+                                 top_k: int = 4) -> list[dict[str, Any]]:
         k = max(1, min(int(top_k), 12))
-        raw_search = f"{topic} {query}".strip() if topic else query
-        search_query = normalize_query(raw_search)
-        logger.debug("get_topic_concepts raw_query=%r normalized=%r", raw_search, search_query)
+        search_query = normalize_query(f"{topic} {query}".strip())
+        hits = await self.retriever.search(
+            search_query, top_k=k, content_types={"concept"})
+        return [{
+            "id": h["chunk_id"],
+            "book_name": h["citation"]["book"],
+            "subject": h["subject"],
+            "chapter_number": h["citation"]["chapter_number"],
+            "topic": h["topic"],
+            "language": language if language in ("bn", "en") else "bn",
+            "content_type": h["content_type"],
+            "printed_page": h["citation"]["printed_page"],
+            "concept_summary": h["text"],
+            "score": h["score"],
+        } for h in hits]
 
-        # Try exact topic filter first; fall back to unfiltered topic semantic search if sparse
-        hits = await self.qdrant_store.hybrid_search(
-            query=search_query,
-            topic=topic or None,
-            language=lang,
-            content_types=["concept"],
-            top_k=k,
-        )
-        if not hits and topic:
-            hits = await self.qdrant_store.hybrid_search(
-                query=search_query,
-                language=lang,
-                content_types=["concept"],
-                top_k=k,
-            )
-
-        results: list[dict[str, Any]] = []
-        for hit in hits:
-            results.append(
-                {
-                    "id": hit.get("id"),
-                    "book_name": hit.get("book_name"),
-                    "subject": hit.get("subject"),
-                    "chapter_number": hit.get("chapter_number"),
-                    "topic": hit.get("topic"),
-                    "language": hit.get("language"),
-                    "content_type": hit.get("content_type"),
-                    "printed_page": hit.get("printed_page"),
-                    "concept_summary": hit.get("text", ""),
-                    "score": round(float(hit.get("score", 0.0)), 4),
-                }
-            )
-        return results
-
-    async def get_book_questions(
-        self,
-        topic: str,
-        question_category: str | None = None,
-        count: int = 3,
-    ) -> list[dict[str, Any]]:
-        """Retrieve sample question stems/patterns from Qdrant without exposing final answer keys."""
+    async def get_book_questions(self, topic: str,
+                                 question_category: str | None = None,
+                                 count: int = 3) -> list[dict[str, Any]]:
         limit = max(1, min(int(count), 10))
-        q_cat = question_category.lower() if question_category else None
-        norm_topic = normalize_query(topic or "question")
-        logger.debug("get_book_questions raw_topic=%r normalized=%r", topic, norm_topic)
-
-        hits = await self.qdrant_store.hybrid_search(
-            query=norm_topic,
-            topic=topic or None,
-            content_types=["exercise_question", "worked_example"],
-            question_category=q_cat,
-            top_k=limit,
-        )
-        if not hits and topic:
-            hits = await self.qdrant_store.hybrid_search(
-                query=norm_topic,
-                content_types=["exercise_question", "worked_example"],
-                question_category=q_cat,
-                top_k=limit,
-            )
-
-        sanitized: list[dict[str, Any]] = []
-        for hit in hits:
-            # Rule 6 & Rule 8: strip answer_key and pdf_page_index strictly
-            sanitized.append(
-                {
-                    "id": hit.get("id"),
-                    "book_name": hit.get("book_name"),
-                    "subject": hit.get("subject"),
-                    "chapter_number": hit.get("chapter_number"),
-                    "topic": hit.get("topic"),
-                    "language": hit.get("language"),
-                    "content_type": hit.get("content_type"),
-                    "question_category": hit.get("question_category"),
-                    "printed_page": hit.get("printed_page"),
-                    "question_stem": hit.get("text", ""),
-                }
-            )
-        return sanitized
+        hits = await self.retriever.search(
+            normalize_query(topic or "question"), top_k=limit,
+            content_types={"exercise_question", "worked_example",
+                           "exercise", "example"})
+        # Rule 6 and Rule 8: allowlist only, no answer_key, no pdf_page_index.
+        return [{
+            "id": h["chunk_id"],
+            "book_name": h["citation"]["book"],
+            "subject": h["subject"],
+            "chapter_number": h["citation"]["chapter_number"],
+            "topic": h["topic"],
+            "content_type": h["content_type"],
+            "question_category": question_category,
+            "printed_page": h["citation"]["printed_page"],
+            "question_stem": h["text"],
+        } for h in hits]
 
     async def execute(self, tool_name: str, args: dict[str, Any] | None) -> Any:
         """Dispatch a tool call by name."""
