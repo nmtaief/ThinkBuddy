@@ -1,0 +1,82 @@
+export interface AuthenticRevisionItem {
+  id: string;
+  subject: string;
+  chapter_title: string;
+  book_title: string;
+  printed_page_start: number;
+  printed_page_end: number;
+  box: number;
+  interval_days: number;
+  is_due: boolean;
+  due_date?: string;
+  question: {
+    question_bn: string;
+    options_bn: string[];
+    correctIndex: number;
+    explanation_bn: string;
+    textbook_page: number;
+  };
+}
+
+const DEFAULT_QUEUE: AuthenticRevisionItem[] = [
+  {
+    id: "rev_math_1",
+    subject: "সাধারণ গণিত",
+    chapter_title: "অধ্যায় ১: প্যাটার্ন",
+    book_title: "অষ্টম শ্রেণি গণিত (NCTB)",
+    printed_page_start: 1,
+    printed_page_end: 5,
+    box: 2,
+    interval_days: 3,
+    is_due: true,
+    question: {
+      question_bn: "গণিতে সবচেয়ে ছোট স্বাভাবিক মৌলিক সংখ্যা কোনটি?",
+      options_bn: ["১", "০", "২", "৩"],
+      correctIndex: 2,
+      explanation_bn: "২ হলো গণিতের ক্ষুদ্রতম এবং একমাত্র জোড় মৌলিক সংখ্যা।",
+      textbook_page: 3,
+    },
+  },
+  {
+    id: "rev_math_2",
+    subject: "সাধারণ গণিত",
+    chapter_title: "অধ্যায় ২: মুনাফা",
+    book_title: "অষ্টম শ্রেণি গণিত (NCTB)",
+    printed_page_start: 14,
+    printed_page_end: 20,
+    box: 1,
+    interval_days: 1,
+    is_due: true,
+    question: {
+      question_bn: "সরল মুনাফা নির্ণয়ের সঠিক সূত্র কোনটি?",
+      options_bn: ["I = P / rn", "I = Pr / n", "I = P(1 + r)^n", "I = Prn"],
+      correctIndex: 3,
+      explanation_bn: "সরল মুনাফা I = Prn (যেখানে P আসল, r মুনাফার হার এবং n সময়)।",
+      textbook_page: 16,
+    },
+  },
+];
+
+export function getActiveRevisionQueue(): AuthenticRevisionItem[] {
+  return DEFAULT_QUEUE;
+}
+
+export function enqueueCompletedStudySession(_payload: unknown): void {
+  // No-op client helper
+}
+
+export function recordRevisionReviewOutcome(id: string, isCorrect: boolean) {
+  const item = DEFAULT_QUEUE.find((i) => i.id === id) || DEFAULT_QUEUE[0];
+  const oldBox = item.box;
+  const newBox = isCorrect ? Math.min(5, oldBox + 1) : 1;
+  item.box = newBox;
+  return {
+    transition: {
+      id,
+      oldBox,
+      newBox,
+      nextDueDate: new Date(Date.now() + newBox * 86400000).toISOString(),
+      isCorrect,
+    },
+  };
+}

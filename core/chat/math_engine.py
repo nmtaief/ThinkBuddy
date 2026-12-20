@@ -123,6 +123,25 @@ def parse_math_query(
         ch_num = ch_match.group(1) or ch_match.group(2)
         intent.chapter_number = int(ch_num)
 
+    # Transliterated forms: "3 no. chapter er 4no math" (= chapter 3, question 4)
+    # and "chapter er 4" (linker between chapter word and number).
+    chapter_prefix_span = None
+    if not intent.chapter_number:
+        ch_prefix = re.search(
+            r"(\d+)\s*(?:no|number|নং|নম্বর)?\.?\s*(?:chapter|ch|অধ্যায়|অধ্যায়)",
+            norm_text,
+        )
+        if ch_prefix:
+            intent.chapter_number = int(ch_prefix.group(1))
+            chapter_prefix_span = ch_prefix.span()
+    if not intent.chapter_number:
+        ch_linked = re.search(
+            r"(?:chapter|ch|অধ্যায়|অধ্যায়|oddhay)\s+(?:er|এর|of)?\s*(\d+)",
+            norm_text,
+        )
+        if ch_linked:
+            intent.chapter_number = int(ch_linked.group(1))
+
     # Detect exercise label (e.g. "অনুশীলনী ১", "অনুশীলনী ৩.১", "onushiloni 1.1", "ex 1")
     ex_match = re.search(r"(?:অনুশীলনী|onushiloni|exercise|ex)\s*(\d+(?:\.\d+)?)", norm_text)
     if ex_match:
@@ -143,9 +162,14 @@ def parse_math_query(
         intent.printed_page = int(page_match.group(1) or page_match.group(2))
 
     # Detect question number (e.g. "5 no", "৫ নং", "question 6", "প্রশ্ন ৪", "৪ নম্বর", "q 2")
+    # Exclude the "<num> no. chapter" prefix already consumed as the chapter.
+    q_text = norm_text
+    if chapter_prefix_span:
+        s, e = chapter_prefix_span
+        q_text = norm_text[:s] + " " + norm_text[e:]
     q_match = re.search(
         r"(?:question|q|প্রশ্ন|proshno|no|নং|নম্বর|number)\s*(\d+)|(\d+)\s*(?:no|নং|নম্বর|number)",
-        norm_text,
+        q_text,
     )
     if q_match:
         q_num = q_match.group(1) or q_match.group(2)
@@ -450,7 +474,16 @@ def format_math_engine_response(result: MathLookupResult) -> str:
 
         if it.get("mcq_options"):
             opts = it["mcq_options"]
-            opt_str = " | ".join([f"**({k})** {v}" for k, v in opts.items()])
+            if isinstance(opts, dict):
+                opt_str = " | ".join([f"**({k})** {v}" for k, v in opts.items()])
+            elif isinstance(opts, list):
+                labels = ["ক", "খ", "গ", "ঘ", "ঙ"]
+                opt_str = " | ".join(
+                    f"**({labels[i] if i < len(labels) else i + 1})** {v}"
+                    for i, v in enumerate(opts)
+                )
+            else:
+                opt_str = str(opts)
             lines.append(f"{opt_str}\n")
 
         sol = it.get("solution")

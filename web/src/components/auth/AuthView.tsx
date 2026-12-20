@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Language, translations } from "@/lib/i18n";
 import { BookOpen, User, Users, Shield, ArrowRight, Smartphone, Sparkles, Moon, Sun, Globe } from "lucide-react";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
+import { EmailPasswordAuthForm } from "@/components/auth/EmailPasswordAuthForm";
 import { SessionUser } from "@/lib/types";
 
 interface AuthViewProps {
@@ -31,6 +32,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [studentName, setStudentName] = useState(lang === "bn" ? "তাহমিদ আলিম" : "Tahmid Alim");
   const [parentName, setParentName] = useState(lang === "bn" ? "রফিকুল ইসলাম" : "Rafiqul Islam");
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,9 +162,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
               {lang === "bn" ? "ThinkBuddy স্মার্ট শিখন পোর্টাল" : "ThinkBuddy Smart Learning Portal"}
             </h1>
             <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", marginTop: "var(--space-1)" }}>
-              {lang === "bn"
-                ? "শিক্ষার্থী অথবা অভিভাবক হিসেবে প্রবেশ করুন"
-                : "Enter as a Student or Parent"}
+              {lang === "bn" ? "শিক্ষার্থী হিসেবে প্রবেশ করুন" : "Enter as a Student"}
             </p>
           </div>
 
@@ -170,7 +170,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "1fr 1fr",
+              gridTemplateColumns: "1fr",
               gap: "var(--space-2)",
               backgroundColor: "var(--color-bg)",
               padding: "var(--space-1)",
@@ -207,50 +207,34 @@ export const AuthView: React.FC<AuthViewProps> = ({
               <span>{lang === "bn" ? "শিক্ষার্থী (Student)" : "Student"}</span>
             </button>
 
-            <button
-              type="button"
-              id="role-tab-parent"
-              onClick={() => {
-                setSelectedRole("parent");
-                onLogin("parent", parentName);
-              }}
-              className="touch-target"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "var(--space-2)",
-                padding: "var(--space-3)",
-                borderRadius: "var(--radius-md)",
-                border: "none",
-                fontWeight: 600,
-                fontSize: "var(--text-sm)",
-                cursor: "pointer",
-                backgroundColor: selectedRole === "parent" ? "var(--color-surface)" : "transparent",
-                color: selectedRole === "parent" ? "var(--color-primary)" : "var(--color-text-secondary)",
-                boxShadow: selectedRole === "parent" ? "0 2px 8px rgba(0,0,0,0.06)" : "none",
-                transition: "all 0.2s ease",
-              }}
-            >
-              <Users size={18} />
-              <span>{lang === "bn" ? "অভিভাবক (Parent)" : "Parent"}</span>
-            </button>
           </div>
 
-          {/* Primary One-Click Google Sign-In */}
+          {/* Primary Email + Password Login / Register */}
           <div style={{ marginBottom: "var(--space-4)" }}>
-            <GoogleSignIn
+            <EmailPasswordAuthForm
               role={selectedRole}
-              lang={lang}
-              onSuccess={(user) => {
-                if (onGoogleSuccess) {
-                  onGoogleSuccess(user);
-                } else {
-                  onLogin((user.role === "parent" ? "parent" : "student"), user.name);
-                }
+              onSuccess={() => {
+                window.location.reload();
               }}
             />
           </div>
+
+          {/* Optional Google Sign-In (controlled by NEXT_PUBLIC_AUTH_GOOGLE_ENABLED) */}
+          {process.env.NEXT_PUBLIC_AUTH_GOOGLE_ENABLED !== "false" && (
+            <div style={{ marginBottom: "var(--space-4)" }}>
+              <GoogleSignIn
+                role={selectedRole}
+                lang={lang}
+                onSuccess={(user) => {
+                  if (onGoogleSuccess) {
+                    onGoogleSuccess(user);
+                  } else {
+                    onLogin((user.role === "parent" ? "parent" : "student"), user.name);
+                  }
+                }}
+              />
+            </div>
+          )}
 
           {/* Or divider */}
           <div
@@ -382,6 +366,67 @@ export const AuthView: React.FC<AuthViewProps> = ({
               </span>
               <ArrowRight size={18} />
             </button>
+
+            {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
+              <div
+                style={{
+                  marginTop: "var(--space-3)",
+                  padding: "var(--space-3)",
+                  borderRadius: "var(--radius-lg)",
+                  border: "1px dashed var(--color-primary)",
+                  backgroundColor: "var(--color-primary-surface)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "var(--space-2)",
+                }}
+              >
+                <div style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--color-primary)", textAlign: "center" }}>
+                  {lang === "bn" ? "ডেমো লগইন (বিচারকদের জন্য)" : "Demo Login (for judges)"}
+                </div>
+                <div style={{ display: "flex", gap: "var(--space-2)" }}>
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={async () => {
+                      setIsLoading(true);
+                      setError(null);
+                      try {
+                        const r = await fetch("/api/auth/demo", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ role: "student" }),
+                        });
+                        const d = await r.json().catch(() => ({}));
+                        if (!r.ok) throw new Error(d.error || "Demo login failed");
+                        if (onGoogleSuccess && d.user) onGoogleSuccess(d.user);
+                      } catch (e: unknown) {
+                        setError(e instanceof Error ? e.message : "Demo login failed");
+                      } finally {
+                        setIsLoading(false);
+                      }
+                    }}
+                    className="btn-outline touch-target"
+                    style={{ flex: 1, fontSize: "var(--text-xs)", fontWeight: 700 }}
+                  >
+                    {lang === "bn" ? "ডেমো শিক্ষার্থী" : "Demo Student"}
+                  </button>
+                </div>
+                {error && (
+                  <div
+                    role="alert"
+                    style={{
+                      marginTop: "var(--space-2)",
+                      fontSize: "var(--text-xs)",
+                      fontWeight: 600,
+                      color: "var(--color-danger, #b91c1c)",
+                      textAlign: "center",
+                    }}
+                  >
+                    {error}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Or divider */}
             <div

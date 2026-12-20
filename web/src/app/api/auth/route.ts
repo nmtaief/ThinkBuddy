@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+
+export const maxDuration = 10;
 import {
   getSession,
   saveSession,
@@ -9,6 +11,7 @@ import {
   ABSOLUTE_TIMEOUT_SECONDS,
 } from "@/lib/session";
 import { SessionUser } from "@/lib/types";
+import { GATEWAY_WAKEUP_MESSAGE_BN, isJsonResponse } from "@/lib/upstream";
 
 function validateOrigin(req: NextRequest): boolean {
   const origin = req.headers.get("origin");
@@ -74,32 +77,60 @@ export async function POST(req: NextRequest) {
       ? xffHops[xffHops.length - 1]
       : (rawRealIp || "127.0.0.1");
 
-    const backendRes = await fetch(`${BACKEND_GATEWAY_URL}/v1/auth/exchange`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Client-Platform": "web",
-        "X-Client-Form-Factor": "desktop",
-        "X-App-Version": "1.0.0",
-        "X-Device-Id": deviceId,
-        "Accept-Language": "bn",
-        "X-Real-IP": clientIp,
-        "X-Forwarded-For": rawXff ? `${rawXff}, 127.0.0.1` : clientIp,
-        "ngrok-skip-browser-warning": "1",
-      },
-      body: JSON.stringify({
-        provider_token: id_token,
-        role: role,
-        display_name: name,
-      }),
-    });
+    let backendRes: Response;
+    try {
+      backendRes = await fetch(`${BACKEND_GATEWAY_URL}/v1/auth/exchange`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Client-Platform": "web",
+          "X-Client-Form-Factor": "desktop",
+          "X-App-Version": "1.0.0",
+          "X-Device-Id": deviceId,
+          "Accept-Language": "bn",
+          "X-Real-IP": clientIp,
+          "X-Forwarded-For": clientIp,
+          "ngrok-skip-browser-warning": "1",
+        },
+        body: JSON.stringify({
+          provider_token: id_token,
+          role: role,
+          display_name: name,
+        }),
+        signal: AbortSignal.timeout(8500),
+      });
+    } catch (fetchErr: unknown) {
+      const isTimeout =
+        fetchErr instanceof Error &&
+        (fetchErr.name === "TimeoutError" || fetchErr.name === "AbortError");
+      return NextResponse.json(
+        {
+          error: isTimeout
+            ? "সার্ভার চালু হচ্ছে, অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।"
+            : "সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি। আবার চেষ্টা করুন।",
+          retryable: true,
+        },
+        { status: isTimeout ? 504 : 502 }
+      );
+    }
+
+    if (!isJsonResponse(backendRes)) {
+      return NextResponse.json({ error: GATEWAY_WAKEUP_MESSAGE_BN, retryable: true }, { status: 502 });
+    }
 
     if (!backendRes.ok) {
       const errorData = await backendRes.json().catch(() => ({}));
-      return NextResponse.json(
-        { error: errorData.detail?.message || errorData.message || "Firebase টোকেন যাচাই ব্যর্থ হয়েছে।" },
-        { status: backendRes.status }
-      );
+      const retryAfter = backendRes.headers.get("Retry-After");
+      const headers = new Headers();
+      if (retryAfter) headers.set("Retry-After", retryAfter);
+      const msg =
+        backendRes.status === 429
+          ? `অনেকবার চেষ্টা করা হয়েছে। অনুগ্রহ করে ${retryAfter || "৬০"} সেকেন্ড পর আবার চেষ্টা করুন।`
+          : errorData.detail?.message ||
+            errorData.error?.message ||
+            errorData.message ||
+            "Firebase টোকেন যাচাই ব্যর্থ হয়েছে।";
+      return NextResponse.json({ error: msg, retryAfter: retryAfter ? Number(retryAfter) : undefined }, { status: backendRes.status, headers });
     }
 
     const data = await backendRes.json();

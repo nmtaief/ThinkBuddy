@@ -1,14 +1,17 @@
 """Database setup, async engine, sessions, and readiness checks with pgvector support."""
 
+import asyncio
 import contextvars
 import logging
 import os
 import sys
 import time
-from collections.abc import AsyncGenerator
-from typing import Any
+import uuid
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from typing import Any, TypeVar
 
 from sqlalchemy import event, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -37,6 +40,15 @@ is_worker = bool(os.getenv("IS_WORKER") or ("celery" in sys.argv[0].lower() if s
 engine_kwargs: dict[str, Any] = {
     "echo": (settings.ENVIRONMENT == "development" and settings.LOG_LEVEL == "DEBUG"),
 }
+if "postgresql+asyncpg" in (settings.DATABASE_URL or ""):
+    engine_kwargs["connect_args"] = {
+        "statement_cache_size": 0,
+        "prepared_statement_cache_size": 0,
+        "prepared_statement_name_func": lambda: f"__asyncpg_{uuid.uuid4().hex}__",
+        "timeout": 10,
+        "command_timeout": 30,
+    }
+
 if is_test:
     engine_kwargs["poolclass"] = NullPool
 elif is_worker:
@@ -44,13 +56,13 @@ elif is_worker:
     engine_kwargs["max_overflow"] = settings.WORKER_DB_MAX_OVERFLOW
     engine_kwargs["pool_timeout"] = settings.DB_POOL_TIMEOUT
     engine_kwargs["pool_pre_ping"] = True
-    engine_kwargs["pool_recycle"] = 1800
+    engine_kwargs["pool_recycle"] = 300
 else:
     engine_kwargs["pool_size"] = settings.DB_POOL_SIZE
     engine_kwargs["max_overflow"] = settings.DB_MAX_OVERFLOW
     engine_kwargs["pool_timeout"] = settings.DB_POOL_TIMEOUT
     engine_kwargs["pool_pre_ping"] = True
-    engine_kwargs["pool_recycle"] = 1800
+    engine_kwargs["pool_recycle"] = 300
 
 engine: AsyncEngine = create_async_engine(
     settings.DATABASE_URL,
@@ -136,24 +148,58 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
             raise
 
 
+T = TypeVar("T")
+
+
+async def with_db_retry(
+    fn: Callable[[], Awaitable[T]],
+    *,
+    attempts: int = 3,
+    base_delay: float = 0.4,
+) -> T:
+    """Retry transient DB connection/timeout errors with exponential backoff."""
+    last_exc: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            return await fn()
+        except (OperationalError, TimeoutError, ConnectionError, OSError) as exc:
+            last_exc = exc
+            if attempt == attempts:
+                break
+            delay = base_delay * (2 ** (attempt - 1))
+            logger.warning(
+                "Transient DB connection error (attempt %d/%d, retrying in %.2fs): %s",
+                attempt,
+                attempts,
+                delay,
+                type(exc).__name__,
+            )
+            await asyncio.sleep(delay)
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError("DB retry failed")
+
+
 async def check_database_ready() -> tuple[bool, str]:
     """Check database connectivity and verify essential extensions (pgvector)."""
     try:
-        async with engine.connect() as conn:
-            # Check basic connection
-            result = await conn.execute(text("SELECT 1"))
-            if result.scalar() != 1:
-                return False, "Database check returned unexpected result"
 
-            # Check if vector extension exists
-            ext_check = await conn.execute(
-                text("SELECT extname FROM pg_extension WHERE extname = 'vector'")
-            )
-            has_vector = ext_check.scalar() is not None
-            if not has_vector:
-                return True, "Connected (warning: 'vector' extension not yet enabled)"
+        async def _probe() -> tuple[bool, str]:
+            async with engine.connect() as conn:
+                result = await conn.execute(text("SELECT 1"))
+                if result.scalar() != 1:
+                    return False, "Database check returned unexpected result"
 
-            return True, "Database healthy and vector extension verified"
+                ext_check = await conn.execute(
+                    text("SELECT extname FROM pg_extension WHERE extname = 'vector'")
+                )
+                has_vector = ext_check.scalar() is not None
+                if not has_vector:
+                    return True, "Connected (warning: 'vector' extension not yet enabled)"
+
+                return True, "Database healthy and vector extension verified"
+
+        return await with_db_retry(_probe)
     except Exception as exc:  # noqa: BLE001
         logger.error("Database readiness check failed: %s", exc)
         return False, str(exc)

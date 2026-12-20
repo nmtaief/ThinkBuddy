@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import os
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -9,6 +11,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.audit.models import AuditLog
@@ -23,8 +27,10 @@ from core.auth.provider import (
 )
 from core.auth.tokens import create_access_jwt, generate_secure_token, hash_link_code, hash_token
 from core.common.config import settings
-from core.common.database import get_db_session
+from core.common.database import get_db_session, with_db_retry
 from core.families.models import FamilyMember, ParentStudentLink, StudentProfile
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Auth"])
 
@@ -85,6 +91,12 @@ class UserResponse(BaseModel):
     consent_chat_analysis: bool = False
     consent_drive_backup: bool = False
     onboarding_completed: bool = False
+    is_demo: bool = False
+    student_id: uuid.UUID | None = None
+
+
+class DemoAuthRequest(BaseModel):
+    role: str = Field(..., description="Demo role: 'student' or 'parent'")
 
 
 class OnboardingRequest(BaseModel):
@@ -127,6 +139,8 @@ def _to_user_response(user: User) -> UserResponse:
         consent_chat_analysis=user.consent_chat_analysis,
         consent_drive_backup=user.consent_drive_backup,
         onboarding_completed=user.onboarding_completed,
+        is_demo=getattr(user, "is_demo", False),
+        student_id=user.id if user.role == "student" else None,
     )
 
 
@@ -165,10 +179,13 @@ async def exchange_token(
             },
         )
 
-    # Locate or create user record
-    stmt = select(User).where(User.auth_uid == verified_user.uid)
-    result = await db.execute(stmt)
-    user = result.scalar_one_or_none()
+    # Locate or create user record (with Neon cold-start retry)
+    async def _find_user() -> User | None:
+        stmt = select(User).where(User.auth_uid == verified_user.uid)
+        res = await db.execute(stmt)
+        return res.scalar_one_or_none()
+
+    user = await with_db_retry(_find_user)
 
     if not user:
         # Check if student is registering via parent invitation link code
@@ -202,21 +219,55 @@ async def exchange_token(
         effective_role = _resolve_user_role(verified_user, requested_role)
         display_name = payload.display_name or verified_user.display_name or "ThinkBuddy User"
         initial_consent = False if effective_role == "parent" else True
-        user = User(
-            id=uuid.uuid4(),
-            auth_provider=verified_user.provider,
-            auth_uid=verified_user.uid,
-            role=effective_role,
-            display_name=display_name,
-            phone=verified_user.phone,
-            email=verified_user.email,
-            locale=payload.locale,
-            status="active",
-            has_parental_consent=initial_consent,
-            class_level=payload.class_level,
-            medium=payload.medium,
+        upsert_user_stmt = (
+            pg_insert(User)
+            .values(
+                id=uuid.uuid4(),
+                auth_provider=verified_user.provider,
+                auth_uid=verified_user.uid,
+                role=effective_role,
+                display_name=display_name,
+                phone=verified_user.phone,
+                email=verified_user.email,
+                locale=payload.locale,
+                status="active",
+                has_parental_consent=initial_consent,
+                class_level=payload.class_level,
+                medium=payload.medium,
+            )
+            .on_conflict_do_update(
+                index_elements=[User.auth_uid],
+                set_={
+                    "auth_provider": verified_user.provider,
+                    "email": verified_user.email,
+                    "display_name": display_name,
+                },
+            )
+            .returning(User.id)
         )
-        db.add(user)
+        try:
+            res = await db.execute(upsert_user_stmt)
+            uid_row = res.scalar_one()
+            user = (await db.execute(select(User).where(User.id == uid_row))).scalar_one()
+        except IntegrityError as exc:
+            logger.warning(
+                "Login user upsert conflict",
+                extra={
+                    "user_id": verified_user.uid,
+                    "step": "exchange_token",
+                    "error_type": type(exc).__name__,
+                },
+            )
+            await db.rollback()
+            if verified_user.email:
+                user = (
+                    await db.execute(select(User).where(User.email == verified_user.email))
+                ).scalar_one_or_none()
+            if not user:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={"code": "USER_CONFLICT", "message": "অ্যাকাউন্ট তৈরি করতে সমস্যা হয়েছে।"},
+                ) from exc
         await db.flush()
         set_firebase_custom_claims(user.auth_uid, {"role": user.role})
 
@@ -342,6 +393,11 @@ async def google_auth_exchange(
     db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> TokenResponse:
     """Exchange verified Google OAuth2 ID token for ThinkBuddy session tokens."""
+    if os.environ.get("AUTH_GOOGLE_ENABLED", "true").lower() not in ("true", "1", "yes"):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "GOOGLE_AUTH_DISABLED", "message": "Google sign-in is disabled."},
+        )
     provider = get_google_auth_provider()
     try:
         verified_user = await provider.verify_token(payload.id_token)
@@ -615,24 +671,70 @@ async def save_onboarding(
     db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> UserResponse:
     """Persist onboarding class, medium, exam type, and Bangla consent toggles."""
-    current_user.class_level = payload.class_level
-    current_user.medium = payload.medium
-    current_user.exam_type = payload.exam_type
-    current_user.consent_chat_analysis = payload.consent_chat_analysis
-    current_user.consent_drive_backup = payload.consent_drive_backup
-    current_user.onboarding_completed = True
+    try:
+        current_user.class_level = payload.class_level
+        current_user.medium = payload.medium
+        current_user.exam_type = payload.exam_type
+        current_user.consent_chat_analysis = payload.consent_chat_analysis
+        current_user.consent_drive_backup = payload.consent_drive_backup
+        current_user.onboarding_completed = True
 
-    if current_user.role == "student":
-        prof_res = await db.execute(
-            select(StudentProfile).where(StudentProfile.user_id == current_user.id)
+        if current_user.role == "student":
+            upsert_stmt = (
+                pg_insert(StudentProfile)
+                .values(
+                    user_id=current_user.id,
+                    class_level=payload.class_level,
+                    medium=payload.medium,
+                    optional_subject_ids=[],
+                    daily_minutes=45,
+                    time_zone="Asia/Dhaka",
+                    plan_version=0,
+                    available_days=["sat", "sun", "mon", "tue", "wed", "thu"],
+                )
+                .on_conflict_do_update(
+                    index_elements=[StudentProfile.user_id],
+                    set_={
+                        "class_level": payload.class_level,
+                        "medium": payload.medium,
+                    },
+                )
+            )
+            await db.execute(upsert_stmt)
+
+        await db.flush()
+        return _to_user_response(current_user)
+    except HTTPException:
+        raise
+    except IntegrityError as exc:
+        logger.error(
+            "Profile save integrity error",
+            extra={
+                "user_id": str(current_user.id),
+                "step": "save_onboarding",
+                "error_type": type(exc).__name__,
+            },
         )
-        prof = prof_res.scalar_one_or_none()
-        if prof:
-            prof.class_level = payload.class_level
-            prof.medium = payload.medium
-
-    await db.flush()
-    return _to_user_response(current_user)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "PROFILE_SAVE_CONFLICT", "message": "প্রোফাইল সংরক্ষণে ডেটা অসঙ্গতি হয়েছে।"},
+        ) from exc
+    except Exception as exc:
+        logger.error(
+            "Profile save failed",
+            extra={
+                "user_id": str(current_user.id),
+                "step": "save_onboarding",
+                "error_type": type(exc).__name__,
+            },
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={
+                "code": "PROFILE_SAVE_FAILED",
+                "message": "প্রোফাইল সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+            },
+        ) from exc
 
 
 @router.get("/internal/auth/status")
@@ -640,6 +742,108 @@ async def save_onboarding(
 async def auth_status() -> dict[str, str]:
     """Module status endpoint for internal health and service verification."""
     return {"module": "auth", "status": "active"}
+
+
+@router.post("/auth/demo", response_model=TokenResponse)
+async def demo_login(
+    payload: DemoAuthRequest,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> TokenResponse:
+    """Env-gated one-click demo login for judges (returns 404 when DEMO_MODE_ENABLED=false)."""
+    if not settings.DEMO_MODE_ENABLED:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "NOT_FOUND", "message": "Not found"},
+        )
+
+    role = payload.role.strip().lower()
+    if role not in {"student", "parent"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "INVALID_ROLE", "message": "Demo role must be 'student' or 'parent'."},
+        )
+
+    demo_uid = f"demo-{role}"
+    demo_name = "ডেমো শিক্ষার্থী (Tahmid)" if role == "student" else "ডেমো অভিভাবক (Rahman)"
+    demo_email = f"demo-{role}@demo.thinkbuddy.local"
+
+    async def _upsert_demo() -> User:
+        stmt = (
+            pg_insert(User)
+            .values(
+                id=uuid.uuid4(),
+                auth_provider="demo",
+                auth_uid=demo_uid,
+                role=role,
+                display_name=demo_name,
+                email=demo_email,
+                locale="bn",
+                status="active",
+                has_parental_consent=True,
+                class_level=8 if role == "student" else None,
+                medium="bn" if role == "student" else None,
+                exam_type="school" if role == "student" else None,
+                onboarding_completed=True,
+                is_demo=True,
+            )
+            .on_conflict_do_update(
+                index_elements=[User.auth_uid],
+                set_={
+                    "is_demo": True,
+                    "onboarding_completed": True,
+                },
+            )
+            .returning(User.id)
+        )
+        res = await db.execute(stmt)
+        uid_row = res.scalar_one()
+        u = (await db.execute(select(User).where(User.id == uid_row))).scalar_one()
+        if role == "student":
+            prof_stmt = (
+                pg_insert(StudentProfile)
+                .values(
+                    user_id=u.id,
+                    class_level=8,
+                    medium="bn",
+                    optional_subject_ids=[],
+                    daily_minutes=45,
+                    time_zone="Asia/Dhaka",
+                    plan_version=0,
+                    available_days=["sat", "sun", "mon", "tue", "wed", "thu"],
+                )
+                .on_conflict_do_nothing(index_elements=[StudentProfile.user_id])
+            )
+            await db.execute(prof_stmt)
+        return u
+
+    user = await with_db_retry(_upsert_demo)
+
+    raw_refresh = generate_secure_token()
+    refresh_hash = hash_token(raw_refresh)
+    demo_ttl_seconds = 7200  # 2-hour short-lived demo session
+    session_expiry = utcnow() + timedelta(seconds=demo_ttl_seconds)
+
+    new_session = DbSession(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        device_id=None,
+        refresh_token_hash=refresh_hash,
+        expires_at=session_expiry,
+    )
+    db.add(new_session)
+    await db.flush()
+
+    access_token = create_access_jwt(user.id, user.role)
+    logger.info(
+        "Demo login succeeded",
+        extra={"user_id": str(user.id), "role": user.role, "is_demo": True, "step": "demo_login"},
+    )
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=raw_refresh,
+        expires_in=demo_ttl_seconds,
+        user=_to_user_response(user),
+    )
 
 
 class ReauthenticateRequest(BaseModel):
@@ -727,3 +931,8 @@ async def reauthenticate_user(
         expires_in=600,
         reauthenticated_at=datetime.now(UTC),
     )
+
+
+from core.auth.email_router import router as email_auth_router  # noqa: E402
+
+router.include_router(email_auth_router)

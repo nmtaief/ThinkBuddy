@@ -107,6 +107,26 @@ async def gateway_validation_exception_handler(
     )
 
 
+@app.exception_handler(Exception)
+async def gateway_unhandled_exception_handler(_request: Any, exc: Exception) -> JSONResponse:
+    import logging
+
+    request_id = request_id_ctx.get() or ""
+    logging.getLogger(__name__).exception(
+        "Gateway unhandled exception [%s]: %s", request_id, type(exc).__name__
+    )
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            "error": {
+                "code": "GATEWAY_INTERNAL_ERROR",
+                "message": "সার্ভারে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
+                "request_id": request_id,
+            }
+        },
+    )
+
+
 @app.get("/healthz", tags=["Health"])
 async def healthz() -> dict[str, str]:
     """Liveness probe. Returns 200 OK if gateway process is alive."""

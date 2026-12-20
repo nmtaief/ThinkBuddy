@@ -1,0 +1,1450 @@
+{
+  "metadata": {
+    "version": "3.1.0",
+    "questions_per_session": 15
+  },
+  "subject_pools": {
+    "bangla": [
+      {
+        "question_bn": "বাংলা ভাষার মৌলিক রূপ কয়টি ও কী কী?",
+        "options_bn": [
+          "২টি (আঞ্চলিক ও প্রমিত)",
+          "২টি (সাধু ও চলিত)",
+          "৩টি (সাধু, চলিত ও আঞ্চলিক)",
+          "৪টি"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বাংলা ভাষার প্রধান দুটি লিখিত রীতি বা রূপ হলো সাধু রীতি ও চলিত রীতি।"
+      },
+      {
+        "question_bn": "নিচের কোনটি তৎসম (সংস্কৃত) শব্দের উদাহরণ?",
+        "options_bn": [
+          "হাত ও কান",
+          "সূর্য, চন্দ্র ও নক্ষত্র",
+          "চামচ ও কাঁচি",
+          "টেবিল ও চেয়ার"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "সূর্য, চন্দ্র, নক্ষত্র সরাসরি সংস্কৃত থেকে অপরিবর্তিতভাবে বাংলায় এসেছে।"
+      },
+      {
+        "question_bn": "বাক্যের অপরিহার্য অঙ্গ কয়টি ও কী কী?",
+        "options_bn": [
+          "১টি (উদ্দেশ্য)",
+          "২টি (উদ্দেশ্য ও বিধেয়)",
+          "৩টি (কর্তা, কর্ম ও ক্রিয়া)",
+          "৪টি"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "একটি সার্থক বাক্যের প্রধান দুটি অংশ থাকে: উদ্দেশ্য এবং বিধেয়।"
+      },
+      {
+        "question_bn": "বাংলা ভাষায় স্বরবর্ণ কয়টি?",
+        "options_bn": [
+          "১০টি",
+          "১১টি",
+          "১২টি",
+          "১৩টি"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বাংলা বর্ণমালায় স্বরবর্ণ ১১টি: অ আ ই ঈ উ ঊ ঋ এ ঐ ও ঔ।"
+      },
+      {
+        "question_bn": "নিচের কোনটি তদ্ভব শব্দের উদাহরণ?",
+        "options_bn": [
+          "হাত",
+          "সূর্য",
+          "চন্দ্র",
+          "নক্ষত্র"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "হাত শব্দটি সংস্কৃত হস্ত থেকে পরিবর্তিত হয়ে বাংলায় এসেছে, তাই এটি তদ্ভব (খাঁটি বাংলা) শব্দ।"
+      },
+      {
+        "question_bn": "'মহা' উপসর্গটি কোন শব্দের আগে বসে?",
+        "options_bn": [
+          "মহাবিদ্যালয়",
+          "মহত্ব",
+          "মহাশয়তা",
+          "মহানীয়"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "'মহা' উপসর্গ কোনো শব্দের শুরুতে যুক্ত হয়ে অর্থ বাড়ায়, যেমন মহাবিদ্যালয়, মহাপুরুষ।"
+      },
+      {
+        "question_bn": "কোনটি যুক্তাক্ষরের উদাহরণ?",
+        "options_bn": [
+          "ক",
+          "ক্ক",
+          "কা",
+          "কি"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ক্ক হলো ক + ক যুক্ত হয়ে গঠিত যুক্তাক্ষর।"
+      },
+      {
+        "question_bn": "'দিন' শব্দের বিপরীত শব্দ কোনটি?",
+        "options_bn": [
+          "রাত",
+          "সকাল",
+          "সন্ধ্যা",
+          "দুপুর"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "দিনের বিপরীত হলো রাত।"
+      },
+      {
+        "question_bn": "'সূর্য' শব্দের সমার্থক শব্দ কোনটি?",
+        "options_bn": [
+          "চন্দ্র",
+          "রবি",
+          "তারা",
+          "আকাশ"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "সূর্যের সমার্থক শব্দ রবি, আদিত্য, দিনকর, ভাস্কর।"
+      },
+      {
+        "question_bn": "'সে' কোন ধরনের সর্বনাম?",
+        "options_bn": [
+          "ব্যক্তিবাচক সর্বনাম",
+          "প্রশ্নবাচক সর্বনাম",
+          "সম্বন্ধবাচক সর্বনাম",
+          "নির্দেশক সর্বনাম"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "'সে' নামের বদলে ব্যবহৃত হয়, তাই এটি ব্যক্তিবাচক সর্বনাম।"
+      },
+      {
+        "question_bn": "'সুন্দরী' শব্দটিতে কোন বিশেষণ রয়েছে?",
+        "options_bn": [
+          "বিশেষ্য বিশেষণ",
+          "বিশেষণের বিশেষণ",
+          "সংখ্যাবাচক বিশেষণ",
+          "গুণবাচক বিশেষণ"
+        ],
+        "correctIndex": 3,
+        "explanation_bn": "সুন্দর শব্দটি গুণ বোঝায়, তাই এটি গুণবাচক বিশেষণ।"
+      },
+      {
+        "question_bn": "বাক্যের কর্তা যে পদকে আশ্রয় করে কাজ করে, তাকে কী বলে?",
+        "options_bn": [
+          "কর্ম",
+          "কর্তা কারক",
+          "করণ",
+          "সম্প্রদান"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "যিনি কাজ করেন তিনি কর্তা; কর্তার সঙ্গে ক্রিয়ার সম্পর্ককে কর্তা কারক বলে।"
+      },
+      {
+        "question_bn": "'রাম বনে গেল' — 'বনে' কোন কারকে রয়েছে?",
+        "options_bn": [
+          "কর্তা কারক",
+          "অপাদান কারক",
+          "অধিকরণ কারক",
+          "সম্বন্ধ কারক"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "'বনে' স্থান বোঝাচ্ছে, তাই এটি অধিকরণ কারক।"
+      },
+      {
+        "question_bn": "সন্ধি শব্দের অর্থ কী?",
+        "options_bn": [
+          "যোগ",
+          "বিয়োগ",
+          "বিচ্ছেদ",
+          "বিভাজন"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "সন্ধি মানে মিলন বা যোগ — দুটি ধ্বনির মিলনকে সন্ধি বলে।"
+      },
+      {
+        "question_bn": "'বিদ্যালয়' শব্দের সন্ধি বিচ্ছেদ কোনটি?",
+        "options_bn": [
+          "বিদ্যা + আলয়",
+          "বিদ্যা + অলয়",
+          "বিদ্য + আলয়",
+          "বিদ্যা + লয়"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "বিদ্যা + আলয় = বিদ্যালয় (স্বরসন্ধি)।"
+      },
+      {
+        "question_bn": "'পাঠশালা' কোন সমাসের উদাহরণ?",
+        "options_bn": [
+          "দ্বন্দ্ব সমাস",
+          "কর্মধারয় সমাস",
+          "তৎপুরুষ সমাস",
+          "বহুব্রীহি সমাস"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "পাঠের জন্য শালা — এখানে চতুর্থী তৎপুরুষ সমাস হয়েছে।"
+      },
+      {
+        "question_bn": "'মা-বাবা' কোন সমাসের উদাহরণ?",
+        "options_bn": [
+          "দ্বন্দ্ব সমাস",
+          "কর্মধারয় সমাস",
+          "বহুব্রীহি সমাস",
+          "অব্যয়ীভাব সমাস"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "মা ও বাবা — দুটি পদই প্রধান, তাই এটি দ্বন্দ্ব সমাস।"
+      },
+      {
+        "question_bn": "পুরুষের স্ত্রীবাচক শব্দ কোনটি?",
+        "options_bn": [
+          "ছাত্র",
+          "ছাত্রী",
+          "শিক্ষক",
+          "বন্ধু"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ছাত্রের স্ত্রীবাচক রূপ ছাত্রী।"
+      },
+      {
+        "question_bn": "'আমরা' কোন বচনের উদাহরণ?",
+        "options_bn": [
+          "একবচন",
+          "বহুবচন",
+          "দ্বিবচন",
+          "ত্রিবচন"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "আমরা একাধিক ব্যক্তিকে বোঝায়, তাই এটি বহুবচন।"
+      },
+      {
+        "question_bn": "প্রত্যয় কোন দিক থেকে শব্দের সঙ্গে যুক্ত হয়?",
+        "options_bn": [
+          "শব্দের আগে",
+          "শব্দের পরে",
+          "শব্দের মাঝে",
+          "কোনোটিই নয়"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "প্রত্যয় শব্দের শেষে যুক্ত হয়, যেমন 'মানুষ + ত্ব = মানুষত্ব'।"
+      },
+      {
+        "question_bn": "'আসন্ন' শব্দে 'আ' কোন উপসর্গ?",
+        "options_bn": [
+          "উপসর্গ",
+          "প্রত্যয়",
+          "সমাস",
+          "সন্ধি"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "'আ' শব্দের আগে বসে অর্থ বদলায় বলে এটি উপসর্গ।"
+      },
+      {
+        "question_bn": "বাংলা লেখায় বাক্য শেষ হলে কোন চিহ্ন বসে?",
+        "options_bn": [
+          "প্রশ্নবোধক চিহ্ন",
+          "দাঁড়ি (।)",
+          "কমা",
+          "উদ্ধরণ চিহ্ন"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বাংলা বাক্য শেষে দাঁড়ি (।) চিহ্ন ব্যবহৃত হয়।"
+      },
+      {
+        "question_bn": "'কৃষ্ণ' শব্দটি তৎসম না তদ্ভব?",
+        "options_bn": [
+          "তদ্ভব",
+          "তৎসম",
+          "দেশি",
+          "বিদেশি"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "কৃষ্ণ সরাসরি সংস্কৃত থেকে বাংলায় এসেছে, তাই তৎসম শব্দ।"
+      }
+    ],
+    "math": [
+      {
+        "question_bn": "গণিতে সবচেয়ে ছোট স্বাভাবিক মৌলিক সংখ্যা কোনটি?",
+        "options_bn": [
+          "১",
+          "০",
+          "২",
+          "৩"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "২ হলো গণিতের ক্ষুদ্রতম এবং একমাত্র জোড় মৌলিক সংখ্যা।"
+      },
+      {
+        "question_bn": "সরল মুনাফা নির্ণয়ের সঠিক সূত্র কোনটি?",
+        "options_bn": [
+          "I = P / rn",
+          "I = Pr / n",
+          "I = P(1 + r)^n",
+          "I = Prn"
+        ],
+        "correctIndex": 3,
+        "explanation_bn": "সরল মুনাফা I = Prn (যেখানে P আসল, r মুনাফার হার এবং n সময়)।"
+      },
+      {
+        "question_bn": "যেকোনো ত্রিভুজের তিন কোণের সমষ্টি কত সমকোণের সমান?",
+        "options_bn": [
+          "৩ সমকোণ",
+          "১ সমকোণ",
+          "৪ সমকোণ",
+          "২ সমকোণ (১৮০°)"
+        ],
+        "correctIndex": 3,
+        "explanation_bn": "ত্রিভুজের তিন কোণের সমষ্টি সর্বদা ১৮০° বা ২ সমকোণের সমান।"
+      },
+      {
+        "question_bn": "২ থেকে ২০ পর্যন্ত জোড় মৌলিক সংখ্যা কোনটি?",
+        "options_bn": [
+          "৪",
+          "২",
+          "৬",
+          "৮"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "একমাত্র জোড় মৌলিক সংখ্যা হলো ২; বাকিগুলো সব জোড় ও যৌগিক।"
+      },
+      {
+        "question_bn": "১৮ ও ২৪-এর গসাগু কত?",
+        "options_bn": [
+          "৩",
+          "৬",
+          "১২",
+          "৭২"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "১৮ = ২×৩×৩, ২৪ = ২×২×২×৩; সাধারণ মৌলিক গুণফল ২×৩ = ৬।"
+      },
+      {
+        "question_bn": "৮ ও ১২-এর লসাগু কত?",
+        "options_bn": [
+          "৪",
+          "২৪",
+          "৯৬",
+          "২"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "৮ ও ১২ এর ক্ষুদ্রতম সাধারণ গুণিতক ২৪।"
+      },
+      {
+        "question_bn": "৩/৪ ভগ্নাংশকে দশমিকে প্রকাশ করলে কত হয়?",
+        "options_bn": [
+          "০.৭৫",
+          "০.৩৪",
+          "০.৪৩",
+          "১.২৫"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "৩ ÷ ৪ = ০.৭৫।"
+      },
+      {
+        "question_bn": "৫০ সংখ্যার ২০% কত?",
+        "options_bn": [
+          "২০",
+          "১০",
+          "২৫",
+          "৫"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "৫০ × ২০/১০০ = ১০।"
+      },
+      {
+        "question_bn": "একটি ত্রিভুজের কোণগুলো ৫০°, ৬০° হলে তৃতীয় কোণ কত?",
+        "options_bn": [
+          "৮০°",
+          "৭০°",
+          "৯০°",
+          "১০০°"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ত্রিভুজের তিন কোণের সমষ্টি ১৮০°, তাই ১৮০ − ৫০ − ৬০ = ৭০°।"
+      },
+      {
+        "question_bn": "বর্গক্ষেত্রের ক্ষেত্রফলের সূত্র কোনটি?",
+        "options_bn": [
+          "২a",
+          "a²",
+          "৪a",
+          "a³"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বর্গের ক্ষেত্রফল = বাহু × বাহু = a²।"
+      },
+      {
+        "question_bn": "আয়তক্ষেত্রের পরিসীমা নির্ণয়ের সূত্র কোনটি?",
+        "options_bn": [
+          "2(l + b)",
+          "l × b",
+          "l + b",
+          "2(l − b)"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "পরিসীমা = ২ × (দৈর্ঘ্য + প্রস্থ) = 2(l + b)।"
+      },
+      {
+        "question_bn": "বৃত্তের পরিধির সূত্র কোনটি?",
+        "options_bn": [
+          "πr²",
+          "2πr",
+          "πd²",
+          "r²"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "পরিধি = 2πr, ক্ষেত্রফল = πr²।"
+      },
+      {
+        "question_bn": "গড় নির্ণয়ের সূত্র কোনটি?",
+        "options_bn": [
+          "যোগফল ÷ সংখ্যা",
+          "যোগফল × সংখ্যা",
+          "সবচেয়ে বড় সংখ্যা",
+          "মাঝারি সংখ্যা"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "গড় = রাশিগুলোর যোগফল ÷ রাশির সংখ্যা।"
+      },
+      {
+        "question_bn": "হিসাব ৭, ৯, ১১, ১৩-এর গড় কত?",
+        "options_bn": [
+          "৯",
+          "১০",
+          "১১",
+          "৮"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "(৭+৯+১১+১৩) ÷ ৪ = ৪০ ÷ ৪ = ১০।"
+      },
+      {
+        "question_bn": "x + ৭ = ১৫ হলে x-এর মান কত?",
+        "options_bn": [
+          "৭",
+          "৮",
+          "১৫",
+          "২২"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "x = ১৫ − ৭ = ৮।"
+      },
+      {
+        "question_bn": "(a + b)²-এর বিস্তৃত রূপ কোনটি?",
+        "options_bn": [
+          "a² + b²",
+          "a² + 2ab + b²",
+          "a² − 2ab + b²",
+          "2ab"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "(a + b)² = a² + 2ab + b² সূত্রটি পরিচিত বর্গসূত্র।"
+      },
+      {
+        "question_bn": "একটি বইয়ের ক্রয়মূল্য ২০০ টাকা, বিক্রয়মূল্য ২৪০ টাকা হলে শতকরা লাভ কত?",
+        "options_bn": [
+          "১০%",
+          "২০%",
+          "৪০%",
+          "১২%"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "লাভ = ৪০ টাকা; শতকরা লাভ = (৪০/২০০)×১০০ = ২০%।"
+      },
+      {
+        "question_bn": "পিথাগোরাসের উপপাদ্য অনুযায়ী (3, 4, ?) সমকোণী ত্রিভুজের অতিভুজ কত?",
+        "options_bn": [
+          "৫",
+          "৬",
+          "৭",
+          "২৫"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "৩² + ৪² = ৯ + ১৬ = ২৫ = ৫², তাই অতিভুজ ৫।"
+      },
+      {
+        "question_bn": "ঘনবস্তুর আয়তনের সূত্র কোনটি?",
+        "options_bn": [
+          "a²",
+          "6a²",
+          "a³",
+          "2a"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "বাহু a বিশিষ্ট ঘনকের আয়তন a³।"
+      },
+      {
+        "question_bn": "ঘন্টায় ৬০ কিমি বেগে চললে ২ ঘণ্টায় কত দূরত্ব অতিক্রম করবে?",
+        "options_bn": [
+          "৩০ কিমি",
+          "৬০ কিমি",
+          "১২০ কিমি",
+          "১৮০ কিমি"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "দূরত্ব = বেগ × সময় = ৬০ × ২ = ১২০ কিমি।"
+      },
+      {
+        "question_bn": "অনুপাত ৩:৫-এ মোট ৪০ টাকা ভাগ করলে ছোট অংশ কত?",
+        "options_bn": [
+          "২৫ টাকা",
+          "১৫ টাকা",
+          "২০ টাকা",
+          "৮ টাকা"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "মোট অংশ ৩+৫=৮; ছোট অংশ = ৪০ × ৩/৮ = ১৫ টাকা।"
+      },
+      {
+        "question_bn": "সরল মুনাফায় আসল ১০০০ টাকা, হার ৫%, সময় ২ বছর হলে মুনাফা কত?",
+        "options_bn": [
+          "৫০ টাকা",
+          "১০০ টাকা",
+          "১১০ টাকা",
+          "২০০ টাকা"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "I = Prn = ১০০০ × ০.০৫ × ২ = ১০০ টাকা।"
+      },
+      {
+        "question_bn": "কোনটি জ্যামিতিক প্রতীক নয়?",
+        "options_bn": [
+          "বিন্দু",
+          "রেখা",
+          "রেখাংশ",
+          "ওজন"
+        ],
+        "correctIndex": 3,
+        "explanation_bn": "বিন্দু, রেখা, রেখাংশ জ্যামিতির মৌলিক ধারণা; ওজন জ্যামিতিক প্রতীক নয়।"
+      }
+    ],
+    "science": [
+      {
+        "question_bn": "উদ্ভিদ কোন প্রক্রিয়ায় খাদ্য তৈরি করে?",
+        "options_bn": [
+          "শ্বসন",
+          "সালোকসংশ্লেষণ",
+          "প্রস্বেদন",
+          "অভিস্রবণ"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "সবুজ উদ্ভিদ সূর্যালোক ও ক্লোরোফিলের সাহায্যে সালোকসংশ্লেষণ প্রক্রিয়ায় খাদ্য তৈরি করে।"
+      },
+      {
+        "question_bn": "উদ্ভিদ কোন প্রক্রিয়ায় পানি ও খনিজ লবণ শোষণ করে?",
+        "options_bn": [
+          "মূলরোমের সাহায্যে",
+          "পাতার মাধ্যমে",
+          "ফুলের মাধ্যমে",
+          "কাণ্ডের ছাল দিয়ে"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "মূলরোম পানি ও খনিজ লবণ মাটি থেকে শোষণ করে উদ্ভিদে পাঠায়।"
+      },
+      {
+        "question_bn": "কোষের শক্তিঘর কোনটি?",
+        "options_bn": [
+          "নিউক্লিয়াস",
+          "মাইটোকন্ড্রিয়া",
+          "রাইবোসোম",
+          "গলজি বস্তু"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "মাইটোকন্ড্রিয়ায় শ্বসনের মাধ্যমে শক্তি (ATP) উৎপন্ন হয়।"
+      },
+      {
+        "question_bn": "মানুষের শরীরে সবচেয়ে বড় অস্থি কোনটি?",
+        "options_bn": [
+          "হিউমেরাস",
+          "ফিমার",
+          "টিবিয়া",
+          "রেডিয়াস"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "উরুর হাড় ফিমার শরীরের দীর্ঘতম ও শক্তিশালী অস্থি।"
+      },
+      {
+        "question_bn": "পানির রাসায়নিক সংকেত কোনটি?",
+        "options_bn": [
+          "CO₂",
+          "H₂O",
+          "O₂",
+          "H₂"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "পানি দুটি হাইড্রোজেন ও একটি অক্সিজেন পরমাণু নিয়ে গঠিত: H₂O।"
+      },
+      {
+        "question_bn": "বায়ুমণ্ডলে সবচেয়ে বেশি পরিমাণে থাকা গ্যাস কোনটি?",
+        "options_bn": [
+          "অক্সিজেন",
+          "কার্বন ডাই-অক্সাইড",
+          "নাইট্রোজেন",
+          "আর্গন"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "বায়ুর প্রায় ৭৮% নাইট্রোজেন।"
+      },
+      {
+        "question_bn": "শব্দের বেগ কোন মাধ্যমে সবচেয়ে বেশি?",
+        "options_bn": [
+          "বায়ু",
+          "পানি",
+          "লোহা (কঠিন)",
+          "শূন্য মাধ্যম"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "কঠিন মাধ্যমে শব্দের বেগ সবচেয়ে বেশি; শূন্য মাধ্যমে শব্দ চলে না।"
+      },
+      {
+        "question_bn": "আলোর প্রতিসরণের উদাহরণ কোনটি?",
+        "options_bn": [
+          "আয়নায় প্রতিবিম্ব",
+          "পানিতে ডুবে থাকা বস্তু বাঁকা দেখা",
+          "ছায়া তৈরি হওয়া",
+          "রংধনুতে রঙ ছড়ানো"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "আলো এক মাধ্যম থেকে অন্য মাধ্যমে গেলে দিক বদলায় — একে প্রতিসরণ বলে।"
+      },
+      {
+        "question_bn": "তাপমাত্রা মাপার যন্ত্রের নাম কী?",
+        "options_bn": [
+          "ব্যারোমিটার",
+          "থার্মোমিটার",
+          "হাইগ্রোমিটার",
+          "স্পিডোমিটার"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "থার্মোমিটার তাপমাত্রা মাপে।"
+      },
+      {
+        "question_bn": "বিদ্যুৎ চুম্বক কোনটি দিয়ে তৈরি করা হয়?",
+        "options_bn": [
+          "তামার তারে কুণ্ডলী পাকিয়ে",
+          "লোহার দণ্ড দিয়ে",
+          "প্লাস্টিকের নল দিয়ে",
+          "কাঠের খুঁটি দিয়ে"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "তামার তারে তড়িৎ প্রবাহিত হলে চৌম্বক ক্ষেত্র তৈরি হয় — বিদ্যুৎ চুম্বকের ভিত্তি।"
+      },
+      {
+        "question_bn": "উদ্ভিদের কোন অংশ সালোকসংশ্লেষণে প্রধান ভূমিকা রাখে?",
+        "options_bn": [
+          "মূল",
+          "কাণ্ড",
+          "পাতা",
+          "ফুল"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "পাতার ক্লোরোফিল সূর্যালোক শোষণ করে খাদ্য তৈরি করে।"
+      },
+      {
+        "question_bn": "মানুষের হৃৎপিণ্ডের প্রকোষ্ঠ কয়টি?",
+        "options_bn": [
+          "২টি",
+          "৩টি",
+          "৪টি",
+          "৫টি"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "হৃৎপিণ্ডে দুটি অলিন্দ ও দুটি নিলয় — মোট ৪টি প্রকোষ্ঠ।"
+      },
+      {
+        "question_bn": "ভিটামিন D-এর প্রধান উৎস কোনটি?",
+        "options_bn": [
+          "দুধ",
+          "সূর্যালোক",
+          "মাছ",
+          "ডিম"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "সূর্যালোকের মাধ্যমে ত্বকে ভিটামিন D তৈরি হয়।"
+      },
+      {
+        "question_bn": "মাটির কোন স্তরে হিউমাস বেশি থাকে?",
+        "options_bn": [
+          "উপরের স্তরে",
+          "নিচের স্তরে",
+          "সব স্তরে সমান",
+          "পাথুরে স্তরে"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "উপরের স্তরে জীবদেহ পচে হিউমাস তৈরি হয়।"
+      },
+      {
+        "question_bn": "পানিচক্রে বাষ্পীভবনের প্রধান কারণ কোনটি?",
+        "options_bn": [
+          "বৃষ্টিপাত",
+          "সূর্যের তাপ",
+          "বাতাসের প্রবাহ",
+          "বরফ গলা"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "সূর্যের তাপে পানি বাষ্পে পরিণত হয়।"
+      },
+      {
+        "question_bn": "কোনটি জীবাশ্ম জ্বালানি?",
+        "options_bn": [
+          "সৌরশক্তি",
+          "কয়লা",
+          "বায়ুশক্তি",
+          "জলবিদ্যুৎ"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "কয়লা জীবদেহের জীবাশ্ম থেকে তৈরি — জীবাশ্ম জ্বালানি।"
+      },
+      {
+        "question_bn": "চোখে প্রবেশ করা আলো কোথায় প্রতিবিম্ব তৈরি করে?",
+        "options_bn": [
+          "কর্নিয়া",
+          "লেন্স",
+          "রেটিনা",
+          "আইরিস"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "রেটিনায় প্রতিবিম্ব গঠিত হয়ে মস্তিষ্কে সংকেত পাঠানো হয়।"
+      },
+      {
+        "question_bn": "শ্বাসকার্যে কোন গ্যাস নির্গত হয়?",
+        "options_bn": [
+          "অক্সিজেন",
+          "নাইট্রোজেন",
+          "কার্বন ডাই-অক্সাইড",
+          "হাইড্রোজেন"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "শ্বসনে কার্বন ডাই-অক্সাইড নির্গত হয়।"
+      },
+      {
+        "question_bn": "বস্তুর ভর মাপা হয় কোন যন্ত্রে?",
+        "options_bn": [
+          "স্প্রিং ব্যালান্স",
+          "সাধারণ তুলা (দাঁড়িপাল্লা)",
+          "থার্মোমিটার",
+          "অ্যামিটার"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "দাঁড়িপাল্লায় ভর মাপা হয়।"
+      },
+      {
+        "question_bn": "কোন প্রাণীটি উভচর?",
+        "options_bn": [
+          "সাপ",
+          "ব্যাঙ",
+          "পাখি",
+          "মাছ"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ব্যাঙ জীবনের প্রথমাংশ পানিতে ও পরের অংশ স্থলে কাটায় — উভচর।"
+      },
+      {
+        "question_bn": "উদ্ভিদ কোন গ্যাস শোষণ করে খাদ্য তৈরি করে?",
+        "options_bn": [
+          "অক্সিজেন",
+          "কার্বন ডাই-অক্সাইড",
+          "নাইট্রোজেন",
+          "হাইড্রোজেন"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "সালোকসংশ্লেষণে উদ্ভিদ কার্বন ডাই-অক্সাইড শোষণ করে।"
+      }
+    ],
+    "ict": [
+      {
+        "question_bn": "তথ্য ও উপাত্তের মধ্যে মূল সম্পর্ক কোনটি?",
+        "options_bn": [
+          "উপাত্ত হলো প্রক্রিয়াজাত তথ্য",
+          "তথ্য হলো প্রক্রিয়াজাত উপাত্ত",
+          "দুটি একই",
+          "কোনো সম্পর্ক নেই"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "উপাত্ত (Data) প্রক্রিয়াকরণের মাধ্যমে অর্থপূর্ণ তথ্যে (Information) রূপান্তরিত হয়।"
+      },
+      {
+        "question_bn": "ICT-এর পূর্ণরূপ কোনটি?",
+        "options_bn": [
+          "Information and Communication Technology",
+          "International Computer Technology",
+          "Integrated Circuit Technology",
+          "Internet Communication Tools"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "ICT = Information and Communication Technology (তথ্য ও যোগাযোগ প্রযুক্তি)।"
+      },
+      {
+        "question_bn": "কম্পিউটারের মস্তিষ্ক কোনটি?",
+        "options_bn": [
+          "মনিটর",
+          "CPU",
+          "কীবোর্ড",
+          "প্রিন্টার"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "CPU (Central Processing Unit) কম্পিউটারের সব কাজ নিয়ন্ত্রণ করে।"
+      },
+      {
+        "question_bn": "নিচের কোনটি ইনপুট যন্ত্র?",
+        "options_bn": [
+          "প্রিন্টার",
+          "মনিটর",
+          "কীবোর্ড",
+          "স্পিকার"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "কীবোর্ড দিয়ে তথ্য কম্পিউটারে প্রবেশ করানো হয় — ইনপুট যন্ত্র।"
+      },
+      {
+        "question_bn": "নিচের কোনটি আউটপুট যন্ত্র?",
+        "options_bn": [
+          "মাউস",
+          "স্ক্যানার",
+          "প্রিন্টার",
+          "কীবোর্ড"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "প্রিন্টার ফলাফল কাগজে আউটপুট দেয়।"
+      },
+      {
+        "question_bn": "কম্পিউটারের অস্থায়ী স্মৃতি কোনটি?",
+        "options_bn": [
+          "হার্ড ডিস্ক",
+          "RAM",
+          "SSD",
+          "DVD"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "RAM-এ সংরক্ষিত তথ্য বিদ্যুৎ বন্ধ হলে মুছে যায়।"
+      },
+      {
+        "question_bn": "WWW-এর জনক কে?",
+        "options_bn": [
+          "বিল গেটস",
+          "টিম বার্নার্স-লি",
+          "মার্ক জাকারবার্গ",
+          "চার্লস ব্যাবেজ"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "টিম বার্নার্স-লি ১৯৮৯ সালে World Wide Web উদ্ভাবন করেন।"
+      },
+      {
+        "question_bn": "ইন্টারনেটের মাধ্যমে বার্তা পাঠানোর ব্যবস্থার নাম কী?",
+        "options_bn": [
+          "SMS",
+          "ইমেইল",
+          "ফ্যাক্স",
+          "টেলিফোন"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ইলেকট্রনিক মেইল (ইমেইল) ইন্টারনেটে বার্তা আদান-প্রদানের মাধ্যম।"
+      },
+      {
+        "question_bn": "HTML-এর পূর্ণরূপ কোনটি?",
+        "options_bn": [
+          "Hyper Text Markup Language",
+          "High Text Machine Language",
+          "Hyperlink Text Mode Language",
+          "Home Tool Markup Language"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "HTML = Hyper Text Markup Language (ওয়েব পেজের মার্কআপ ভাষা)।"
+      },
+      {
+        "question_bn": "বাইনারি সংখ্যা পদ্ধতির ভিত্তি কত?",
+        "options_bn": [
+          "২",
+          "৮",
+          "১০",
+          "১৬"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "বাইনারি পদ্ধতিতে ০ ও ১ — মাত্র দুটি অঙ্ক, ভিত্তি ২।"
+      },
+      {
+        "question_bn": "দশমিক সংখ্যা ১০-এর বাইনারি রূপ কোনটি?",
+        "options_bn": [
+          "1010",
+          "1100",
+          "1001",
+          "1111"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "১০ = ৮+২ → 1010₂।"
+      },
+      {
+        "question_bn": "কম্পিউটার ভাইরাস কী?",
+        "options_bn": [
+          "একটি ক্ষতিকর প্রোগ্রাম",
+          "একটি জীবন্ত জীবাণু",
+          "একটি যন্ত্রাংশ",
+          "একটি অপারেটিং সিস্টেম"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "ভাইরাস হলো ক্ষতিকর সফটওয়্যার যা তথ্য নষ্ট করে।"
+      },
+      {
+        "question_bn": "অপারেটিং সিস্টেমের উদাহরণ কোনটি?",
+        "options_bn": [
+          "MS Word",
+          "Windows",
+          "Chrome",
+          "Photoshop"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "Windows একটি অপারেটিং সিস্টেম; বাকিগুলো অ্যাপ্লিকেশন সফটওয়্যার।"
+      },
+      {
+        "question_bn": "সার্চ ইঞ্জিনের উদাহরণ কোনটি?",
+        "options_bn": [
+          "Facebook",
+          "Google",
+          "YouTube",
+          "Wikipedia"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "Google ওয়েবসাইট খোঁজার সার্চ ইঞ্জিন।"
+      },
+      {
+        "question_bn": "ক্লাউড কম্পিউটিং বলতে কী বোঝায়?",
+        "options_bn": [
+          "ইন্টারনেটে সার্ভারের মাধ্যমে সেবা ব্যবহার",
+          "নিজের কম্পিউটারে সব রাখা",
+          "কাগজে হিসাব রাখা",
+          "লোকাল সার্ভার ব্যবহার"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "ক্লাউডে ইন্টারনেটের মাধ্যমে দূরবর্তী সার্ভার থেকে সেবা নেওয়া হয়।"
+      },
+      {
+        "question_bn": "লজিক গেট AND-এর আউটপুট কখন 1 হয়?",
+        "options_bn": [
+          "যেকোনো ইনপুট 1 হলে",
+          "সব ইনপুট 1 হলে",
+          "সব ইনপুট 0 হলে",
+          "কোনো ইনপুট 1 না হলে"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "AND গেটে সব ইনপুট 1 হলেই আউটপুট 1 হয়।"
+      },
+      {
+        "question_bn": "ওয়েবসাইটের ঠিকানাকে কী বলে?",
+        "options_bn": [
+          "URL",
+          "IP",
+          "HTTP",
+          "HTML"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "URL (Uniform Resource Locator) ওয়েব ঠিকানা নির্দেশ করে।"
+      },
+      {
+        "question_bn": "HTTPS-এর 'S' দ্বারা কী বোঝায়?",
+        "options_bn": [
+          "Secure",
+          "Simple",
+          "Super",
+          "System"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "HTTPS = Hyper Text Transfer Protocol Secure (নিরাপদ সংযোগ)।"
+      },
+      {
+        "question_bn": "কৃত্রিম বুদ্ধিমত্তা (AI) কী?",
+        "options_bn": [
+          "মানুষের মতো চিন্তা করতে পারে এমন প্রযুক্তি",
+          "একটি যন্ত্রাংশ",
+          "একটি প্রোগ্রামিং ভাষা",
+          "একটি ওয়েবসাইট"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "AI হলো মেশিনের মানুষের মতো শেখা ও সিদ্ধান্ত নেওয়ার প্রযুক্তি।"
+      },
+      {
+        "question_bn": "ভার্চুয়াল রিয়েলিটি (VR) কী?",
+        "options_bn": [
+          "কৃত্রিমভাবে তৈরি ত্রিমাত্রিক পরিবেশ",
+          "একটি ওয়েব ব্রাউজার",
+          "একটি সার্চ ইঞ্জিন",
+          "একটি ইমেইল সেবা"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "VR প্রযুক্তিতে ব্যবহারকারী কৃত্রিম ত্রিমাত্রিক জগতে প্রবেশ করতে পারে।"
+      },
+      {
+        "question_bn": "শক্তিশালী পাসওয়ার্ডের বৈশিষ্ট্য কোনটি?",
+        "options_bn": [
+          "শুধু জন্মতারিখ",
+          "লম্বা, অক্ষর-সংখ্যা-চিহ্ন মিশ্রিত",
+          "নামের সংক্ষিপ্ত রূপ",
+          "সবাইকে জানিয়ে দেওয়া"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "লম্বা ও মিশ্র অক্ষরের পাসওয়ার্ড সবচেয়ে নিরাপদ।"
+      }
+    ],
+    "english": [
+      {
+        "question_bn": "Which part of speech describes a noun or pronoun?",
+        "options_bn": [
+          "Verb",
+          "Adjective",
+          "Adverb",
+          "Preposition"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "An adjective modifies or describes a noun or pronoun."
+      },
+      {
+        "question_bn": "Which word is a noun in the sentence 'The cat sleeps peacefully'?",
+        "options_bn": [
+          "sleeps",
+          "peacefully",
+          "cat",
+          "The"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "'Cat' names an animal, so it is a noun."
+      },
+      {
+        "question_bn": "Choose the correct plural of 'child'.",
+        "options_bn": [
+          "childs",
+          "childes",
+          "children",
+          "childrens"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "The plural of child is children (irregular plural)."
+      },
+      {
+        "question_bn": "What is the past tense of 'go'?",
+        "options_bn": [
+          "goed",
+          "went",
+          "gone to",
+          "going"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "Go → went (past) → gone (past participle)."
+      },
+      {
+        "question_bn": "Which article fits: '___ apple a day keeps the doctor away'?",
+        "options_bn": [
+          "a",
+          "an",
+          "the",
+          "no article"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "'Apple' starts with a vowel sound, so 'an' is used."
+      },
+      {
+        "question_bn": "Which word is a pronoun?",
+        "options_bn": [
+          "quickly",
+          "she",
+          "table",
+          "under"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "'She' replaces a noun, so it is a pronoun."
+      },
+      {
+        "question_bn": "Choose the correct sentence.",
+        "options_bn": [
+          "She don't like tea.",
+          "She doesn't like tea.",
+          "She not likes tea.",
+          "She doesn't likes tea."
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "With she, use 'doesn't' + base verb 'like'."
+      },
+      {
+        "question_bn": "What is the synonym of 'happy'?",
+        "options_bn": [
+          "sad",
+          "delighted",
+          "angry",
+          "tired"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "'Delighted' means very happy — a synonym of happy."
+      },
+      {
+        "question_bn": "What is the antonym of 'ancient'?",
+        "options_bn": [
+          "old",
+          "modern",
+          "historic",
+          "antique"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "The opposite of ancient (very old) is modern."
+      },
+      {
+        "question_bn": "Which is the comparative degree of 'big'?",
+        "options_bn": [
+          "biggest",
+          "bigger",
+          "more big",
+          "bigly"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "Comparative of big is bigger (big → bigger → biggest)."
+      },
+      {
+        "question_bn": "Identify the adverb: 'He runs swiftly.'",
+        "options_bn": [
+          "He",
+          "runs",
+          "swiftly",
+          "sentence"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "'Swiftly' describes how he runs — an adverb."
+      },
+      {
+        "question_bn": "Which conjunction joins the sentences? 'It rained. ___ we cancelled the picnic.'",
+        "options_bn": [
+          "because",
+          "so",
+          "but also and",
+          "or"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "'So' shows the result: it rained, so we cancelled."
+      },
+      {
+        "question_bn": "Choose the correct passive form: 'She writes a letter.'",
+        "options_bn": [
+          "A letter is written by her.",
+          "A letter was write by her.",
+          "A letter is being wrote by her.",
+          "A letter writes her."
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "Present simple passive: is + past participle (written)."
+      },
+      {
+        "question_bn": "What is a gerund?",
+        "options_bn": [
+          "A verb ending in -ing used as a noun",
+          "Past tense of a verb",
+          "A plural noun",
+          "An action word"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "A gerund is an -ing verb form used as a noun, e.g. 'Swimming is fun'."
+      },
+      {
+        "question_bn": "Which pair is a homophone pair?",
+        "options_bn": [
+          "flour / flower",
+          "cat / dog",
+          "big / large",
+          "run / ran"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "'Flour' and 'flower' sound alike but differ in meaning — homophones."
+      },
+      {
+        "question_bn": "She ___ to school every day.",
+        "options_bn": [
+          "go",
+          "goes",
+          "going",
+          "gone"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "With 'she' (third person singular) use 'goes'."
+      },
+      {
+        "question_bn": "Which sentence needs a question tag? 'You are a student, ___?'",
+        "options_bn": [
+          "aren't you",
+          "isn't it",
+          "don't you",
+          "are you"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "Positive statement takes a negative tag: 'aren't you?'"
+      },
+      {
+        "question_bn": "The plural of 'leaf' is ___",
+        "options_bn": [
+          "leafs",
+          "leaves",
+          "leafes",
+          "leaveses"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "'Leaf' ends in -f; plural changes f to v: leaves."
+      },
+      {
+        "question_bn": "Which preposition is correct? 'The book is ___ the table.'",
+        "options_bn": [
+          "between",
+          "on",
+          "among",
+          "since"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "A book rests on a surface — 'on the table'."
+      },
+      {
+        "question_bn": "'Unless you hurry, you ___ late.'",
+        "options_bn": [
+          "will be",
+          "would be being",
+          "be",
+          "are being"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "After 'unless' clause, main clause uses future 'will be'."
+      },
+      {
+        "question_bn": "Which word is an adjective?",
+        "options_bn": [
+          "quickly",
+          "beautiful",
+          "run",
+          "happiness"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "'Beautiful' describes a noun — an adjective."
+      }
+    ],
+    "bgs": [
+      {
+        "question_bn": "বাংলাদেশের মহান স্বাধীনতা দিবস কবে?",
+        "options_bn": [
+          "১৬ ডিসেম্বর",
+          "২১ ফেব্রুয়ারি",
+          "২৬ মার্চ",
+          "৭ মার্চ"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "১৯৭১ সালের ২৬ মার্চ বাংলাদেশের স্বাধীনতা ঘোষিত হয়।"
+      },
+      {
+        "question_bn": "বাংলাদেশের রাজধানীর নাম কী?",
+        "options_bn": [
+          "চট্টগ্রাম",
+          "ঢাকা",
+          "খুলনা",
+          "রাজশাহী"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ঢাকা বাংলাদেশের রাজধানী ও বৃহত্তম নগরী।"
+      },
+      {
+        "question_bn": "বাংলাদেশের বিজয় দিবস কবে পালিত হয়?",
+        "options_bn": [
+          "২৬ মার্চ",
+          "১৬ ডিসেম্বর",
+          "২১ ফেব্রুয়ারি",
+          "১৪ এপ্রিল"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "১৯৭১ সালের ১৬ ডিসেম্বর পাকিস্তানি বাহিনী আত্মসমর্পণ করে — বিজয় দিবস।"
+      },
+      {
+        "question_bn": "আন্তর্জাতিক মাতৃভাষা দিবস কবে?",
+        "options_bn": [
+          "২১ ফেব্রুয়ারি",
+          "২৬ মার্চ",
+          "১৬ ডিসেম্বর",
+          "১ মে"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "১৯৫২ সালের ২১ ফেব্রুয়ারি ভাষা আন্দোলনের স্মরণে দিবসটি পালিত হয়।"
+      },
+      {
+        "question_bn": "বাংলাদেশের জাতির পিতা কে?",
+        "options_bn": [
+          "শেরে বাংলা এ কে ফজলুল হক",
+          "বঙ্গবন্ধু শেখ মুজিবুর রহমান",
+          "মওলানা আবদুল হামিদ খান ভাসানী",
+          "তাজউদ্দীন আহমদ"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বঙ্গবন্ধু শেখ মুজিবুর রহমান বাংলাদেশের জাতির পিতা।"
+      },
+      {
+        "question_bn": "বাংলাদেশ স্বাধীন হয় কোন সালে?",
+        "options_bn": [
+          "১৯৪৭",
+          "১৯৫২",
+          "১৯৭১",
+          "১৯৭২"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "১৯৭১ সালে দীর্ঘ মুক্তিযুদ্ধের মাধ্যমে বাংলাদেশ স্বাধীন হয়।"
+      },
+      {
+        "question_bn": "বাংলাদেশের জাতীয় ফল কোনটি?",
+        "options_bn": [
+          "আম",
+          "লিচু",
+          "কাঁঠাল",
+          "কলা"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "কাঁঠাল বাংলাদেশের জাতীয় ফল।"
+      },
+      {
+        "question_bn": "বাংলাদেশের জাতীয় পাখি কোনটি?",
+        "options_bn": [
+          "ময়না",
+          "দোয়েল",
+          "শালিক",
+          "কাক"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "দোয়েল বাংলাদেশের জাতীয় পাখি।"
+      },
+      {
+        "question_bn": "বাংলাদেশের জাতীয় ফুল কোনটি?",
+        "options_bn": [
+          "গোলাপ",
+          "শাপলা",
+          "জবা",
+          "বেলী"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "শাপলা বাংলাদেশের জাতীয় ফুল।"
+      },
+      {
+        "question_bn": "বাংলাদেশের জাতীয় মাছ কোনটি?",
+        "options_bn": [
+          "রুই",
+          "ইলিশ",
+          "কাতলা",
+          "পাবদা"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "ইলিশ বাংলাদেশের জাতীয় মাছ।"
+      },
+      {
+        "question_bn": "বাংলাদেশের জাতীয় সংগীতের রচয়িতা কে?",
+        "options_bn": [
+          "কাজী নজরুল ইসলাম",
+          "রবীন্দ্রনাথ ঠাকুর",
+          "জসীম উদ্দীন",
+          "সুকান্ত ভট্টাচার্য"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "'আমার সোনার বাংলা' রবীন্দ্রনাথ ঠাকুরের লেখা।"
+      },
+      {
+        "question_bn": "৭ই মার্চের ভাষণ কে দিয়েছিলেন?",
+        "options_bn": [
+          "তাজউদ্দীন আহমদ",
+          "শেখ মুজিবুর রহমান",
+          "সৈয়দ নজরুল ইসলাম",
+          "এম মনসুর আলী"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "১৯৭১ সালের ৭ই মার্চ ঢাকার রেসকোর্স ময়দানে শেখ মুজিবুর রহমান ঐতিহাসিক ভাষণ দেন।"
+      },
+      {
+        "question_bn": "বাংলাদেশের সংবিধান গৃহীত হয় কোন সালে?",
+        "options_bn": [
+          "১৯৭১",
+          "১৯৭২",
+          "১৯৭৫",
+          "১৯৯০"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "বাংলাদেশের সংবিধান ১৯৭২ সালের ৪ নভেম্বর গৃহীত ও ১৬ ডিসেম্বর কার্যকর হয়।"
+      },
+      {
+        "question_bn": "বাংলাদেশের বৃহত্তম নদী কোনটি?",
+        "options_bn": [
+          "যমুনা",
+          "পদ্মা",
+          "মেঘনা",
+          "ব্রহ্মপুত্র"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "পদ্মা বাংলাদেশের বৃহত্তম নদী।"
+      },
+      {
+        "question_bn": "সুন্দরবন কোন প্রাণীর জন্য বিখ্যাত?",
+        "options_bn": [
+          "হাতি",
+          "বাঘ (রয়েল বেঙ্গল টাইগার)",
+          "হরিণ",
+          "কুমির"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "সুন্দরবন রয়েল বেঙ্গল টাইগারের জন্য বিশ্ববিখ্যাত।"
+      },
+      {
+        "question_bn": "মুজিবনগর সরকার গঠিত হয় কোন তারিখে?",
+        "options_bn": [
+          "২৬ মার্চ ১৯৭১",
+          "১০ এপ্রিল ১৯৭১",
+          "১৬ ডিসেম্বর ১৯৭১",
+          "৭ মার্চ ১৯৭১"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "১৯৭১ সালের ১০ এপ্রিল মুজিবনগরে প্রবাসী সরকার গঠিত হয়।"
+      },
+      {
+        "question_bn": "বাংলা নববর্ষ (পহেলা বৈশাখ) কোন তারিখে পালিত হয়?",
+        "options_bn": [
+          "১ জানুয়ারি",
+          "১৪ এপ্রিল",
+          "১ মে",
+          "২১ ফেব্রুয়ারি"
+        ],
+        "correctIndex": 1,
+        "explanation_bn": "প্রতি বছর ১৪ এপ্রিল পহেলা বৈশাখ পালিত হয়।"
+      },
+      {
+        "question_bn": "বাংলাদেশের সংসদ ভবনের স্থপতি কে?",
+        "options_bn": [
+          "লুই আই কান",
+          "মাজহারুল ইসলাম",
+          "ফজলুর রহমান খান",
+          "গোলাম মোস্তফা"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "আমেরিকান স্থপতি লুই আই কান জাতীয় সংসদ ভবনের নকশা করেন।"
+      },
+      {
+        "question_bn": "বাংলাদেশে কয়টি বিভাগ আছে?",
+        "options_bn": [
+          "৬টি",
+          "৭টি",
+          "৮টি",
+          "৯টি"
+        ],
+        "correctIndex": 2,
+        "explanation_bn": "বর্তমানে বাংলাদেশে ৮টি প্রশাসনিক বিভাগ রয়েছে।"
+      },
+      {
+        "question_bn": "ঢাকা বিশ্ববিদ্যালয় প্রতিষ্ঠিত হয় কোন সালে?",
+        "options_bn": [
+          "১৯২১",
+          "১৯৪৭",
+          "১৯০৫",
+          "১৯৭২"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "ঢাকা বিশ্ববিদ্যালয় ১৯২১ সালে প্রতিষ্ঠিত হয়।"
+      },
+      {
+        "question_bn": "মহান শহীদ দিবসের শহীদ মিনার কোথায় অবস্থিত?",
+        "options_bn": [
+          "ঢাকা বিশ্ববিদ্যালয় এলাকায়",
+          "সংসদ ভবন এলাকায়",
+          "সাভারে",
+          "চট্টগ্রামে"
+        ],
+        "correctIndex": 0,
+        "explanation_bn": "কেন্দ্রীয় শহীদ মিনার ঢাকা মেডিকেল কলেজের পাশে অবস্থিত।"
+      }
+    ]
+  }
+}

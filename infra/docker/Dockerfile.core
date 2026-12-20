@@ -15,6 +15,8 @@ RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/wh
     pip install --no-cache-dir .
 
 COPY core/ ./core/
+COPY api/ ./api/
+COPY services/ ./services/
 COPY rag/ ./rag/
 COPY migrations/ ./migrations/
 COPY alembic.ini .

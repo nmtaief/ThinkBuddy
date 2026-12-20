@@ -522,6 +522,37 @@ class ChatOrchestrator:
             payload.language or (student_profile.get("medium") if student_profile else "bn") or "bn"
         )
 
+        # 3.5. Demo AI call cap (judges cannot burn API quota): fixed 2h window per demo user,
+        # aligned with the short-lived demo session. Fails open if Redis is unavailable.
+        try:
+            from core.auth.models import User as _User
+            from core.common.config import settings as _settings
+
+            _is_demo = (
+                await self.db.execute(select(_User.is_demo).where(_User.id == student_id))
+            ).scalar_one_or_none()
+            if _is_demo:
+                from core.common.redis import get_redis_client
+
+                _cap_key = f"demo:ai_cap:{student_id}"
+                _r = get_redis_client()
+                _count = await _r.incr(_cap_key)
+                if _count == 1:
+                    await _r.expire(_cap_key, 7200)
+                if _count > _settings.DEMO_AI_CALL_CAP:
+                    cap_text = (
+                        "ডেমো মোডে এই সেশনের জন্য এআই প্রশ্নের সীমা শেষ হয়ে গেছে। "
+                        "অনুগ্রহ করে ডেমো শিক্ষার্থী হিসেবে আবার লগইন করো।"
+                        if language == "bn"
+                        else "The demo AI question limit for this session has been reached. Please log in again as the demo student."
+                    )
+                    yield f"event: meta\ndata: {json.dumps({'message_id': str(message_id), 'retrieval_confidence': 0.0})}\n\n"
+                    yield f"event: token\ndata: {json.dumps({'delta': cap_text}, ensure_ascii=False)}\n\n"
+                    yield f"event: done\ndata: {json.dumps({'tokens_in': 0, 'tokens_out': 0, 'latency_ms': 0})}\n\n"
+                    return
+        except Exception as exc:  # noqa: BLE001 - cap must never crash chat
+            logger.debug("Demo AI cap check skipped: %s", exc)
+
         # 4. Query Intent Classification
         gateway = await self._get_gateway()
         intent = await gateway.classify_query(payload.content)
@@ -774,10 +805,10 @@ class ChatOrchestrator:
 
         if stream_math_intent.is_math_query:
             math_res = await lookup_math_item(self.db, stream_math_intent)
-            if math_res.status in ["single_match", "multiple_matches"] or (
-                math_res.status == "not_found"
-                and (stream_math_intent.question_no or stream_math_intent.exercise_label)
-            ):
+            # Only authoritative indexed matches short-circuit. A not_found lookup
+            # falls through to the normal RAG + LLM path so unindexed exercise
+            # references still get a grounded, solved answer instead of a dead end.
+            if math_res.status in ["single_match", "multiple_matches"]:
                 res_text = format_math_engine_response(math_res)
                 meta_json = json.dumps(
                     {
@@ -843,7 +874,24 @@ class ChatOrchestrator:
                 return
 
         # 4.5. Decoupled Multi-Provider Tool Routing (when provider is explicitly selected)
-        if getattr(payload, "provider", None) in ("gemini", "deepseek", "claude"):
+        _provider = getattr(payload, "provider", None)
+        if _provider in ("gemini", "deepseek", "claude"):
+            # If the requested provider has no key configured, fall through to the
+            # normal RAG + configured-gateway path instead of failing the turn.
+            from core.common.config import settings as _cfg
+
+            _provider_key = {
+                "gemini": _cfg.GEMINI_API_KEY,
+                "deepseek": _cfg.DEEPSEEK_API_KEY,
+                "claude": _cfg.ANTHROPIC_API_KEY,
+            }.get(_provider, "")
+            if not (_provider_key or "").strip():
+                logger.info(
+                    "Provider '%s' has no API key configured; falling back to configured LLM gateway.",
+                    _provider,
+                )
+                _provider = None
+        if _provider in ("gemini", "deepseek", "claude"):
             from core.chat.tool_orchestrator import LLMToolOrchestrator
 
             tool_orch = LLMToolOrchestrator()
@@ -1288,10 +1336,8 @@ class ChatOrchestrator:
 
         if json_math_intent.is_math_query:
             math_res = await lookup_math_item(self.db, json_math_intent)
-            if math_res.status in ["single_match", "multiple_matches"] or (
-                math_res.status == "not_found"
-                and (json_math_intent.question_no or json_math_intent.exercise_label)
-            ):
+            # Indexed matches only; not_found falls through to RAG + LLM below.
+            if math_res.status in ["single_match", "multiple_matches"]:
                 res_text = format_math_engine_response(math_res)
                 cits = []
                 if math_res.status == "single_match" and math_res.item:

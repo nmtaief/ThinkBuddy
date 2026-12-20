@@ -23,7 +23,119 @@ import { AuthView } from "@/components/auth/AuthView";
 import { Language, translations } from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import { enrichStudyTaskWithCurriculumData } from "@/lib/curriculum-study-engine";
-import { SessionUser, ClientConfig, TodayPayload, ChildSummary } from "@/lib/types";
+import { SessionUser, ClientConfig, TodayPayload, ChildSummary, StudyTask } from "@/lib/types";
+
+/** Local starter plan so Today is never blank (judge/demo first-run). */
+function buildFallbackToday(studentId: string): TodayPayload {
+  const seed: Array<Pick<StudyTask, "subject" | "title" | "task_type" | "estimated_minutes" | "guidelines">> = [
+    {
+      subject: "সাধারণ গণিত",
+      title: "অধ্যায় ১: বাস্তব সংখ্যা — মূল ধারণা ও অনুশীলনী",
+      task_type: "study",
+      estimated_minutes: 45,
+      guidelines: "মূলদ ও অমূলদ সংখ্যার সংজ্ঞা পড়ো, তারপর অনুশীলনীর অঙ্কগুলো নিজে সমাধান করো।",
+    },
+    {
+      subject: "সাধারণ বিজ্ঞান",
+      title: "খাদ্য ও পুষ্টি — সুষম খাদ্যের উপাদান রিভিশন",
+      task_type: "revision",
+      estimated_minutes: 30,
+      guidelines: "ছয়টি খাদ্য উপাদান ও ভিটামিনের অভাবে হওয়া রোগগুলো ঝালাই করো।",
+    },
+    {
+      subject: "বাংলা",
+      title: "সাহিত্য পাঠ — গদ্যাংশের মূলভাব লেখা",
+      task_type: "study",
+      estimated_minutes: 30,
+      guidelines: "গদ্যাংশটি দুবার পড়ে মূলভাব নিজের ভাষায় ৫ বাক্যে লেখো।",
+    },
+    {
+      subject: "তথ্য ও যোগাযোগ প্রযুক্তি",
+      title: "সংখ্যা পদ্ধতি — বাইনারি রূপান্তর অনুশীলন",
+      task_type: "quiz",
+      estimated_minutes: 20,
+      guidelines: "দশমিক থেকে বাইনারি ও বাইনারি থেকে দশমিকে রূপান্তরের ১০টি অঙ্ক করো।",
+    },
+  ];
+  const tasks = seed.map((t, i) =>
+    enrichStudyTaskWithCurriculumData({
+      id: `task_fallback_${i}`,
+      status: "pending",
+      ...t,
+    } as StudyTask)
+  );
+  return {
+    student_id: studentId,
+    date: new Date().toISOString().split("T")[0],
+    day_type: "school_day",
+    streak_days: 1,
+    tasks_completed_count: 0,
+    tasks_total_count: tasks.length,
+    remaining_minutes: tasks.reduce((s, t) => s + (t.estimated_minutes || 0), 0),
+    exam_countdown: { exam_name: "টার্গেট পরীক্ষা", days_left: 60, exam_date: "2026-11-20" },
+    tasks,
+  };
+}
+
+/** Maps backend TodayHomePayload (study/quiz/revision/homework lists) to the UI TodayPayload. */
+function normalizeTodayPayload(raw: any, studentId: string): TodayPayload {
+  if (!raw || typeof raw !== "object") return buildFallbackToday(studentId);
+
+  // Already in UI shape (local schedule / mock).
+  if (Array.isArray(raw.tasks)) return raw as TodayPayload;
+
+  const typeLabel: Record<string, string> = {
+    study: "নতুন পড়া",
+    revision: "রিভিশন",
+    quiz: "কুইজ অনুশীলন",
+    review_quiz: "কুইজ অনুশীলন",
+    homework: "বাড়ির কাজ",
+  };
+  const toTask = (t: any): StudyTask => {
+    const type = String(t?.type || "study");
+    const taskType = type === "revision" ? "revision" : type === "quiz" || type === "review_quiz" ? "quiz" : "study";
+    const refs = (t?.refs || {}) as Record<string, any>;
+    return enrichStudyTaskWithCurriculumData({
+      id: String(t?.id || `task_${Math.random()}`),
+      subject: String(t?.subject || "সাধারণ পাঠ"),
+      title: String(refs.title_bn || refs.chapter_title_bn || refs.title || `${t?.subject || ""} — ${typeLabel[type] || "পড়া"}`),
+      task_type: taskType as StudyTask["task_type"],
+      estimated_minutes: Number(t?.est_minutes || t?.estimated_minutes || 30),
+      status: t?.status === "done" || t?.status === "completed" ? "completed" : "pending",
+      guidelines: String(refs.guidelines || ""),
+    } as StudyTask);
+  };
+
+  const merged = [
+    ...(raw.study_tasks || []),
+    ...(raw.revision_tasks || []),
+    ...(raw.quiz_tasks || []),
+    ...(raw.homework_tasks || []),
+  ].map(toTask);
+
+  if (merged.length === 0) return buildFallbackToday(studentId);
+
+  const completed = merged.filter((t) => t.status === "completed").length;
+  const countdownDays =
+    raw.exam_countdown_days && typeof raw.exam_countdown_days === "object"
+      ? Math.min(...Object.values(raw.exam_countdown_days).map((v: any) => Number(v) || 60))
+      : 60;
+  return {
+    student_id: studentId,
+    date: String(raw.date || new Date().toISOString().split("T")[0]),
+    day_type: "school_day",
+    streak_days: Number(raw.streak || 1),
+    tasks_completed_count: completed,
+    tasks_total_count: merged.length,
+    remaining_minutes: merged.reduce((s, t) => s + (t.estimated_minutes || 0), 0),
+    exam_countdown: {
+      exam_name: "টার্গেট পরীক্ষা",
+      days_left: Number.isFinite(countdownDays) ? countdownDays : 60,
+      exam_date: "2026-11-20",
+    },
+    tasks: merged,
+  };
+}
 
 export default function Home() {
   const [lang, setLang] = useState<Language>("bn");
@@ -105,10 +217,14 @@ export default function Home() {
     if (!user) return;
     async function loadData() {
       if (user?.role === "student") {
+        const sid = user.student_id || user.id;
         let td: TodayPayload | null = null;
         try {
-          td = await apiClient.getToday(user.student_id || "stu_101");
-        } catch {}
+          const rawToday = await apiClient.getToday(sid);
+          td = normalizeTodayPayload(rawToday, sid);
+        } catch {
+          td = buildFallbackToday(sid);
+        }
 
         // Check if student has activated a custom day-by-day plan in localStorage
         try {
@@ -149,7 +265,7 @@ export default function Home() {
               const savedStreak = typeof window !== "undefined" ? localStorage.getItem("tb_streak_days") : null;
               const currentStreak = savedStreak !== null ? parseInt(savedStreak, 10) || 0 : 0;
               td = {
-                student_id: user.student_id || "stu_101",
+                student_id: user.student_id || user.id,
                 date: new Date().toISOString().split("T")[0],
                 day_type: todayPlan.is_weekend ? "holiday" : "school_day",
                 streak_days: currentStreak,
@@ -243,8 +359,13 @@ export default function Home() {
       }
       setCurrentTab("dashboard");
     } else {
-      const td = await apiClient.getToday(res.user.student_id || "stu_101");
-      setTodayData(td);
+      const sid = res.user.student_id || res.user.id;
+      try {
+        const rawToday = await apiClient.getToday(sid);
+        setTodayData(normalizeTodayPayload(rawToday, sid));
+      } catch {
+        setTodayData(buildFallbackToday(sid));
+      }
       setCurrentTab("today");
     }
   };
@@ -305,6 +426,25 @@ export default function Home() {
         onToggleTheme={toggleTheme}
         onLogout={handleLogout}
       />
+
+      {user.is_demo && (
+        <div
+          role="status"
+          style={{
+            backgroundColor: "var(--color-warning-surface, #fef3c7)",
+            color: "var(--color-warning, #92400e)",
+            borderBottom: "1px solid var(--color-warning, #b45309)",
+            textAlign: "center",
+            fontSize: "var(--text-xs)",
+            fontWeight: 700,
+            padding: "var(--space-2) var(--space-4)",
+          }}
+        >
+          {lang === "bn"
+            ? "🎓 ডেমো মোড — বিচারকদের জন্য তৈরি নমুনা অ্যাকাউন্ট। আপনার পরিবর্তন সংরক্ষিত হবে না।"
+            : "🎓 Demo mode — sample judge account. Your changes will not be saved."}
+        </div>
+      )}
 
 
       <div className="app-container">
@@ -371,7 +511,7 @@ export default function Home() {
                           const savedStreak = typeof window !== "undefined" ? localStorage.getItem("tb_streak_days") : null;
                           const currentStreak = savedStreak !== null ? parseInt(savedStreak, 10) || 0 : 0;
                           setTodayData({
-                            student_id: user.student_id || "stu_101",
+                            student_id: user.student_id || user.id,
                             date: new Date().toISOString().split("T")[0],
                             day_type: todayPlan.is_weekend ? "holiday" : "school_day",
                             streak_days: currentStreak,
@@ -418,7 +558,7 @@ export default function Home() {
               )}
               {currentTab === "change-request" && (
                 <StudentChangeRequestView
-                  studentId={user.student_id || "stu_101"}
+                  studentId={user.student_id || user.id}
                   lang={lang}
                 />
               )}

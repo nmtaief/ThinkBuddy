@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { getSession, BACKEND_GATEWAY_URL } from "@/lib/session";
+import { GATEWAY_WAKEUP_MESSAGE_BN } from "@/lib/upstream";
 
 export const maxDuration = 60;
 
@@ -41,8 +42,25 @@ export async function POST(req: NextRequest) {
   }
 
   const session = await getSession();
-  const body = await req.json();
+  const body = await req.json().catch(() => ({}));
   const { session_id, message, class_override, image_data, retry_message_id, provider } = body;
+
+  if (!message || typeof message !== "string" || !message.trim()) {
+    const encoder = new TextEncoder();
+    const emptyStream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode(
+            `event: error\ndata: ${JSON.stringify({ code: "VALIDATION_ERROR", message: "Message is required." })}\n\n`
+          )
+        );
+        controller.close();
+      },
+    });
+    return new NextResponse(emptyStream, {
+      headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform" },
+    });
+  }
 
   const rawFormFactor = req.headers.get("x-client-form-factor") || "desktop";
   const formFactor =
@@ -53,7 +71,12 @@ export async function POST(req: NextRequest) {
       : "desktop";
   const acceptLang = req.headers.get("accept-language")?.includes("en") ? "en" : "bn";
 
-  const studentToken = getStudentToken(session?.user?.student_id || session?.user?.id);
+  // Prefer the real session access token (matches core's signing secret).
+  // Only mint a token for the legacy mock-user fallback without a session token.
+  const studentToken =
+    session?.accessToken && session?.user?.role === "student"
+      ? session.accessToken
+      : getStudentToken(session?.user?.student_id || session?.user?.id);
 
   const headers: Record<string, string> = {
     "X-Client-Platform": "web",
@@ -111,7 +134,8 @@ export async function POST(req: NextRequest) {
         }
       );
 
-      if (backendRes.ok && backendRes.body) {
+      const upstreamCt = backendRes.headers.get("content-type") || "";
+      if (backendRes.ok && backendRes.body && !upstreamCt.includes("text/html")) {
         return new NextResponse(backendRes.body, {
           headers: {
             "Content-Type": "text/event-stream; charset=utf-8",
@@ -170,8 +194,8 @@ export async function POST(req: NextRequest) {
     start(controller) {
       const errorMsg =
         acceptLang === "en"
-          ? "Something went wrong, please try again."
-          : "একটু সমস্যা হয়েছে, আবার চেষ্টা করো";
+          ? "The server is waking up or is temporarily unavailable. Please try again in a few seconds."
+          : GATEWAY_WAKEUP_MESSAGE_BN;
       controller.enqueue(
         encoder.encode(
           `event: error\ndata: ${JSON.stringify({ code: "BACKEND_ERROR", message: errorMsg })}\n\n`

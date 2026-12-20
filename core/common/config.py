@@ -79,6 +79,14 @@ class CoreSettings(BaseSettings):
         default="",
         description="Comma-separated list of admin email addresses",
     )
+    DEMO_MODE_ENABLED: bool = Field(
+        default=False,
+        description="Enable one-click demo login for judges (returns 404 when false)",
+    )
+    DEMO_AI_CALL_CAP: int = Field(
+        default=25,
+        description="Max LLM chat calls per demo user per fixed window (aligned to the 2h demo session)",
+    )
 
     # Database
     DATABASE_URL: str = Field(

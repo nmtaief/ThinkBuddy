@@ -371,9 +371,69 @@ async def logout(payload: RefreshTokenRequest, request: Request) -> Response:
     return await forward_to_core(request, json_body=payload.model_dump(mode="json"))
 
 
+@router.post("/auth/register", tags=["Auth"])
+async def register_with_email(request: Request) -> Response:
+    """Register a new user with email and password."""
+    body = await request.json()
+    return await forward_to_core(request, json_body=body)
+
+
+@router.post("/auth/login", tags=["Auth"])
+async def login_with_email(request: Request) -> Response:
+    """Authenticate with email and password."""
+    body = await request.json()
+    return await forward_to_core(request, json_body=body)
+
+
+@router.post("/auth/password/change", tags=["Auth"])
+async def change_password(request: Request) -> Response:
+    """Change or set user password."""
+    body = await request.json()
+    return await forward_to_core(request, json_body=body)
+
+
+@router.post("/auth/password/reset-request", tags=["Auth"])
+async def request_password_reset(request: Request) -> Response:
+    """Request a password reset email."""
+    body = await request.json()
+    return await forward_to_core(request, json_body=body)
+
+
+@router.post("/auth/password/reset-confirm", tags=["Auth"])
+async def confirm_password_reset(request: Request) -> Response:
+    """Confirm a password reset token."""
+    body = await request.json()
+    return await forward_to_core(request, json_body=body)
+
+
 @router.post("/auth/onboarding", response_model=UserResponse, tags=["Auth"])
 async def save_onboarding(request: Request) -> Response:
     """Save onboarding class, medium, exam type, and Bangla consent toggles."""
+    body = await request.json()
+    return await forward_to_core(request, json_body=body)
+
+
+@router.post("/auth/demo", response_model=TokenResponse, tags=["Auth"])
+async def demo_login(request: Request) -> Response:
+    """Env-gated one-click demo login for judges with its own 20/10m IP rate limit."""
+    trusted_ip = get_trusted_client_ip(request)
+    ip_key = f"rl:auth_demo:ip:{trusted_ip}"
+    allowed, retry_after = await RateLimiter.check_rate_limit(
+        ip_key, max_requests=20, window_seconds=600
+    )
+    if not allowed:
+        req_id = request_id_ctx.get() or ""
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(retry_after)},
+            content={
+                "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Too many demo login attempts. Please try again later.",
+                    "request_id": req_id,
+                }
+            },
+        )
     body = await request.json()
     return await forward_to_core(request, json_body=body)
 

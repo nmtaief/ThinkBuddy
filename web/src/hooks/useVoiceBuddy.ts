@@ -18,6 +18,16 @@ export function prepareTextForSpeech(text: string, maxChars: number = 800): stri
   if (!text) return "";
   let cleaned = text.replace(/```[\s\S]*?```/g, " ");
   cleaned = cleaned.replace(/`([^`]+)`/g, "$1");
+  // Strip markdown links/images and bare URLs (keep link text only).
+  cleaned = cleaned.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1");
+  cleaned = cleaned.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+  cleaned = cleaned.replace(/https?:\/\/\S+/g, " ");
+  // Strip emoji & pictographs (incl. variation selectors, ZWJ sequences, skin tones)
+  // so voices don't read out emoji names.
+  cleaned = cleaned.replace(
+    /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}]/gu,
+    " "
+  );
   cleaned = cleaned.replace(/\$\$|\$/g, " ");
   cleaned = cleaned.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "$1 by $2");
   cleaned = cleaned.replace(/\\sqrt\{([^{}]+)\}/g, "square root of $1");
@@ -420,18 +430,55 @@ export function useVoiceBuddy({
       }
 
       // Browser SpeechSynthesis (No-Key mode and fallback):
-      // Clean speech-friendly text, simulated mouth loop, and Bangla voice detection
+      // Clean speech-friendly text, simulated mouth loop, and Bangla voice detection.
+      // Detect language from the text itself (Bengali script wins over UI language).
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        const voices = window.speechSynthesis.getVoices();
-        const hasBanglaVoice = voices.some((v) => v.lang.toLowerCase().includes("bn"));
-        if (language === "bn" && voices.length > 0 && !hasBanglaVoice) {
+        const bengaliChars = (speakableText.match(/[\u0980-\u09FF]/g) || []).length;
+        const latinChars = (speakableText.match(/[A-Za-z]/g) || []).length;
+        const effectiveLang: "bn" | "en" =
+          bengaliChars > 0 && bengaliChars >= latinChars * 0.5
+            ? "bn"
+            : language === "en"
+              ? "en"
+              : bengaliChars > latinChars
+                ? "bn"
+                : language === "bn" && bengaliChars === 0 && latinChars > 0
+                  ? "en"
+                  : "bn";
+
+        // Voices load asynchronously in Chrome; wait briefly for voiceschanged.
+        const loadVoices = () =>
+          new Promise<SpeechSynthesisVoice[]>((resolve) => {
+            const existing = window.speechSynthesis.getVoices();
+            if (existing.length > 0) return resolve(existing);
+            const timer = setTimeout(() => resolve(window.speechSynthesis.getVoices()), 900);
+            window.speechSynthesis.onvoiceschanged = () => {
+              clearTimeout(timer);
+              resolve(window.speechSynthesis.getVoices());
+            };
+          });
+        const voices = await loadVoices();
+        const pickVoice = (want: "bn" | "en") => {
+          const prefs =
+            want === "bn" ? ["bn-bd", "bn-in", "bn"] : ["en-us", "en-gb", "en"];
+          for (const p of prefs) {
+            const v = voices.find((v) => v.lang.toLowerCase().replace("_", "-").startsWith(p));
+            if (v) return v;
+          }
+          return voices.find((v) => v.lang.toLowerCase().startsWith(want));
+        };
+        const voice = pickVoice(effectiveLang);
+        if (effectiveLang === "bn" && voices.length > 0 && !voice) {
           setVoiceError("no_bangla_voice");
           setIsSpeaking(false);
           return;
         }
 
         const utter = new SpeechSynthesisUtterance(speakableText.slice(0, 800));
-        utter.lang = language === "en" ? "en-US" : "bn-BD";
+        utter.lang = effectiveLang === "en" ? "en-US" : "bn-BD";
+        if (voice) utter.voice = voice;
+        utter.rate = 1;
+        utter.pitch = 1;
         const simTimer = setInterval(() => {
           setMouthLevel(0.25 + Math.random() * 0.55);
         }, 120);

@@ -40,6 +40,7 @@ dependencies = [
     "anthropic>=0.40.0",
     "mcp>=1.0.0",
     "firebase-admin>=6.5.0",
+    "argon2-cffi>=23.1.0",
 ]
 
 [project.optional-dependencies]
