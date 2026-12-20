@@ -207,6 +207,27 @@ class CoreSettings(BaseSettings):
         default=False,
         description="Global feature flag for RAG AI Tutor Chat (P05). Disabled by default.",
     )
+    FEATURE_GRAPHRAG_ENABLED: bool = Field(
+        default=True,
+        description="GraphRAG is the only retrieval. On by default.",
+    )
+    GRAPH_KB_PATH: str = Field(
+        default="",
+        description="Path to graph-export.json or manifest directory. "
+        "Textbook data stays out of git; place the export here in production.",
+    )
+    GRAPH_KB_URL: str = Field(
+        default="",
+        description="Optional https URL of graph-export.json.",
+    )
+    NEO4J_URI: str = Field(
+        default="bolt://localhost:7687",
+        description="Neo4j bolt URI for the GraphRAG store (optional graph extra).",
+    )
+    NEO4J_USER: str = Field(default="neo4j", description="Neo4j user for GraphRAG.")
+    NEO4J_PASSWORD: str = Field(
+        default="", description="Neo4j password for GraphRAG. Set via environment only."
+    )
     FEATURE_PROGRESS_MASTERY_ENABLED: bool = Field(
         default=False,
         description="Global feature flag for Progress & Mastery tracking (P06). Disabled by default.",
@@ -267,55 +288,23 @@ class CoreSettings(BaseSettings):
     )
 
     # Ingestion & RAG Settings
-    EMBEDDING_PROVIDER: str = Field(
-        default="bge-m3",
-        description="Embedding provider implementation (mock, hosted, bge-m3, multilingual-e5)",
-    )
     EMBEDDING_MODEL: str = Field(
         default="BAAI/bge-m3",
-        description="Model identifier for multilingual text embeddings",
+        description="Legacy embedding column label, retrieval is GraphRAG",
     )
     EMBEDDING_DIMENSION: int = Field(
         default=1024,
         description="Vector dimension for embeddings (read from provider config)",
-    )
-    EMBEDDING_BATCH_SIZE: int = Field(
-        default=32,
-        description="Batch size for generating embeddings",
     )
     OCR_QUALITY_THRESHOLD: float = Field(
         default=0.70,
         description="Minimum OCR quality threshold (0.0 to 1.0) for chunk retrievability",
     )
 
-    # Decoupled RAG (Qdrant Hybrid Vector Store & Syllabus Index)
-    QDRANT_URL: str = Field(
-        default="http://127.0.0.1:6333",
-        description="Qdrant vector database URL (http://127.0.0.1:6333 or :memory: for tests)",
-    )
-    QDRANT_API_KEY: str | None = Field(
-        default=None,
-        description="Optional Qdrant API key",
-    )
-    QDRANT_COLLECTION_NAME: str = Field(
-        default="thinkbuddy_books_hybrid",
-        description="Qdrant hybrid collection name for two-layer textbook chunks",
-    )
+    # GraphRAG knowledge base and syllabus index
     SYLLABUS_INDEX_PATH: str = Field(
         default="data/syllabus_index.json",
         description="Path to the structural syllabus map JSON store",
-    )
-    RAG_RERANKER_ENABLED: str | bool = Field(
-        default="auto",
-        description="Stage-2 Cross-Encoder reranking mode: 'auto' (GPU/MPS only), 'true', or 'false'",
-    )
-    RAG_RERANKER_MODEL: str = Field(
-        default="BAAI/bge-reranker-v2-m3",
-        description="Cross-Encoder reranker model identifier",
-    )
-    RAG_RERANKER_CANDIDATE_K: int = Field(
-        default=25,
-        description="Number of Stage-1 RRF candidates to fetch before reranking",
     )
     RAG_TOOL_TIMEOUT_SEC: float = Field(
         default=8.0,
@@ -538,12 +527,6 @@ class CoreSettings(BaseSettings):
                 )
                 raise ValueError(msg)
 
-            if self.EMBEDDING_PROVIDER.lower() in ("mock", "test"):
-                msg = (
-                    f"Refusing to start in environment '{self.ENV}': "
-                    "EMBEDDING_PROVIDER must not be 'mock' in non-local environments."
-                )
-                raise ValueError(msg)
 
         return self
 

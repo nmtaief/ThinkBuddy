@@ -222,11 +222,6 @@ class LLMToolOrchestrator:
                     deduped.append(item)
             result = deduped
 
-        if telemetry_acc is not None and getattr(
-            self.retrieval_tools.qdrant_store, "last_cache_hit", False
-        ):
-            telemetry_acc["cache_hit"] = True
-
         serialized = json.dumps(result, ensure_ascii=False)
         traces.append(
             ToolCallTrace(

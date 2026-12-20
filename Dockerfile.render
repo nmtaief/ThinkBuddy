@@ -1,5 +1,5 @@
 # Slim image: Gateway + Core in one container for free tier.
-# Excludes torch/sentence-transformers; rag/embedding.py does not import them at startup.
+# Excludes torch/sentence-transformers; GraphRAG (rag/graph) is stdlib + optional neo4j driver.
 FROM python:3.12-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
