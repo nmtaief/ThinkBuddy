@@ -1,0 +1,19 @@
+# Slim Render image: Gateway + Core in one container for free tier (512 MB).
+# Excludes torch/sentence-transformers; rag/embedding.py does not import them at startup.
+FROM python:3.12-slim
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+COPY requirements-render.txt ./
+RUN pip install --no-cache-dir -r requirements-render.txt
+COPY pyproject.toml README.md ./
+COPY core/ ./core/
+COPY gateway/ ./gateway/
+COPY rag/ ./rag/
+COPY api/ ./api/
+COPY services/ ./services/
+COPY workers/ ./workers/
+COPY migrations/ ./migrations/
+COPY alembic.ini ./
+RUN pip install --no-cache-dir --no-deps .
+CMD ["sh","-c","uvicorn core.main:app --host 127.0.0.1 --port 8001 --workers 1 & sleep 2; exec uvicorn gateway.main:app --host 0.0.0.0 --port ${PORT:-10000} --workers 1"]
