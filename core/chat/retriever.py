@@ -119,23 +119,30 @@ class LexicalReranker(Reranker):
 class ChatRetriever:
     """GraphRAG retrieval with metadata filtering, boosting, reranking."""
 
-    def __init__(self, session: AsyncSession | None = None,
-                 graph_store: GraphStore | None = None,
-                 reranker: Reranker | None = None,
-                 mock_chunks: list[RetrievedChunk] | None = None) -> None:
+    def __init__(
+        self,
+        session: AsyncSession | None = None,
+        graph_store: GraphStore | None = None,
+        reranker: Reranker | None = None,
+        mock_chunks: list[RetrievedChunk] | None = None,
+    ) -> None:
         self.session = session
         self.graph_store = graph_store or get_graph_store()
         self.graph_retriever = HybridGraphRetriever(self.graph_store)
         self.reranker = reranker or LexicalReranker()
         self.mock_chunks = mock_chunks
 
-    async def retrieve(self, query: str,
-                       student_profile: dict[str, Any] | None = None,
-                       document_context: DocumentContext | None = None,
-                       limit: int = 4) -> tuple[list[RetrievedChunk], float]:
+    async def retrieve(
+        self,
+        query: str,
+        student_profile: dict[str, Any] | None = None,
+        document_context: DocumentContext | None = None,
+        limit: int = 4,
+    ) -> tuple[list[RetrievedChunk], float]:
         if self.mock_chunks is not None:
             return await self._process_candidates(
-                query, list(self.mock_chunks), document_context, limit)
+                query, list(self.mock_chunks), document_context, limit
+            )
         class_level = subject = None
         chapter_number = None
         if student_profile:
@@ -148,8 +155,12 @@ class ChatRetriever:
                 chapter_number = None
         try:
             hits = await self.graph_retriever.search(
-                query, top_k=limit * 3, class_level=class_level,
-                subject=subject, chapter_number=chapter_number)
+                query,
+                top_k=limit * 3,
+                class_level=class_level,
+                subject=subject,
+                chapter_number=chapter_number,
+            )
         except Exception as ex:
             logger.warning("Graph retrieval failed: %s", ex)
             hits = []
@@ -159,39 +170,49 @@ class ChatRetriever:
                 chunk_id = uuid.UUID(h["chunk_id"])
             except (ValueError, AttributeError):
                 chunk_id = uuid.uuid5(uuid.NAMESPACE_URL, h["chunk_id"])
+
             def _uuid(value: str) -> uuid.UUID:
                 try:
                     return uuid.UUID(value)
                 except (ValueError, AttributeError):
                     return uuid.uuid5(uuid.NAMESPACE_URL, value or "unknown")
-            candidates.append(RetrievedChunk(
-                chunk_id=chunk_id,
-                book_id=_uuid(h.get("book_id", "")),
-                book_title=h["citation"]["book"],
-                chapter_id=_uuid(h.get("chapter_id", "")),
-                chapter_title=h["citation"]["chapter_title"],
-                chapter_number=h["citation"]["chapter_number"],
-                printed_page=h["citation"]["printed_page"] or 0,
-                pdf_page_index=0,
-                text=h["text"],
-                score=h["score"],
-            ))
-        return await self._process_candidates(query, candidates,
-                                              document_context, limit)
 
-    async def _process_candidates(self, query, candidates, document_context,
-                                  limit):
+            candidates.append(
+                RetrievedChunk(
+                    chunk_id=chunk_id,
+                    book_id=_uuid(h.get("book_id", "")),
+                    book_title=h["citation"]["book"],
+                    chapter_id=_uuid(h.get("chapter_id", "")),
+                    chapter_title=h["citation"]["chapter_title"],
+                    chapter_number=h["citation"]["chapter_number"],
+                    printed_page=h["citation"]["printed_page"] or 0,
+                    pdf_page_index=0,
+                    text=h["text"],
+                    score=h["score"],
+                )
+            )
+        return await self._process_candidates(query, candidates, document_context, limit)
+
+    async def _process_candidates(
+        self,
+        query: str,
+        candidates: list[RetrievedChunk],
+        document_context: DocumentContext | None,
+        limit: int,
+    ) -> tuple[list[RetrievedChunk], float]:
         if not candidates:
             return [], 0.0
         from dataclasses import replace
+
         working = [replace(c) for c in candidates]
         if document_context:
             for chunk in working:
-                if document_context.chapter_id and \
-                        chunk.chapter_id == document_context.chapter_id:
+                if document_context.chapter_id and chunk.chapter_id == document_context.chapter_id:
                     chunk.score = min(1.0, chunk.score + 0.20)
-                if document_context.printed_page and \
-                        chunk.printed_page == document_context.printed_page:
+                if (
+                    document_context.printed_page
+                    and chunk.printed_page == document_context.printed_page
+                ):
                     chunk.score = min(1.0, chunk.score + 0.25)
         reranked = await self.reranker.rerank(query, working)
         top = reranked[:limit]

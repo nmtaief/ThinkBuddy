@@ -105,9 +105,13 @@ class ChunkRecord:
     validation_flags: list[str] = field(default_factory=list)
 
     @classmethod
-    def from_dict(cls, item: dict[str, Any], book: dict[str, Any] | None = None,
-                  chapters: dict[str, Any] | None = None,
-                  concepts: dict[str, Any] | None = None) -> "ChunkRecord":
+    def from_dict(
+        cls,
+        item: dict[str, Any],
+        book: dict[str, Any] | None = None,
+        chapters: dict[str, Any] | None = None,
+        concepts: dict[str, Any] | None = None,
+    ) -> ChunkRecord:
         book = book or {}
         chapter = (chapters or {}).get(str(item.get("chapter_id", "")), {})
         concept = (concepts or {}).get(str(item.get("concept_id", "")), {})
@@ -115,10 +119,7 @@ class ChunkRecord:
         if isinstance(flags, str):
             flags = [flags]
         content_type = (
-            item.get("content_type")
-            or item.get("chunk_type")
-            or concept.get("kind")
-            or "concept"
+            item.get("content_type") or item.get("chunk_type") or concept.get("kind") or "concept"
         )
         # Map Postgres chunk_type vocabulary onto Qdrant content_type vocabulary.
         content_type = {
@@ -145,9 +146,7 @@ class ChunkRecord:
             book_id=str(item.get("book_id") or book.get("id") or ""),
             class_level=_as_int(item.get("class_level", book.get("class_level"))),
             subject=str(item.get("subject") or book.get("subject") or "").lower(),
-            chapter_number=_as_int(
-                item.get("chapter_number", chapter.get("number"))
-            ),
+            chapter_number=_as_int(item.get("chapter_number", chapter.get("number"))),
             chapter_title=str(item.get("chapter_title") or chapter.get("title") or ""),
             chapter_id=str(item.get("chapter_id") or chapter.get("id") or ""),
             topic=str(item.get("topic") or ""),

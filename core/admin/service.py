@@ -23,7 +23,6 @@ from core.admin.schemas import (
 )
 from core.chat.models import ChatMessage, ChatSession
 from core.chat.retriever import ChatRetriever
-from core.common.config import settings
 from core.curriculum.models import Book, Chapter, Chunk
 
 logger = logging.getLogger(__name__)

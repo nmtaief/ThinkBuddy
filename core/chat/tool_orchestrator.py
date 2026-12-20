@@ -222,7 +222,6 @@ class LLMToolOrchestrator:
                     deduped.append(item)
             result = deduped
 
-
         serialized = json.dumps(result, ensure_ascii=False)
         traces.append(
             ToolCallTrace(

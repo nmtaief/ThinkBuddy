@@ -12,7 +12,6 @@ Implements function calling tools:
 from __future__ import annotations
 
 import logging
-import os
 import re
 from typing import Any
 
@@ -662,11 +661,19 @@ class ToolExecutor:
             ],
         }
 
-    async def _search_textbook(self, query, class_level, medium, subject,
-                               chapter, top_k):
+    async def _search_textbook(
+        self,
+        query: str,
+        class_level: int | None,
+        medium: str | None,
+        subject: str | None,
+        chapter: str | None,
+        top_k: int,
+    ) -> dict[str, Any]:
         """Search textbook chunks in the knowledge graph, scoped."""
         from rag.graph.loader import get_graph_store
         from rag.graph.retrieval import HybridGraphRetriever
+
         chapter_number = None
         if chapter:
             try:
@@ -675,14 +682,21 @@ class ToolExecutor:
                 pass
         try:
             hits = await HybridGraphRetriever(get_graph_store()).search(
-                query, top_k=top_k, class_level=class_level,
-                subject=subject, chapter_number=chapter_number)
+                query,
+                top_k=top_k,
+                class_level=class_level,
+                subject=subject,
+                chapter_number=chapter_number,
+            )
         except Exception as ex:
             logger.warning("Graph textbook search failed: %s", ex)
-            return {"found": False, "status": "error",
-                    "error": f"Graph search failure: {ex}",
-                    "message": "পাঠ্যবই অনুসন্ধানে কারিগরি ত্রুটি হয়েছে।",
-                    "passages": []}
+            return {
+                "found": False,
+                "status": "error",
+                "error": f"Graph search failure: {ex}",
+                "message": "পাঠ্যবই অনুসন্ধানে কারিগরি ত্রুটি হয়েছে।",
+                "passages": [],
+            }
         results = []
         for h in hits:
             citation = {
@@ -695,9 +709,14 @@ class ToolExecutor:
             }
             self.used_citations.append(citation)
             results.append({**citation, "text": h["text"]})
-        return {"found": len(results) > 0, "query": query,
-                "class_level": class_level, "subject": subject,
-                "total_matches": len(results), "passages": results}
+        return {
+            "found": len(results) > 0,
+            "query": query,
+            "class_level": class_level,
+            "subject": subject,
+            "total_matches": len(results),
+            "passages": results,
+        }
 
     async def _get_page(
         self, class_level: int, medium: str, subject: str, printed_page: int

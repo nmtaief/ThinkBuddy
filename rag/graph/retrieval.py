@@ -16,32 +16,56 @@ import re
 from collections import Counter
 from typing import Any
 
+from rag.graph.models import Node
 from rag.graph.store import GraphStore
 
 logger = logging.getLogger(__name__)
 
-EXPANSION_EDGES = ["PREREQUISITE_OF", "RELATED_TO", "EXAMPLE_OF",
-                   "TESTED_BY", "PART_OF", "TEACHES"]
+EXPANSION_EDGES = ["PREREQUISITE_OF", "RELATED_TO", "EXAMPLE_OF", "TESTED_BY", "PART_OF", "TEACHES"]
 DEFAULT_RELEVANCE_FLOOR = 0.08
 HOP_DECAY = {1: 0.85, 2: 0.65, 3: 0.5}
-SEED_TYPES = {"Chunk", "Concept", "Chapter", "Topic", "Example",
-              "Exercise", "Formula"}
+SEED_TYPES = {"Chunk", "Concept", "Chapter", "Topic", "Example", "Exercise", "Formula"}
 RESULT_TYPES = {"Chunk", "Example", "Exercise"}
 _TOKEN_RE = re.compile(r"[0-9a-zA-Z\u0980-\u09ff]+")
-_STOP = {"what", "is", "a", "an", "the", "are", "tell", "me", "about",
-         "can", "you", "explain", "how", "why", "which", "when", "where",
-         "কী", "কি", "কেন", "কীভাবে", "বলো", "বলুন"}
+_STOP = {
+    "what",
+    "is",
+    "a",
+    "an",
+    "the",
+    "are",
+    "tell",
+    "me",
+    "about",
+    "can",
+    "you",
+    "explain",
+    "how",
+    "why",
+    "which",
+    "when",
+    "where",
+    "কী",
+    "কি",
+    "কেন",
+    "কীভাবে",
+    "বলো",
+    "বলুন",
+}
 
 
 def graphrag_enabled() -> bool:
     """GraphRAG is the only retrieval now. Flag defaults on."""
     return os.environ.get("FEATURE_GRAPHRAG_ENABLED", "true").strip().lower() in {
-        "1", "true", "yes", "on"}
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
 
 def _tokens(text: str) -> list[str]:
-    return [t for t in _TOKEN_RE.findall((text or "").lower())
-            if t not in _STOP]
+    return [t for t in _TOKEN_RE.findall((text or "").lower()) if t not in _STOP]
 
 
 def _as_int(value: Any) -> int | None:
@@ -51,7 +75,13 @@ def _as_int(value: Any) -> int | None:
         return None
 
 
-def _in_scope(props, class_level, subject, book_name, chapter_number=None):
+def _in_scope(
+    props: dict[str, Any],
+    class_level: int | None,
+    subject: str | None,
+    book_name: str | None,
+    chapter_number: int | None = None,
+) -> bool:
     if class_level is not None:
         node_class = _as_int(props.get("class_level"))
         if node_class is not None and node_class != class_level:
@@ -67,7 +97,7 @@ def _in_scope(props, class_level, subject, book_name, chapter_number=None):
     return True
 
 
-def _clean_hit(props, score, source):
+def _clean_hit(props: dict[str, Any], score: float, source: str) -> dict[str, Any]:
     chunk_id = str(props.get("chunk_id") or "")
     return {
         "chunk_id": chunk_id,
@@ -93,27 +123,39 @@ def _clean_hit(props, score, source):
 class HybridGraphRetriever:
     """Graph-only retriever. Name kept for call-site compatibility."""
 
-    def __init__(self, store: GraphStore,
-                 relevance_floor: float = DEFAULT_RELEVANCE_FLOOR,
-                 hops: int = 2, enabled: bool | None = None) -> None:
+    def __init__(
+        self,
+        store: GraphStore,
+        relevance_floor: float = DEFAULT_RELEVANCE_FLOOR,
+        hops: int = 2,
+        enabled: bool | None = None,
+    ) -> None:
         self.store = store
         self.relevance_floor = relevance_floor
         self.hops = max(1, min(hops, 2))
         self.enabled = graphrag_enabled() if enabled is None else enabled
-        self._index = None
+        self._index: list[tuple[Node, Counter[str], int]] | None = None
         self._df: Counter = Counter()
         self._avg_len = 1.0
 
     def _build_index(self) -> None:
-        docs, df, total = [], Counter(), 0
+        docs: list[tuple[Node, Counter[str], int]] = []
+        df: Counter[str] = Counter()
+        total = 0
         for node in self.store.all_nodes():
             if node.type not in SEED_TYPES:
                 continue
             props = node.properties
-            text = " ".join(str(x) for x in (
-                node.name, props.get("topic", ""),
-                props.get("chapter_title", ""), props.get("text", ""),
-                props.get("formula", "")))
+            text = " ".join(
+                str(x)
+                for x in (
+                    node.name,
+                    props.get("topic", ""),
+                    props.get("chapter_title", ""),
+                    props.get("text", ""),
+                    props.get("formula", ""),
+                )
+            )
             counts = Counter(_tokens(text))
             if not counts:
                 continue
@@ -123,55 +165,73 @@ class HybridGraphRetriever:
         self._index, self._df = docs, df
         self._avg_len = (total / len(docs)) if docs else 1.0
 
-    def _seed_scores(self, query, class_level, subject, book_name,
-                     chapter_number):
+    def _seed_scores(
+        self,
+        query: str,
+        class_level: int | None,
+        subject: str | None,
+        book_name: str | None,
+        chapter_number: int | None,
+    ) -> list[tuple[Node, float]]:
         if self._index is None:
             self._build_index()
-        q_tokens = _tokens(query)
+        from rag.query_normalizer import normalize_query
+
+        q_tokens = _tokens(normalize_query(query))
         if not q_tokens or not self._index:
             return []
         n_docs = len(self._index)
         scored = []
         for node, counts, length in self._index:
-            if not _in_scope(node.properties, class_level, subject,
-                             book_name, chapter_number):
+            if not _in_scope(node.properties, class_level, subject, book_name, chapter_number):
                 continue
             score = 0.0
             for token in q_tokens:
                 tf = counts.get(token, 0)
+                df = self._df.get(token, 0)
+                if not tf and len(token) >= 4:
+                    # Bangla suffix stemming: পিথাগোরাস matches পিথাগোরাসের
+                    for doc_token, doc_tf in counts.items():
+                        if doc_token.startswith(token) or token.startswith(doc_token):
+                            tf += doc_tf
+                            df = max(df, self._df.get(doc_token, 0))
                 if not tf:
                     continue
-                idf = math.log(1 + (n_docs - self._df[token] + 0.5)
-                               / (self._df[token] + 0.5))
-                score += idf * (tf * 2.2) / (
-                    tf + 1.2 * (0.25 + 0.75 * length / self._avg_len))
+                idf = math.log(1 + (n_docs - df + 0.5) / (df + 0.5))
+                score += idf * (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * length / self._avg_len))
             if score > 0:
                 scored.append((node, score / (score + 0.5)))
         scored.sort(key=lambda item: -item[1])
         return scored
 
-    async def search(self, query: str, top_k: int = 6,
-                     class_level: int | None = None,
-                     subject: str | None = None,
-                     book_name: str | None = None,
-                     chapter_number: int | None = None,
-                     content_types: set[str] | None = None,
-                     **_ignored: Any) -> list[dict[str, Any]]:
+    async def search(
+        self,
+        query: str,
+        top_k: int = 6,
+        class_level: int | None = None,
+        subject: str | None = None,
+        book_name: str | None = None,
+        chapter_number: int | None = None,
+        content_types: set[str] | None = None,
+        **_ignored: Any,
+    ) -> list[dict[str, Any]]:
         if not self.enabled or self.store.is_empty():
             return []
-        seeds = self._seed_scores(query, class_level, subject, book_name,
-                                  chapter_number)
+        seeds = self._seed_scores(query, class_level, subject, book_name, chapter_number)
         results: dict[str, dict[str, Any]] = {}
         seed_ids, seed_scores = [], []
-        for node, score in seeds[:max(top_k * 4, 12)]:
+        for node, score in seeds[: max(top_k * 4, 12)]:
             if score < self.relevance_floor:
                 continue
             seed_ids.append(node.id)
             seed_scores.append(score)
             if node.type in RESULT_TYPES:
                 props = dict(node.properties)
-                if content_types and props.get("content_type") not in content_types \
-                        and node.type.lower() not in content_types:
+                if (
+                    content_types
+                    and props.get("content_type") not in content_types
+                    and node.type.lower() not in content_types
+                ):
                     continue
                 cleaned = _clean_hit(props, score, "graph:lexical")
                 if cleaned["chunk_id"] and cleaned["text"]:
@@ -179,8 +239,7 @@ class HybridGraphRetriever:
         if not seed_ids:
             return []
         try:
-            neighbors = self.store.neighbors(seed_ids, EXPANSION_EDGES,
-                                             hops=self.hops)
+            neighbors = self.store.neighbors(seed_ids, EXPANSION_EDGES, hops=self.hops)
         except Exception:
             logger.exception("Graph expansion failed, returning seeds")
             neighbors = []
@@ -192,11 +251,13 @@ class HybridGraphRetriever:
             chunk_id = str(props.get("chunk_id") or "")
             if not chunk_id or chunk_id in results or not props.get("text"):
                 continue
-            if content_types and props.get("content_type") not in content_types \
-                    and node.type.lower() not in content_types:
+            if (
+                content_types
+                and props.get("content_type") not in content_types
+                and node.type.lower() not in content_types
+            ):
                 continue
-            if not _in_scope(props, class_level, subject, book_name,
-                             chapter_number):
+            if not _in_scope(props, class_level, subject, book_name, chapter_number):
                 continue
             score = base * HOP_DECAY.get(hop, 0.5)
             if score < self.relevance_floor:

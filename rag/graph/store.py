@@ -89,14 +89,14 @@ class InMemoryGraphStore(GraphStore):
         removed = 0
         doomed = set()
         for chunk_id in chunk_ids:
-            doomed.update({f"chunk:{chunk_id}", f"example:{chunk_id}",
-                           f"exercise:{chunk_id}"})
+            doomed.update({f"chunk:{chunk_id}", f"example:{chunk_id}", f"exercise:{chunk_id}"})
         for node_id in doomed:
             if self._nodes.pop(node_id, None) is not None:
                 removed += 1
         if removed:
             self._edges = {
-                k: e for k, e in self._edges.items()
+                k: e
+                for k, e in self._edges.items()
                 if e.source_id not in doomed and e.target_id not in doomed
             }
             self._adjacency = defaultdict(list)
@@ -114,7 +114,7 @@ class InMemoryGraphStore(GraphStore):
         self, node_ids: list[str], edge_types: list[str], hops: int = 2
     ) -> list[tuple[Node, int, str]]:
         allowed = set(edge_types) & EDGE_TYPES
-        seen: dict[str, tuple[int, str]] = {nid: (0, "") for nid in node_ids}
+        seen: dict[str, tuple[int, str]] = dict.fromkeys(node_ids, (0, ""))
         frontier = list(node_ids)
         for hop in range(1, max(1, hops) + 1):
             next_frontier: list[str] = []
@@ -161,8 +161,7 @@ SCHEMA_STATEMENTS: list[str] = [
 ] + [
     "CREATE INDEX thinkbuddy_chunk_book IF NOT EXISTS "
     "FOR (n:Chunk) ON (n.book_id, n.class_level, n.subject)",
-    "CREATE INDEX thinkbuddy_concept_name IF NOT EXISTS "
-    "FOR (n:Concept) ON (n.name)",
+    "CREATE INDEX thinkbuddy_concept_name IF NOT EXISTS FOR (n:Concept) ON (n.name)",
 ]
 
 
@@ -173,14 +172,11 @@ class Neo4jGraphStore(GraphStore):
     code. Import is lazy so the package works without the driver installed.
     """
 
-    def __init__(self, uri: str, user: str, password: str,
-                 database: str = "neo4j") -> None:
+    def __init__(self, uri: str, user: str, password: str, database: str = "neo4j") -> None:
         try:
             from neo4j import GraphDatabase
         except ImportError as exc:
-            raise ImportError(
-                'Neo4j driver not installed. Run: pip install -e ".[graph]"'
-            ) from exc
+            raise ImportError('Neo4j driver not installed. Run: pip install -e ".[graph]"') from exc
         self._driver = GraphDatabase.driver(uri, auth=(user, password))
         self._database = database
 
@@ -203,8 +199,7 @@ class Neo4jGraphStore(GraphStore):
         with self._driver.session(database=self._database) as session:
             for label, rows in by_label.items():
                 session.run(
-                    f"UNWIND $rows AS row MERGE (n:{label} {{id: row.id}}) "
-                    "SET n += row",
+                    f"UNWIND $rows AS row MERGE (n:{label} {{id: row.id}}) SET n += row",
                     rows=rows,
                 )
         return len(nodes)
@@ -215,8 +210,11 @@ class Neo4jGraphStore(GraphStore):
             if edge.type not in EDGE_TYPES:
                 raise ValueError(f"Unknown edge type: {edge.type}")
             by_type[edge.type].append(
-                {"source": edge.source_id, "target": edge.target_id,
-                 **_clean_props(edge.properties)}
+                {
+                    "source": edge.source_id,
+                    "target": edge.target_id,
+                    **_clean_props(edge.properties),
+                }
             )
         with self._driver.session(database=self._database) as session:
             for kind, rows in by_type.items():
@@ -229,12 +227,12 @@ class Neo4jGraphStore(GraphStore):
         return len(edges)
 
     def delete_chunks(self, chunk_ids: list[str]) -> int:
-        ids = [f"{prefix}:{cid}" for cid in chunk_ids
-               for prefix in ("chunk", "example", "exercise")]
+        ids = [
+            f"{prefix}:{cid}" for cid in chunk_ids for prefix in ("chunk", "example", "exercise")
+        ]
         with self._driver.session(database=self._database) as session:
             result = session.run(
-                "MATCH (n) WHERE n.id IN $ids DETACH DELETE n "
-                "RETURN count(n) AS removed",
+                "MATCH (n) WHERE n.id IN $ids DETACH DELETE n RETURN count(n) AS removed",
                 ids=ids,
             )
             record = result.single()
@@ -249,8 +247,12 @@ class Neo4jGraphStore(GraphStore):
             if record is None:
                 return None
             props = dict(record["node"])
-            return Node(id=node_id, type=record["type"],
-                        name=str(props.pop("name", node_id)), properties=props)
+            return Node(
+                id=node_id,
+                type=record["type"],
+                name=str(props.pop("name", node_id)),
+                properties=props,
+            )
 
     def neighbors(
         self, node_ids: list[str], edge_types: list[str], hops: int = 2
@@ -273,11 +275,18 @@ class Neo4jGraphStore(GraphStore):
             for record in records:
                 props = dict(record["node"])
                 node_id = str(props.pop("id"))
-                results.append((
-                    Node(id=node_id, type=record["type"],
-                         name=str(props.pop("name", node_id)), properties=props),
-                    int(record["hop"]), str(record["via"]),
-                ))
+                results.append(
+                    (
+                        Node(
+                            id=node_id,
+                            type=record["type"],
+                            name=str(props.pop("name", node_id)),
+                            properties=props,
+                        ),
+                        int(record["hop"]),
+                        str(record["via"]),
+                    )
+                )
             return results
 
     def chunk_ids_for_book(self, book_id: str = "", book_name: str = "") -> set[str]:
@@ -286,32 +295,35 @@ class Neo4jGraphStore(GraphStore):
                 "MATCH (n:Chunk) WHERE ($book_id = '' OR n.book_id = $book_id) "
                 "AND ($book_name = '' OR n.book_name = $book_name) "
                 "RETURN n.chunk_id AS chunk_id",
-                book_id=book_id, book_name=book_name,
+                book_id=book_id,
+                book_name=book_name,
             )
             return {str(r["chunk_id"]) for r in records}
 
     def counts(self) -> dict[str, int]:
         with self._driver.session(database=self._database) as session:
             record = session.run(
-                "MATCH (n) WITH count(n) AS nodes "
-                "MATCH ()-[r]->() RETURN nodes, count(r) AS edges"
+                "MATCH (n) WITH count(n) AS nodes MATCH ()-[r]->() RETURN nodes, count(r) AS edges"
             ).single()
             if record is None:
                 return {"nodes": 0, "edges": 0}
             return {"nodes": int(record["nodes"]), "edges": int(record["edges"])}
 
-
     def all_nodes(self) -> list[Node]:
         with self._driver.session(database=self._database) as session:
-            records = session.run(
-                "MATCH (n) RETURN labels(n)[0] AS type, n AS node")
+            records = session.run("MATCH (n) RETURN labels(n)[0] AS type, n AS node")
             results = []
             for record in records:
                 props = dict(record["node"])
                 node_id = str(props.pop("id"))
-                results.append(Node(
-                    id=node_id, type=record["type"],
-                    name=str(props.pop("name", node_id)), properties=props))
+                results.append(
+                    Node(
+                        id=node_id,
+                        type=record["type"],
+                        name=str(props.pop("name", node_id)),
+                        properties=props,
+                    )
+                )
             return results
 
 

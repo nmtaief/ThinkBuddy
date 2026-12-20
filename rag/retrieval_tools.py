@@ -116,59 +116,69 @@ DECOUPLED_TOOL_DEFINITIONS: list[dict[str, Any]] = [
 class DecoupledRetrievalTools:
     """3 decoupled retrieval tools backed by SyllabusIndexStore and GraphRAG."""
 
-    def __init__(self, graph_store: GraphStore | None = None,
-                 syllabus_store: SyllabusIndexStore | None = None) -> None:
+    def __init__(
+        self,
+        graph_store: GraphStore | None = None,
+        syllabus_store: SyllabusIndexStore | None = None,
+    ) -> None:
         self.graph_store = graph_store or get_graph_store()
         self.retriever = HybridGraphRetriever(self.graph_store)
         self.syllabus_store = syllabus_store or get_syllabus_index_store()
 
-    async def get_syllabus_scope(self, book_name: str, subject: str,
-                                 topic_query: str) -> dict[str, Any]:
+    async def get_syllabus_scope(
+        self, book_name: str, subject: str, topic_query: str
+    ) -> dict[str, Any]:
         normalized_topic = normalize_query(topic_query)
         return self.syllabus_store.query_scope(
-            book_name=book_name, subject=subject,
-            topic_query=normalized_topic)
+            book_name=book_name, subject=subject, topic_query=normalized_topic
+        )
 
-    async def get_topic_concepts(self, topic: str, query: str,
-                                 language: str = "bn",
-                                 top_k: int = 4) -> list[dict[str, Any]]:
+    async def get_topic_concepts(
+        self, topic: str, query: str, language: str = "bn", top_k: int = 4
+    ) -> list[dict[str, Any]]:
         k = max(1, min(int(top_k), 12))
         search_query = normalize_query(f"{topic} {query}".strip())
-        hits = await self.retriever.search(
-            search_query, top_k=k, content_types={"concept"})
-        return [{
-            "id": h["chunk_id"],
-            "book_name": h["citation"]["book"],
-            "subject": h["subject"],
-            "chapter_number": h["citation"]["chapter_number"],
-            "topic": h["topic"],
-            "language": language if language in ("bn", "en") else "bn",
-            "content_type": h["content_type"],
-            "printed_page": h["citation"]["printed_page"],
-            "concept_summary": h["text"],
-            "score": h["score"],
-        } for h in hits]
+        hits = await self.retriever.search(search_query, top_k=k, content_types={"concept"})
+        return [
+            {
+                "id": h["chunk_id"],
+                "book_name": h["citation"]["book"],
+                "subject": h["subject"],
+                "chapter_number": h["citation"]["chapter_number"],
+                "topic": h["topic"],
+                "language": language if language in ("bn", "en") else "bn",
+                "content_type": h["content_type"],
+                "printed_page": h["citation"]["printed_page"],
+                "concept_summary": h["text"],
+                "score": h["score"],
+            }
+            for h in hits
+        ]
 
-    async def get_book_questions(self, topic: str,
-                                 question_category: str | None = None,
-                                 count: int = 3) -> list[dict[str, Any]]:
+    async def get_book_questions(
+        self, topic: str, question_category: str | None = None, count: int = 3
+    ) -> list[dict[str, Any]]:
         limit = max(1, min(int(count), 10))
         hits = await self.retriever.search(
-            normalize_query(topic or "question"), top_k=limit,
-            content_types={"exercise_question", "worked_example",
-                           "exercise", "example"})
+            normalize_query(topic or "question"),
+            top_k=limit,
+            content_types={"exercise_question", "worked_example", "exercise", "example"},
+        )
         # Rule 6 and Rule 8: allowlist only, no answer_key, no pdf_page_index.
-        return [{
-            "id": h["chunk_id"],
-            "book_name": h["citation"]["book"],
-            "subject": h["subject"],
-            "chapter_number": h["citation"]["chapter_number"],
-            "topic": h["topic"],
-            "content_type": h["content_type"],
-            "question_category": question_category,
-            "printed_page": h["citation"]["printed_page"],
-            "question_stem": h["text"],
-        } for h in hits]
+        return [
+            {
+                "id": h["chunk_id"],
+                "book_name": h["citation"]["book"],
+                "subject": h["subject"],
+                "chapter_number": h["citation"]["chapter_number"],
+                "topic": h["topic"],
+                "content_type": h["content_type"],
+                "question_category": question_category,
+                "printed_page": h["citation"]["printed_page"],
+                "question_stem": h["text"],
+            }
+            for h in hits
+        ]
 
     async def execute(self, tool_name: str, args: dict[str, Any] | None) -> Any:
         """Dispatch a tool call by name."""

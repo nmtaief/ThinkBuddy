@@ -127,10 +127,14 @@ async def health_rag() -> JSONResponse:
     ready = graph_counts.get("nodes", 0) > 0
     return JSONResponse(
         status_code=status.HTTP_200_OK if ready else status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={"graph_ready": ready, "graph_nodes": graph_counts.get("nodes", 0),
-                 "graph_edges": graph_counts.get("edges", 0),
-                 "syllabus_chapters_count": syllabus_chapters_count,
-                 "configured_providers": configured_providers})
+        content={
+            "graph_ready": ready,
+            "graph_nodes": graph_counts.get("nodes", 0),
+            "graph_edges": graph_counts.get("edges", 0),
+            "syllabus_chapters_count": syllabus_chapters_count,
+            "configured_providers": configured_providers,
+        },
+    )
 
 
 @app.get("/readyz", tags=["Health"])

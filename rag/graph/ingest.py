@@ -34,9 +34,7 @@ class GraphIngestResult:
 def parse_manifest(path: str | Path) -> tuple[dict[str, Any], list[ChunkRecord]]:
     """Parse a Knowledge Factory JSONL manifest, same shape as rag/ingest.py."""
     lines = [
-        line.strip()
-        for line in Path(path).read_text(encoding="utf-8").splitlines()
-        if line.strip()
+        line.strip() for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()
     ]
     if not lines:
         raise ValueError(f"Manifest file is empty: {path}")
@@ -51,8 +49,7 @@ def parse_manifest(path: str | Path) -> tuple[dict[str, Any], list[ChunkRecord]]
         item = json.loads(line)
         if item.get("type") != "chunk":
             continue
-        chunks.append(ChunkRecord.from_dict(item, book=book, chapters=chapters,
-                                            concepts=concepts))
+        chunks.append(ChunkRecord.from_dict(item, book=book, chapters=chapters, concepts=concepts))
     return book, chunks
 
 
@@ -91,13 +88,8 @@ class GraphIngestor:
         next sync instead of staying searchable forever.
         """
         result = self.ingest_chunks(chunks)
-        accepted_ids = {
-            c.chunk_id for c in chunks
-            if c.passes_quality_gate(self.min_ocr_quality)
-        }
-        existing_ids = self.store.chunk_ids_for_book(
-            book_id=book_id, book_name=book_name
-        )
+        accepted_ids = {c.chunk_id for c in chunks if c.passes_quality_gate(self.min_ocr_quality)}
+        existing_ids = self.store.chunk_ids_for_book(book_id=book_id, book_name=book_name)
         stale = sorted(existing_ids - accepted_ids)
         result.deleted_chunks = self.store.delete_chunks(stale) if stale else 0
         return result

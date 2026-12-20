@@ -34,14 +34,23 @@ def load_export(store: GraphStore, payload: dict[str, Any]) -> dict[str, int]:
         props = dict(raw.get("properties") or {})
         props.pop("answer_key", None)
         props.pop("correct_answer", None)
-        nodes.append(Node(id=str(raw["id"]), type=str(raw["type"]),
-                          name=str(raw.get("name") or raw["id"]),
-                          properties=props))
-    edges = [Edge(source_id=str(e.get("source") or e.get("source_id")),
-                  target_id=str(e.get("target") or e.get("target_id")),
-                  type=str(e["type"]),
-                  properties=dict(e.get("properties") or {}))
-             for e in payload.get("edges", [])]
+        nodes.append(
+            Node(
+                id=str(raw["id"]),
+                type=str(raw["type"]),
+                name=str(raw.get("name") or raw["id"]),
+                properties=props,
+            )
+        )
+    edges = [
+        Edge(
+            source_id=str(e.get("source") or e.get("source_id")),
+            target_id=str(e.get("target") or e.get("target_id")),
+            type=str(e["type"]),
+            properties=dict(e.get("properties") or {}),
+        )
+        for e in payload.get("edges", [])
+    ]
     store.upsert_nodes(nodes)
     store.upsert_edges(edges)
     return store.counts()
@@ -50,7 +59,7 @@ def load_export(store: GraphStore, payload: dict[str, Any]) -> dict[str, int]:
 def load_path(store: GraphStore, path: Path) -> dict[str, int]:
     if path.is_dir():
         ingestor = GraphIngestor(store)
-        for manifest in sorted(path.glob("*.jsonl")):
+        for manifest in sorted(path.glob("*manifest*.jsonl")):
             result = ingestor.ingest_manifest(manifest)
             logger.info("Graph KB manifest %s: %s", manifest.name, result)
         return store.counts()
@@ -70,17 +79,23 @@ def build_store() -> GraphStore:
     kb_url = os.environ.get("GRAPH_KB_URL", "").strip()
     try:
         if kb_path and Path(kb_path).exists():
-            logger.info("Graph KB loaded from %s: %s", kb_path,
-                        load_path(store, Path(kb_path)))
+            logger.info("Graph KB loaded from %s: %s", kb_path, load_path(store, Path(kb_path)))
         elif kb_url:
-            with urllib.request.urlopen(kb_url, timeout=60) as response:
+            if not kb_url.startswith("https://"):
+                raise ValueError("GRAPH_KB_URL must be an https URL")
+            with urllib.request.urlopen(kb_url, timeout=60) as response:  # noqa: S310  # nosec B310 - scheme validated https above
                 payload = json.loads(response.read().decode("utf-8"))
-            logger.info("Graph KB loaded from URL: %s",
-                        load_export(store, payload))
+            logger.info("Graph KB loaded from URL: %s", load_export(store, payload))
+        elif Path("fixtures").is_dir():
+            # Dev and CI seed: repo fixture manifests, so retrieval works
+            # out of the box. Production sets GRAPH_KB_PATH or Neo4j.
+            logger.warning("No GRAPH_KB_PATH set; loading fixture manifests as dev seed.")
+            logger.info("Graph KB fixture seed: %s", load_path(store, Path("fixtures")))
         else:
             logger.warning(
                 "No GRAPH_KB_PATH or GRAPH_KB_URL set. Graph KB is empty; "
-                "run scripts/load_graph_kb.py or set the env var.")
+                "run scripts/load_graph_kb.py or set the env var."
+            )
     except Exception:
         logger.exception("Graph KB load failed; starting with empty graph")
     return store

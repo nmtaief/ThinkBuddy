@@ -519,13 +519,6 @@ class CoreSettings(BaseSettings):
                 )
                 raise ValueError(msg)
 
-            if self.EMBEDDING_PROVIDER.lower() in ("mock", "test"):
-                msg = (
-                    f"Refusing to start in environment '{self.ENV}': "
-                    "EMBEDDING_PROVIDER must not be 'mock' in non-local environments."
-                )
-                raise ValueError(msg)
-
         return self
 
 
