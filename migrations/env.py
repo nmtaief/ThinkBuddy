@@ -80,6 +80,16 @@ def do_run_migrations(connection: Connection) -> None:
 
     with context.begin_transaction():
         context.run_migrations()
+    connection.commit()
+    rows = connection.execute(
+        text(
+            "SELECT current_database(), current_schema(), "
+            "(SELECT count(*) FROM information_schema.tables "
+            "WHERE table_schema='public')"
+        )
+    ).fetchone()
+    print(f"[migrations] db={rows[0]} schema={rows[1]} public_tables={rows[2]}", flush=True)
+    connection.commit()
 
 
 async def run_async_migrations() -> None:
@@ -94,7 +104,7 @@ async def run_async_migrations() -> None:
         },
     )
 
-    async with connectable.connect() as connection:
+    async with connectable.execution_options(isolation_level="AUTOCOMMIT").connect() as connection:
         await connection.run_sync(do_run_migrations)
 
     await connectable.dispose()
