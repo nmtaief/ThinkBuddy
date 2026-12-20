@@ -50,10 +50,46 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    # Revision ids in this repo exceed Alembic's default varchar(32)
+    # version_num column; widen it before running migrations.
+    from sqlalchemy import text
+
+    exists = connection.execute(
+        text(
+            "SELECT character_maximum_length FROM information_schema.columns "
+            "WHERE table_name='alembic_version' AND column_name='version_num'"
+        )
+    ).scalar()
+    if exists is None:
+        connection.execute(
+            text(
+                "CREATE TABLE alembic_version "
+                "(version_num VARCHAR(128) NOT NULL PRIMARY KEY)"
+            )
+        )
+        connection.commit()
+    elif exists < 128:
+        connection.execute(
+            text(
+                "ALTER TABLE alembic_version "
+                "ALTER COLUMN version_num TYPE VARCHAR(128)"
+            )
+        )
+        connection.commit()
+    context.configure(connection=connection, target_metadata=target_metadata, transactional_ddl=False)
 
     with context.begin_transaction():
         context.run_migrations()
+    connection.commit()
+    rows = connection.execute(
+        text(
+            "SELECT current_database(), current_schema(), "
+            "(SELECT count(*) FROM information_schema.tables "
+            "WHERE table_schema='public')"
+        )
+    ).fetchone()
+    print(f"[migrations] db={rows[0]} schema={rows[1]} public_tables={rows[2]}", flush=True)
+    connection.commit()
 
 
 async def run_async_migrations() -> None:
@@ -62,9 +98,13 @@ async def run_async_migrations() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args={
+            "statement_cache_size": 0,
+            "prepared_statement_cache_size": 0,
+        },
     )
 
-    async with connectable.connect() as connection:
+    async with connectable.execution_options(isolation_level="AUTOCOMMIT").connect() as connection:
         await connection.run_sync(do_run_migrations)
 
     await connectable.dispose()

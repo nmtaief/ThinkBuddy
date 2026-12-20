@@ -1,7 +1,7 @@
 """Add email/password auth columns, case-insensitive email index, and password_reset_tokens.
 
 Revision ID: 0032_email_password_auth
-Revises: 0031_demo_mode_is_demo_flag
+Revises: 0036_demo_mode_is_demo_flag
 Create Date: 2026-12-19
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 revision = "0032_email_password_auth"
-down_revision = "0031_demo_mode_is_demo_flag"
+down_revision = "0036_demo_mode_is_demo_flag"
 branch_labels = None
 depends_on = None
 
