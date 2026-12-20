@@ -1,4 +1,4 @@
-# ThinkBuddy (টিঙ্কবাডি) 🎓
+# ThinkBuddy  🎓
 
 > **A Grounded, Socratic Personal Learning Companion for Bengali-speaking Students**  
 > *Developed for AI Congress 2026 by Team Thinking*
