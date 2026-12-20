@@ -76,7 +76,7 @@ def do_run_migrations(connection: Connection) -> None:
             )
         )
         connection.commit()
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(connection=connection, target_metadata=target_metadata, transactional_ddl=False)
 
     with context.begin_transaction():
         context.run_migrations()
