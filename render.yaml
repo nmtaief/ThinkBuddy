@@ -1,3 +1,6 @@
+# ThinkBuddy backend on Render free tier until after 2026-12-26 competition, then upgrade to paid.
+# Single web service: Gateway (public $PORT) + Core (127.0.0.1:8001) in one container.
+# Secrets are sync:false - set in Render dashboard, never commit real values.
 services:
   - type: web
     name: thinkbuddy-backend
@@ -6,4 +9,49 @@ services:
     region: singapore
     branch: main
     dockerfilePath: ./Dockerfile.render
+    dockerContext: .
     healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: ENV
+        value: production
+      - key: PUBLIC_DOMAIN
+        value: thinkbuddy-backend.onrender.com
+      - key: CORE_INTERNAL_URL
+        value: http://127.0.0.1:8001
+      - key: CORS_ORIGINS
+        value: '["https://thinkbuddy-web-nmtaief.vercel.app","https://thinkbuddy-web-git-main-nmtaief.vercel.app"]'
+      - key: OTEL_ENABLED
+        value: "false"
+      - key: RAG_RERANKER_ENABLED
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: INTERNAL_SERVICE_TOKEN
+        sync: false
+      - key: INTERNAL_SERVICE_SECRET
+        sync: false
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: QUESTION_KEY_ENCRYPTION_KEY
+        sync: false
+      - key: EXPORT_ENCRYPTION_KEY
+        sync: false
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false
