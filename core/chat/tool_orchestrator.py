@@ -118,7 +118,13 @@ class LLMToolOrchestrator:
         claude_client: Any | None = None,
         max_tool_rounds: int | None = None,
         tool_timeout_sec: float | None = None,
+        deepseek_api_key: str | None = None,
+        deepseek_model: str | None = None,
+        deepseek_base_url: str | None = None,
     ) -> None:
+        self._deepseek_api_key = deepseek_api_key
+        self._deepseek_model = deepseek_model
+        self._deepseek_base_url = deepseek_base_url
         self.retrieval_tools = retrieval_tools or get_decoupled_tools()
         self._gemini_client = gemini_client
         self._deepseek_client = deepseek_client
@@ -146,13 +152,13 @@ class LLMToolOrchestrator:
             return self._deepseek_client
         from openai import AsyncOpenAI
 
-        api_key = settings.DEEPSEEK_API_KEY
+        api_key = self._deepseek_api_key or settings.DEEPSEEK_API_KEY
         if not api_key:
             raise ValueError("DEEPSEEK_API_KEY is not configured.")
-        self._deepseek_client = AsyncOpenAI(
-            api_key=api_key,
-            base_url="https://api.deepseek.com",
-        )
+        base = (self._deepseek_base_url or "https://api.deepseek.com").rstrip("/")
+        if "deepseek.com" not in base:
+            base = "https://api.deepseek.com"
+        self._deepseek_client = AsyncOpenAI(api_key=api_key, base_url=base)
         return self._deepseek_client
 
     def _get_claude_client(self) -> Any:
@@ -274,7 +280,7 @@ class LLMToolOrchestrator:
             res = await self._run_deepseek(
                 query=query,
                 system_prompt=system_prompt,
-                model=model or "deepseek-chat",
+                model=model or self._deepseek_model or "deepseek-chat",
                 history=history,
                 on_status=on_status,
                 seen_chunk_keys=seen_chunk_keys,
