@@ -335,8 +335,10 @@ class OpenRouterGateway(LLMGateway):
             payload["reasoning"] = {"max_tokens": 250}
 
         # Data collection protection: Strict fail-closed privacy enforcement
-        if include_privacy:
+        if include_privacy and "openrouter" in self.api_base:
             payload["provider"] = {"data_collection": "deny"}
+        if "deepseek" in self.api_base:
+            payload.pop("num_ctx", None); payload.pop("options", None)
 
         if tools:
             payload["tools"] = tools
@@ -712,7 +714,17 @@ LiteLLMGateway = OpenRouterGateway
 
 
 async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
-    """Resolve active LLM gateway from database configuration or environment."""
+    """Resolve active LLM gateway. DeepSeek env key is primary."""
+    import os
+    deepseek_key = os.getenv("DEEPSEEK_API_KEY")
+    if deepseek_key:
+        return OpenRouterGateway(
+            primary_model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
+            fallback_model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
+            api_key=deepseek_key,
+            api_base="https://api.deepseek.com",
+            temperature=0.4,
+        )
     if db is not None:
         try:
             from sqlalchemy import select

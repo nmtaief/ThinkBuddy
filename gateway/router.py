@@ -93,6 +93,8 @@ async def forward_to_core(request: Request, json_body: Any = None) -> Response:
     """Forward incoming Gateway request to Core service and relay response."""
     headers = dict(request.headers)
     headers.pop("host", None)
+    headers.pop("x-internal-service-token", None)
+    headers.pop("X-Internal-Service-Token", None)
     headers.pop("content-length", None)
 
     if json_body is None and request.method in {"POST", "PUT", "PATCH"}:
@@ -127,6 +129,8 @@ async def forward_stream_to_core(request: Request, json_body: Any = None) -> Res
     """Forward incoming streaming Gateway request to Core and stream chunks in real-time."""
     headers = dict(request.headers)
     headers.pop("host", None)
+    headers.pop("x-internal-service-token", None)
+    headers.pop("X-Internal-Service-Token", None)
     headers.pop("content-length", None)
 
     if json_body is None and request.method in {"POST", "PUT", "PATCH"}:

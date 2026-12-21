@@ -332,8 +332,13 @@ class CoreSettings(BaseSettings):
         default=False,
         description="Whether cloud voice (Gemini STT/TTS) is enabled. True only when GEMINI_API_KEY is provided and VOICE_CLOUD_ENABLED=true",
     )
+    ADMIN_PANEL_PIN: str | None = Field(
+        default=None,
+        description="Server-side admin panel PIN; must match Vercel ADMIN_PANEL_PIN",
+    )
+    DEEPSEEK_MODEL: str = Field(default="deepseek-chat", description="DeepSeek model")
     DEFAULT_LLM_PROVIDER: str = Field(
-        default="gemini",
+        default="deepseek",
         description="Default decoupled tool-calling LLM provider (gemini, deepseek, claude)",
     )
     GEMINI_TRANSCRIBE_MODEL: str = Field(
