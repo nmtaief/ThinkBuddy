@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import uuid
 from collections.abc import Awaitable, Callable
 from typing import Annotated
@@ -102,3 +103,19 @@ def require_role(*allowed_roles: str) -> Callable[[User], Awaitable[User]]:
         return user
 
     return role_checker
+
+
+async def require_admin(
+    authorization: Annotated[str | None, Header()] = None,
+    x_admin_pin: Annotated[str | None, Header(alias="X-Admin-Pin")] = None,
+    session: Annotated[AsyncSession, Depends(get_db_session)] = None,  # type: ignore[assignment]
+) -> User | None:
+    """Admin via server-side PIN header (Next proxy, PIN verified there) or admin JWT user."""
+    from core.common.config import settings
+    pin = settings.ADMIN_PANEL_PIN
+    if pin and x_admin_pin and hmac.compare_digest(x_admin_pin.encode(), pin.encode()):
+        return None  # PIN admin, no DB user
+    user = await get_current_user(authorization=authorization, session=session)
+    if user.role != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail={"code": "FORBIDDEN_ROLE", "message": "Admin required."})
+    return user
