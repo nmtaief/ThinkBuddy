@@ -62,7 +62,7 @@ _SUBJECT_WORDS = {
     "bangla": ("charupath","চারুপাঠ","anandapath","আনন্দপাঠ","saptoborna","সপ্তবর্ণা","sahitya kanika","সাহিত্য কণিকা","bangla sahitya","bangla", "বাংলা"),
     "english": ("english for today","english", "ইংরেজি"),
     "ict": ("ict", "তথ্য ও যোগাযোগ"),
-    "bgs": ("bgs", "বাংলাদেশ ও বিশ্বপরিচয়"),
+    "bgs": ("bangladesh and global studies","bangladesh o bishwo porichoy","bishwo porichoy","global studies","bgs", "বাংলাদেশ ও বিশ্বপরিচয়","বিশ্বপরিচয়"),
     "islam": ("islam", "ইসলাম"),
     "higher_math": ("higher math", "ucchotor gonit", "উচ্চতর গণিত"),
     "physics": ("physics", "podartho", "পদার্থ"),
@@ -85,8 +85,9 @@ _SUBJECT_WORDS = {
     # Topic hints so non-structured queries still hard-filter subject
     "_ict_topic": ("ram", "rom", "computer", "কম্পিউটার", "ইন্টারনেট", "software", "hardware", "binary", "বাইনারি", "hexadecimal", "octal", "number system", "সংখ্যা পদ্ধতি", "logic gate", "লজিক গেট", "machine code", "মেশিন কোড"),
     "_islam_topic": ("islamer stambha", "five pillars", "ইসলামের স্তম্ভ", "নামাজ", "রোজা", "হজ", "যাকাত", "কালেমা", "truthfulness", "sotobadita", "সত্যবাদিতা", "সত্যবাদী", "সততা"),
-    "_bgs_topic": ("language movement", "ভাষা আন্দোলন", "বঙ্গবন্ধু", "rivers of bangladesh", "bangladesh rivers", "নদী", "nodi", "পদ্মা", "মেঘনা", "যমুনা"),
-    "_bangla_grammar_topic": ("সমাস", "সন্ধি", "কারক", "ব্যাসবাক্য", "সাধু", "চলিত", "উপসর্গ", "প্রত্যয়"),
+    "_bgs_topic": ("language movement", "ভাষা আন্দোলন", "বঙ্গবন্ধু", "rivers of bangladesh", "bangladesh rivers", "নদী", "nodi", "পদ্মা", "মেঘনা", "যমুনা","ক্ষুদ্র নৃ-গোষ্ঠী","দুর্যোগ","সামাজিকীকরণ","প্রাকৃতিক সম্পদ","আন্তর্জাতিক সহযোগী","জনসংখ্যা ও উন্নয়ন","টেকসই উন্নয়ন","sdg","ethnic group","disaster management"),
+    "_bangla_grammar_topic": ("সমাস", "সন্ধি", "কারক", "ব্যাসবাক্য", "সাধু", "চলিত", "উপসর্গ", "প্রত্যয়","ধ্বনি","বর্ণ","শব্দ","পদ","বাক্য","লিঙ্গ","বচন","পুরুষ","সমার্থক","বিপরীতার্থক","এক কথায় প্রকাশ","বাগধারা","যতিচিহ্ন","samas","sandhi","karak","bakko","shobdo"),
+    "_english_grammar_topic": ("tense","present tense","past tense","future tense","voice","narration","direct speech","indirect speech","article","preposition","sentence","verb","noun","pronoun","adjective","adverb","modal","punctuation","synonym","antonym","degree","comparison","parts of speech","subject verb agreement","right form of verb","tag question","suffix","prefix","spelling","capitalization","composition","paragraph writing","letter writing","application writing","essay writing","grammar"),
     "_science_topic": ("measurement", "পরিমাপ ও একক", "একক"),
     "_biology_topic": ("photosynthesis", "সালোকসংশ্লেষণ", "saloksongshleshon", "salokshongshleshon", "meiosis", "মিয়োসিস", "mitosis", "মাইটোসিস", "mitochondria", "মাইটোকন্ড্রিয়া", "cell division", "কোষ বিভাজন"),
     "_accounting_topic": ("debit", "credit", "journal entry", "journal", "ledger", "trial balance", "ডেবিট", "ক্রেডিট", "জাবেদা", "jabeda", "khotian", "reoyamil", "খতিয়ান", "রেওয়ামিল", "হিসাবের বই"),
@@ -97,8 +98,8 @@ _SUBJECT_WORDS = {
     "_civics_topic": ("constitution", "democracy", "songbidhan", "shongbidhan", "citizen rights", "সংবিধান", "গণতন্ত্র", "নাগরিক অধিকার", "মৌলিক অধিকার"),
     "_history_topic": ("liberation war", "muktijuddho", "1971", "১৯৭১", "মুক্তিযুদ্ধ", "স্বাধীনতা যুদ্ধ", "বিশ্বসভ্যতা"),
     "_career_topic": ("career planning", "পেশা নির্বাচন", "কর্মজীবন"),
-    "_agriculture_topic": ("crop production", "ফসল উৎপাদন", "মাটির উর্বরতা", "সেচ ব্যবস্থা"),
-    "_home_science_topic": ("nutrition", "পুষ্টি", "খাদ্য ও পুষ্টি", "গৃহ ব্যবস্থাপনা"),
+    "_agriculture_topic": ("crop production", "ফসল উৎপাদন", "মাটির উর্বরতা", "সেচ ব্যবস্থা","krishi","কৃষি","বীজ","সার","কীটনাশক","মৎস্য","পশুপালন","হাঁস-মুরগি"),
+    "_home_science_topic": ("nutrition", "পুষ্টি", "খাদ্য ও পুষ্টি", "গৃহ ব্যবস্থাপনা","garhasthya","খাদ্য","সেলাই","বুনন","শিশু যত্ন","পরিবার"),
     "_arts_topic": ("drawing", "painting", "চিত্রাঙ্কন", "রঙের ব্যবহার"),
 }
 
@@ -127,22 +128,28 @@ def detect_subject(query: str) -> str | None:
     map to their book. Returns graph subject value or None.
     """
     q = _ascii(query)
-    best, best_len = None, 0
-    for key, words in _SUBJECT_WORDS.items():
-        subj = key[1:].removesuffix("_topic") if key.startswith("_") else key
-        for w in words:
-            if w in q and len(w) > best_len:
-                # 'english' inside 'english grammar' handled by length;
-                # bare 'eng' style substrings are not in the alias list.
-                best, best_len = subj, len(w)
-    return best
+    # Explicit subject/book name always beats a topic hint: "BGS
+    # liberation war" is BGS, not History; "English grammar tense" is
+    # grammar, not English For Today. Short Latin aliases need word
+    # boundaries so ram/ict/bgs do not fire inside other words.
+    for topic_pass in (False, True):
+        best, best_len = None, 0
+        for key, words in _SUBJECT_WORDS.items():
+            if key.startswith("_") != topic_pass:
+                continue
+            subj = key[1:].removesuffix("_topic") if key.startswith("_") else key
+            for w in words:
+                hit = bool(re.search(rf"\b{re.escape(w)}\b", q)) if w.isascii() and len(w) <= 4 else w in q
+                if hit and len(w) > best_len:
+                    best, best_len = subj, len(w)
+        if best:
+            return best
+    return None
 
 
 _SSC_ONLY_FALLBACK = {
     "biology": "science", "history": "bgs", "civics": "bgs",
-    "economics": "bgs", "geography": "bgs", "accounting": None,
-    "finance": None, "business": None, "career": None,
-    "agriculture": None, "home_science": None, "arts": None,
+    "economics": "bgs", "geography": "bgs",
     "physics": "science", "chemistry": "science", "higher_math": "math",
 }
 
@@ -155,6 +162,22 @@ def resolve_subject_for_class(subject: str | None, class_level: int | None) -> s
     if subject and class_level in (6, 7, 8) and subject in _SSC_ONLY_FALLBACK:
         return _SSC_ONLY_FALLBACK[subject]
     return subject
+
+
+# Subjects with no junior (6-8) book in the graph: the SSC book is the
+# only copy, so search it at class 9 instead of dropping the subject
+# filter (which returned wrong-subject chunks). Junior Agriculture /
+# Home Science / Arts books exist in NCTB but are not in graph v3 yet.
+_SSC_BOOK_ONLY = {"accounting", "finance", "business", "career",
+                  "agriculture", "home_science", "arts"}
+
+
+def resolve_scope(subject, class_level):
+    """(subject, class) actually present in the graph for this query."""
+    subj = resolve_subject_for_class(subject, class_level)
+    if subj in _SSC_BOOK_ONLY and class_level in (6, 7, 8):
+        return subj, 9
+    return subj, class_level
 
 
 def parse_structured_intent(query: str) -> StructuredIntent | None:
@@ -255,7 +278,7 @@ _HEADING_RE = re.compile(
     r"|(?:পাঠ\s*[-–]?\s*[০-৯0-9]+[^\n]{0,80})"
     r"|(?:অনুশীলনী\s*[০-৯0-9]+(?:\.[০-৯0-9]+)?[^\n]{0,60})"
     r"|(?:নমুনা প্রশ্ন|সৃজনশীল প্রশ্ন|কর্ম[- ]অনুশীলন[^\n]{0,60})"
-    r"|(?:(?:Unit|Lesson|Chapter)\s+[0-9]+[^\n]{0,80})"
+    r"|(?:(?:Unit|Lesson|Chapter|Activity|Exercise|Task|Pair work|Group work)\s*[0-9A-Za-z]*[^\n]{0,80})"
     r"|(?:(?:প্রথম|দ্বিতীয়|তৃতীয়|চতুর্থ|পঞ্চম|ষষ্ঠ|সপ্তম|অষ্টম|নবম|দশম|একাদশ|দ্বাদশ)\s+অধ্যায়[^\n]{0,80}))"
 )
 
@@ -422,6 +445,22 @@ class HybridGraphRetriever:
                     continue
                 idf = math.log(1 + (n_docs - df + 0.5) / (df + 0.5))
                 score += idf * (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * length / self._avg_len))
+            # Chapter-name / subsection fuzzy match: title+heading tokens
+            # overlapping the query (prefix-tolerant for Bangla suffixes
+            # and OCR drift) outweigh body BM25, which generic page-
+            # bucket titles and long chunks otherwise dilute.
+            title_text = " ".join([str(node.properties.get("chapter_title", "")),
+                                   str(node.properties.get("topic", "")),
+                                   " ".join(extract_headings(str(node.properties.get("text", ""))))])
+            title_tokens = set(_tokens(title_text))
+            qset = [t for t in q_tokens if len(t) >= 3 and not t.isdigit()]
+            if qset and title_tokens:
+                hits = sum(1 for t in qset if any(
+                    tt == t or tt.startswith(t) or t.startswith(tt) for tt in title_tokens))
+                if hits:
+                    score += 2.5 * hits / len(qset)
+                    if hits == len(qset):
+                        score += 1.5  # full chapter-name match
             if score > 0:
                 scored.append((node, score / (score + 0.5)))
         scored.sort(key=lambda item: -item[1])
@@ -443,7 +482,7 @@ class HybridGraphRetriever:
             self._build_index()
         cls = intent.class_level or class_level
         if cls == 10: cls = 9  # NCTB 9-10 books stored as class 9
-        subj = resolve_subject_for_class(intent.subject or subject, cls)
+        subj, cls = resolve_scope(intent.subject or subject, cls)
         chunks = []
         for node, _counts, _len in self._index:
             if node.type != "Chunk" or not node.properties.get("text"):
@@ -500,7 +539,7 @@ class HybridGraphRetriever:
                         score += 30
                     elif meta_ch is not None and abs(meta_ch - intent.chapter) == 1:
                         score += 12  # boundary shift in graph metadata
-                    elif meta_ch is not None:
+                    elif meta_ch is not None and subj not in ("english", "english_grammar"):
                         score -= 70  # far chapter: answer-key / other chapter
                 if intent.section:
                     a, b = intent.section.split(".")
@@ -515,6 +554,20 @@ class HybridGraphRetriever:
                 # and X.Y is often a section heading, not অনুশীলনী X.Y.
                 if any(h in text for h in ("নমুনা প্রশ্ন", "সৃজনশীল প্রশ্ন", "কর্ম-অনুশীলন", "কর্ম অনুশীলন", "অনুশীলনী", "অনুশীলন")):
                     score += 35
+                # English For Today / Grammar: Activity/Exercise/Task
+                # headings, lettered questions (A./B.), Unit/Lesson in
+                # chapter_title (chapter_number is a sequence id there,
+                # not the unit number -- do not trust it for English).
+                if subj in ("english", "english_grammar"):
+                    if re.search(r"(?i)\b(activity|exercise|task|pair work|group work)\b", text):
+                        score += 45
+                    if intent.part and re.search(
+                            rf"(?i)\b(?:unit|lesson)\s*(?:{intent.part}|{_bn(intent.part)})\b",
+                            text + " " + str(props.get("chapter_title", ""))):
+                        score += 80
+                    if intent.problem_no and re.search(
+                            rf"(?im)^\s*(?:{intent.problem_no}[.)]|{chr(64+intent.problem_no) if intent.problem_no<=26 else ''}[.)])\s", text):
+                        score += 50
                 if intent.section and re.search(rf"(?:^|[\n\s]){re.escape(intent.section)}\s+\S", text):
                     score += 45  # section X.Y heading present (physics/economics)
                 if getattr(intent, "part", None):
@@ -622,7 +675,7 @@ class HybridGraphRetriever:
             return []
         # Query-named/hinted subject wins over a stale caller subject
         # (audit: commerce/arts queries returned English/Bangla/Math).
-        subject = resolve_subject_for_class(detect_subject(query) or subject, class_level)
+        subject, class_level = resolve_scope(detect_subject(query) or subject, class_level)
         intent = parse_structured_intent(query)
         if intent is not None:
             hits = self._structured_search(intent, class_level, subject, top_k)

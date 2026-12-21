@@ -40,6 +40,7 @@ class RetrievedChunk:
     pdf_page_index: int  # Internal PDF page offset (Rule 8)
     text: str
     score: float
+    exact_match: bool = False
 
 
 class Reranker(ABC):
@@ -194,6 +195,7 @@ class ChatRetriever:
                     pdf_page_index=0,
                     text=h["text"],
                     score=h["score"],
+                    exact_match=bool(h.get("exact_match")),
                 )
             )
         return await self._process_candidates(query, candidates, document_context, limit)

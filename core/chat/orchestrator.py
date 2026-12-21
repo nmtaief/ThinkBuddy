@@ -137,7 +137,7 @@ def _buddy_max_tokens(content: str, subject: str | None = None) -> int:
     return 1400 if any(k in text for k in keys) else 700
 
 
-def _dedupe_citations(chunks, confidence: float, limit: int = 3, answer: str = ""):
+def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = ""):
     """Unique citations; suppress weak/refused/irrelevant retrieval.
 
     Chips must never contradict the answer: if the model says not
@@ -150,6 +150,11 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 3, answer: str = "
                               "পাওয়া যাচ্ছে না", "পাওয়া যাচ্ছে না", "irrelevant",
                               "প্রাসঙ্গিক নয়", "প্রাসঙ্গিক নয়", "তথ্য নেই", "উল্লেখ নেই")):
         return []
+    # Exact structured hits only: neighbours/context chunks must not
+    # become extra citation chips (audit: citation extras).
+    exact = [c for c in chunks if getattr(c, "exact_match", False)]
+    if exact:
+        chunks = exact
     seen, out = set(), []
     for c in chunks:
         if getattr(c, "score", 0) < 0.55:
