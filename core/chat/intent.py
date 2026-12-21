@@ -151,12 +151,12 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         ("home_science", ["home science", "গার্হস্থ্য বিজ্ঞান", "গার্হস্থ্য", "খাদ্য ও পুষ্টি"]),
         ("arts", ["arts and crafts", "চারু ও কারুকলা", "চারুকলা", "চিত্রাঙ্কন"]),
         ("ict", ["ict", "তথ্য ও যোগাযোগ", "computer", "কম্পিউটার", " ram", " rom", "internet", "ইন্টারনেট", "binary", "বাইনারি", "logic gate", "লজিক গেট"]),
-        ("bgs", ["bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "language movement", "ভাষা আন্দোলন"]),
-        ("islam", ["islam", "ইসলাম", "five pillars", "ইসলামের স্তম্ভ", "নামাজ", "রোজা"]),
+        ("bgs", ["bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "language movement", "ভাষা আন্দোলন", "rivers of bangladesh", "নদী", "nodi"]),
+        ("islam", ["islam", "ইসলাম", "five pillars", "ইসলামের স্তম্ভ", "নামাজ", "রোজা", "truthfulness", "সত্যবাদিতা", "সত্যবাদী"]),
         ("math", ["math", "maths", "গণিত", "gonit", "onko", "অঙ্ক", "algebra", "geometry", "trigonometry", "ত্রিকোণমিতি", "পরিসংখ্যান", "statistics"]),
         ("science", ["science", "বিজ্ঞান", "biggan", "measurement and unit", "পরিমাপ ও একক"]),
         ("english", ["english", "ইংরেজি"]),
-        ("bangla", ["bangla", "বাংলা"]),
+        ("bangla", ["charupath", "চারুপাঠ", "anandapath", "আনন্দপাঠ", "saptoborna", "সপ্তবর্ণা", "sahitya kanika", "সাহিত্য কণিকা", "bangla", "বাংলা"]),
     ]
     for _subj, _words in _subjects:
         if any(w in clean_lower for w in _words):
@@ -232,7 +232,7 @@ def resolve_effective_scope(
 
     # 1. Start with profile default
     effective_class = int(profile.get("class_level", 8))
-    effective_subject = "math"
+    effective_subject = None  # never default unnamed subject to Math
     effective_chapter = None
     effective_exercise = None
     effective_qno = None
