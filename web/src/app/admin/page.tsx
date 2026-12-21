@@ -42,7 +42,7 @@ export default function AdminPage() {
       getJson("/api/admin/graph"), getJson("/api/admin/system"),
     ]);
     setDash(d); setRequests(r); setUsage(t); setGraph(g); setSystem(s);
-    if (c) { setConfig(c); setProvider(c.llm_provider || "deepseek"); setModel(c.primary_model || "deepseek-chat"); setTemperature(c.temperature ?? 0.3); }
+    if (c) { setConfig(c); setProvider(["deepseek","openrouter","openai","groq","custom"].includes(c.llm_provider) && !(c.primary_model||"").startsWith("deepseek") ? c.llm_provider : "deepseek"); setModel(c.primary_model || "deepseek-chat"); setTemperature(c.temperature ?? 0.3); }
     loadUsers();
   }, [loadUsers]);
   useEffect(() => { fetch("/api/admin/verify-pin").then(r => r.json()).then(j => { setAuthed(!!j.authenticated); if (j.authenticated) load(); }).catch(() => setAuthed(false)); }, [load]);
@@ -152,9 +152,9 @@ export default function AdminPage() {
             Railway env key: <b>{dash?.deepseek?.env_configured ? "configured" : "not set"}</b> · Saved key: <b>{config?.has_api_key ? config.api_key_masked : "none"}</b></p>
           <label>Provider<select value={provider} onChange={e => { setProvider(e.target.value); if (e.target.value === "deepseek") setModel("deepseek-chat"); }}>
             <option value="deepseek">DeepSeek (primary)</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI</option><option value="groq">Groq</option><option value="custom">Custom (OpenAI-compatible)</option></select></label>
-          <label>Model{provider === "deepseek"
-            ? <select value={model} onChange={e => setModel(e.target.value)}><option value="deepseek-chat">deepseek-chat (fast)</option><option value="deepseek-reasoner">deepseek-reasoner (deep, slower)</option></select>
-            : <input value={model} onChange={e => setModel(e.target.value)} placeholder="model id" />}</label>
+          <label>Model<input value={model} onChange={e => setModel(e.target.value)} placeholder="deepseek-chat" list="model-suggestions" />
+            <datalist id="model-suggestions"><option value="deepseek-chat" /><option value="deepseek-reasoner" /></datalist>
+            <small className="adm-muted">Suggested: deepseek-chat (fast, recommended). Free text allowed if your key has another model.</small></label>
           <label>API key<input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder={config?.has_api_key ? `Saved: ${config.api_key_masked} — leave blank to keep` : "Paste DeepSeek API key (sk-…)"} autoComplete="off" /></label>
           <label>Temperature: {temperature}<input type="range" min={0} max={2} step={0.1} value={temperature} onChange={e => setTemperature(Number(e.target.value))} /></label>
           <div className="adm-row left"><button disabled={busy} onClick={saveApi} className="adm-btn primary">Save API settings</button>
