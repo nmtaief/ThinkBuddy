@@ -131,33 +131,26 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         elif re.search(r"\b(?:১০ম|দশম)\b", clean_lower):
             intent.class_level = 10
 
-    # 4. Subject detection
-    if any(
-        w in clean_lower
-        for w in [
-            "math",
-            "maths",
-            "গণিত",
-            "gonit",
-            "onko",
-            "অঙ্ক",
-            "algebra",
-            "geometry",
-            "trigonometry",
-            "ত্রিকোণমিতি",
-            "পরিসংখ্যান",
-            "statistics",
-        ]
-    ):
-        intent.subject = "math"
-    elif any(
-        w in clean_lower for w in ["science", "বিজ্ঞান", "biggan", "biology", "physics", "chemistry"]
-    ):
-        intent.subject = "science"
-    elif any(w in clean_lower for w in ["english", "ইংরেজি", "eng"]):
-        intent.subject = "english"
-    elif any(w in clean_lower for w in ["bangla", "বাংলা"]):
-        intent.subject = "bangla"
+    # 4. Subject detection (all graph subjects; longest/most specific first)
+    _subjects = [
+        ("higher_math", ["higher math", "উচ্চতর গণিত", "ucchotor"]),
+        ("bangla_grammar", ["bangla grammar", "বাংলা ব্যাকরণ", "সমাস", "সন্ধি", "কারক", "ব্যাসবাক্য", "সাধু", "চলিত"]),
+        ("english_grammar", ["english grammar", "ইংরেজি ব্যাকরণ", "tense", "parts of speech"]),
+        ("physics", ["physics", "পদার্থ", "podartho"]),
+        ("chemistry", ["chemistry", "রসায়ন", "roshayon"]),
+        ("biology", ["biology", "জীববিজ্ঞান", "jibbiggan"]),
+        ("ict", ["ict", "তথ্য ও যোগাযোগ", "computer", "কম্পিউটার", " ram", " rom", "internet", "ইন্টারনেট"]),
+        ("bgs", ["bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "language movement", "ভাষা আন্দোলন", "মুক্তিযুদ্ধ"]),
+        ("islam", ["islam", "ইসলাম", "five pillars", "ইসলামের স্তম্ভ", "নামাজ", "রোজা"]),
+        ("math", ["math", "maths", "গণিত", "gonit", "onko", "অঙ্ক", "algebra", "geometry", "trigonometry", "ত্রিকোণমিতি", "পরিসংখ্যান", "statistics"]),
+        ("science", ["science", "বিজ্ঞান", "biggan", "measurement and unit", "পরিমাপ ও একক"]),
+        ("english", ["english", "ইংরেজি"]),
+        ("bangla", ["bangla", "বাংলা"]),
+    ]
+    for _subj, _words in _subjects:
+        if any(w in clean_lower for w in _words):
+            intent.subject = _subj
+            break
 
     # 5. Chapter detection
     m_ch = re.search(r"\b(?:chapter|অধ্যায়|অধ্যায়|ch|chap)\s*([0-9]+)\b", clean_lower)

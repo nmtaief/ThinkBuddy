@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_FREE_DAILY_QUOTA = 20
 DEFAULT_PREMIUM_DAILY_QUOTA = 100
+DEMO_DAILY_QUOTA = 500  # shared judges demo account must not block mid-demo
 
 
 class ChatService:
@@ -146,6 +147,27 @@ class ChatService:
         Returns:
             tuple of (is_allowed: bool, current_messages: int, max_allowed: int)
         """
+        # Demo (judges) account is shared: never block it at free quota
+        try:
+            from core.auth.models import User
+
+            is_demo = (
+                await self.db.execute(select(User.is_demo).where(User.id == student_id))
+            ).scalar_one_or_none()
+        except Exception:  # noqa: BLE001 - quota must not crash chat
+            is_demo = False
+        if is_demo:
+            max_quota = DEMO_DAILY_QUOTA
+            today = datetime.now(UTC).date()
+            counter = (
+                await self.db.execute(
+                    select(UsageCounter).where(
+                        UsageCounter.student_id == student_id, UsageCounter.date == today
+                    )
+                )
+            ).scalar_one_or_none()
+            current = counter.chat_messages if counter else 0
+            return current < max_quota, current, max_quota
         # Determine plan tier via family entitlement
         max_quota = DEFAULT_FREE_DAILY_QUOTA
         family_stmt = (

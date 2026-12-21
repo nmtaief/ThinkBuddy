@@ -84,7 +84,7 @@ class CoreSettings(BaseSettings):
         description="Enable one-click demo login for judges (returns 404 when false)",
     )
     DEMO_AI_CALL_CAP: int = Field(
-        default=25,
+        default=500,
         description="Max LLM chat calls per demo user per fixed window (aligned to the 2h demo session)",
     )
 
