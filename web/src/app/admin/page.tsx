@@ -1,22 +1,50 @@
 "use client";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 
-type Dash = any;
+type Tab = "overview" | "users" | "requests" | "tokens" | "api" | "graph" | "system";
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: "overview", label: "Overview", icon: "◈" },
+  { id: "users", label: "Users", icon: "◎" },
+  { id: "requests", label: "Requests", icon: "☰" },
+  { id: "tokens", label: "Token Usage", icon: "◐" },
+  { id: "api", label: "API / DeepSeek", icon: "⚿" },
+  { id: "graph", label: "Graph", icon: "⬡" },
+  { id: "system", label: "System", icon: "⚙" },
+];
+const fmt = (n: any) => (n === null || n === undefined ? "—" : Number(n).toLocaleString("en-US"));
+const date = (v: any) => (v ? new Date(v).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+async function getJson(url: string) { const r = await fetch(url); return r.ok ? r.json().catch(() => null) : null; }
+
 export default function AdminPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
-  const [pin, setPin] = useState(""); const [error, setError] = useState("");
-  const [dash, setDash] = useState<Dash>(null); const [users, setUsers] = useState<any[]>([]);
-  const [testResult, setTestResult] = useState(""); const [busy, setBusy] = useState(false);
+  const [pin, setPin] = useState(""); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [dash, setDash] = useState<any>(null); const [users, setUsers] = useState<any[]>([]); const [usersTotal, setUsersTotal] = useState(0);
+  const [userQ, setUserQ] = useState(""); const [requests, setRequests] = useState<any>(null);
+  const [usage, setUsage] = useState<any>(null); const [config, setConfig] = useState<any>(null);
+  const [graph, setGraph] = useState<any>(null); const [system, setSystem] = useState<any>(null);
+  const [notice, setNotice] = useState("");
+  // API form
+  const [provider, setProvider] = useState("deepseek"); const [model, setModel] = useState("deepseek-chat");
+  const [apiKey, setApiKey] = useState(""); const [temperature, setTemperature] = useState(0.3);
+  const [testResult, setTestResult] = useState("");
 
-  const load = useCallback(async () => {
-    const [d, u] = await Promise.all([
-      fetch("/api/admin/dashboard").then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch("/api/admin/users?limit=50").then(r => r.ok ? r.json() : []).catch(() => []),
-    ]);
-    setDash(d); setUsers(Array.isArray(u) ? u : u.users || []);
+  const loadUsers = useCallback(async (q = "") => {
+    const u = await getJson(`/api/admin/users?limit=100${q ? `&q=${encodeURIComponent(q)}` : ""}`);
+    setUsers(u?.users || (Array.isArray(u) ? u : [])); setUsersTotal(u?.total ?? (Array.isArray(u) ? u.length : 0));
   }, []);
+  const load = useCallback(async () => {
+    const [d, r, t, c, g, s] = await Promise.all([
+      getJson("/api/admin/dashboard"), getJson("/api/admin/requests?limit=50"),
+      getJson("/api/admin/token-usage?days=30"), getJson("/api/admin/ai-tutor/config"),
+      getJson("/api/admin/graph"), getJson("/api/admin/system"),
+    ]);
+    setDash(d); setRequests(r); setUsage(t); setGraph(g); setSystem(s);
+    if (c) { setConfig(c); setProvider(c.llm_provider || "deepseek"); setModel(c.primary_model || "deepseek-chat"); setTemperature(c.temperature ?? 0.3); }
+    loadUsers();
+  }, [loadUsers]);
   useEffect(() => { fetch("/api/admin/verify-pin").then(r => r.json()).then(j => { setAuthed(!!j.authenticated); if (j.authenticated) load(); }).catch(() => setAuthed(false)); }, [load]);
 
   async function login(e: React.FormEvent) {
@@ -25,55 +53,167 @@ export default function AdminPage() {
     setBusy(false);
     if (r.ok) { setAuthed(true); load(); } else setError((await r.json().catch(() => ({}))).error || "Invalid PIN");
   }
-  async function testDeepSeek() {
-    setBusy(true); setTestResult("Testing DeepSeek...");
-    const r = await fetch("/api/admin/ai-tutor/test-llm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider: "deepseek", model: "deepseek-chat", prompt: "Say hello in Bangla in one line." }) });
+  async function saveApi() {
+    setBusy(true); setNotice("");
+    const body: any = { llm_provider: provider, primary_model: model, fallback_model: model, temperature, is_enabled: true,
+      api_base: provider === "deepseek" ? "https://api.deepseek.com" : provider === "openrouter" ? "https://openrouter.ai/api/v1" : config?.api_base || null };
+    if (apiKey.trim()) body.api_key = apiKey.trim(); // blank = keep existing saved key
+    const r = await fetch("/api/admin/ai-tutor/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({})); setBusy(false);
-    setTestResult(j.success ? `✅ ${j.model_used} (${j.latency_ms}ms): ${j.content}` : `❌ ${j.error || r.status}`);
+    if (r.ok) { setConfig(j); setApiKey(""); setNotice("Saved. Buddy will use this provider/model/key from now (admin DB config has priority over Railway env)."); load(); }
+    else setNotice(`Save failed: ${j?.detail?.message || j?.error?.message || r.status}`);
   }
-  if (authed === null) return <div style={{padding:40}}>Loading...</div>;
+  async function testApi() {
+    setBusy(true); setTestResult("Testing…");
+    const body: any = { provider, model, prompt: "Say hello in Bangla in one line." };
+    if (apiKey.trim()) body.api_key = apiKey.trim();
+    const r = await fetch("/api/admin/ai-tutor/test-llm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({})); setBusy(false);
+    setTestResult(j.success ? `✅ ${j.model_used} · ${j.latency_ms}ms · ${j.tokens_in}+${j.tokens_out} tokens — ${j.content}` : `❌ ${j.error || `HTTP ${r.status}`}`);
+  }
+
+  const maxDay = useMemo(() => Math.max(1, ...(usage?.daily_trend || []).map((d: any) => d.total_tokens || 0)), [usage]);
+  if (authed === null) return <div className="adm-center">Loading admin…<style>{CSS}</style></div>;
   if (!authed) return (
-    <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"#0f172a",color:"#fff",padding:16}}>
-      <form onSubmit={login} style={{background:"#1e293b",padding:32,borderRadius:24,maxWidth:380,width:"100%",textAlign:"center"}}>
-        <div style={{display:"flex",justifyContent:"center"}}><Logo size={72} /></div>
-        <h1>ThinkBuddy Admin</h1><p style={{color:"#94a3b8",fontSize:13}}>Server-verified PIN required</p>
-        <input type="password" value={pin} onChange={e=>setPin(e.target.value)} placeholder="Admin PIN" autoFocus style={{width:"100%",padding:12,borderRadius:12,margin:"16px 0",color:"#000"}} />
-        {error && <p style={{color:"#fb7185",fontSize:13}}>{error}</p>}
-        <button disabled={busy} style={{width:"100%",padding:12,borderRadius:12,background:"#2563eb",color:"#fff",fontWeight:700}}>{busy?"Checking...":"Enter Admin"}</button>
-        <p><Link href="/" style={{color:"#94a3b8",fontSize:13}}>← Back to ThinkBuddy</Link></p>
+    <div className="adm-login"><style>{CSS}</style>
+      <form onSubmit={login} className="adm-login-card">
+        <Logo size={76} /><h1>ThinkBuddy Admin</h1><p>Server-verified PIN required</p>
+        <input type="password" value={pin} onChange={e => setPin(e.target.value)} placeholder="Admin PIN" autoFocus />
+        {error && <p className="adm-err">{error}</p>}
+        <button disabled={busy} className="adm-btn primary wide">{busy ? "Checking…" : "Enter Admin"}</button>
+        <Link href="/" className="adm-muted">← Back to ThinkBuddy</Link>
       </form>
     </div>);
-  const g = dash?.graph || { nodes: 25450, edges: 50157, books: 40 };
-  const cards = [
-    ["Users", dash?.users_count ?? "—"], ["Graph nodes", g.nodes], ["Graph edges", g.edges], ["Books", g.books ?? 40],
-    ["Backend", dash?.health?.core ? "Ready" : "Check"], ["Redis", dash?.health?.redis ? "Healthy" : "Check"],
-    ["DeepSeek", dash?.deepseek?.configured ? "Configured" : "Not configured"], ["Model", dash?.deepseek?.model || "deepseek-chat"],
+
+  const g = graph || dash?.graph || {};
+  const health = system?.health || dash?.health || {};
+  const cards: [string, any, string][] = [
+    ["Users", fmt(dash?.users_count), `${fmt(usersTotal)} listed`],
+    ["Requests", fmt(dash?.requests_count), "chat messages"],
+    ["Total tokens", fmt(dash?.tokens?.total_tokens), `in ${fmt(dash?.tokens?.tokens_in)} · out ${fmt(dash?.tokens?.tokens_out)}`],
+    ["Graph", `${fmt(g.nodes)} nodes`, `${fmt(g.edges)} edges · ${fmt(g.books_count ?? g.books)} books`],
+    ["DeepSeek", dash?.deepseek?.configured ? "Configured" : "Not configured", `${dash?.deepseek?.model || model} · ${dash?.deepseek?.source || ""}`],
+    ["Backend", health.core ? "Ready" : "Check", `Redis ${health.redis ? "healthy" : "check"} · DB ${health.database === false ? "check" : "ok"}`],
   ];
   return (
-    <div style={{minHeight:"100vh",background:"#f8fafc",color:"#0f172a",padding:24,fontFamily:"system-ui"}}>
-      <header style={{display:"flex",alignItems:"center",gap:12,maxWidth:1100,margin:"0 auto 24px"}}>
-        <Logo size={48} /><div><h1 style={{margin:0}}>ThinkBuddy Admin</h1><span style={{color:"#64748b",fontSize:13}}>Dashboard · Users · Graph · DeepSeek</span></div>
-        <div style={{marginLeft:"auto",display:"flex",gap:8}}>
-          <button onClick={load} style={{padding:"8px 14px",borderRadius:10}}>Refresh</button>
-          <button onClick={async()=>{await fetch("/api/admin/verify-pin",{method:"DELETE"});setAuthed(false);}} style={{padding:"8px 14px",borderRadius:10}}>Logout</button>
+    <div className="adm"><style>{CSS}</style>
+      <aside className="adm-side">
+        <div className="adm-brand"><Logo size={44} /><div><b>ThinkBuddy</b><span>Admin Panel</span></div></div>
+        <nav>{TABS.map(t => <button key={t.id} onClick={() => setTab(t.id)} className={tab === t.id ? "active" : ""}><span>{t.icon}</span>{t.label}</button>)}</nav>
+        <div className="adm-side-foot">
+          <span className={dash?.deepseek?.configured ? "dot ok" : "dot bad"} /> DeepSeek {dash?.deepseek?.configured ? "on" : "off"}
+          <button onClick={load}>↻ Refresh</button>
+          <button onClick={async () => { await fetch("/api/admin/verify-pin", { method: "DELETE" }); setAuthed(false); }}>Logout</button>
+          <Link href="/">← Site</Link>
         </div>
-      </header>
-      <main style={{maxWidth:1100,margin:"0 auto",display:"grid",gap:24}}>
-        <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12}}>
-          {cards.map(([k,v]) => <div key={k} style={{background:"#fff",borderRadius:16,padding:16,boxShadow:"0 1px 4px #0001"}}><div style={{color:"#64748b",fontSize:12}}>{k}</div><div style={{fontSize:22,fontWeight:800}}>{String(v)}</div></div>)}
-        </section>
-        <section style={{background:"#fff",borderRadius:16,padding:20}}>
-          <h2>DeepSeek (primary LLM)</h2>
-          <p>Provider: <b>deepseek</b> · Model: <b>{dash?.deepseek?.model || "deepseek-chat"}</b> · API key: <b>{dash?.deepseek?.configured ? "configured in Railway" : "missing — set DEEPSEEK_API_KEY in Railway"}</b></p>
-          <button disabled={busy} onClick={testDeepSeek} style={{padding:"10px 16px",borderRadius:10,background:"#2563eb",color:"#fff",fontWeight:700}}>Test DeepSeek</button>
-          {testResult && <p style={{whiteSpace:"pre-wrap"}}>{testResult}</p>}
-        </section>
-        <section style={{background:"#fff",borderRadius:16,padding:20,overflowX:"auto"}}>
-          <h2>Users ({users.length})</h2>
-          <table style={{width:"100%",borderCollapse:"collapse",fontSize:14}}><thead><tr>{["Name","Email","Role","Class","Status","Created"].map(h=><th key={h} style={{textAlign:"left",padding:8,borderBottom:"1px solid #e2e8f0"}}>{h}</th>)}</tr></thead>
-          <tbody>{users.map((u:any)=><tr key={u.id}>{[u.display_name,u.email||"—",u.role,u.class_level??"—",u.status,u.created_at?new Date(u.created_at).toLocaleDateString():"—"].map((c,i)=><td key={i} style={{padding:8,borderBottom:"1px solid #f1f5f9"}}>{String(c)}</td>)}</tr>)}</tbody></table>
-          {!users.length && <p style={{color:"#64748b"}}>No users returned — check backend / ADMIN_PANEL_PIN in Railway matches Vercel.</p>}
-        </section>
+      </aside>
+      <main className="adm-main">
+        <header><h1>{TABS.find(t => t.id === tab)?.label}</h1><p>Competition control room · Dec 26</p></header>
+        {notice && <div className="adm-notice">{notice}</div>}
+
+        {tab === "overview" && <>
+          <section className="adm-cards">{cards.map(([k, v, sub]) => <div className="adm-card" key={k}><span>{k}</span><b>{v}</b><small>{sub}</small></div>)}</section>
+          <section className="adm-panel"><h2>Recent requests</h2><RequestTable rows={dash?.recent_requests || requests?.requests?.slice(0, 8) || []} /></section>
+        </>}
+
+        {tab === "users" && <section className="adm-panel">
+          <div className="adm-row"><h2>Users ({fmt(usersTotal)})</h2>
+            <form onSubmit={e => { e.preventDefault(); loadUsers(userQ); }}><input value={userQ} onChange={e => setUserQ(e.target.value)} placeholder="Search name, email, role…" /><button className="adm-btn">Search</button></form></div>
+          <div className="adm-scroll"><table><thead><tr>{["Name", "Email", "Role", "Class", "Type", "Status", "Joined", "Last active"].map(h => <th key={h}>{h}</th>)}</tr></thead>
+            <tbody>{users.map(u => <tr key={u.id}><td><b>{u.display_name}</b><small>{u.id?.slice(0, 8)}…</small></td><td>{u.email || "—"}</td><td><span className="pill">{u.role}</span></td><td>{u.class_level ?? "—"}</td><td>{u.is_demo ? "Demo" : u.auth_provider || "—"}</td><td>{u.status}</td><td>{date(u.created_at)}</td><td>{date(u.last_active_at)}</td></tr>)}</tbody></table></div>
+          {!users.length && <p className="adm-muted">No users found.</p>}
+        </section>}
+
+        {tab === "requests" && <section className="adm-panel"><h2>User requests ({fmt(requests?.total)})</h2>
+          {requests?.note && <p className="adm-muted">{requests.note}</p>}<RequestTable rows={requests?.requests || []} full /></section>}
+
+        {tab === "tokens" && <>
+          <section className="adm-cards">
+            {[["Total tokens (30d)", fmt(usage?.total_tokens)], ["Input", fmt(usage?.total_tokens_in)], ["Output", fmt(usage?.total_tokens_out)],
+              ["Messages", fmt(usage?.total_messages)], ["Avg latency", usage?.average_latency_ms ? `${fmt(usage.average_latency_ms)}ms` : "—"],
+              ["Est. cost", usage?.estimated_cost_usd !== undefined ? `$${usage.estimated_cost_usd}` : "—"]].map(([k, v]) =>
+              <div className="adm-card" key={k}><span>{k}</span><b>{v}</b></div>)}
+          </section>
+          <section className="adm-panel"><h2>Daily token usage</h2>
+            {usage?.note && <p className="adm-muted">{usage.note}</p>}
+            {(usage?.daily_trend || []).map((d: any) => <div className="bar-row" key={d.date}><span>{d.date}</span>
+              <div className="bar"><i style={{ width: `${Math.max(2, (d.total_tokens / maxDay) * 100)}%` }} /></div><b>{fmt(d.total_tokens)}</b></div>)}
+          </section>
+          <section className="adm-panel"><h2>By provider / model</h2>
+            {Object.entries(usage?.by_provider || {}).map(([k, v]: any) => <p key={k}><span className="pill">{k}</span> {fmt(v.total_tokens)} tokens · {fmt(v.messages)} messages</p>)}
+            {Object.entries(usage?.by_model || {}).map(([k, v]: any) => <p key={k} className="adm-muted">{k}: {fmt(v.total_tokens)} tokens</p>)}
+            {!usage?.total_messages && <p className="adm-muted">No usage yet — token counts appear after Buddy chats.</p>}
+          </section>
+        </>}
+
+        {tab === "api" && <section className="adm-panel adm-form">
+          <h2>API / DeepSeek</h2>
+          <p className="adm-muted">Saved here = stored in database (<code>ai_tutor_configs</code>), masked on display, and Buddy uses it first — priority over Railway <code>DEEPSEEK_API_KEY</code> env.
+            Railway env key: <b>{dash?.deepseek?.env_configured ? "configured" : "not set"}</b> · Saved key: <b>{config?.has_api_key ? config.api_key_masked : "none"}</b></p>
+          <label>Provider<select value={provider} onChange={e => { setProvider(e.target.value); if (e.target.value === "deepseek") setModel("deepseek-chat"); }}>
+            <option value="deepseek">DeepSeek (primary)</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI</option><option value="groq">Groq</option><option value="custom">Custom (OpenAI-compatible)</option></select></label>
+          <label>Model{provider === "deepseek"
+            ? <select value={model} onChange={e => setModel(e.target.value)}><option value="deepseek-chat">deepseek-chat (fast)</option><option value="deepseek-reasoner">deepseek-reasoner (deep, slower)</option></select>
+            : <input value={model} onChange={e => setModel(e.target.value)} placeholder="model id" />}</label>
+          <label>API key<input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder={config?.has_api_key ? `Saved: ${config.api_key_masked} — leave blank to keep` : "Paste DeepSeek API key (sk-…)"} autoComplete="off" /></label>
+          <label>Temperature: {temperature}<input type="range" min={0} max={2} step={0.1} value={temperature} onChange={e => setTemperature(Number(e.target.value))} /></label>
+          <div className="adm-row left"><button disabled={busy} onClick={saveApi} className="adm-btn primary">Save API settings</button>
+            <button disabled={busy} onClick={testApi} className="adm-btn">Test connection</button></div>
+          {testResult && <p className="adm-result">{testResult}</p>}
+        </section>}
+
+        {tab === "graph" && <>
+          <section className="adm-cards">{[["Nodes", fmt(g.nodes)], ["Edges", fmt(g.edges)], ["Books", fmt(g.books_count ?? g.books)], ["Status", g.loaded ? "Loaded" : "Check"]].map(([k, v]) =>
+            <div className="adm-card" key={k}><span>{k}</span><b>{v}</b></div>)}</section>
+          <section className="adm-panel"><h2>Node types</h2>{Object.entries(g.by_type || {}).map(([k, v]: any) => <span className="pill" key={k}>{k}: {fmt(v)}</span>)}
+            <p className="adm-muted">{g.reload || "Graph loads at backend startup from GRAPH_KB_URL."}</p></section>
+          <section className="adm-panel"><h2>Books ({g.books?.length || 0})</h2><div className="book-grid">
+            {(g.books || []).map((b: any) => <div key={b.id}><b>{b.name}</b><small>Class {b.class_level ?? "—"} · {b.subject || ""}</small></div>)}
+          </div>{!g.books?.length && <p className="adm-muted">Book list unavailable from graph store.</p>}</section>
+        </>}
+
+        {tab === "system" && <section className="adm-panel"><h2>System health</h2>
+          {Object.entries(health).map(([k, v]: any) => <p key={k}><span className={v ? "dot ok" : "dot bad"} /> {k}: <b>{v ? "ok" : "check"}</b></p>)}
+          <p>DeepSeek env: <b>{system?.deepseek_env_configured ? "configured" : "not set"}</b> · GRAPH_KB_URL: <b>{system?.graph_kb_url_configured ? "configured" : "not set"}</b></p>
+          <h2>Links</h2><div className="adm-row left">{Object.entries(system?.links || {}).map(([k, v]: any) =>
+            <a key={k} href={v} target="_blank" rel="noreferrer" className="adm-btn">{k} ↗</a>)}</div>
+        </section>}
       </main>
     </div>);
 }
+function RequestTable({ rows, full }: { rows: any[]; full?: boolean }) {
+  if (!rows?.length) return <p className="adm-muted">No requests yet. They appear here after students chat with Buddy.</p>;
+  return <div className="adm-scroll"><table><thead><tr>{["When", "User", "Role", "Message", "Model", "Tokens", "Latency"].map(h => <th key={h}>{h}</th>)}</tr></thead>
+    <tbody>{rows.map(r => <tr key={r.id}><td>{date(r.created_at)}</td><td><b>{r.user_name}</b><small>{r.user_email || ""}</small></td>
+      <td><span className="pill">{r.role}</span></td><td className="msg">{r.content_preview}</td><td>{r.model || "—"}</td>
+      <td>{fmt(r.total_tokens)}<small>in {fmt(r.tokens_in)} · out {fmt(r.tokens_out)}</small></td><td>{r.latency_ms ? `${fmt(r.latency_ms)}ms` : "—"}</td></tr>)}</tbody></table></div>;
+}
+const CSS = `
+.adm{display:flex;min-height:100vh;background:#f1f5f9;color:#0f172a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.adm-side{width:232px;flex:0 0 232px;background:#0f172a;color:#e2e8f0;padding:20px 14px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh;box-sizing:border-box}
+.adm-brand{display:flex;gap:10px;align-items:center;padding:4px 8px}.adm-brand b{display:block;font-size:17px}.adm-brand span{color:#94a3b8;font-size:12px}
+.adm-side nav{display:grid;gap:4px}.adm-side nav button{display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;color:#cbd5e1;padding:11px 12px;border-radius:12px;cursor:pointer;font-size:14px}
+.adm-side nav button:hover{background:#1e293b}.adm-side nav button.active{background:#2563eb;color:#fff;font-weight:700}
+.adm-side-foot{margin-top:auto;display:grid;gap:8px;font-size:13px;color:#94a3b8}.adm-side-foot button,.adm-side-foot a{background:#1e293b;color:#e2e8f0;border:0;border-radius:10px;padding:9px;text-align:center;cursor:pointer;text-decoration:none}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#f43f5e}.dot.ok{background:#22c55e}
+.adm-main{flex:1;padding:28px;max-width:1180px;margin:0 auto;width:100%;box-sizing:border-box}
+.adm-main header h1{margin:0;font-size:28px}.adm-main header p{color:#64748b;margin:4px 0 20px}
+.adm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:16px}
+.adm-card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:18px}.adm-card span{color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:.04em}.adm-card b{display:block;font-size:24px;margin:6px 0 2px}.adm-card small{color:#64748b}
+.adm-panel{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:22px;margin-bottom:16px}.adm-panel h2{margin:0 0 14px;font-size:18px}
+.adm-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;color:#64748b;font-size:12px;text-transform:uppercase;padding:10px 8px;border-bottom:2px solid #e2e8f0}td{padding:10px 8px;border-bottom:1px solid #f1f5f9;vertical-align:top}td small{display:block;color:#94a3b8}td.msg{max-width:380px;color:#334155}
+.pill{display:inline-block;background:#eff6ff;color:#1d4ed8;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;margin:2px}
+.adm-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.adm-row.left{justify-content:flex-start}
+.adm-row form{display:flex;gap:8px}input,select{padding:11px 12px;border:1px solid #cbd5e1;border-radius:12px;font-size:14px;background:#fff;color:#0f172a}
+.adm-btn{background:#fff;border:1px solid #cbd5e1;color:#0f172a;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+.adm-btn.primary{background:#2563eb;border-color:#2563eb;color:#fff}.adm-btn.wide{width:100%}
+.adm-muted{color:#64748b;font-size:14px}.adm-err{color:#fb7185}.adm-notice{background:#dcfce7;border:1px solid #86efac;padding:12px 16px;border-radius:14px;margin-bottom:16px}
+.adm-form label{display:grid;gap:6px;margin:14px 0;font-weight:600;font-size:14px}.adm-result{white-space:pre-wrap;background:#f8fafc;border-radius:12px;padding:14px}
+.bar-row{display:grid;grid-template-columns:92px 1fr 70px;gap:12px;align-items:center;margin:8px 0;font-size:13px}.bar{background:#e2e8f0;border-radius:999px;height:14px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#06b6d4)}
+.book-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.book-grid div{background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px}.book-grid small{display:block;color:#64748b;margin-top:3px}
+.adm-login{min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;padding:16px;font-family:system-ui}
+.adm-login-card{background:#fff;padding:36px;border-radius:26px;max-width:380px;width:100%;text-align:center;display:grid;gap:12px;justify-items:center}
+.adm-login-card h1{margin:0}.adm-login-card p{color:#64748b;margin:0}.adm-login-card input{width:100%;box-sizing:border-box;text-align:center}
+.adm-center{padding:40px;font-family:system-ui}
+@media(max-width:820px){.adm{flex-direction:column}.adm-side{width:100%;flex:none;height:auto;position:static}.adm-side nav{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.adm-side-foot{grid-template-columns:1fr 1fr 1fr}.adm-main{padding:18px}}
+`;
