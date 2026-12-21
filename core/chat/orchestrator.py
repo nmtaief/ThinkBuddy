@@ -127,6 +127,14 @@ def sanitize_chunk_text(text: str) -> str:
     return sanitized
 
 
+def _buddy_max_tokens(content: str, subject: str | None = None) -> int:
+    """1600 for math/proof/creative (long step-by-step), else 1000."""
+    text = f"{subject or ''} {content or ''}".lower()
+    keys = ("math", "higher_math", "proof", "creative", "geometry", "algebra",
+            "গণিত", "অঙ্ক", "প্রমাণ", "সৃজনশীল", "জ্যামিতি", "বীজগণিত", "পিথাগোরাস")
+    return 1600 if any(k in text for k in keys) else 1000
+
+
 class ChatOrchestrator:
     """End-to-end chat orchestrator running guardrails, retrieval, LLM streaming, and citations."""
 
@@ -1116,7 +1124,7 @@ class ChatOrchestrator:
         # Stream tokens with client disconnect cancellation
         try:
             _held_first: str | None = None
-            async for token in gateway.stream_chat(prompt_messages, timeout=25.0):
+            async for token in gateway.stream_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(payload.content, effective_scope.get("subject") or extracted_intent.subject)):
                 if request is not None and await request.is_disconnected():
                     logger.info("Client disconnected during SSE stream for %s.", student_id)
                     return
@@ -1630,7 +1638,7 @@ class ChatOrchestrator:
                 ),
             },
         ]
-        gen_result = await gateway.generate_chat(prompt_messages)
+        gen_result = await gateway.generate_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(payload.content, effective_scope.get("subject") or extracted_intent.subject))
         latency_ms = int((time.perf_counter() - start_time) * 1000)
 
         final_content = gen_result.content
