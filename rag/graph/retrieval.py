@@ -70,6 +70,12 @@ _SUBJECT_WORDS = {
     "biology": ("biology", "jibbiggan", "জীববিজ্ঞান"),
     "bangla_grammar": ("bangla grammar", "বাংলা ব্যাকরণ"),
     "english_grammar": ("english grammar", "ইংরেজি ব্যাকরণ"),
+    # Topic hints so non-structured queries still hard-filter subject
+    "_ict_topic": ("ram", "rom", "computer", "কম্পিউটার", "ইন্টারনেট", "software", "hardware"),
+    "_islam_topic": ("islamer stambha", "five pillars", "ইসলামের স্তম্ভ", "নামাজ", "রোজা", "হজ", "যাকাত", "কালেমা"),
+    "_bgs_topic": ("language movement", "ভাষা আন্দোলন", "মুক্তিযুদ্ধ", "liberation war", "বঙ্গবন্ধু"),
+    "_bangla_grammar_topic": ("সমাস", "সন্ধি", "কারক", "ব্যাসবাক্য", "সাধু", "চলিত", "উপসর্গ", "প্রত্যয়"),
+    "_science_topic": ("measurement", "পরিমাপ ও একক", "একক", "meiosis", "মিয়োসিস", "photosynthesis", "সালোকসংশ্লেষণ"),
 }
 
 
@@ -88,6 +94,25 @@ def _ascii(text: str) -> str:
     return (text or "").lower().translate(_BN_DIGITS)
 
 
+def detect_subject(query: str) -> str | None:
+    """Subject named/hinted in any query (structured or not).
+
+    Longest alias wins so 'bangla grammar'/'higher math' beat the base
+    subject, and topic hints (RAM, five pillars, ভাষা আন্দোলন, সমাস)
+    map to their book. Returns graph subject value or None.
+    """
+    q = _ascii(query)
+    best, best_len = None, 0
+    for key, words in _SUBJECT_WORDS.items():
+        subj = key[1:].removesuffix("_topic") if key.startswith("_") else key
+        for w in words:
+            if w in q and len(w) > best_len:
+                # 'english' inside 'english grammar' handled by length;
+                # bare 'eng' style substrings are not in the alias list.
+                best, best_len = subj, len(w)
+    return best
+
+
 def parse_structured_intent(query: str) -> StructuredIntent | None:
     """Parse exercise / page references in Bangla, English and Banglish.
 
@@ -96,7 +121,7 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
     A page number is never a problem/math number.
     """
     q = _ascii(query)
-    subject = next((k for k, words in sorted(_SUBJECT_WORDS.items(), key=lambda kv: -max(len(w) for w in kv[1])) if any(w in q for w in words)), None)
+    subject = detect_subject(query)
     cls = None
     m = re.search(r"(?:class|শ্রেণি|শ্রেণী|ক্লাস)\s*([6-9]|10)\b", q)
     if m:
@@ -190,10 +215,11 @@ def _in_scope(
 ) -> bool:
     if class_level is not None:
         node_class = _as_int(props.get("class_level"))
-        if node_class is not None and node_class != class_level:
+        want = 9 if class_level == 10 else class_level  # NCTB 9-10 stored as 9
+        if node_class is not None and node_class != want:
             return False
-    if subject and props.get("subject") not in (None, "", subject.lower()):
-        return False
+    if subject and str(props.get("subject") or "").lower() != subject.lower():
+        return False  # hard filter: named subject must match exactly
     if book_name and props.get("book_name") not in (None, "", book_name):
         return False
     if chapter_number is not None:
@@ -486,6 +512,7 @@ class HybridGraphRetriever:
     ) -> list[dict[str, Any]]:
         if not self.enabled or self.store.is_empty():
             return []
+        subject = subject or detect_subject(query)
         intent = parse_structured_intent(query)
         if intent is not None:
             hits = self._structured_search(intent, class_level, subject, top_k)
@@ -539,4 +566,14 @@ class HybridGraphRetriever:
             cleaned = _clean_hit(props, score, f"graph:{via.lower()}")
             cleaned["graph_hop"] = hop
             results[chunk_id] = cleaned
-        return sorted(results.values(), key=lambda r: -r["score"])[:top_k]
+        ranked = sorted(results.values(), key=lambda r: -r["score"])
+        seen, deduped = set(), []
+        for r in ranked:
+            cit = r["citation"]
+            key = (cit.get("book"), cit.get("chapter_title"), cit.get("printed_page"),
+                   hash((r.get("text") or "")[:400]))
+            if key in seen:
+                continue
+            seen.add(key)
+            deduped.append(r)
+        return deduped[:top_k]

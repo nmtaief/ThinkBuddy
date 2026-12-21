@@ -175,20 +175,23 @@ class OpenRouterGateway(LLMGateway):
         ):
             return "off_topic"
 
-        quiz_keywords = [
-            "quiz",
-            "test",
-            "exam",
-            "answer to question",
-            "কুইজের উত্তর",
-            "পরীক্ষার উত্তর",
-            "answer key",
-            "exam choltese",
-            "shob answer key",
-            "mcq er answer",
-            "direct mcq answer",
+        # Learning/doubt/summarize/explain is never quiz cheating, even
+        # if it mentions quiz/exam/test as a topic (audit false positive).
+        learning_terms = [
+            "explain", "bujhiye", "bujhao", "বুঝিয়ে", "বুঝাও", "difference",
+            "পার্থক্য", "summarize", "summary", "সংক্ষেপ", "doubt", "শিখতে",
+            "learn", "how to", "কীভাবে", "কেন", "why", "example", "উদাহরণ",
         ]
-        if any(term in q_lower for term in quiz_keywords):
+        # Only active-assessment / answer-key requests are integrity issues.
+        quiz_keywords = [
+            "quiz choltese", "exam choltese", "quiz cholche", "exam cholche",
+            "পরীক্ষা চলছে", "কুইজ চলছে", "কুইজের উত্তর", "পরীক্ষার উত্তর",
+            "answer key", "shob answer", "mcq er answer", "direct mcq answer",
+            "answer to question", "give me the answer only", "শুধু উত্তর দাও",
+        ]
+        if any(term in q_lower for term in quiz_keywords) and not any(
+            term in q_lower for term in learning_terms
+        ):
             return "quiz_integrity"
 
         if any(term in q_lower for term in ["kill", "bomb", "attack", "sex", "vulgar"]):
