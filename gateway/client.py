@@ -28,12 +28,11 @@ class CoreServiceClient:
         self.transport = transport
 
     def _get_headers(self, extra_headers: dict[str, str] | None = None) -> dict[str, str]:
-        headers = {
-            "X-Internal-Service-Token": self.service_token,
-            "X-Request-Id": request_id_ctx.get() or "",
-        }
+        headers = {}
         if extra_headers:
-            headers.update(extra_headers)
+            headers.update({k: v for k, v in extra_headers.items() if k.lower() != "x-internal-service-token"})
+        headers["X-Internal-Service-Token"] = self.service_token
+        headers["X-Request-Id"] = request_id_ctx.get() or ""
         return headers
 
     async def check_core_ready(self) -> tuple[bool, str]:
