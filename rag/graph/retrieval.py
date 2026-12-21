@@ -14,6 +14,7 @@ import math
 import os
 import re
 from collections import Counter
+from dataclasses import dataclass
 from typing import Any
 
 from rag.graph.models import Node
@@ -52,6 +53,111 @@ _STOP = {
     "বলো",
     "বলুন",
 }
+
+
+_BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+_SUBJECT_WORDS = {
+    "math": ("math", "gonit", "গণিত", "অঙ্ক", "অংক"),
+    "science": ("science", "biggan", "বিজ্ঞান"),
+    "bangla": ("bangla", "বাংলা"),
+    "english": ("english", "ইংরেজি"),
+    "ict": ("ict", "তথ্য ও যোগাযোগ"),
+    "bgs": ("bgs", "বাংলাদেশ ও বিশ্বপরিচয়"),
+    "islam": ("islam", "ইসলাম"),
+    "higher_math": ("higher math", "ucchotor gonit", "উচ্চতর গণিত"),
+    "physics": ("physics", "podartho", "পদার্থ"),
+    "chemistry": ("chemistry", "roshayon", "রসায়ন"),
+    "biology": ("biology", "jibbiggan", "জীববিজ্ঞান"),
+    "bangla_grammar": ("bangla grammar", "বাংলা ব্যাকরণ"),
+    "english_grammar": ("english grammar", "ইংরেজি ব্যাকরণ"),
+}
+
+
+@dataclass
+class StructuredIntent:
+    kind: str  # "exercise" | "page"
+    chapter: int | None = None
+    section: str | None = None  # e.g. "9.1"
+    problem_no: int | None = None
+    page: int | None = None
+    subject: str | None = None
+    class_level: int | None = None
+
+
+def _ascii(text: str) -> str:
+    return (text or "").lower().translate(_BN_DIGITS)
+
+
+def parse_structured_intent(query: str) -> StructuredIntent | None:
+    """Parse exercise / page references in Bangla, English and Banglish.
+
+    Examples: "chapter 9.1 er 6 no math", "অনুশীলনী ২.১ এর ২ নং",
+    "science boi er 42 no page bujhiye deo", "পৃষ্ঠা ৪২", "page 42".
+    A page number is never a problem/math number.
+    """
+    q = _ascii(query)
+    subject = next((k for k, words in sorted(_SUBJECT_WORDS.items(), key=lambda kv: -max(len(w) for w in kv[1])) if any(w in q for w in words)), None)
+    cls = None
+    m = re.search(r"(?:class|শ্রেণি|শ্রেণী|ক্লাস)\s*([6-9]|10)\b", q)
+    if m:
+        cls = int(m.group(1))
+    # Page first: "42 no page", "page 42", "পৃষ্ঠা ৪২", "boi er 42 page"
+    m = re.search(
+        r"(\d+)\s*(?:no|number|নং|নম্বর)?\.?\s*(?:page|পৃষ্ঠা|prishtha|pristha)\b"
+        r"|(?:page|পৃষ্ঠা|prishtha|pristha)\s*(?:no|number|নং|নম্বর)?\.?\s*(\d+)",
+        q,
+    )
+    if m:
+        return StructuredIntent("page", page=int(m.group(1) or m.group(2)),
+                                subject=subject, class_level=cls)
+    chapter = section = None
+    m = re.search(
+        r"(?:chapter|ch|chap|অধ্যায়|অধ্যায়|oddhay|অনুশীলনী|onushiloni|exercise|ex)"
+        r"\s*(?:er|এর|of)?\s*(\d+)(?:\.(\d+))?",
+        q,
+    ) or re.search(r"\b(\d+)\.(\d+)\b(?=.*(?:no|নং|নম্বর|math|অঙ্ক|অংক))", q)
+    if m:
+        chapter = int(m.group(1))
+        if m.group(2):
+            section = f"{m.group(1)}.{m.group(2)}"
+    problem = None
+    # Problem number: "6 no", "৬ নং", "question 6" -- but not the chapter
+    # number itself and not a decimal section part.
+    rest = q
+    if m:
+        rest = q[: m.start()] + " " + q[m.end():]
+    pm = re.search(r"(?:question|q|প্রশ্ন|proshno)\s*(\d+)|(\d+)\s*(?:no|number|নং|নম্বর)\b", rest)
+    if pm:
+        problem = int(pm.group(1) or pm.group(2))
+    if chapter is not None and (problem is not None or section or subject == "math"
+                                or any(w in q for w in ("exercise", "অনুশীলনী", "onushiloni"))):
+        return StructuredIntent("exercise", chapter=chapter, section=section,
+                                problem_no=problem, subject=subject or "math",
+                                class_level=cls)
+    return None
+
+
+def _bn(num: int) -> str:
+    return str(num).translate(str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯"))
+
+
+def _problem_pattern(no: int) -> re.Pattern:
+    # Problem heading at line start / after space: "৬।", "6।", "৬ |", "6."
+    return re.compile(rf"(?:^|[\n\s])\s*(?:{_bn(no)}|{no})\s*[।|\.]\s")
+
+
+def _actual_page_in_text(text: str, page: int) -> bool:
+    """True if the chunk text carries the printed book page header.
+
+    Graph printed_page is a PDF offset (often +4/+5 vs the book), so the
+    header inside OCR text ("৪২" near বিজ্ঞান/গণিত, or standalone line)
+    is the page the student means.
+    """
+    bn = _bn(page)
+    return bool(
+        re.search(rf"(?:^|\n)\s*(?:{bn}|{page})\s*(?:বিজ্ঞান|গণিত|science|math)", text)
+        or re.search(rf"(?:বিজ্ঞান|গণিত)\s*(?:{bn}|{page})(?:\s|$|\n)", text)
+    )
 
 
 def graphrag_enabled() -> bool:
@@ -204,6 +310,169 @@ class HybridGraphRetriever:
         scored.sort(key=lambda item: -item[1])
         return scored
 
+
+    def _structured_search(self, intent, class_level, subject, top_k):
+        """Deterministic exercise/page lookup over Chunk nodes.
+
+        Chapter metadata in the graph is shifted at chapter boundaries
+        (e.g. Class-8 Math ch.9 Pythagoras chunks are labelled chapter 8,
+        its exercise chapter 9), so chapter is a boost, not a hard filter.
+        Class + subject are hard filters; text signals (exercise label,
+        section, problem heading, printed page header) decide ranking.
+        Neighbouring chunks (same book, adjacent printed_page) are added
+        so a problem split across chunks is complete.
+        """
+        if self._index is None:
+            self._build_index()
+        cls = intent.class_level or class_level
+        if cls == 10: cls = 9  # NCTB 9-10 books stored as class 9
+        subj = intent.subject or subject
+        chunks = []
+        for node, _counts, _len in self._index:
+            if node.type != "Chunk" or not node.properties.get("text"):
+                continue
+            props = node.properties
+            if cls is not None and _as_int(props.get("class_level")) not in (None, cls):
+                continue
+            if subj and props.get("subject") not in (None, "", subj):
+                continue
+            chunks.append(node)
+        if not chunks:
+            return []
+        seen_text = set(); deduped = []
+        for node in chunks:
+            key = hash(str(node.properties.get("text", ""))[:400])
+            if key in seen_text: continue
+            seen_text.add(key); deduped.append(node)
+        chunks = deduped
+        # Anchor: page of the exercise/section heading; problems follow it.
+        anchor = None
+        if intent.kind == "exercise" and intent.chapter:
+            a = intent.chapter; b = int(intent.section.split(".")[1]) if intent.section else 1
+            pats = [rf"অনুশীলনী\s*(?:{_bn(a)}|{a})\s*\.\s*(?:{_bn(b)}|{b})",
+                    rf"(?:^|[\n\s])(?:{_bn(a)}|{a})\s*\.\s*(?:{_bn(b)}|{b})\s"]
+            pages = [_as_int(n.properties.get("printed_page")) for n in chunks
+                     if any(re.search(pat, str(n.properties.get("text",""))) for pat in pats)
+                     and abs((_as_int(n.properties.get("chapter_number")) or a) - a) <= 1]
+            pages = [x for x in pages if x is not None]
+            if pages and intent.problem_no:
+                def _density(pg):
+                    return sum(1 for n in chunks if pg <= (_as_int(n.properties.get("printed_page")) or -99) <= pg + 10
+                               and _problem_pattern(intent.problem_no).search(str(n.properties.get("text", ""))))
+                anchor = max(sorted(set(pages)), key=_density)
+            elif pages:
+                anchor = min(pages)
+        scored = []
+        for node in chunks:
+            props, text = node.properties, str(props.get("text", ""))
+            score = 0.0
+            if intent.kind == "page" and intent.page:
+                page = _as_int(props.get("printed_page"))
+                if _actual_page_in_text(text, intent.page):
+                    score += 100
+                if page == intent.page:
+                    score += 60
+                elif page is not None and abs(page - intent.page) == 1:
+                    score += 25
+                elif page is not None and abs(page - intent.page) == 2:
+                    score += 10
+            else:
+                meta_ch = _as_int(props.get("chapter_number"))
+                if intent.chapter is not None:
+                    if meta_ch == intent.chapter:
+                        score += 30
+                    elif meta_ch is not None and abs(meta_ch - intent.chapter) == 1:
+                        score += 12  # boundary shift in graph metadata
+                    elif meta_ch is not None:
+                        score -= 70  # far chapter: answer-key / other chapter
+                if intent.section:
+                    a, b = intent.section.split(".")
+                    if re.search(rf"অনুশীলনী\s*(?:{_bn(int(a))}|{a})\s*\.\s*(?:{_bn(int(b))}|{b})", text):
+                        score += 80
+                    elif re.search(rf"(?:^|[\n\s])(?:{_bn(int(a))}|{a})\s*\.\s*(?:{_bn(int(b))}|{b})\s", text):
+                        score += 45
+                elif intent.chapter is not None and re.search(
+                    rf"অনুশীলনী\s*(?:{_bn(intent.chapter)}|{intent.chapter})(?:\s|\.|\n)", text):
+                    score += 60
+                if intent.problem_no:
+                    _pm = _problem_pattern(intent.problem_no).search(text)
+                    if _pm and "অনুশীলনী" in text[max(0, _pm.start() - 600):_pm.start()]:
+                        score += 40
+                    if _pm:
+                        score += 70
+                        # Sequence context: neighbours in problem list
+                        if _problem_pattern(intent.problem_no - 1).search(text):
+                            score += 8
+                        if _problem_pattern(intent.problem_no + 1).search(text):
+                            score += 8
+                        _prev = _problem_pattern(intent.problem_no - 1).search(text) if intent.problem_no > 1 else None
+                        if _prev and _prev.start() < _pm.start():
+                            score += 25  # ordered problem list in this chunk
+                    # Sample/creative section repeats problem numbers;
+                    # the main exercise comes first in the book.
+                    head = text.split(_bn(intent.problem_no) + "।")[0]
+                    if "সৃজনশীল" in head or "নমুনা প্রশ্ন" in head:
+                        score -= 25
+                if anchor is not None:
+                    pg = _as_int(props.get("printed_page"))
+                    if pg is not None:
+                        score += (max(0, 60 - 8 * (pg - anchor)) if anchor <= pg <= anchor + 10 else -70)
+                if "উত্তরমালা" in text or "উত্তরমালা" in str(props.get("chapter_title","")):
+                    score -= 80
+                if props.get("content_type") == "exercise_question":
+                    score += 10
+                for lab in re.finditer(r"অনুশীলনী\s*([০-৯0-9]+)\s*\.\s*([০-৯0-9]+)", text):
+                    la = int(lab.group(1).translate(_BN_DIGITS)); lb = int(lab.group(2).translate(_BN_DIGITS))
+                    if intent.chapter and la == intent.chapter:
+                        score += 35 if lb == 1 else -20 * (lb - 1)
+                    elif intent.chapter:
+                        score -= 60  # another chapter's exercise
+            if score > 0:
+                scored.append((node, score))
+        if not scored:
+            return []
+        scored.sort(key=lambda x: (-x[1], _as_int(x[0].properties.get("printed_page")) or 0))
+        # Keep only chunks near the best score / same chapter area, then
+        # add page neighbours of the top hits for completeness.
+        best = scored[0][1]
+        chosen: dict[str, tuple[Node, float]] = {}
+        for node, score in scored:
+            if score < best - 70 or len(chosen) >= 8:
+                continue
+            if intent.kind == "exercise" and intent.problem_no and not _problem_pattern(
+                    intent.problem_no).search(str(node.properties.get("text", ""))):
+                continue
+            chosen[node.id] = (node, score)
+        if not chosen and scored:
+            chosen[scored[0][0].id] = scored[0]
+        by_book_page = {}
+        for node in chunks:
+            by_book_page.setdefault(
+                (node.properties.get("book_id"), _as_int(node.properties.get("printed_page"))), []
+            ).append(node)
+        for node, score in list(chosen.values())[:3]:
+            page = _as_int(node.properties.get("printed_page"))
+            if page is None:
+                continue
+            for delta in (0, -1, 1):
+                for nb in by_book_page.get((node.properties.get("book_id"), page + delta), []):
+                    if nb.id not in chosen:
+                        chosen[nb.id] = (nb, min(score - 45, best - 45))
+        ranked = sorted(chosen.values(), key=lambda x: -x[1])[: max(top_k, 8)]
+        out = []
+        for node, score in ranked:
+            hit = _clean_hit(dict(node.properties), min(0.99, 0.55 + score / 300), f"graph:{intent.kind}")
+            # Citation chapter: trust the student's chapter for exercise
+            # hits (metadata is boundary-shifted); page: student's page
+            # for the top hit when its text header matches.
+            if intent.kind == "exercise" and intent.chapter:
+                hit["citation"]["chapter_number"] = intent.chapter
+            if intent.kind == "page" and intent.page and _actual_page_in_text(
+                    str(node.properties.get("text", "")), intent.page):
+                hit["citation"]["printed_page"] = intent.page
+            out.append(hit)
+        return out
+
     async def search(
         self,
         query: str,
@@ -217,6 +486,11 @@ class HybridGraphRetriever:
     ) -> list[dict[str, Any]]:
         if not self.enabled or self.store.is_empty():
             return []
+        intent = parse_structured_intent(query)
+        if intent is not None:
+            hits = self._structured_search(intent, class_level, subject, top_k)
+            if hits:
+                return hits
         seeds = self._seed_scores(query, class_level, subject, book_name, chapter_number)
         results: dict[str, dict[str, Any]] = {}
         seed_ids, seed_scores = [], []
