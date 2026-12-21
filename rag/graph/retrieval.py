@@ -60,7 +60,7 @@ _SUBJECT_WORDS = {
     "math": ("math", "gonit", "গণিত", "অঙ্ক", "অংক"),
     "science": ("science", "biggan", "বিজ্ঞান"),
     "bangla": ("charupath","চারুপাঠ","anandapath","আনন্দপাঠ","saptoborna","সপ্তবর্ণা","sahitya kanika","সাহিত্য কণিকা","bangla sahitya","bangla", "বাংলা"),
-    "english": ("english", "ইংরেজি"),
+    "english": ("english for today","english", "ইংরেজি"),
     "ict": ("ict", "তথ্য ও যোগাযোগ"),
     "bgs": ("bgs", "বাংলাদেশ ও বিশ্বপরিচয়"),
     "islam": ("islam", "ইসলাম"),
@@ -79,8 +79,8 @@ _SUBJECT_WORDS = {
     "civics": ("civics and citizenship", "civics", "pouroniti", "পৌরনীতি ও নাগরিকতা", "পৌরনীতি", "নাগরিক শিক্ষা"),
     "history": ("history of bangladesh", "bangladesh history", "history", "itihas", "বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা", "বাংলাদেশের ইতিহাস", "ইতিহাস"),
     "career": ("career education", "career", "ক্যারিয়ার শিক্ষা", "ক্যারিয়ার"),
-    "agriculture": ("agriculture studies", "agriculture", "krishi shikkha", "কৃষি শিক্ষা"),
-    "home_science": ("home science", "garhasthya biggan", "গার্হস্থ্য বিজ্ঞান", "গার্হস্থ্য"),
+    "agriculture": ("agriculture studies", "agriculture", "krishi shikkha", "কৃষিশিক্ষা", "কৃষি শিক্ষা"),
+    "home_science": ("home science", "garhasthya biggan", "গার্হস্থ্যবিজ্ঞান", "গার্হস্থ্য বিজ্ঞান", "গার্হস্থ্য"),
     "arts": ("arts and crafts", "charu o karukala", "চারু ও কারুকলা", "চারুকলা"),
     # Topic hints so non-structured queries still hard-filter subject
     "_ict_topic": ("ram", "rom", "computer", "কম্পিউটার", "ইন্টারনেট", "software", "hardware", "binary", "বাইনারি", "hexadecimal", "octal", "number system", "সংখ্যা পদ্ধতি", "logic gate", "লজিক গেট", "machine code", "মেশিন কোড"),
@@ -112,6 +112,7 @@ class StructuredIntent:
     page: int | None = None
     subject: str | None = None
     class_level: int | None = None
+    part: int | None = None  # পাঠ / lesson / unit / subsection part number
 
 
 def _ascii(text: str) -> str:
@@ -178,6 +179,10 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
     if m:
         return StructuredIntent("page", page=int(m.group(1) or m.group(2)),
                                 subject=subject, class_level=cls)
+    part = None
+    pm_part = re.search(r"(?:পাঠ|path|lesson|unit|part|অংশ|subsection|section)\s*[-–]?\s*(\d+)", q)
+    if pm_part:
+        part = int(pm_part.group(1))
     chapter = section = None
     m = re.search(
         r"(?:chapter|ch|chap|অধ্যায়|অধ্যায়|oddhay|অনুশীলনী|onushiloni|exercise|ex)"
@@ -204,7 +209,11 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
         # unless named/hinted; caller scope may supply it.
         return StructuredIntent("exercise", chapter=chapter, section=section,
                                 problem_no=problem, subject=subject,
-                                class_level=cls)
+                                class_level=cls, part=part)
+    if part is not None and subject:
+        return StructuredIntent("exercise", chapter=chapter, section=section,
+                                problem_no=problem, subject=subject,
+                                class_level=cls, part=part)
     return None
 
 
@@ -239,6 +248,26 @@ def graphrag_enabled() -> bool:
         "yes",
         "on",
     }
+
+
+_HEADING_RE = re.compile(
+    r"(?:^|\n)\s*((?:[০-৯0-9]+\.[০-৯0-9]+\s+[^\n]{2,80})"
+    r"|(?:পাঠ\s*[-–]?\s*[০-৯0-9]+[^\n]{0,80})"
+    r"|(?:অনুশীলনী\s*[০-৯0-9]+(?:\.[০-৯0-9]+)?[^\n]{0,60})"
+    r"|(?:নমুনা প্রশ্ন|সৃজনশীল প্রশ্ন|কর্ম[- ]অনুশীলন[^\n]{0,60})"
+    r"|(?:(?:Unit|Lesson|Chapter)\s+[0-9]+[^\n]{0,80})"
+    r"|(?:(?:প্রথম|দ্বিতীয়|তৃতীয়|চতুর্থ|পঞ্চম|ষষ্ঠ|সপ্তম|অষ্টম|নবম|দশম|একাদশ|দ্বাদশ)\s+অধ্যায়[^\n]{0,80}))"
+)
+
+
+def extract_headings(text: str) -> list[str]:
+    """Section/subsection/exercise headings embedded in chunk OCR text.
+
+    Graph metadata only has chapter_title/topic (often generic/offset),
+    so headings like '2.1 স্থিতি এবং গতি', 'পাঠ-৩: ...', 'অনুশীলনী ৯.১',
+    'নমুনা প্রশ্ন', 'Unit 3' must be indexed explicitly.
+    """
+    return [m.group(1).strip() for m in _HEADING_RE.finditer(text or "")][:8]
 
 
 def _tokens(text: str) -> list[str]:
@@ -324,12 +353,28 @@ class HybridGraphRetriever:
             if node.type not in SEED_TYPES:
                 continue
             props = node.properties
+            headings = extract_headings(str(props.get("text", "")))
+            # Index every addressable coordinate a student may ask by:
+            # book, subject, chapter number+title, printed page, section/
+            # subsection headings (repeated = field boost), exercise and
+            # question numbers present in the chunk.
+            qnos = " ".join(
+                f"question {m} প্রশ্ন {m}"
+                for m in re.findall(r"(?:^|[\n\s])([০-৯0-9]{1,2})\s*[।\.:)]\s", str(props.get("text", "")))[:12]
+            )
             text = " ".join(
                 str(x)
                 for x in (
                     node.name,
+                    props.get("book_name", ""),
+                    props.get("subject", ""),
                     props.get("topic", ""),
                     props.get("chapter_title", ""),
+                    props.get("chapter_title", ""),
+                    f"chapter {props.get('chapter_number','')} অধ্যায় {props.get('chapter_number','')}",
+                    f"page {props.get('printed_page','')} পৃষ্ঠা {props.get('printed_page','')}",
+                    " ".join(headings * 3),
+                    qnos,
                     props.get("text", ""),
                     props.get("formula", ""),
                 )
@@ -471,7 +516,14 @@ class HybridGraphRetriever:
                 if any(h in text for h in ("নমুনা প্রশ্ন", "সৃজনশীল প্রশ্ন", "কর্ম-অনুশীলন", "কর্ম অনুশীলন", "অনুশীলনী", "অনুশীলন")):
                     score += 35
                 if intent.section and re.search(rf"(?:^|[\n\s]){re.escape(intent.section)}\s+\S", text):
-                    score += 25  # section X.Y present (physics/economics)
+                    score += 45  # section X.Y heading present (physics/economics)
+                if getattr(intent, "part", None):
+                    if re.search(rf"(?:পাঠ|path|lesson|unit|part|অংশ)\s*[-–]?\s*(?:{_bn(intent.part)}|{intent.part})\b", text, re.I):
+                        score += 70
+                # Chapter-name query tokens in title/headings
+                _title = str(props.get("chapter_title", ""))
+                if _title and len(_title) > 3 and _title in text:
+                    score += 5
                 if intent.problem_no:
                     _pm = _problem_pattern(intent.problem_no).search(text)
                     if _pm and "অনুশীলনী" in text[max(0, _pm.start() - 600):_pm.start()]:
