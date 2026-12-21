@@ -202,11 +202,19 @@ def parse_math_query(
         "বীজগণিত",
         "জ্যামিতি",
     ]
-    if intent.printed_page and any(k in norm_text for k in ("science","biggan","বিজ্ঞান","bangla","বাংলা","english","ইংরেজি","ict","islam","ইসলাম","bgs")):
-        intent.is_math_query = False  # page of another book: never a math number
+    _non_math = ("charupath","চারুপাঠ","anandapath","আনন্দপাঠ","saptoborna","সপ্তবর্ণা","sahitya","সাহিত্য","science","biggan","বিজ্ঞান","bangla","বাংলা","english","ইংরেজি","ict","islam","ইসলাম","bgs","physics","পদার্থ","chemistry","রসায়ন","biology","জীববিজ্ঞান","accounting","হিসাববিজ্ঞান","finance","ফিন্যান্স","business","ব্যবসায়","geography","ভূগোল","economics","অর্থনীতি","civics","পৌরনীতি","history","ইতিহাস","grammar","ব্যাকরণ")
+    _explicit_math = any(k in norm_text for k in ("math","গণিত","gonit","অঙ্ক","অংক","onko"))
+    if any(k in norm_text for k in _non_math) and not _explicit_math:
+        intent.is_math_query = False  # named non-math book/subject: never exact Math
+    elif intent.printed_page and not _explicit_math:
+        intent.is_math_query = False
         intent.question_no = None
-    elif intent.question_no or intent.exercise_label or intent.chapter_number:
+    elif _explicit_math or intent.exercise_label or (intent.chapter_number and intent.question_no and "." in norm_text):
         intent.is_math_query = True
+    elif intent.chapter_number and intent.question_no:
+        # Ambiguous "chapter 1 question 2" with no subject: do not claim
+        # an exact Math item; fall through to scoped RAG.
+        intent.is_math_query = False
     elif any(k in clean_text for k in math_indicators):
         intent.is_math_query = True
 
