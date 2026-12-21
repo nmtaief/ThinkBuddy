@@ -1,136 +1,79 @@
 "use client";
-
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ShieldAlert, Lock, KeyRound } from "lucide-react";
-import { AdminAITutorView } from "@/components/admin/AdminAITutorView";
-import { apiClient } from "@/lib/api-client";
+import { Logo } from "@/components/Logo";
 
+type Dash = any;
 export default function AdminPage() {
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
-  const [pinInput, setPinInput] = useState<string>("");
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [authed, setAuthed] = useState<boolean | null>(null);
+  const [pin, setPin] = useState(""); const [error, setError] = useState("");
+  const [dash, setDash] = useState<Dash>(null); const [users, setUsers] = useState<any[]>([]);
+  const [testResult, setTestResult] = useState(""); const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    async function checkAuth() {
-      try {
-        const auth = await apiClient.getAuthStatus();
-        if (auth.authenticated && auth.user?.role === "admin") {
-          setIsAdminAuthenticated(true);
-        } else {
-          // Check local session key
-          const storedPin = sessionStorage.getItem("tb_admin_auth");
-          if (storedPin === "verified") {
-            setIsAdminAuthenticated(true);
-          }
-        }
-      } catch {
-        // Fallback
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    checkAuth();
+  const load = useCallback(async () => {
+    const [d, u] = await Promise.all([
+      fetch("/api/admin/dashboard").then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch("/api/admin/users?limit=50").then(r => r.ok ? r.json() : []).catch(() => []),
+    ]);
+    setDash(d); setUsers(Array.isArray(u) ? u : u.users || []);
   }, []);
+  useEffect(() => { fetch("/api/admin/verify-pin").then(r => r.json()).then(j => { setAuthed(!!j.authenticated); if (j.authenticated) load(); }).catch(() => setAuthed(false)); }, [load]);
 
-  const handleVerifyPin = (e: React.FormEvent) => {
-    e.preventDefault();
-    // Default admin pin guard against unauthorized student navigation
-    const targetPin = process.env.NEXT_PUBLIC_ADMIN_PIN || "202688";
-    if (pinInput.trim() === targetPin) {
-      sessionStorage.setItem("tb_admin_auth", "verified");
-      setIsAdminAuthenticated(true);
-      setError(null);
-    } else {
-      setError("অননুমোদিত প্রবেশাধিকার। সঠিক অ্যাডমিন পিন প্রদান করুন।");
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-400 text-sm">
-        অনুমতি যাচাই করা হচ্ছে...
-      </div>
-    );
+  async function login(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setError("");
+    const r = await fetch("/api/admin/verify-pin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }) });
+    setBusy(false);
+    if (r.ok) { setAuthed(true); load(); } else setError((await r.json().catch(() => ({}))).error || "Invalid PIN");
   }
-
-  if (!isAdminAuthenticated) {
-    return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-4">
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl text-center space-y-6">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center">
-            <Lock className="w-8 h-8" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-xl font-bold text-white flex items-center justify-center gap-2">
-              <ShieldAlert className="w-5 h-5 text-amber-500" />
-              অ্যাডমিন পোর্টাল এক্সেস সংরক্ষিত
-            </h2>
-            <p className="text-xs text-slate-400">
-              এই পৃষ্ঠাটি শুধুমাত্র অনুমোদিত সিস্টেম অ্যাডমিনিস্ট্রেটরদের জন্য সংরক্ষিত। অনুগ্রহ করে আপনার সিকিউরিটি পিন দিন।
-            </p>
-          </div>
-
-          <form onSubmit={handleVerifyPin} className="space-y-4">
-            <div className="relative">
-              <KeyRound className="w-4 h-4 absolute left-3.5 top-3.5 text-slate-500" />
-              <input
-                type="password"
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                placeholder="অ্যাডমিন এক্সেস পিন লিখুন"
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
-                autoFocus
-              />
-            </div>
-            {error && <p className="text-xs text-rose-400 font-medium">{error}</p>}
-            <button
-              type="submit"
-              className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer"
-            >
-              প্রবেশ করুন (Access Panel)
-            </button>
-          </form>
-
-          <div className="pt-2">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 text-xs text-slate-400 hover:text-white transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              শিক্ষার্থী ড্যাশবোর্ডে ফিরে যান
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+  async function testDeepSeek() {
+    setBusy(true); setTestResult("Testing DeepSeek...");
+    const r = await fetch("/api/admin/ai-tutor/test-llm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider: "deepseek", model: "deepseek-chat", prompt: "Say hello in Bangla in one line." }) });
+    const j = await r.json().catch(() => ({})); setBusy(false);
+    setTestResult(j.success ? `✅ ${j.model_used} (${j.latency_ms}ms): ${j.content}` : `❌ ${j.error || r.status}`);
   }
-
+  if (authed === null) return <div style={{padding:40}}>Loading...</div>;
+  if (!authed) return (
+    <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"#0f172a",color:"#fff",padding:16}}>
+      <form onSubmit={login} style={{background:"#1e293b",padding:32,borderRadius:24,maxWidth:380,width:"100%",textAlign:"center"}}>
+        <div style={{display:"flex",justifyContent:"center"}}><Logo size={72} /></div>
+        <h1>ThinkBuddy Admin</h1><p style={{color:"#94a3b8",fontSize:13}}>Server-verified PIN required</p>
+        <input type="password" value={pin} onChange={e=>setPin(e.target.value)} placeholder="Admin PIN" autoFocus style={{width:"100%",padding:12,borderRadius:12,margin:"16px 0",color:"#000"}} />
+        {error && <p style={{color:"#fb7185",fontSize:13}}>{error}</p>}
+        <button disabled={busy} style={{width:"100%",padding:12,borderRadius:12,background:"#2563eb",color:"#fff",fontWeight:700}}>{busy?"Checking...":"Enter Admin"}</button>
+        <p><Link href="/" style={{color:"#94a3b8",fontSize:13}}>← Back to ThinkBuddy</Link></p>
+      </form>
+    </div>);
+  const g = dash?.graph || { nodes: 25450, edges: 50157, books: 40 };
+  const cards = [
+    ["Users", dash?.users_count ?? "—"], ["Graph nodes", g.nodes], ["Graph edges", g.edges], ["Books", g.books ?? 40],
+    ["Backend", dash?.health?.core ? "Ready" : "Check"], ["Redis", dash?.health?.redis ? "Healthy" : "Check"],
+    ["DeepSeek", dash?.deepseek?.configured ? "Configured" : "Not configured"], ["Model", dash?.deepseek?.model || "deepseek-chat"],
+  ];
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-16">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3.5">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <Link
-            href="/"
-            className="flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to ThinkBuddy
-          </Link>
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-blue-600" />
-            <span className="text-xs font-semibold tracking-wide uppercase text-slate-500">
-              Admin Portal
-            </span>
-          </div>
+    <div style={{minHeight:"100vh",background:"#f8fafc",color:"#0f172a",padding:24,fontFamily:"system-ui"}}>
+      <header style={{display:"flex",alignItems:"center",gap:12,maxWidth:1100,margin:"0 auto 24px"}}>
+        <Logo size={48} /><div><h1 style={{margin:0}}>ThinkBuddy Admin</h1><span style={{color:"#64748b",fontSize:13}}>Dashboard · Users · Graph · DeepSeek</span></div>
+        <div style={{marginLeft:"auto",display:"flex",gap:8}}>
+          <button onClick={load} style={{padding:"8px 14px",borderRadius:10}}>Refresh</button>
+          <button onClick={async()=>{await fetch("/api/admin/verify-pin",{method:"DELETE"});setAuthed(false);}} style={{padding:"8px 14px",borderRadius:10}}>Logout</button>
         </div>
       </header>
-
-      <main className="pt-6">
-        <AdminAITutorView />
+      <main style={{maxWidth:1100,margin:"0 auto",display:"grid",gap:24}}>
+        <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12}}>
+          {cards.map(([k,v]) => <div key={k} style={{background:"#fff",borderRadius:16,padding:16,boxShadow:"0 1px 4px #0001"}}><div style={{color:"#64748b",fontSize:12}}>{k}</div><div style={{fontSize:22,fontWeight:800}}>{String(v)}</div></div>)}
+        </section>
+        <section style={{background:"#fff",borderRadius:16,padding:20}}>
+          <h2>DeepSeek (primary LLM)</h2>
+          <p>Provider: <b>deepseek</b> · Model: <b>{dash?.deepseek?.model || "deepseek-chat"}</b> · API key: <b>{dash?.deepseek?.configured ? "configured in Railway" : "missing — set DEEPSEEK_API_KEY in Railway"}</b></p>
+          <button disabled={busy} onClick={testDeepSeek} style={{padding:"10px 16px",borderRadius:10,background:"#2563eb",color:"#fff",fontWeight:700}}>Test DeepSeek</button>
+          {testResult && <p style={{whiteSpace:"pre-wrap"}}>{testResult}</p>}
+        </section>
+        <section style={{background:"#fff",borderRadius:16,padding:20,overflowX:"auto"}}>
+          <h2>Users ({users.length})</h2>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:14}}><thead><tr>{["Name","Email","Role","Class","Status","Created"].map(h=><th key={h} style={{textAlign:"left",padding:8,borderBottom:"1px solid #e2e8f0"}}>{h}</th>)}</tr></thead>
+          <tbody>{users.map((u:any)=><tr key={u.id}>{[u.display_name,u.email||"—",u.role,u.class_level??"—",u.status,u.created_at?new Date(u.created_at).toLocaleDateString():"—"].map((c,i)=><td key={i} style={{padding:8,borderBottom:"1px solid #f1f5f9"}}>{String(c)}</td>)}</tr>)}</tbody></table>
+          {!users.length && <p style={{color:"#64748b"}}>No users returned — check backend / ADMIN_PANEL_PIN in Railway matches Vercel.</p>}
+        </section>
       </main>
-    </div>
-  );
+    </div>);
 }
