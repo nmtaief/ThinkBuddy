@@ -41,6 +41,7 @@ class RetrievedChunk:
     text: str
     score: float
     exact_match: bool = False
+    structured_miss: bool = False  # exact exercise/page absent; no chips
 
 
 class Reranker(ABC):
@@ -196,6 +197,7 @@ class ChatRetriever:
                     text=h["text"],
                     score=h["score"],
                     exact_match=bool(h.get("exact_match")),
+                    structured_miss=bool(h.get("structured_miss")),
                 )
             )
         return await self._process_candidates(query, candidates, document_context, limit)

@@ -4,7 +4,10 @@ import React, { useState } from "react";
 
 interface EmailPasswordAuthFormProps {
   role: "student" | "parent";
-  onSuccess: () => void;
+  // Receives the signed-in user from /api/auth/login|register so the caller
+  // can enter the app immediately instead of forcing a full page reload
+  // (the reload used to lose the session -- see api-client.ts).
+  onSuccess: (user?: any) => void;
 }
 
 export function EmailPasswordAuthForm({ role, onSuccess }: EmailPasswordAuthFormProps) {
@@ -58,7 +61,7 @@ export function EmailPasswordAuthForm({ role, onSuccess }: EmailPasswordAuthForm
         setError(data.error || "অনুরোধ সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।");
         return;
       }
-      onSuccess();
+      onSuccess(data.user);
     } catch {
       setError("সার্ভারের সাথে সংযোগ করা যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।");
     } finally {

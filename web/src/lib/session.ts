@@ -150,12 +150,41 @@ export async function getSession(): Promise<StoredSession | null> {
     if (session.sessionId !== sid) return null;
     const now = Date.now();
     const lastActive = session.lastActiveAt ?? session.lastActivityAt ?? session.createdAt;
+    const absoluteExpiry =
+      session.absoluteExpiresAt ?? session.createdAt + ABSOLUTE_TIMEOUT_SECONDS * 1000;
+    // Demo sessions are saved with a 2h cookie TTL (see /api/auth/demo);
+    // enforce the same cap here so the idle-refresh below cannot extend them.
+    const demoExpiry = session.user?.is_demo
+      ? session.createdAt + 7200 * 1000
+      : Number.POSITIVE_INFINITY;
     if (
       now - lastActive > IDLE_TIMEOUT_SECONDS * 1000 ||
-      now - session.createdAt > ABSOLUTE_TIMEOUT_SECONDS * 1000
+      now > absoluteExpiry ||
+      now > demoExpiry
     ) {
       await deleteSessionValue(`sess:${sid}`);
       return null;
+    }
+    // Sliding idle window: lastActiveAt was never updated after login, so
+    // every session died 30 minutes after sign-in no matter how active the
+    // user was. Refresh it (throttled to once per 5 minutes) so only a truly
+    // idle session expires. Best-effort: cookie writes are not allowed in
+    // every server context, and a failed refresh must not log the user out.
+    if (now - lastActive > 5 * 60 * 1000) {
+      const refreshed: StoredSession = {
+        ...session,
+        lastActiveAt: now,
+        lastActivityAt: now,
+      };
+      const ttl = session.user?.is_demo
+        ? Math.max(60, Math.ceil((demoExpiry - now) / 1000))
+        : ABSOLUTE_TIMEOUT_SECONDS;
+      try {
+        await saveSession(refreshed, ttl);
+      } catch {
+        // Keep the unrefreshed session; the next request can retry.
+      }
+      return refreshed;
     }
     return session;
   } catch {

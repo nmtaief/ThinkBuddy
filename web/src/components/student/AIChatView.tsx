@@ -35,7 +35,37 @@ import {
 
 interface AIChatViewProps {
   lang: Language;
+  /** Signed-in student's class (SessionUser.class_level), if known. */
+  initialClass?: number;
 }
+
+type AnswerLength = "auto" | "brief" | "detailed";
+
+// Subject selector values are bilingual on purpose: the chat backend detects
+// the subject from the message text (there is no verified subject_override
+// field in the /api/chat/stream payload -- unknown fields are dropped by the
+// Next.js stream route), so the selected subject is sent as an explicit
+// context prefix on the message content. "" = Auto (send nothing, current
+// behaviour). The prefix is not shown in the student's own chat bubble.
+const BUDDY_SUBJECTS: Array<{ value: string; bn: string; en: string }> = [
+  { value: "", bn: "স্বয়ংক্রিয়", en: "Auto" },
+  { value: "বাংলা (Bangla)", bn: "বাংলা", en: "Bangla" },
+  { value: "ইংরেজি (English)", bn: "ইংরেজি", en: "English" },
+  { value: "সাধারণ গণিত (General Math)", bn: "সাধারণ গণিত", en: "General Math" },
+  { value: "উচ্চতর গণিত (Higher Math)", bn: "উচ্চতর গণিত", en: "Higher Math" },
+  { value: "সাধারণ বিজ্ঞান (General Science)", bn: "সাধারণ বিজ্ঞান", en: "General Science" },
+  { value: "পদার্থবিজ্ঞান (Physics)", bn: "পদার্থবিজ্ঞান", en: "Physics" },
+  { value: "রসায়ন (Chemistry)", bn: "রসায়ন", en: "Chemistry" },
+  { value: "জীববিজ্ঞান (Biology)", bn: "জীববিজ্ঞান", en: "Biology" },
+  { value: "তথ্য ও যোগাযোগ প্রযুক্তি (ICT)", bn: "তথ্য ও যোগাযোগ প্রযুক্তি", en: "ICT" },
+  { value: "বাংলাদেশ ও বিশ্বপরিচয় (Bangladesh and Global Studies)", bn: "বাংলাদেশ ও বিশ্বপরিচয়", en: "BGS" },
+  { value: "হিসাববিজ্ঞান (Accounting)", bn: "হিসাববিজ্ঞান", en: "Accounting" },
+  { value: "ফিন্যান্স ও ব্যাংকিং (Finance and Banking)", bn: "ফিন্যান্স ও ব্যাংকিং", en: "Finance & Banking" },
+  { value: "ব্যবসায় উদ্যোগ (Business Entrepreneurship)", bn: "ব্যবসায় উদ্যোগ", en: "Business Entrepreneurship" },
+  { value: "ভূগোল ও পরিবেশ (Geography and Environment)", bn: "ভূগোল ও পরিবেশ", en: "Geography" },
+  { value: "বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা (History)", bn: "ইতিহাস", en: "History" },
+  { value: "ধর্ম ও নৈতিক শিক্ষা (Religion and Moral Education)", bn: "ধর্ম ও নৈতিক শিক্ষা", en: "Religion" },
+];
 
 const STARTER_CHIPS = [
   { label: "অনুশীলনী ১ এর ৩ নং সমাধান", query: "Class 8 math boi er chapter 1 er 3 no kore deo" },
@@ -59,12 +89,16 @@ const ENGLISH_STARTER_CHIPS = [
   },
 ];
 
-export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
+export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) => {
   const t = translations[lang];
 
   const [chatMode, setChatMode] = useState<"curriculum" | "english_writing">("curriculum");
   const [savedVocabWords, setSavedVocabWords] = useState<Record<string, boolean>>({});
-  const [selectedClass, setSelectedClass] = useState<number>(8);
+  const [selectedClass, setSelectedClass] = useState<number>(
+    initialClass && initialClass >= 6 && initialClass <= 10 ? initialClass : 8
+  );
+  const [selectedSubject, setSelectedSubject] = useState<string>("");
+  const [answerLength, setAnswerLength] = useState<AnswerLength>("auto");
   const [selectedProvider, setSelectedProvider] = useState<"gemini" | "deepseek" | "claude">("deepseek");
   const [toolStatus, setToolStatus] = useState<string | null>(null);
   const [buddyVoiceEnabled, setBuddyVoiceEnabled] = useState<boolean>(true);
@@ -79,17 +113,16 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
     conversationMode: conversationMode,
     lang: lang as "bn" | "en",
   });
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: "m_welcome",
-      sender: "assistant",
-      text:
-        lang === "bn"
-          ? "নমস্কার! আমি বাডি (Buddy), তোমার ThinkBuddy এআই পড়াশোনার সহায়ক। তোমার পাঠ্যবইয়ের যেকোনো অঙ্ক, অধ্যায় বা পড়াশোনা নিয়ে আমাকে প্রশ্ন করতে পারো!"
-          : "Hello! I am Buddy, your ThinkBuddy AI study companion. Ask me any question about your curriculum textbook, chapters, or exercises!",
-      timestamp: "2026-11-11T00:00:00.000Z",
-    },
-  ]);
+  const welcomeMessage = (): ChatMessage => ({
+    id: "m_welcome",
+    sender: "assistant",
+    text:
+      lang === "bn"
+        ? "নমস্কার! আমি বাডি (Buddy), তোমার ThinkBuddy এআই পড়াশোনার সহায়ক। তোমার পাঠ্যবইয়ের যেকোনো অঙ্ক, অধ্যায় বা পড়াশোনা নিয়ে আমাকে প্রশ্ন করতে পারো!"
+        : "Hello! I am Buddy, your ThinkBuddy AI study companion. Ask me any question about your curriculum textbook, chapters, or exercises!",
+    timestamp: "2026-11-11T00:00:00.000Z",
+  });
+  const [messages, setMessages] = useState<ChatMessage[]>([welcomeMessage()]);
   const [chatSessionId, setChatSessionId] = useState<string>("");
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
@@ -100,18 +133,80 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
   const abortControllerRef = useRef<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
+  // Stick-to-bottom: follow the stream only while the student is already at
+  // (near) the bottom. Scrolling up to re-read must not be fought, and
+  // scrollIntoView() on a message also scrolled the whole page.
+  const stickToBottomRef = useRef<boolean>(true);
+  // Incremented by "New chat" so a stream aborted by clearing cannot reset
+  // the streaming state of a newer conversation.
+  const chatEpochRef = useRef<number>(0);
 
-  const latestAssistantRef = useRef<HTMLDivElement | null>(null);
-
+  // Restore subject / answer-length preferences.
   useEffect(() => {
-    const lastMsg = messages[messages.length - 1];
-    if (lastMsg && lastMsg.sender === "assistant") {
-      // Scroll to top of newest assistant reply so student reads from the beginning
-      latestAssistantRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    } else {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [messages.length]);
+    try {
+      const savedSubject = localStorage.getItem("tb_buddy_subject");
+      if (savedSubject && BUDDY_SUBJECTS.some((sub) => sub.value === savedSubject)) {
+        setSelectedSubject(savedSubject);
+      }
+      const savedLength = localStorage.getItem("tb_buddy_answer_length");
+      if (savedLength === "brief" || savedLength === "detailed" || savedLength === "auto") {
+        setAnswerLength(savedLength);
+      }
+    } catch {}
+  }, []);
+
+  const handleSubjectChange = (value: string) => {
+    setSelectedSubject(value);
+    try {
+      localStorage.setItem("tb_buddy_subject", value);
+    } catch {}
+  };
+
+  const handleAnswerLengthChange = (value: AnswerLength) => {
+    setAnswerLength(value);
+    try {
+      localStorage.setItem("tb_buddy_answer_length", value);
+    } catch {}
+  };
+
+  // Auto-scroll: the old effect only ran when messages.length changed, so a
+  // long streaming answer grew below the fold and never scrolled. Run on
+  // every messages update (each token) but only while stuck to the bottom,
+  // scrolling the chat container itself -- not the page.
+  useEffect(() => {
+    if (!stickToBottomRef.current) return;
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    const raf = requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [messages]);
+
+  const handleMessagesScroll = () => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    stickToBottomRef.current =
+      el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+  };
+
+  const handleNewChat = () => {
+    chatEpochRef.current += 1;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    voice.stopSpeaking();
+    setMessages([welcomeMessage()]);
+    // Clearing the session id makes /api/chat/stream create a fresh backend
+    // chat session on the next message, so old context does not leak in.
+    setChatSessionId("");
+    setInput("");
+    setAttachedImage(null);
+    setErrorBanner(null);
+    setToolStatus(null);
+    setIsStreaming(false);
+    stickToBottomRef.current = true;
+  };
 
   useEffect(() => {
     return () => {
@@ -218,6 +313,8 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
       writingFeedback: writingEval,
     };
 
+    stickToBottomRef.current = true;
+    const epochAtSend = chatEpochRef.current;
     setMessages((prev) => [...prev, userMessage, assistantMessage]);
     setIsStreaming(true);
 
@@ -225,12 +322,33 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
     abortControllerRef.current = controller;
 
     try {
+      // Subject / answer-length have no verified backend fields, and the
+      // Next.js stream route forwards only whitelisted fields, so both are
+      // expressed in the message content itself (subject detection and the
+      // tutor prompt read the content). Auto/auto sends the raw query,
+      // exactly as before. The student's bubble still shows the raw query.
+      const subjectPrefix =
+        chatMode === "curriculum" && selectedSubject
+          ? `[বিষয় / Subject: ${selectedSubject}] `
+          : "";
+      const lengthSuffix =
+        chatMode !== "curriculum"
+          ? ""
+          : answerLength === "brief"
+          ? lang === "bn"
+            ? "\n(সংক্ষেপে উত্তর দাও — মূল পয়েন্টগুলোই, অপ্রয়োজনীয় বিস্তার নয়।)"
+            : "\n(Please answer briefly -- key points only, no unnecessary detail.)"
+          : answerLength === "detailed"
+            ? lang === "bn"
+              ? "\n(বিস্তারিতভাবে ধাপে ধাপে বুঝিয়ে উত্তর দাও।)"
+              : "\n(Please answer in detail, step by step.)"
+            : "";
       const response = await fetch("/api/chat/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept-Language": lang },
         body: JSON.stringify({
           session_id: chatSessionId || undefined,
-          message: queryToSend,
+          message: `${subjectPrefix}${queryToSend}${lengthSuffix}`,
           class_override: selectedClass,
           image_data: currentImg || undefined,
           retry_message_id: retryIdToSend || undefined,
@@ -374,9 +492,13 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
         );
       }
     } finally {
-      setIsStreaming(false);
-      setToolStatus(null);
-      abortControllerRef.current = null;
+      // If "New chat" cleared the conversation mid-stream, do not touch the
+      // new conversation's streaming state.
+      if (chatEpochRef.current === epochAtSend) {
+        setIsStreaming(false);
+        setToolStatus(null);
+        abortControllerRef.current = null;
+      }
       setMessages((prev) =>
         prev.map((msg) => (msg.id === assistantMessageId ? { ...msg, isStreaming: false } : msg))
       );
@@ -574,6 +696,90 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
               <option value={10}>{lang === "bn" ? "১০ম শ্রেণি (SSC)" : "Class 10 (SSC)"}</option>
             </select>
           </div>
+
+          {chatMode === "curriculum" && (
+            <>
+              {/* Subject Selector */}
+              <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+                <label style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)", fontWeight: 500 }}>
+                  {lang === "bn" ? "বিষয়:" : "Subject:"}
+                </label>
+                <select
+                  value={selectedSubject}
+                  onChange={(e) => handleSubjectChange(e.target.value)}
+                  aria-label={lang === "bn" ? "বিষয় নির্বাচন" : "Select subject"}
+                  style={{
+                    fontSize: "var(--text-xs)",
+                    padding: "6px 10px",
+                    borderRadius: "var(--radius-md)",
+                    border: "1px solid var(--color-border)",
+                    backgroundColor: "var(--color-surface)",
+                    color: "var(--color-text-primary)",
+                    cursor: "pointer",
+                    fontWeight: 500,
+                    maxWidth: 170,
+                  }}
+                >
+                  {BUDDY_SUBJECTS.map((sub) => (
+                    <option key={sub.value || "auto"} value={sub.value}>
+                      {lang === "bn" ? sub.bn : sub.en}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Answer Length Selector */}
+              <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+                <label style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)", fontWeight: 500 }}>
+                  {lang === "bn" ? "উত্তর:" : "Answer:"}
+                </label>
+                <select
+                  value={answerLength}
+                  onChange={(e) => handleAnswerLengthChange(e.target.value as AnswerLength)}
+                  aria-label={lang === "bn" ? "উত্তরের দৈর্ঘ্য" : "Answer length"}
+                  style={{
+                    fontSize: "var(--text-xs)",
+                    padding: "6px 10px",
+                    borderRadius: "var(--radius-md)",
+                    border: "1px solid var(--color-border)",
+                    backgroundColor: "var(--color-surface)",
+                    color: "var(--color-text-primary)",
+                    cursor: "pointer",
+                    fontWeight: 500,
+                  }}
+                >
+                  <option value="auto">{lang === "bn" ? "স্বয়ংক্রিয়" : "Auto"}</option>
+                  <option value="brief">{lang === "bn" ? "সংক্ষিপ্ত" : "Brief"}</option>
+                  <option value="detailed">{lang === "bn" ? "বিস্তারিত" : "Detailed"}</option>
+                </select>
+              </div>
+            </>
+          )}
+
+          {/* New Chat / Clear */}
+          <button
+            type="button"
+            onClick={handleNewChat}
+            disabled={!hasUserStartedChat}
+            title={lang === "bn" ? "নতুন চ্যাট শুরু করো" : "Start a new chat"}
+            style={{
+              padding: "6px 12px",
+              borderRadius: "var(--radius-md)",
+              border: "1px solid var(--color-border)",
+              backgroundColor: "var(--color-surface)",
+              color: "var(--color-text-secondary)",
+              fontSize: "12px",
+              fontWeight: 600,
+              cursor: hasUserStartedChat ? "pointer" : "not-allowed",
+              opacity: hasUserStartedChat ? 1 : 0.5,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+            }}
+          >
+            <RotateCcw size={14} />
+            <span>{lang === "bn" ? "নতুন চ্যাট" : "New Chat"}</span>
+          </button>
         </div>
       </div>
 
@@ -612,6 +818,8 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
 
       {/* Messages Scroll Area */}
       <div
+        ref={messagesContainerRef}
+        onScroll={handleMessagesScroll}
         style={{
           flex: 1,
           overflowY: "auto",
@@ -759,16 +967,13 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang }) => {
           </div>
         ) : (
           <>
-            {messages.map((msg, idx) => {
+            {messages.map((msg) => {
           const isUser = msg.sender === "user";
           const isErrorMsg =
             !isUser && (msg.text.includes("সমস্যা হয়েছে") || msg.text.includes("failed"));
-          const isLatestAssistant = !isUser && idx === messages.length - 1;
-
           return (
             <div
               key={msg.id}
-              ref={isLatestAssistant ? latestAssistantRef : undefined}
               style={{
                 display: "flex",
                 gap: "var(--space-2)",

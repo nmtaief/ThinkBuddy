@@ -178,35 +178,39 @@ export default function Home() {
   // Load config & auth on startup
   useEffect(() => {
     async function init() {
-      const cfg = await apiClient.getConfig();
-      setConfig(cfg);
+      // Config and auth are independent: a slow/failed config fetch (backend
+      // cold start) must not skip the auth check and dump a logged-in user
+      // back on the login screen after a reload.
+      try {
+        const cfg = await apiClient.getConfig();
+        setConfig(cfg);
+      } catch {
+        // Keep the built-in default config already in state.
+      }
 
-      const authStatus = await apiClient.getAuthStatus();
+      let authStatus: { authenticated: boolean; user?: SessionUser } = {
+        authenticated: false,
+      };
+      try {
+        authStatus = await apiClient.getAuthStatus();
+      } catch {
+        authStatus = { authenticated: false };
+      }
+
       if (authStatus.authenticated && authStatus.user) {
         setUser(authStatus.user);
-        if (authStatus.user.role === "parent") {
-          setCurrentTab("dashboard");
-        } else {
-          setCurrentTab("today");
-        }
+        setCurrentTab(authStatus.user.role === "parent" ? "dashboard" : "today");
       } else {
-        try {
-          const loginRes = await apiClient.login("student", "তাহমিদ আলিম");
-          setUser(loginRes.user);
-          setCurrentTab("today");
-        } catch {
-          setUser({
-            id: "stu_101",
-            role: "student",
-            name: "তাহমিদ আলিম",
-            student_id: "stu_101",
-          });
-          setCurrentTab("today");
-        }
+        // No auto-login / mock-user fallback here. The old fallback silently
+        // replaced a real email/demo session with a fake student whenever the
+        // auth check failed, and made the login page (incl. the judges' demo
+        // button) unreachable on first load. Unauthenticated = AuthView,
+        // where demo login is an explicit button.
+        setUser(null);
       }
 
       const tabParam = new URLSearchParams(window.location.search).get("tab");
-      if (tabParam) {
+      if (tabParam && authStatus.authenticated) {
         setCurrentTab(tabParam);
       }
     }
@@ -373,8 +377,17 @@ export default function Home() {
   };
 
   const handleLogout = async () => {
-    await apiClient.logout();
-    setUser(null);
+    try {
+      await apiClient.logout();
+    } catch {
+      // Even if the server call fails, clear the local UI state; the session
+      // cookie (if it survived) is the only thing a reload could restore.
+    } finally {
+      setUser(null);
+      setTodayData(null);
+      setChildrenList([]);
+      setCurrentTab("today");
+    }
   };
 
   const handleToggleTask = async (taskId: string, newStatus: "completed" | "pending") => {
@@ -561,7 +574,9 @@ export default function Home() {
               )}
               {currentTab === "quiz" && <PracticeQuizRunner lang={lang} config={config} />}
               {currentTab === "broad-answer" && <BroadAnswerView lang={lang} />}
-              {currentTab === "chat" && <AIChatView lang={lang} />}
+              {currentTab === "chat" && (
+                <AIChatView lang={lang} initialClass={user.class_level} />
+              )}
               {currentTab === "progress" && <ProgressView lang={lang} />}
               {currentTab === "revision" && (
                 <RevisionQueueView

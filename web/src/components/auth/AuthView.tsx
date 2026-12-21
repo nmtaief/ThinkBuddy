@@ -67,7 +67,13 @@ export const AuthView: React.FC<AuthViewProps> = ({
             </p>
           </div>
 
-          <EmailPasswordAuthForm role="student" onSuccess={() => window.location.reload()} />
+          <EmailPasswordAuthForm
+            role="student"
+            onSuccess={(newUser) => {
+              if (onGoogleSuccess && newUser) onGoogleSuccess(newUser);
+              else window.location.reload();
+            }}
+          />
 
           {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
             <div style={{ marginTop: "var(--space-6)", padding: "var(--space-4)", borderRadius: "var(--radius-lg)", border: "1px dashed var(--color-primary)", backgroundColor: "var(--color-primary-surface)", textAlign: "center" }}>
