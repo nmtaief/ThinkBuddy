@@ -59,7 +59,7 @@ _BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 _SUBJECT_WORDS = {
     "math": ("math", "gonit", "গণিত", "অঙ্ক", "অংক"),
     "science": ("science", "biggan", "বিজ্ঞান"),
-    "bangla": ("bangla", "বাংলা"),
+    "bangla": ("charupath","চারুপাঠ","anandapath","আনন্দপাঠ","saptoborna","সপ্তবর্ণা","sahitya kanika","সাহিত্য কণিকা","bangla sahitya","bangla", "বাংলা"),
     "english": ("english", "ইংরেজি"),
     "ict": ("ict", "তথ্য ও যোগাযোগ"),
     "bgs": ("bgs", "বাংলাদেশ ও বিশ্বপরিচয়"),
@@ -84,8 +84,8 @@ _SUBJECT_WORDS = {
     "arts": ("arts and crafts", "charu o karukala", "চারু ও কারুকলা", "চারুকলা"),
     # Topic hints so non-structured queries still hard-filter subject
     "_ict_topic": ("ram", "rom", "computer", "কম্পিউটার", "ইন্টারনেট", "software", "hardware", "binary", "বাইনারি", "hexadecimal", "octal", "number system", "সংখ্যা পদ্ধতি", "logic gate", "লজিক গেট", "machine code", "মেশিন কোড"),
-    "_islam_topic": ("islamer stambha", "five pillars", "ইসলামের স্তম্ভ", "নামাজ", "রোজা", "হজ", "যাকাত", "কালেমা"),
-    "_bgs_topic": ("language movement", "ভাষা আন্দোলন", "বঙ্গবন্ধু"),
+    "_islam_topic": ("islamer stambha", "five pillars", "ইসলামের স্তম্ভ", "নামাজ", "রোজা", "হজ", "যাকাত", "কালেমা", "truthfulness", "sotobadita", "সত্যবাদিতা", "সত্যবাদী", "সততা"),
+    "_bgs_topic": ("language movement", "ভাষা আন্দোলন", "বঙ্গবন্ধু", "rivers of bangladesh", "bangladesh rivers", "নদী", "nodi", "পদ্মা", "মেঘনা", "যমুনা"),
     "_bangla_grammar_topic": ("সমাস", "সন্ধি", "কারক", "ব্যাসবাক্য", "সাধু", "চলিত", "উপসর্গ", "প্রত্যয়"),
     "_science_topic": ("measurement", "পরিমাপ ও একক", "একক"),
     "_biology_topic": ("photosynthesis", "সালোকসংশ্লেষণ", "saloksongshleshon", "salokshongshleshon", "meiosis", "মিয়োসিস", "mitosis", "মাইটোসিস", "mitochondria", "মাইটোকন্ড্রিয়া", "cell division", "কোষ বিভাজন"),
@@ -197,10 +197,13 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
     pm = re.search(r"(?:question|q|প্রশ্ন|proshno)\s*(\d+)|(\d+)\s*(?:no|number|নং|নম্বর)\b", rest)
     if pm:
         problem = int(pm.group(1) or pm.group(2))
-    if chapter is not None and (problem is not None or section or subject == "math"
-                                or any(w in q for w in ("exercise", "অনুশীলনী", "onushiloni"))):
+    if chapter is not None and (problem is not None or section or subject
+                                or any(w in q for w in ("exercise", "অনুশীলনী", "onushiloni", "question", "প্রশ্ন"))):
+        # Never default an unnamed book/subject to Math: "Charupath ch1 Q2"
+        # previously became an exact Math exercise. Subject stays None
+        # unless named/hinted; caller scope may supply it.
         return StructuredIntent("exercise", chapter=chapter, section=section,
-                                problem_no=problem, subject=subject or "math",
+                                problem_no=problem, subject=subject,
                                 class_level=cls)
     return None
 
@@ -211,7 +214,7 @@ def _bn(num: int) -> str:
 
 def _problem_pattern(no: int) -> re.Pattern:
     # Problem heading at line start / after space: "৬।", "6।", "৬ |", "6."
-    return re.compile(rf"(?:^|[\n\s])\s*(?:{_bn(no)}|{no})\s*[।|\.]\s")
+    return re.compile(rf"(?:^|[\n\s])\s*(?:প্রশ্ন\s*)?(?:{_bn(no)}|{no})\s*[।|\.:)]\s")
 
 
 def _actual_page_in_text(text: str, page: int) -> bool:
@@ -259,7 +262,7 @@ def _in_scope(
     if class_level is not None:
         node_class = _as_int(props.get("class_level"))
         want = 9 if class_level == 10 else class_level  # NCTB 9-10 stored as 9
-        if node_class is not None and node_class != want:
+        if node_class != want:
             return False
     if subject and str(props.get("subject") or "").lower() != subject.lower():
         return False  # hard filter: named subject must match exactly
@@ -401,9 +404,9 @@ class HybridGraphRetriever:
             if node.type != "Chunk" or not node.properties.get("text"):
                 continue
             props = node.properties
-            if cls is not None and _as_int(props.get("class_level")) not in (None, cls):
+            if cls is not None and _as_int(props.get("class_level")) != cls:
                 continue
-            if subj and props.get("subject") not in (None, "", subj):
+            if subj and str(props.get("subject") or "").lower() != subj.lower():
                 continue
             chunks.append(node)
         if not chunks:
@@ -463,6 +466,12 @@ class HybridGraphRetriever:
                 elif intent.chapter is not None and re.search(
                     rf"অনুশীলনী\s*(?:{_bn(intent.chapter)}|{intent.chapter})(?:\s|\.|\n)", text):
                     score += 60
+                # Non-math books label questions নমুনা/সৃজনশীল/কর্ম-অনুশীলন,
+                # and X.Y is often a section heading, not অনুশীলনী X.Y.
+                if any(h in text for h in ("নমুনা প্রশ্ন", "সৃজনশীল প্রশ্ন", "কর্ম-অনুশীলন", "কর্ম অনুশীলন", "অনুশীলনী", "অনুশীলন")):
+                    score += 35
+                if intent.section and re.search(rf"(?:^|[\n\s]){re.escape(intent.section)}\s+\S", text):
+                    score += 25  # section X.Y present (physics/economics)
                 if intent.problem_no:
                     _pm = _problem_pattern(intent.problem_no).search(text)
                     if _pm and "অনুশীলনী" in text[max(0, _pm.start() - 600):_pm.start()]:
@@ -481,7 +490,7 @@ class HybridGraphRetriever:
                     # the main exercise comes first in the book.
                     head = text.split(_bn(intent.problem_no) + "।")[0]
                     if "সৃজনশীল" in head or "নমুনা প্রশ্ন" in head:
-                        score -= 25
+                        score += 10
                 if anchor is not None:
                     pg = _as_int(props.get("printed_page"))
                     if pg is not None:
@@ -526,19 +535,23 @@ class HybridGraphRetriever:
             for delta in (0, -1, 1):
                 for nb in by_book_page.get((node.properties.get("book_id"), page + delta), []):
                     if nb.id not in chosen:
-                        chosen[nb.id] = (nb, min(score - 45, best - 45))
+                        chosen[nb.id] = (nb, min(score - 80, best - 80))
         ranked = sorted(chosen.values(), key=lambda x: -x[1])[: max(top_k, 8)]
         out = []
         for node, score in ranked:
-            hit = _clean_hit(dict(node.properties), min(0.99, 0.55 + score / 300), f"graph:{intent.kind}")
-            # Citation chapter: trust the student's chapter for exercise
-            # hits (metadata is boundary-shifted); page: student's page
-            # for the top hit when its text header matches.
-            if intent.kind == "exercise" and intent.chapter:
-                hit["citation"]["chapter_number"] = intent.chapter
-            if intent.kind == "page" and intent.page and _actual_page_in_text(
-                    str(node.properties.get("text", "")), intent.page):
-                hit["citation"]["printed_page"] = intent.page
+            # Never overwrite citation metadata with the requested
+            # chapter/page: that fabricated exact chips contradicting
+            # the answer ("page not found" beside a page chip).
+            exact = False
+            if intent.kind == "page" and intent.page:
+                exact = _actual_page_in_text(str(node.properties.get("text", "")), intent.page) or _as_int(node.properties.get("printed_page")) == intent.page
+            elif intent.kind == "exercise":
+                exact = bool(intent.problem_no and _problem_pattern(intent.problem_no).search(str(node.properties.get("text", "")))
+                             and (not intent.chapter or abs((_as_int(node.properties.get("chapter_number")) or intent.chapter) - intent.chapter) <= 1))
+            conf = min(0.99, 0.55 + score / 300) if exact else min(0.62, 0.40 + score / 400)
+            hit = _clean_hit(dict(node.properties), conf, f"graph:{intent.kind}")
+            hit["exact_match"] = exact
+            hit["match_score"] = score
             out.append(hit)
         return out
 
