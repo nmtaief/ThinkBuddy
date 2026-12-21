@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.chat.schemas import DocumentContext
 from rag.graph.loader import get_graph_store
-from rag.graph.retrieval import HybridGraphRetriever
+from rag.graph.retrieval import HybridGraphRetriever, parse_structured_intent
 from rag.graph.store import GraphStore
 
 logger = logging.getLogger(__name__)
@@ -153,6 +153,11 @@ class ChatRetriever:
                 chapter_number = int(chapter) if chapter else None
             except (TypeError, ValueError):
                 chapter_number = None
+        intent = parse_structured_intent(query)
+        if intent is not None:
+            class_level = intent.class_level or class_level
+            subject = intent.subject or subject
+            limit = max(limit, 8)
         try:
             hits = await self.graph_retriever.search(
                 query,
@@ -214,7 +219,7 @@ class ChatRetriever:
                     and chunk.printed_page == document_context.printed_page
                 ):
                     chunk.score = min(1.0, chunk.score + 0.25)
-        reranked = await self.reranker.rerank(query, working)
+        reranked = working if parse_structured_intent(query) else await self.reranker.rerank(query, working)
         top = reranked[:limit]
         confidence = round(min(1.0, max(0.0, top[0].score)), 3) if top else 0.0
         return top, confidence

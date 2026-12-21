@@ -157,13 +157,15 @@ def parse_math_query(
             intent.chapter_number = int(ex_ascii)
 
     # Detect page reference (e.g. "page 9", "৯ পৃষ্ঠা", "পৃষ্ঠা ৯")
-    page_match = re.search(r"(?:page|পৃষ্ঠা|prishtha|pristha)\s*(\d+)|(\d+)\s*(?:page|পৃষ্ঠা)", norm_text)
+    page_match = re.search(r"(\d+)\s*(?:no|number|নং|নম্বর)?\.?\s*(?:page|পৃষ্ঠা|prishtha|pristha)\b|(?:page|পৃষ্ঠা|prishtha|pristha)\s*(?:no|number|নং|নম্বর)?\.?\s*(\d+)", norm_text)
     if page_match:
         intent.printed_page = int(page_match.group(1) or page_match.group(2))
 
     # Detect question number (e.g. "5 no", "৫ নং", "question 6", "প্রশ্ন ৪", "৪ নম্বর", "q 2")
     # Exclude the "<num> no. chapter" prefix already consumed as the chapter.
     q_text = norm_text
+    if page_match:
+        q_text = norm_text[:page_match.start()] + ' ' + norm_text[page_match.end():]
     if chapter_prefix_span:
         s, e = chapter_prefix_span
         q_text = norm_text[:s] + " " + norm_text[e:]
@@ -200,7 +202,10 @@ def parse_math_query(
         "বীজগণিত",
         "জ্যামিতি",
     ]
-    if intent.question_no or intent.exercise_label or intent.chapter_number or intent.printed_page:
+    if intent.printed_page and any(k in norm_text for k in ("science","biggan","বিজ্ঞান","bangla","বাংলা","english","ইংরেজি","ict","islam","ইসলাম","bgs")):
+        intent.is_math_query = False  # page of another book: never a math number
+        intent.question_no = None
+    elif intent.question_no or intent.exercise_label or intent.chapter_number:
         intent.is_math_query = True
     elif any(k in clean_text for k in math_indicators):
         intent.is_math_query = True
