@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import { Language, translations } from "@/lib/i18n";
-import { BookOpen, Moon, Sun, Globe } from "lucide-react";
+import { Moon, Sun, Globe } from "lucide-react";
+import { Logo } from "@/components/Logo";
 import { EmailPasswordAuthForm } from "@/components/auth/EmailPasswordAuthForm";
 import { SessionUser } from "@/lib/types";
 
@@ -31,9 +32,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", backgroundColor: "var(--color-bg)", color: "var(--color-text)" }}>
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "var(--space-4) var(--space-6)", borderBottom: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-          <div style={{ width: 40, height: 40, borderRadius: "var(--radius-lg)", backgroundColor: "var(--color-primary)", display: "flex", alignItems: "center", justifyContent: "center", color: "#ffffff" }}>
-            <BookOpen size={22} />
-          </div>
+          <Logo size={44} />
           <div>
             <div style={{ fontWeight: 800, fontSize: "var(--text-xl)" }}>{t.app.title}</div>
             <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>{t.app.tagline}</div>

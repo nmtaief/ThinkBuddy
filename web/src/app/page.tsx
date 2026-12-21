@@ -20,6 +20,7 @@ import { BroadAnswerView } from "@/components/student/BroadAnswerView";
 import { StudentOnboardingWizard } from "@/components/student/StudentOnboardingWizard";
 import { FirebaseSignInModal } from "@/components/auth/FirebaseSignInModal";
 import { AuthView } from "@/components/auth/AuthView";
+import { Logo } from "@/components/Logo";
 import { Language, translations } from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import { enrichStudyTaskWithCurriculumData } from "@/lib/curriculum-study-engine";
@@ -383,8 +384,7 @@ export default function Home() {
   if (isBooting) {
     return (
       <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, backgroundColor: "var(--color-bg)", color: "var(--color-text)" }}>
-        <div style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: "var(--color-primary)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, fontWeight: 800 }}>T</div>
-        <div style={{ fontWeight: 800, fontSize: 20 }}>ThinkBuddy</div>
+        <Logo size={72} />
         <div aria-label="Loading" style={{ width: 36, height: 36, borderRadius: "50%", border: "4px solid var(--color-border)", borderTopColor: "var(--color-primary)", animation: "tb-spin 0.8s linear infinite" }} />
         <div style={{ fontSize: 14, color: "var(--color-text-muted)" }}>{lang === "bn" ? "লোড হচ্ছে..." : "Loading..."}</div>
         <style>{`@keyframes tb-spin { to { transform: rotate(360deg); } }`}</style>
