@@ -70,12 +70,36 @@ _SUBJECT_WORDS = {
     "biology": ("biology", "jibbiggan", "জীববিজ্ঞান"),
     "bangla_grammar": ("bangla grammar", "বাংলা ব্যাকরণ"),
     "english_grammar": ("english grammar", "ইংরেজি ব্যাকরণ"),
+    # SSC commerce / arts / optional subjects (graph v3, class 9-10)
+    "accounting": ("accounting", "hisabbiggan", "hisab biggan", "হিসাববিজ্ঞান", "হিসাব বিজ্ঞান"),
+    "finance": ("finance and banking", "finance banking", "finance", "banking", "ফিন্যান্স ও ব্যাংকিং", "ফিন্যান্স", "ফিনান্স", "ব্যাংকিং"),
+    "business": ("business entrepreneurship", "business uddog", "ব্যবসায় উদ্যোগ", "ব্যবসায় উদ্যোগ", "ব্যবসায় উদ্যোগ বই"),
+    "geography": ("geography and environment", "geography", "bhugol", "ভূগোল ও পরিবেশ", "ভূগোল"),
+    "economics": ("economics", "orthoniti", "অর্থনীতি"),
+    "civics": ("civics and citizenship", "civics", "pouroniti", "পৌরনীতি ও নাগরিকতা", "পৌরনীতি", "নাগরিক শিক্ষা"),
+    "history": ("history of bangladesh", "bangladesh history", "history", "itihas", "বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা", "বাংলাদেশের ইতিহাস", "ইতিহাস"),
+    "career": ("career education", "career", "ক্যারিয়ার শিক্ষা", "ক্যারিয়ার"),
+    "agriculture": ("agriculture studies", "agriculture", "krishi shikkha", "কৃষি শিক্ষা"),
+    "home_science": ("home science", "garhasthya biggan", "গার্হস্থ্য বিজ্ঞান", "গার্হস্থ্য"),
+    "arts": ("arts and crafts", "charu o karukala", "চারু ও কারুকলা", "চারুকলা"),
     # Topic hints so non-structured queries still hard-filter subject
-    "_ict_topic": ("ram", "rom", "computer", "কম্পিউটার", "ইন্টারনেট", "software", "hardware"),
+    "_ict_topic": ("ram", "rom", "computer", "কম্পিউটার", "ইন্টারনেট", "software", "hardware", "binary", "বাইনারি", "hexadecimal", "octal", "number system", "সংখ্যা পদ্ধতি", "logic gate", "লজিক গেট", "machine code", "মেশিন কোড"),
     "_islam_topic": ("islamer stambha", "five pillars", "ইসলামের স্তম্ভ", "নামাজ", "রোজা", "হজ", "যাকাত", "কালেমা"),
-    "_bgs_topic": ("language movement", "ভাষা আন্দোলন", "মুক্তিযুদ্ধ", "liberation war", "বঙ্গবন্ধু"),
+    "_bgs_topic": ("language movement", "ভাষা আন্দোলন", "বঙ্গবন্ধু"),
     "_bangla_grammar_topic": ("সমাস", "সন্ধি", "কারক", "ব্যাসবাক্য", "সাধু", "চলিত", "উপসর্গ", "প্রত্যয়"),
-    "_science_topic": ("measurement", "পরিমাপ ও একক", "একক", "meiosis", "মিয়োসিস", "photosynthesis", "সালোকসংশ্লেষণ"),
+    "_science_topic": ("measurement", "পরিমাপ ও একক", "একক"),
+    "_biology_topic": ("photosynthesis", "সালোকসংশ্লেষণ", "saloksongshleshon", "salokshongshleshon", "meiosis", "মিয়োসিস", "mitosis", "মাইটোসিস", "mitochondria", "মাইটোকন্ড্রিয়া", "cell division", "কোষ বিভাজন"),
+    "_accounting_topic": ("debit", "credit", "journal entry", "journal", "ledger", "trial balance", "ডেবিট", "ক্রেডিট", "জাবেদা", "jabeda", "khotian", "reoyamil", "খতিয়ান", "রেওয়ামিল", "হিসাবের বই"),
+    "_finance_topic": ("bank account", "central bank", "commercial bank", "cheque", "bank loan", "ব্যাংক হিসাব", "কেন্দ্রীয় ব্যাংক", "বাণিজ্যিক ব্যাংক", "চেক", "আমানত", "bank", "ব্যাংক"),
+    "_business_topic": ("entrepreneurship", "entrepreneur", "উদ্যোক্তা", "uddokta", "uddogta", "uddyogta", "শিল্প উদ্যোগ", "ব্যবসায়িক উদ্যোগ"),
+    "_geography_topic": ("climate", "weather", "monsoon", "jalbayu", "abohawa", "earthquake", "জলবায়ু", "আবহাওয়া", "মৌসুমি বায়ু", "ভূমিকম্প", "অক্ষাংশ", "দ্রাঘিমা"),
+    "_economics_topic": ("demand and supply", "demand", "supply", "chahida", "jogan", "elasticity", "national income", "চাহিদা ও যোগান", "চাহিদা", "যোগান", "স্থিতিস্থাপকতা", "জাতীয় আয়"),
+    "_civics_topic": ("constitution", "democracy", "songbidhan", "shongbidhan", "citizen rights", "সংবিধান", "গণতন্ত্র", "নাগরিক অধিকার", "মৌলিক অধিকার"),
+    "_history_topic": ("liberation war", "muktijuddho", "1971", "১৯৭১", "মুক্তিযুদ্ধ", "স্বাধীনতা যুদ্ধ", "বিশ্বসভ্যতা"),
+    "_career_topic": ("career planning", "পেশা নির্বাচন", "কর্মজীবন"),
+    "_agriculture_topic": ("crop production", "ফসল উৎপাদন", "মাটির উর্বরতা", "সেচ ব্যবস্থা"),
+    "_home_science_topic": ("nutrition", "পুষ্টি", "খাদ্য ও পুষ্টি", "গৃহ ব্যবস্থাপনা"),
+    "_arts_topic": ("drawing", "painting", "চিত্রাঙ্কন", "রঙের ব্যবহার"),
 }
 
 
@@ -111,6 +135,25 @@ def detect_subject(query: str) -> str | None:
                 # bare 'eng' style substrings are not in the alias list.
                 best, best_len = subj, len(w)
     return best
+
+
+_SSC_ONLY_FALLBACK = {
+    "biology": "science", "history": "bgs", "civics": "bgs",
+    "economics": "bgs", "geography": "bgs", "accounting": None,
+    "finance": None, "business": None, "career": None,
+    "agriculture": None, "home_science": None, "arts": None,
+    "physics": "science", "chemistry": "science", "higher_math": "math",
+}
+
+
+def resolve_subject_for_class(subject: str | None, class_level: int | None) -> str | None:
+    """SSC-only books are stored at class 9; for classes 6-8 map topic
+    subjects to the junior book that actually contains them (biology
+    photosynthesis -> science, history/civics -> BGS) instead of
+    hard-filtering to an empty pool."""
+    if subject and class_level in (6, 7, 8) and subject in _SSC_ONLY_FALLBACK:
+        return _SSC_ONLY_FALLBACK[subject]
+    return subject
 
 
 def parse_structured_intent(query: str) -> StructuredIntent | None:
@@ -352,7 +395,7 @@ class HybridGraphRetriever:
             self._build_index()
         cls = intent.class_level or class_level
         if cls == 10: cls = 9  # NCTB 9-10 books stored as class 9
-        subj = intent.subject or subject
+        subj = resolve_subject_for_class(intent.subject or subject, cls)
         chunks = []
         for node, _counts, _len in self._index:
             if node.type != "Chunk" or not node.properties.get("text"):
@@ -512,7 +555,9 @@ class HybridGraphRetriever:
     ) -> list[dict[str, Any]]:
         if not self.enabled or self.store.is_empty():
             return []
-        subject = subject or detect_subject(query)
+        # Query-named/hinted subject wins over a stale caller subject
+        # (audit: commerce/arts queries returned English/Bangla/Math).
+        subject = resolve_subject_for_class(detect_subject(query) or subject, class_level)
         intent = parse_structured_intent(query)
         if intent is not None:
             hits = self._structured_search(intent, class_level, subject, top_k)
