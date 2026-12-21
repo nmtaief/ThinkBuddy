@@ -42,6 +42,10 @@ class RetrievedChunk:
     score: float
     exact_match: bool = False
     structured_miss: bool = False  # exact exercise/page absent; no chips
+    subject: str = ""
+    class_level: int | None = None
+    subsection_title: str = ""
+    exercise_id: str = ""
 
 
 class Reranker(ABC):
@@ -94,11 +98,18 @@ class LexicalReranker(Reranker):
             "কী",
             "কি",
         }
-        tokens = [t for t in query.lower().split() if t not in stopwords]
-        query_tokens = set(tokens) if tokens else set(query.lower().split())
+        import re as _re
+        try:
+            from rag.query_normalizer import normalize_query as _nq
+            _q = _nq(query)
+        except Exception:
+            _q = query
+        tokens = [t for t in _re.findall(r"[0-9a-z\u0980-\u09ff]+", _q.lower()) if t not in stopwords]
+        query_tokens = set(tokens) if tokens else set(_q.lower().split())
 
         for chunk in candidates:
-            chunk_tokens = set(chunk.text.lower().split())
+            import re as _re2
+            chunk_tokens = set(_re2.findall(r"[0-9a-z\u0980-\u09ff]+", (chunk.text + " " + chunk.chapter_title + " " + chunk.subsection_title).lower()))
             overlap_ratio = (
                 len(query_tokens & chunk_tokens) / len(query_tokens) if query_tokens else 0.0
             )
@@ -198,6 +209,10 @@ class ChatRetriever:
                     score=h["score"],
                     exact_match=bool(h.get("exact_match")),
                     structured_miss=bool(h.get("structured_miss")),
+                    subject=str(h.get("subject") or ""),
+                    class_level=h.get("class_level"),
+                    subsection_title=str(h.get("subsection_title") or ""),
+                    exercise_id=str(h.get("exercise_id") or ""),
                 )
             )
         return await self._process_candidates(query, candidates, document_context, limit)
