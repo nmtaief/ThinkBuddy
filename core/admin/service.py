@@ -27,6 +27,18 @@ from core.curriculum.models import Book, Chapter, Chunk
 
 logger = logging.getLogger(__name__)
 
+_PROVIDER_ALIASES = {"google": "gemini", "deep-seek": "deepseek", "deep_seek": "deepseek"}
+_KNOWN_PROVIDERS = {"deepseek", "openrouter", "openai", "groq", "ollama", "custom", "gemini", "anthropic", "mock"}
+
+def normalize_provider(provider: str | None, model: str | None = None, api_base: str | None = None) -> str:
+    """Normalize provider; DeepSeek model/base always wins (fixes stale 'gemini' DB row)."""
+    if model and model.strip().lower().startswith("deepseek"):
+        return "deepseek"
+    if api_base and "deepseek.com" in api_base:
+        return "deepseek"
+    prov = _PROVIDER_ALIASES.get((provider or "").strip().lower(), (provider or "").strip().lower())
+    return prov if prov in _KNOWN_PROVIDERS else "deepseek"
+
 
 async def get_or_create_ai_tutor_config(db: AsyncSession) -> AITutorConfig:
     """Retrieve the single active AI Tutor configuration or create default."""
@@ -68,7 +80,7 @@ def serialize_config_response(config: AITutorConfig) -> AITutorConfigResponse:
     """Convert DB model to masked Pydantic response schema."""
     return AITutorConfigResponse(
         id=config.id,
-        llm_provider=config.llm_provider,
+        llm_provider=normalize_provider(config.llm_provider, config.primary_model, config.api_base),
         has_api_key=bool(config.api_key),
         api_key_masked=mask_secret(config.api_key),
         api_base=config.api_base,
@@ -112,6 +124,11 @@ async def update_ai_tutor_config(
     if request.fallback_model is not None:
         config.fallback_model = request.fallback_model.strip()
 
+    # Normalize provider (stale gemini row + DeepSeek model/base -> deepseek)
+    config.llm_provider = normalize_provider(config.llm_provider, config.primary_model, config.api_base)
+    if config.llm_provider == "deepseek" and not config.api_base:
+        config.api_base = "https://api.deepseek.com"
+
     if request.temperature is not None:
         config.temperature = request.temperature
 
@@ -149,8 +166,10 @@ async def test_llm_connection(config: AITutorConfig, req: TestLLMRequest) -> Tes
     """Diagnostic check to ping the configured LLM API and measure latency."""
     start_time = time.perf_counter()
     import os
-    target_provider = req.provider or config.llm_provider
-    target_model = req.model or (os.getenv("DEEPSEEK_MODEL", "deepseek-chat") if target_provider == "deepseek" else config.primary_model)
+    target_model = req.model or config.primary_model
+    target_provider = normalize_provider(req.provider or config.llm_provider, target_model, req.api_base or config.api_base)
+    if target_provider == "deepseek" and not target_model:
+        target_model = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
     target_key = req.api_key or config.api_key or (os.getenv("DEEPSEEK_API_KEY") if target_provider == "deepseek" else None)
     target_base = req.api_base or ("https://api.deepseek.com" if target_provider == "deepseek" else config.api_base)
 
@@ -301,55 +320,18 @@ async def test_llm_connection(config: AITutorConfig, req: TestLLMRequest) -> Tes
                     error=str(ex),
                 )
 
-    try:
-        import litellm
-
-        messages = [
-            {
-                "role": "system",
-                "content": config.system_prompt or "You are Buddy, the AI tutor for ThinkBuddy.",
-            },
-            {"role": "user", "content": req.prompt},
-        ]
-
-        kwargs: dict[str, Any] = {
-            "model": target_model,
-            "messages": messages,
-            "temperature": config.temperature,
-            "timeout": 15.0,
-        }
-        if target_key:
-            kwargs["api_key"] = target_key
-        if target_base:
-            kwargs["api_base"] = target_base
-
-        response = await litellm.acompletion(**kwargs)
-        latency_ms = int((time.perf_counter() - start_time) * 1000)
-        content = response.choices[0].message.content or ""
-        usage = getattr(response, "usage", None)
-
-        return TestLLMResponse(
-            success=True,
-            content=content,
-            tokens_in=getattr(usage, "prompt_tokens", len(req.prompt.split())),
-            tokens_out=getattr(usage, "completion_tokens", len(content.split())),
-            latency_ms=latency_ms,
-            model_used=target_model,
-            error=None,
-        )
-    except Exception as ex:
-        logger.error("LLM diagnostic call failed for %s: %s", target_model, ex)
-        latency_ms = int((time.perf_counter() - start_time) * 1000)
-        return TestLLMResponse(
-            success=False,
-            content="",
-            tokens_in=0,
-            tokens_out=0,
-            latency_ms=latency_ms,
-            model_used=target_model,
-            error=str(ex),
-        )
-
+    # No litellm dependency: unsupported provider without OpenAI-compatible base.
+    latency_ms = int((time.perf_counter() - start_time) * 1000)
+    return TestLLMResponse(
+        success=False,
+        content="",
+        tokens_in=0,
+        tokens_out=0,
+        latency_ms=latency_ms,
+        model_used=target_model,
+        error=f"Provider '{target_provider}' has no OpenAI-compatible API base configured. "
+        "Select DeepSeek (https://api.deepseek.com) or set a custom api_base.",
+    )
 
 async def test_rag_retrieval(
     db: AsyncSession, config: AITutorConfig, req: TestRAGRequest
@@ -417,7 +399,7 @@ async def get_rag_stats(db: AsyncSession, config: AITutorConfig) -> AITutorStats
         total_chunks=total_chunks,
         total_chat_sessions=total_sessions,
         total_chat_messages=total_messages,
-        active_llm_provider=config.llm_provider,
+        active_llm_provider=normalize_provider(config.llm_provider, config.primary_model, config.api_base),
         active_primary_model=config.primary_model,
         active_embedding_provider=config.embedding_provider,
         rag_chat_enabled=config.is_enabled,
