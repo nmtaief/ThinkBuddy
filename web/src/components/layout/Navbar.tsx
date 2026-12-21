@@ -3,8 +3,9 @@
 import React, { useState } from "react";
 import { Language, translations } from "@/lib/i18n";
 import { SessionUser } from "@/lib/types";
+import { Logo } from "@/components/Logo";
 import {
-  BookOpen, Globe, Moon, Sun, LogOut, Menu, X,
+  Globe, Moon, Sun, LogOut, Menu, X,
   GraduationCap, ExternalLink, Settings, Shield,
 } from "lucide-react";
 
@@ -51,18 +52,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       >
         {/* Brand */}
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-          <div
-            style={{
-              width: 34, height: 34,
-              borderRadius: "var(--radius-md)",
-              backgroundColor: "var(--color-primary)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              color: "#fff",
-              flexShrink: 0,
-            }}
-          >
-            <BookOpen size={18} />
-          </div>
+          <Logo size={36} />
           <span style={{ fontWeight: 800, fontSize: "var(--text-lg)", letterSpacing: "-0.02em" }}>
             ThinkBuddy
           </span>
@@ -198,17 +188,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <div
-                  style={{
-                    width: 30, height: 30,
-                    borderRadius: "var(--radius-md)",
-                    backgroundColor: "var(--color-primary)",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    color: "#fff",
-                  }}
-                >
-                  <BookOpen size={15} />
-                </div>
+                <Logo size={32} />
                 <span style={{ fontWeight: 800, fontSize: "var(--text-sm)" }}>ThinkBuddy</span>
               </div>
               <button
