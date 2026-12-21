@@ -90,6 +90,13 @@ class OpenRouterGateway(LLMGateway):
         self.classifier_model = classifier_model
         self.api_key = api_key
         self.api_base = (api_base or "https://openrouter.ai/api/v1").rstrip("/")
+        # Defense in depth: never send a DeepSeek key/model to OpenRouter
+        # (401 "invalid API key, not OpenRouter" in prod logs).
+        if (primary_model or "").lower().startswith("deepseek") and "deepseek.com" not in self.api_base:
+            logger.warning("DeepSeek model with non-DeepSeek base %s; forcing api.deepseek.com", self.api_base)
+            self.api_base = "https://api.deepseek.com"
+        if "deepseek.com" in self.api_base and not (fallback_model or "").lower().startswith("deepseek"):
+            self.fallback_model = "deepseek-chat"
         self.temperature = temperature
         self.max_tokens = max_tokens
 
@@ -481,7 +488,7 @@ class OpenRouterGateway(LLMGateway):
                     )
 
             # 2. Final Answer Token Streaming Loop
-            for active_model in [target_model, self.fallback_model]:
+            for active_model in dict.fromkeys([target_model, self.fallback_model]):
                 payload = self._build_payload(
                     active_model, current_messages, tools=None, stream=True, include_privacy=True
                 )
@@ -674,17 +681,23 @@ class OpenRouterGateway(LLMGateway):
                         }
                     )
 
-            for active_model in [target_model, self.fallback_model]:
+            for active_model in dict.fromkeys([target_model, self.fallback_model]):
                 payload = self._build_payload(
                     active_model, current_messages, tools=None, stream=False, include_privacy=True
                 )
                 try:
                     resp = await client.post(chat_url, headers=headers, json=payload)
 
+                    if not resp.is_success:
+                        logger.error("Generation failed on %s status %s: %s", active_model, resp.status_code, resp.text[:300])
+                        continue
                     if resp.is_success:
                         res_json = resp.json()
                         msg = res_json.get("choices", [{}])[0].get("message", {})
                         content = msg.get("content") or ""
+                        if not content.strip():
+                            logger.warning("Empty content from %s; trying fallback", active_model)
+                            continue
                         usage = res_json.get("usage", {})
                         lat = int((time.perf_counter() - start_time) * 1000)
                         self.last_model_used = res_json.get("model", active_model)
@@ -731,13 +744,33 @@ async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
             result = await db.execute(stmt)
             config = result.scalar_one_or_none()
             if config and config.is_enabled and config.api_key and config.llm_provider != "mock":
-                base_url = config.api_base or (
-                    "https://api.deepseek.com" if config.llm_provider == "deepseek"
-                    else "https://openrouter.ai/api/v1" if config.llm_provider == "openrouter" else None
+                # Normalize stale DB rows (e.g. provider=gemini saved before
+                # admin fix, with DeepSeek model/key): DeepSeek model/base wins,
+                # otherwise gateway defaulted to OpenRouter with a DeepSeek key
+                # and every chat turn failed with the generic Bangla error.
+                primary = (config.primary_model or "").strip() or "deepseek-chat"
+                fallback = (config.fallback_model or "").strip()
+                raw_base = (config.api_base or "").strip().rstrip("/")
+                if raw_base.endswith("/chat/completions"):
+                    raw_base = raw_base[: -len("/chat/completions")]
+                is_deepseek = (
+                    primary.lower().startswith("deepseek")
+                    or "deepseek.com" in raw_base
+                    or (config.llm_provider or "").strip().lower() == "deepseek"
                 )
+                if is_deepseek:
+                    base_url = "https://api.deepseek.com"
+                    if not fallback.lower().startswith("deepseek") or fallback == primary:
+                        fallback = "deepseek-chat"
+                elif (config.llm_provider or "").strip().lower() == "openrouter":
+                    base_url = raw_base or "https://openrouter.ai/api/v1"
+                    fallback = fallback or "openrouter/free"
+                else:
+                    base_url = raw_base or None
+                    fallback = fallback or primary
                 return OpenRouterGateway(
-                    primary_model=config.primary_model,
-                    fallback_model=config.fallback_model,
+                    primary_model=primary,
+                    fallback_model=fallback,
                     api_key=config.api_key,
                     api_base=base_url,
                     temperature=config.temperature,
