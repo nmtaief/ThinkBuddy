@@ -1,32 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
-import crypto from "crypto";
-import { getSession, BACKEND_GATEWAY_URL } from "@/lib/session";
+import { getSession, saveSession, BACKEND_GATEWAY_URL, StoredSession } from "@/lib/session";
 import { GATEWAY_WAKEUP_MESSAGE_BN } from "@/lib/upstream";
 
 export const maxDuration = 60;
 
-const EPHEMERAL_DEV_SECRET = crypto.randomBytes(32).toString("hex");
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function getStudentToken(studentId?: string): string {
-  const secret = process.env.JWT_SECRET_KEY || EPHEMERAL_DEV_SECRET;
-  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
-  const now = Math.floor(Date.now() / 1000);
-  const effStudentId =
-    studentId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(studentId)
-      ? studentId
-      : "84483f82-142f-4026-a586-a3e42bdbb632";
-  const payload = Buffer.from(
-    JSON.stringify({
-      jti: crypto.randomUUID(),
-      sub: effStudentId,
-      role: "student",
-      exp: now + 3600,
-      iat: now,
-      type: "access",
-    })
-  ).toString("base64url");
-  const sig = crypto.createHmac("sha256", secret).update(`${header}.${payload}`).digest("base64url");
-  return `${header}.${payload}.${sig}`;
+function errorStream(code: string, message: string): NextResponse {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(
+        encoder.encode(`event: error\ndata: ${JSON.stringify({ code, message })}\n\n`)
+      );
+      controller.close();
+    },
+  });
+  return new NextResponse(stream, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    },
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -45,23 +41,6 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const { session_id, message, class_override, image_data, retry_message_id, provider } = body;
 
-  if (!message || typeof message !== "string" || !message.trim()) {
-    const encoder = new TextEncoder();
-    const emptyStream = new ReadableStream({
-      start(controller) {
-        controller.enqueue(
-          encoder.encode(
-            `event: error\ndata: ${JSON.stringify({ code: "VALIDATION_ERROR", message: "Message is required." })}\n\n`
-          )
-        );
-        controller.close();
-      },
-    });
-    return new NextResponse(emptyStream, {
-      headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform" },
-    });
-  }
-
   const rawFormFactor = req.headers.get("x-client-form-factor") || "desktop";
   const formFactor =
     rawFormFactor === "phone" || rawFormFactor === "compact"
@@ -71,145 +50,186 @@ export async function POST(req: NextRequest) {
       : "desktop";
   const acceptLang = req.headers.get("accept-language")?.includes("en") ? "en" : "bn";
 
-  // Prefer the real session access token (matches core's signing secret).
-  // Only mint a token for the legacy mock-user fallback without a session token.
-  const studentToken =
-    session?.accessToken && session?.user?.role === "student"
-      ? session.accessToken
-      : getStudentToken(session?.user?.student_id || session?.user?.id);
+  if (!message || typeof message !== "string" || !message.trim()) {
+    return errorStream("VALIDATION_ERROR", "Message is required.");
+  }
+
+  // Root cause of the instant "server unavailable" message: an absent/expired
+  // web session fell through to a locally minted JWT signed with Vercel's
+  // JWT_SECRET_KEY, which does not match Railway's secret. Chat-session
+  // creation then failed with 401, the status was swallowed, and the route
+  // reported the gateway as waking up. Report auth expiry as auth expiry.
+  if (!session?.accessToken || session.user?.role !== "student") {
+    return errorStream(
+      "AUTH_REQUIRED",
+      acceptLang === "en"
+        ? "Your session has expired. Please log in again (or tap Demo login) and resend your question."
+        : "তোমার সেশন শেষ হয়ে গেছে। আবার লগইন (বা Demo login) করে প্রশ্নটা আবার পাঠাও।"
+    );
+  }
 
   const headers: Record<string, string> = {
     "X-Client-Platform": "web",
     "X-Client-Form-Factor": formFactor,
     "X-App-Version": "1.0.0",
-    "X-Device-Id": session?.deviceId || "web_student_device",
+    "X-Device-Id": session.deviceId || "web_student_device",
     "Accept-Language": acceptLang,
     "Content-Type": "application/json",
     Accept: "text/event-stream",
-    Authorization: `Bearer ${studentToken}`,
+    Authorization: `Bearer ${session.accessToken}`,
     "ngrok-skip-browser-warning": "1",
   };
 
-  // Ensure valid chat session UUID
-  let effectiveSessionId = session_id;
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session_id || "");
-  if (!isUuid) {
+  let currentSession: StoredSession = session;
+  let refreshed = false;
+
+  async function refreshAccessToken(): Promise<boolean> {
+    if (refreshed || !currentSession.refreshToken) return false;
+    refreshed = true;
     try {
-      const createRes = await fetch(`${BACKEND_GATEWAY_URL}/v1/chat/sessions`, {
+      const res = await fetch(`${BACKEND_GATEWAY_URL}/v1/auth/refresh`, {
         method: "POST",
-        headers,
-        body: JSON.stringify({ title: "Student Study Conversation" }),
+        headers: { ...headers, Accept: "application/json" },
+        body: JSON.stringify({ refresh_token: currentSession.refreshToken }),
+        signal: AbortSignal.timeout(8500),
       });
-      if (createRes.ok) {
-        const newSess = await createRes.json();
-        effectiveSessionId = newSess.id;
+      if (!res.ok) {
+        console.error("Chat token refresh failed with status", res.status);
+        return false;
       }
+      const data = await res.json().catch(() => ({}));
+      if (!data.access_token) return false;
+      currentSession = {
+        ...currentSession,
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token || currentSession.refreshToken,
+        lastActiveAt: Date.now(),
+        lastActivityAt: Date.now(),
+      };
+      headers.Authorization = `Bearer ${currentSession.accessToken}`;
+      const ttl = currentSession.user?.is_demo
+        ? Math.max(60, Math.ceil((currentSession.createdAt + 7200 * 1000 - Date.now()) / 1000))
+        : undefined;
+      await saveSession(currentSession, ttl).catch(() => undefined);
+      return true;
     } catch (err) {
-      console.error("Failed to create chat session on gateway:", err);
+      console.error("Chat token refresh error:", err);
+      return false;
     }
   }
 
-  const isValidEffectiveSession = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-    effectiveSessionId || ""
-  );
-
-  // Attempt backend gateway stream with real AI tutor orchestrator
-  if (isValidEffectiveSession) {
-    try {
-      const backendRes = await fetch(
-        `${BACKEND_GATEWAY_URL}/v1/chat/sessions/${effectiveSessionId}/messages`,
-        {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            content: message,
-            stream: true,
-            language: acceptLang,
-            class_override: class_override ? parseInt(class_override, 10) : undefined,
-            image_data: image_data || undefined,
-            retry_message_id: retry_message_id || undefined,
-            provider: provider || undefined,
-          }),
-          signal: req.signal,
-        }
-      );
-
-      const upstreamCt = backendRes.headers.get("content-type") || "";
-      if (backendRes.ok && backendRes.body && !upstreamCt.includes("text/html")) {
-        return new NextResponse(backendRes.body, {
-          headers: {
-            "Content-Type": "text/event-stream; charset=utf-8",
-            "Cache-Control": "no-cache, no-transform",
-            Connection: "keep-alive",
-            "X-Accel-Buffering": "no",
-          },
-        });
-      }
-
-      if (!backendRes.ok) {
-        try {
-          const errJson = await backendRes.json();
-          const isQuota =
-            backendRes.status === 429 ||
-            errJson?.error?.code === "RATE_LIMIT_EXCEEDED" ||
-            errJson?.error?.code === "QUOTA_EXCEEDED";
-
-          const errMessage = isQuota
-            ? acceptLang === "en"
-              ? "Your daily chat quota has been reached. Please try again tomorrow."
-              : "আজকের জন্য তোমার চ্যাট কোটা শেষ হয়ে গেছে। আগামীকাল আবার চেষ্টা করো।"
-            : acceptLang === "en"
-            ? "Something went wrong, please try again."
-            : "একটু সমস্যা হয়েছে, আবার চেষ্টা করো";
-
-          const encoder = new TextEncoder();
-          const stream = new ReadableStream({
-            start(controller) {
-              controller.enqueue(
-                encoder.encode(
-                  `event: error\ndata: ${JSON.stringify({ code: isQuota ? "QUOTA_EXCEEDED" : "BACKEND_ERROR", message: errMessage })}\n\n`
-                )
-              );
-              controller.close();
-            },
-          });
-          return new NextResponse(stream, {
-            headers: {
-              "Content-Type": "text/event-stream; charset=utf-8",
-              "Cache-Control": "no-cache, no-transform",
-            },
-          });
-        } catch {
-          // Continue to fallback if json parsing fails
-        }
-      }
-    } catch (err) {
-      console.error("Gateway stream error:", err);
-    }
+  async function createChatSession(): Promise<{ id?: string; status: number }> {
+    const res = await fetch(`${BACKEND_GATEWAY_URL}/v1/chat/sessions`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ title: "Student Study Conversation" }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return { status: res.status };
+    const data = await res.json().catch(() => ({}));
+    return { id: data.id, status: res.status };
   }
 
-  // If gateway call failed, return error event
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    start(controller) {
-      const errorMsg =
+  async function ensureChatSession(existing?: string): Promise<{ id?: string; status: number }> {
+    if (existing && UUID_RE.test(existing)) return { id: existing, status: 200 };
+    let result = await createChatSession();
+    if ((result.status === 401 || result.status === 403) && (await refreshAccessToken())) {
+      result = await createChatSession();
+    }
+    return result;
+  }
+
+  function authError(): NextResponse {
+    return errorStream(
+      "AUTH_REQUIRED",
+      acceptLang === "en"
+        ? "Your session has expired. Please log in again (or tap Demo login) and resend your question."
+        : "তোমার সেশন শেষ হয়ে গেছে। আবার লগইন (বা Demo login) করে প্রশ্নটা আবার পাঠাও।"
+    );
+  }
+
+  try {
+    let ensured = await ensureChatSession(session_id);
+    if (!ensured.id || !UUID_RE.test(ensured.id)) {
+      console.error("Chat session creation failed with status", ensured.status);
+      if (ensured.status === 401 || ensured.status === 403) return authError();
+      return errorStream(
+        "BACKEND_ERROR",
         acceptLang === "en"
           ? "The server is waking up or is temporarily unavailable. Please try again in a few seconds."
-          : GATEWAY_WAKEUP_MESSAGE_BN;
-      controller.enqueue(
-        encoder.encode(
-          `event: error\ndata: ${JSON.stringify({ code: "BACKEND_ERROR", message: errorMsg })}\n\n`
-        )
+          : GATEWAY_WAKEUP_MESSAGE_BN
       );
-      controller.close();
-    },
-  });
+    }
+    let effectiveSessionId = ensured.id;
 
-  return new NextResponse(stream, {
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
-    },
-  });
+    const sendMessage = () =>
+      fetch(`${BACKEND_GATEWAY_URL}/v1/chat/sessions/${effectiveSessionId}/messages`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          content: message,
+          stream: true,
+          language: acceptLang,
+          class_override: class_override ? parseInt(class_override, 10) : undefined,
+          image_data: image_data || undefined,
+          retry_message_id: retry_message_id || undefined,
+          provider: provider || undefined,
+        }),
+        signal: req.signal,
+      });
+
+    let backendRes = await sendMessage();
+
+    // Access token expired mid-session: refresh once and retry.
+    if ((backendRes.status === 401 || backendRes.status === 403) && (await refreshAccessToken())) {
+      backendRes = await sendMessage();
+    }
+    // Stale chat-session id (e.g. from before a reset): create a fresh one.
+    if (backendRes.status === 404) {
+      ensured = await ensureChatSession(undefined);
+      if (ensured.id && UUID_RE.test(ensured.id)) {
+        effectiveSessionId = ensured.id;
+        backendRes = await sendMessage();
+      }
+    }
+
+    const upstreamCt = backendRes.headers.get("content-type") || "";
+    if (backendRes.ok && backendRes.body && !upstreamCt.includes("text/html")) {
+      return new NextResponse(backendRes.body, {
+        headers: {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          Connection: "keep-alive",
+          "X-Accel-Buffering": "no",
+        },
+      });
+    }
+
+    console.error("Chat message failed with status", backendRes.status);
+    if (backendRes.status === 401 || backendRes.status === 403) return authError();
+
+    const errJson = await backendRes.json().catch(() => ({}));
+    const isQuota =
+      backendRes.status === 429 ||
+      errJson?.error?.code === "RATE_LIMIT_EXCEEDED" ||
+      errJson?.error?.code === "QUOTA_EXCEEDED";
+    return errorStream(
+      isQuota ? "QUOTA_EXCEEDED" : "BACKEND_ERROR",
+      isQuota
+        ? acceptLang === "en"
+          ? "Your daily chat quota has been reached. Please try again tomorrow."
+          : "আজকের জন্য তোমার চ্যাট কোটা শেষ হয়ে গেছে। আগামীকাল আবার চেষ্টা করো।"
+        : acceptLang === "en"
+        ? "Something went wrong, please try again."
+        : "একটু সমস্যা হয়েছে, আবার চেষ্টা করো"
+    );
+  } catch (err) {
+    console.error("Gateway stream error:", err);
+    return errorStream(
+      "BACKEND_ERROR",
+      acceptLang === "en"
+        ? "The server is waking up or is temporarily unavailable. Please try again in a few seconds."
+        : GATEWAY_WAKEUP_MESSAGE_BN
+    );
+  }
 }
