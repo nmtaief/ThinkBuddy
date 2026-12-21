@@ -52,6 +52,13 @@ _STOP = {
     "কীভাবে",
     "বলো",
     "বলুন",
+    # student filler (Banglish/English): carries no topic signal and
+    # diluted chapter-name matches ("munafa chapter ta summary dao")
+    "chapter", "summary", "dao", "den", "din", "bujhai", "bujhiye",
+    "bujhao", "bolo", "bolen", "class", "sir", "madam", "please",
+    "ta", "te", "er", "kore", "koro", "koren", "solve", "somadhan",
+    "oddhay", "onushiloni", "question", "proshno", "boi", "ektu",
+    "sarangsho", "overview", "explain", "kivabe", "keno", "ki",
 }
 
 
@@ -269,7 +276,7 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
         part = lesson
     chapter = section = None
     m = re.search(
-        r"(?:chapter|ch|chap|অধ্যায়|অধ্যায়|oddhay|অনুশীলনী|onushiloni|exercise|ex)"
+        r"(?:chapter|ch|chap|অধ্যায়|অধ্যায়|oddhay|oddhyay|অনুশীলনী|onushiloni|onushilony|onusiloni|anushiloni|onushilni|exercise|ex)"
         r"\s*(?:er|এর|of)?\s*(\d+)(?:\.(\d+))?",
         q,
     ) or re.search(r"\b(\d+)\.(\d+)\b(?=.*(?:no|নং|নম্বর|math|অঙ্ক|অংক|question|প্রশ্ন|exercise|অনুশীলনী))", q)
@@ -277,6 +284,8 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
         chapter = int(m.group(1))
         if m.group(2):
             section = f"{m.group(1)}.{m.group(2)}"
+        if re.match(r"(?:exercise|ex|onushiloni|onushilony|onusiloni|anushiloni|অনুশীলনী)\s+(?:er|এর|theke|থেকে)\b", q[m.start():]):
+            chapter = section = None  # "exercise er 3 no" = problem 3
     # English "unit 4 exercise 2": the exercise number is not a chapter.
     if subject in ("english", "english_grammar") and unit is not None and chapter == unit:
         chapter = None
@@ -286,7 +295,12 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
     if m:
         rest = q[: m.start()] + " " + q[m.end():]
     # "question no 5", "no. 5", "5 number question", "প্রশ্ন নং ৫", "Q5"
-    pm = re.search(
+    pm = None
+    if chapter is None and m and re.match(r"(?:exercise|ex|onushiloni|onushilony|onusiloni|anushiloni|অনুশীলনী)\s+(?:er|এর|theke|থেকে)\b", q[m.start():]):
+        class _PM:  # captured number is the problem, not chapter
+            def group(self, i): return m.group(1) if i == 1 else None
+        pm = _PM()
+    pm = pm or re.search(
         r"(?:question|q|প্রশ্ন|proshno)\s*(?:no|number|নং|নম্বর)?\.?\s*(\d+)"
         r"|(?:^|\s)no\.?\s*(\d+)\b"
         r"|(\d+)\s*(?:no|number|নং|নম্বর|নাম্বার)\b",
@@ -302,7 +316,8 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
     qtype = ("mcq" if re.search(r"\bmcq\b|বহুনির্বাচনি|বহুনির্বাচনী", q)
              else "creative" if "সৃজনশীল" in q or "creative" in q else None)
     has_exercise_word = any(w in q for w in (
-        "exercise", "অনুশীলনী", "onushiloni", "question", "প্রশ্ন", "proshno",
+        "exercise", "অনুশীলনী", "onushiloni", "onushilony", "onusiloni",
+        "anushiloni", "question", "প্রশ্ন", "proshno",
         "activity", "task", "সৃজনশীল", "নমুনা"))
     if chapter is not None and (problem is not None or section or has_exercise_word):
         # Never default an unnamed book/subject to Math.
@@ -311,12 +326,22 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
                                 class_level=cls, part=part, unit=unit,
                                 lesson=lesson, problem_letter=letter,
                                 question_type=qtype)
-    if chapter is not None and subject:
-        # "BGS chapter 2 bujhiye dao": chapter overview. Treating it as
+    if chapter is not None and (subject or _SUMMARY_RE.search(q)
+                                 or re.search(r"\b(?:summary|overview|bujh|explain)\b|বুঝ|সারসংক্ষেপ", q)):
+        # "BGS chapter 2 bujhiye dao" / "chapter 5 summary dao": overview.
         # an exercise ranked end-of-chapter questions over the chapter
         # opening (audit: chapter-name/overview misses).
         return StructuredIntent("chapter", chapter=chapter, subject=subject,
                                 class_level=cls, part=part, unit=unit, lesson=lesson)
+    if problem is not None and (has_exercise_word or _SOLVE_RE.search(q)
+                                 or re.search(r"\b(?:onko|math|question|proshno)\b|অঙ্ক|প্রশ্ন", q)):
+        # "5 no onko ta kore dao" / "exercise er 3 no question": no
+        # chapter named; structured search anchors on exercise pools
+        # in the named/profile subject instead of lexical guessing.
+        return StructuredIntent("exercise", problem_no=problem, subject=subject,
+                                class_level=cls, part=part, unit=unit,
+                                lesson=lesson, problem_letter=letter,
+                                question_type=qtype)
     if (unit is not None or lesson is not None or part is not None) and (
             subject or problem is not None):
         kind = "exercise" if (problem is not None or has_exercise_word) else "chapter"
@@ -356,7 +381,10 @@ def effective_chapter(props: dict) -> int | None:
     English Unit/Lesson sequence ids carry no chapter number at all;
     returning the bucket id fabricated wrong chapter chips/filters.
     """
-    title = str(props.get("chapter_title") or "").strip()
+    _v6 = _as_int(props.get("effective_chapter"))
+    if _v6:
+        return _v6
+    title = str(props.get("chapter_title_clean") or props.get("chapter_title") or "").strip()
     m = re.fullmatch(r"(\S+)\s+অধ্যায়\s*[:\-–]?\s*(.{0,60})", title)
     if m and m.group(1) in _ORDINAL_BN and not re.search(r"[।.]", m.group(2)):
         return _ORDINAL_BN[m.group(1)]
@@ -372,7 +400,10 @@ def effective_chapter(props: dict) -> int | None:
 def unit_lesson_of(props: dict) -> tuple[int | None, int | None]:
     """(unit, lesson) from an English chapter_title like 'Unit Three'
     or 'Lesson 2: ...'. Lesson chunks do not record their unit."""
-    title = str(props.get("chapter_title") or "").strip()
+    title = str(props.get("chapter_title_clean") or props.get("chapter_title") or "").strip()
+    _u, _l = _as_int(props.get("unit_number")), _as_int(props.get("lesson_number"))
+    if _u or _l:
+        return _u, _l
     mu = re.match(r"(?i)^unit\s+(\w+)", title)
     if mu:
         w = mu.group(1).lower()
@@ -470,6 +501,50 @@ def _tokens(text: str) -> list[str]:
     toks += [f"sec{m}" for m in re.findall(r"\b(\d+)\.(\d+)\b", t) for m in [".".join(m)]]
     return toks
 
+# --- Bangla -> Banglish transliteration (student-50 audit) ---
+# Students name chapters in Latin script ("munafa chapter summary",
+# "saloksongshleshon bujhai dao"); the index only had Bangla titles,
+# so chapter grounding was 1/10. Index transliterated chapter /
+# subsection titles (inherent-a and inherent-o variants) so Banglish
+# query tokens match without a hand-written alias per chapter.
+_CONS = {"ক":"k","খ":"kh","গ":"g","ঘ":"gh","ঙ":"ng","চ":"ch","ছ":"chh","জ":"j","ঝ":"jh",
+"ঞ":"n","ট":"t","ঠ":"th","ড":"d","ঢ":"dh","ণ":"n","ত":"t","থ":"th","দ":"d","ধ":"dh",
+"ন":"n","প":"p","ফ":"f","ব":"b","ভ":"v","ম":"m","য":"j","র":"r","ল":"l","শ":"sh",
+"ষ":"sh","স":"s","হ":"h","ড়":"r","ঢ়":"r","য়":"y","ৎ":"t"}
+_VOW = {"অ":"o","আ":"a","ই":"i","ঈ":"i","উ":"u","ঊ":"u","ঋ":"ri","এ":"e","ঐ":"oi","ও":"o","ঔ":"ou"}
+_MATRA = {"া":"a","ি":"i","ী":"i","ু":"u","ূ":"u","ৃ":"ri","ে":"e","ৈ":"oi","ো":"o","ৌ":"ou"}
+def _translit(text: str, inherent: str = "a") -> str:
+    out, i, t = [], 0, str(text or "")
+    while i < len(t):
+        ch = t[i]
+        if ch in _CONS:
+            nxt = t[i+1] if i+1 < len(t) else ""
+            if nxt == "্":  # hasanta: no inherent vowel
+                out.append(_CONS[ch]); i += 2; continue
+            if nxt in _MATRA:
+                out.append(_CONS[ch] + _MATRA[nxt]); i += 2; continue
+            # word-final consonant usually drops inherent in Banglish
+            final = not nxt or nxt in " \t\n।.,:;!?()[]-–—/0123456789০১২৩৪৫৬৭৮৯"
+            out.append(_CONS[ch] + ("" if final else inherent)); i += 1; continue
+        if ch in _VOW: out.append(_VOW[ch])
+        elif ch == "ং": out.append("ng")
+        elif ch == "ঃ": out.append("h")
+        elif ch == "ঁ": pass
+        elif ch.isascii(): out.append(ch.lower())
+        elif ch.isspace(): out.append(" ")
+        i += 1
+    return re.sub(r"\s+", " ", "".join(out)).strip()
+
+def _translit_variants(text: str) -> str:
+    a, o = _translit(text, "a"), _translit(text, "o")
+    # common student spellings: sh->s, ch->c, j->z, v->bh, ph/f, ee/i
+    extra = []
+    for v in (a, o):
+        extra.append(v.replace("sh", "s").replace("chh", "ch").replace("v", "bh"))
+    return " ".join(dict.fromkeys([a, o, *extra]))
+
+_SUMMARY_RE = re.compile(r"summary|sarangsho|saransho|সারসংক্ষেপ|সারাংশ|সংক্ষেপ|overview|mul kotha|মূল কথা|chapter ta|oddhay ta|অধ্যায়টা|অধ্যায়টি", re.I)
+_SOLVE_RE = re.compile(r"solve|somadhan|somadan|সমাধান|kore dao|kore den|kore deo|করে দাও|করে দিন|onko ta|অঙ্কটা|math ta", re.I)
 
 def _as_int(value: Any) -> int | None:
     try:
@@ -512,7 +587,7 @@ def _clean_hit(props: dict[str, Any], score: float, source: str) -> dict[str, An
     stored_page = _as_int(props.get("printed_page"))
     headers = [h for h in _header_pages(str(props.get("text", "")))
                if stored_page is not None and abs(h - stored_page) <= 12]
-    cite_page = headers[0] if len(set(headers)) == 1 else stored_page
+    cite_page = headers[0] if len(set(headers)) == 1 else (_as_int(props.get("true_page_start")) or stored_page)
     return {
         "chunk_id": chunk_id,
         "text": props.get("text", ""),
@@ -521,7 +596,7 @@ def _clean_hit(props: dict[str, Any], score: float, source: str) -> dict[str, An
         "citation": {
             "book": props.get("book_name") or props.get("book_title") or "",
             "chapter_number": effective_chapter(props),
-            "chapter_title": props.get("chapter_title", ""),
+            "chapter_title": props.get("chapter_title_clean") or props.get("chapter_title", ""),
             "printed_page": cite_page,
             "chunk_id": chunk_id,
         },
@@ -531,6 +606,8 @@ def _clean_hit(props: dict[str, Any], score: float, source: str) -> dict[str, An
         "subject": props.get("subject", ""),
         "topic": props.get("topic", ""),
         "content_type": props.get("content_type", ""),
+        "subsection_title": props.get("subsection_title", ""),
+        "exercise_id": props.get("exercise_id", ""),
     }
 
 
@@ -583,6 +660,8 @@ class HybridGraphRetriever:
             if node.type not in SEED_TYPES:
                 continue
             props = node.properties
+            if props.get("is_toc") or props.get("is_front_matter") or props.get("is_answer_key"):
+                continue  # TOC/answer-key chunks polluted chapter summary
             headings = extract_headings(str(props.get("text", "")))
             # Index every addressable coordinate a student may ask by:
             # book, subject, chapter number+title, printed page, section/
@@ -599,8 +678,20 @@ class HybridGraphRetriever:
                     props.get("book_name", ""),
                     props.get("subject", ""),
                     props.get("topic", ""),
-                    props.get("chapter_title", ""),
-                    props.get("chapter_title", ""),
+                    props.get("chapter_title_clean") or props.get("chapter_title", ""),
+                    props.get("chapter_title_clean") or props.get("chapter_title", ""),
+                    props.get("chapter_title_clean") or props.get("chapter_title", ""),
+                    _translit_variants(str(props.get("chapter_title_clean") or props.get("chapter_title", ""))),
+                    _translit_variants(str(props.get("chapter_title_clean") or props.get("chapter_title", ""))),
+                    str(props.get("subsection_title", "")) * 1,
+                    " ".join([str(props.get("subsection_title", ""))] * 3),
+                    _translit_variants(str(props.get("subsection_title", ""))),
+                    str(props.get("subsection_id", "")),
+                    " ".join(str(h) for h in (props.get("heading_texts") or [])),
+                    (f"onushiloni {props.get('exercise_id')} exercise {props.get('exercise_id')} "
+                     f"অনুশীলনী {props.get('exercise_id')}" if props.get("exercise_id") else ""),
+                    " ".join(f"question {n} প্রশ্ন {n} {n} no" for n in (props.get("question_numbers") or [])),
+                    f"page {props.get('true_page_start','')} পৃষ্ঠা {props.get('true_page_start','')}",
                     # Effective chapter / unit / lesson / header pages:
                     # bucket chapter_number and offset printed_page are
                     # not coordinates a student can ask by.
@@ -630,11 +721,15 @@ class HybridGraphRetriever:
             props = node.properties
             text = str(props.get("text", ""))
             headings = extract_headings(text)
-            title_text = " ".join([str(props.get("chapter_title", "")),
+            _ct = str(props.get("chapter_title_clean") or props.get("chapter_title", ""))
+            _st = str(props.get("subsection_title", ""))
+            title_text = " ".join([_ct, _translit_variants(_ct), _st,
+                                   _translit_variants(_st),
                                    str(props.get("topic", "")), " ".join(headings)])
             headers = _header_pages(text)
             self._meta[node.id] = {
                 "headings": headings, "title_text": title_text,
+                "ct_text": _fold((_ct + " " + _translit_variants(_ct)).lower()),
                 "title_tokens": set(_tokens(title_text)), "headers": headers,
                 "eff_chapter": effective_chapter(props),
             }
@@ -701,22 +796,32 @@ class HybridGraphRetriever:
             # Phrase boost only in title/headings, not anywhere in the
             # body: a bigram mentioned in passing in another chapter
             # previously outranked the chapter that teaches it.
-            title_low = _fold(title_text.lower())
+            # Chapter-title-only for exact phrase/long-token boost:
+            # boundary chunks labelled Pattern contain Munafa headings
+            # and previously outranked the Munafa chapter itself.
+            title_low = _m.get("ct_text") or _fold(title_text.lower())
             bigrams = [" ".join(qset[k:k + 2]) for k in range(len(qset) - 1)]
             if any(len(b) >= 6 and b in title_low for b in bigrams):
-                score += 4.0  # exact chapter-name phrase
+                score += 8.0  # exact chapter-name phrase
             elif any(len(t) >= 6 and t in title_low for t in qset):
-                score += 2.0  # exact long title token (সালোকসংশ্লেষণ)
+                score += 6.0  # exact long title token (সালোকসংশ্লেষণ/munafa)
             if qset and title_tokens:
                 hits = sum(1 for t in qset if any(
                     tt == t or (len(tt) >= 4 and abs(len(tt) - len(t)) <= 3
                                 and (tt.startswith(t) or t.startswith(tt)))
                     for tt in title_tokens))
                 if hits:
-                    score += 2.5 * hits / len(qset)
+                    score += 5.0 * hits / len(qset)
                     if hits == len(qset):
                         score += 1.5  # full chapter-name match
             if score > 0:
+                _p = node.properties
+                if _SUMMARY_RE.search(query):
+                    if _p.get("is_chapter_opener"): score += 3.0
+                    if _p.get("content_type") == "exercise_question" or _p.get("question_type") in ("mcq", "creative") or _p.get("exercise_id"):
+                        score *= 0.3  # summary wants chapter body, not questions
+                if _SOLVE_RE.search(query) and (_p.get("exercise_id") or _p.get("content_type") == "exercise_question"):
+                    score += 2.0
                 scored.append((node, score / (score + 0.5)))
         scored.sort(key=lambda item: -item[1])
         return scored
@@ -884,6 +989,26 @@ class HybridGraphRetriever:
                         score += (max(0, 60 - 8 * (pg - anchor)) if anchor <= pg <= anchor + 10 else -70)
                 if "উত্তরমালা" in text or "উত্তরমালা" in str(props.get("chapter_title","")):
                     score -= 80
+                if props.get("is_answer_key"):
+                    score -= 100
+                # Graph v6 identity fields (were ignored: exercise 1/10)
+                _exid = str(props.get("exercise_id") or "")
+                if intent.kind == "exercise" and _exid:
+                    if intent.section and _exid == intent.section:
+                        score += 130
+                    elif intent.chapter is not None and _exid.split(".")[0] == str(intent.chapter):
+                        score += 70
+                    elif intent.chapter is not None:
+                        score -= 60  # another chapter's exercise
+                    else:
+                        score += 35
+                _qnums = props.get("question_numbers") or []
+                if intent.problem_no and intent.problem_no in _qnums:
+                    score += 90
+                if intent.section and str(props.get("subsection_id") or "") == intent.section:
+                    score += 60
+                if intent.kind == "chapter" and props.get("is_chapter_opener"):
+                    score += 60
                 if props.get("content_type") == "exercise_question":
                     score += 10
                 # Graph v4 question_type metadata.
@@ -915,7 +1040,9 @@ class HybridGraphRetriever:
             if score < best - 70 or len(chosen) >= 8:
                 continue
             if intent.kind == "exercise" and intent.problem_no and not (
-                    _problem_pattern(intent.problem_no).search(str(node.properties.get("text", "")))
+                    intent.problem_no in (node.properties.get("question_numbers") or [])
+                    or (intent.section and str(node.properties.get("exercise_id") or "") == intent.section)
+                    or _problem_pattern(intent.problem_no).search(str(node.properties.get("text", "")))
                     or (getattr(intent, "problem_letter", None) and re.search(
                         rf"(?im)^\s*{intent.problem_letter}[.)]\s",
                         str(node.properties.get("text", ""))))):
@@ -972,7 +1099,13 @@ class HybridGraphRetriever:
                         or re.search(r"(?i)\b(activity|exercise|task)\b", _t)))
                 )
                 _ch = effective_chapter(node.properties)
-                exact = bool((_pm or _letter) and _ctx
+                _v6_exact = bool(
+                    (intent.section and str(node.properties.get("exercise_id") or "") == intent.section
+                     and (not intent.problem_no or intent.problem_no in (node.properties.get("question_numbers") or [])))
+                    or (intent.problem_no and intent.problem_no in (node.properties.get("question_numbers") or [])
+                        and node.properties.get("exercise_kind")
+                        and (not intent.chapter or _ch is None or abs(_ch - intent.chapter) <= 1)))
+                exact = _v6_exact or bool((_pm or _letter) and _ctx
                              and (not intent.chapter or _ch is None
                                   or abs(_ch - intent.chapter) <= 1))
             elif intent.kind == "chapter" and not is_neighbour:
