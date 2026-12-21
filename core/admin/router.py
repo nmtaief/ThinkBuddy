@@ -33,6 +33,7 @@ from core.admin.schemas import (
 )
 from core.admin.service import (
     get_or_create_ai_tutor_config,
+    normalize_provider,
     get_rag_stats,
     serialize_config_response,
     test_llm_connection,
@@ -73,7 +74,7 @@ async def admin_dashboard(_admin: Annotated[User | None, Depends(require_admin)]
             "graph": graph, "recent_requests": recent["requests"],
             "deepseek": {"configured": env_key or db_key, "env_configured": env_key, "db_configured": db_key,
                          "source": "admin_db" if db_key else "railway_env" if env_key else "none",
-                         "provider": config.llm_provider or "deepseek", "model": config.primary_model or os.getenv("DEEPSEEK_MODEL", "deepseek-chat"), "primary": True},
+                         "provider": normalize_provider(config.llm_provider, config.primary_model, config.api_base), "model": config.primary_model or os.getenv("DEEPSEEK_MODEL", "deepseek-chat"), "primary": True},
             "health": {"gateway": True, "core": True, "redis": True, "database": True}}
 
 
