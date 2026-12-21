@@ -151,7 +151,7 @@ async def test_llm_connection(config: AITutorConfig, req: TestLLMRequest) -> Tes
     import os
     target_provider = req.provider or config.llm_provider
     target_model = req.model or (os.getenv("DEEPSEEK_MODEL", "deepseek-chat") if target_provider == "deepseek" else config.primary_model)
-    target_key = req.api_key or (os.getenv("DEEPSEEK_API_KEY") if target_provider == "deepseek" else None) or config.api_key
+    target_key = req.api_key or config.api_key or (os.getenv("DEEPSEEK_API_KEY") if target_provider == "deepseek" else None)
     target_base = req.api_base or ("https://api.deepseek.com" if target_provider == "deepseek" else config.api_base)
 
     # Check if mock or no key
