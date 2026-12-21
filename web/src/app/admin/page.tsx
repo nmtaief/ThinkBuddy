@@ -14,6 +14,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "system", label: "System", icon: "⚙" },
 ];
 const fmt = (n: any) => (n === null || n === undefined ? "—" : Number(n).toLocaleString("en-US"));
+const cost = (usd: any, bdt?: any) => usd === null || usd === undefined ? "—" : `$${Number(usd).toFixed(4)} · ৳${Number(bdt ?? Number(usd) * 122).toFixed(2)}`;
 const date = (v: any) => (v ? new Date(v).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 async function getJson(url: string) { const r = await fetch(url); return r.ok ? r.json().catch(() => null) : null; }
 
@@ -91,6 +92,7 @@ export default function AdminPage() {
     ["Users", fmt(dash?.users_count), `${fmt(usersTotal)} listed`],
     ["Requests", fmt(dash?.requests_count), "chat messages"],
     ["Total tokens", fmt(dash?.tokens?.total_tokens), `in ${fmt(dash?.tokens?.tokens_in)} · out ${fmt(dash?.tokens?.tokens_out)}`],
+    ["Est. cost (30d)", cost(usage?.estimated_cost_usd, usage?.estimated_cost_bdt), "USD · BDT (৳)"],
     ["Graph", `${fmt(g.nodes)} nodes`, `${fmt(g.edges)} edges · ${fmt(g.books_count ?? g.books)} books`],
     ["DeepSeek", dash?.deepseek?.configured ? "Configured" : "Not configured", `${dash?.deepseek?.model || model} · ${dash?.deepseek?.source || ""}`],
     ["Backend", health.core ? "Ready" : "Check", `Redis ${health.redis ? "healthy" : "check"} · DB ${health.database === false ? "check" : "ok"}`],
@@ -131,17 +133,17 @@ export default function AdminPage() {
           <section className="adm-cards">
             {[["Total tokens (30d)", fmt(usage?.total_tokens)], ["Input", fmt(usage?.total_tokens_in)], ["Output", fmt(usage?.total_tokens_out)],
               ["Messages", fmt(usage?.total_messages)], ["Avg latency", usage?.average_latency_ms ? `${fmt(usage.average_latency_ms)}ms` : "—"],
-              ["Est. cost", usage?.estimated_cost_usd !== undefined ? `$${usage.estimated_cost_usd}` : "—"]].map(([k, v]) =>
+              ["Est. cost", cost(usage?.estimated_cost_usd, usage?.estimated_cost_bdt)]].map(([k, v]) =>
               <div className="adm-card" key={k}><span>{k}</span><b>{v}</b></div>)}
           </section>
           <section className="adm-panel"><h2>Daily token usage</h2>
             {usage?.note && <p className="adm-muted">{usage.note}</p>}
             {(usage?.daily_trend || []).map((d: any) => <div className="bar-row" key={d.date}><span>{d.date}</span>
-              <div className="bar"><i style={{ width: `${Math.max(2, (d.total_tokens / maxDay) * 100)}%` }} /></div><b>{fmt(d.total_tokens)}</b></div>)}
+              <div className="bar"><i style={{ width: `${Math.max(2, (d.total_tokens / maxDay) * 100)}%` }} /></div><b>{fmt(d.total_tokens)}</b><span className="adm-muted">{cost(d.estimated_cost_usd, d.estimated_cost_bdt)}</span></div>)}
           </section>
           <section className="adm-panel"><h2>By provider / model</h2>
-            {Object.entries(usage?.by_provider || {}).map(([k, v]: any) => <p key={k}><span className="pill">{k}</span> {fmt(v.total_tokens)} tokens · {fmt(v.messages)} messages</p>)}
-            {Object.entries(usage?.by_model || {}).map(([k, v]: any) => <p key={k} className="adm-muted">{k}: {fmt(v.total_tokens)} tokens</p>)}
+            {Object.entries(usage?.by_provider || {}).map(([k, v]: any) => <p key={k}><span className="pill">{k}</span> {fmt(v.total_tokens)} tokens · {fmt(v.messages)} messages · {cost(v.estimated_cost_usd, v.estimated_cost_bdt)}</p>)}
+            {Object.entries(usage?.by_model || {}).map(([k, v]: any) => <p key={k} className="adm-muted">{k}: {fmt(v.total_tokens)} tokens · {cost(v.estimated_cost_usd, v.estimated_cost_bdt)}</p>)}
             {!usage?.total_messages && <p className="adm-muted">No usage yet — token counts appear after Buddy chats.</p>}
           </section>
         </>}

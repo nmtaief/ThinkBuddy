@@ -106,6 +106,7 @@ class LLMUsageDay(BaseModel):
     tokens_out: int
     total_tokens: int
     estimated_cost_usd: float
+    estimated_cost_bdt: float = 0.0
 
 
 class LLMUsageAnalyticsResponse(BaseModel):
@@ -529,6 +530,11 @@ async def get_llm_usage_analytics(
         by_model[mod]["tokens_out"] += m.tokens_out
         by_model[mod]["total_tokens"] += m.tokens_in + m.tokens_out
 
+    for stats in by_model.values():
+        m_cost = (stats["tokens_in"] * 0.15 / 1_000_000.0) + (stats["tokens_out"] * 0.60 / 1_000_000.0)
+        stats["estimated_cost_usd"] = round(m_cost, 6)
+        stats["estimated_cost_bdt"] = round(m_cost * 122.0, 2)
+
     # Cost calculation: benchmark standard blended $0.15 / 1M input, $0.60 / 1M output (Flash 2.5 rates)
     cost_usd = (total_tokens_in * 0.15 / 1_000_000.0) + (total_tokens_out * 0.60 / 1_000_000.0)
     cost_bdt = cost_usd * 122.0  # Approx BDT conversion
@@ -557,6 +563,7 @@ async def get_llm_usage_analytics(
                 tokens_out=t_out,
                 total_tokens=t_tot,
                 estimated_cost_usd=round(d_cost, 6),
+                estimated_cost_bdt=round(d_cost * 122.0, 2),
             )
         )
 

@@ -132,9 +132,11 @@ async def admin_token_usage(_admin: Annotated[User | None, Depends(require_admin
     by_provider: dict[str, dict[str, int]] = {}
     for model, stats in (data.get("by_model") or {}).items():
         provider = "deepseek" if "deepseek" in model.lower() else model.split("/")[0] if "/" in model else "unknown"
-        agg = by_provider.setdefault(provider, {"messages": 0, "tokens_in": 0, "tokens_out": 0, "total_tokens": 0})
-        for k in agg:
+        agg = by_provider.setdefault(provider, {"messages": 0, "tokens_in": 0, "tokens_out": 0, "total_tokens": 0, "estimated_cost_usd": 0.0, "estimated_cost_bdt": 0.0})
+        for k in ("messages", "tokens_in", "tokens_out", "total_tokens"):
             agg[k] += int(stats.get(k, 0) or 0)
+        agg["estimated_cost_usd"] = round(agg["estimated_cost_usd"] + float(stats.get("estimated_cost_usd", 0) or 0), 6)
+        agg["estimated_cost_bdt"] = round(agg["estimated_cost_bdt"] + float(stats.get("estimated_cost_bdt", 0) or 0), 2)
     data["by_provider"] = by_provider
     data["days"] = days
     data["note"] = None if data.get("total_messages") else "No token usage recorded yet in this period."
