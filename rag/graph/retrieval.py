@@ -65,8 +65,8 @@ _SUBJECT_WORDS = {
     "bgs": ("bangladesh and global studies","bangladesh o bishwo porichoy","bishwo porichoy","global studies","bgs", "বাংলাদেশ ও বিশ্বপরিচয়","বিশ্বপরিচয়"),
     "islam": ("islam", "ইসলাম"),
     "higher_math": ("higher math", "ucchotor gonit", "উচ্চতর গণিত"),
-    "physics": ("physics", "podartho", "পদার্থ"),
-    "chemistry": ("chemistry", "roshayon", "রসায়ন"),
+    "physics": ("physics", "podarthobiggan", "পদার্থবিজ্ঞান", "podartho", "পদার্থ"),
+    "chemistry": ("chemistry", "roshayonbiggan", "রসায়নবিজ্ঞান", "roshayon", "রসায়ন"),
     "biology": ("biology", "jibbiggan", "জীববিজ্ঞান"),
     "bangla_grammar": ("bangla grammar", "বাংলা ব্যাকরণ"),
     "english_grammar": ("english grammar", "ইংরেজি ব্যাকরণ"),
@@ -85,7 +85,7 @@ _SUBJECT_WORDS = {
     # Topic hints so non-structured queries still hard-filter subject
     "_ict_topic": ("ram", "rom", "computer", "কম্পিউটার", "ইন্টারনেট", "software", "hardware", "binary", "বাইনারি", "hexadecimal", "octal", "number system", "সংখ্যা পদ্ধতি", "logic gate", "লজিক গেট", "machine code", "মেশিন কোড"),
     "_islam_topic": ("islamer stambha", "five pillars", "ইসলামের স্তম্ভ", "নামাজ", "রোজা", "হজ", "যাকাত", "কালেমা", "truthfulness", "sotobadita", "সত্যবাদিতা", "সত্যবাদী", "সততা"),
-    "_bgs_topic": ("language movement", "ভাষা আন্দোলন", "বঙ্গবন্ধু", "rivers of bangladesh", "bangladesh rivers", "নদী", "nodi", "পদ্মা", "মেঘনা", "যমুনা","ক্ষুদ্র নৃ-গোষ্ঠী","দুর্যোগ","সামাজিকীকরণ","প্রাকৃতিক সম্পদ","আন্তর্জাতিক সহযোগী","জনসংখ্যা ও উন্নয়ন","টেকসই উন্নয়ন","sdg","ethnic group","disaster management"),
+    "_bgs_topic": ("independence of bangladesh", "bangladesh independence", "independence", "স্বাধীন বাংলাদেশ", "বাংলাদেশের স্বাধীনতা", "স্বাধীনতা", "language movement", "ভাষা আন্দোলন", "বঙ্গবন্ধু", "rivers of bangladesh", "bangladesh rivers", "নদী", "nodi", "পদ্মা", "মেঘনা", "যমুনা","ক্ষুদ্র নৃ-গোষ্ঠী","দুর্যোগ","সামাজিকীকরণ","প্রাকৃতিক সম্পদ","আন্তর্জাতিক সহযোগী","জনসংখ্যা ও উন্নয়ন","টেকসই উন্নয়ন","sdg","ethnic group","disaster management"),
     "_bangla_grammar_topic": ("সমাস", "সন্ধি", "কারক", "ব্যাসবাক্য", "সাধু", "চলিত", "উপসর্গ", "প্রত্যয়","ধ্বনি","বর্ণ","শব্দ","পদ","বাক্য","লিঙ্গ","বচন","পুরুষ","সমার্থক","বিপরীতার্থক","এক কথায় প্রকাশ","বাগধারা","যতিচিহ্ন","samas","sandhi","karak","bakko","shobdo"),
     "_english_grammar_topic": ("tense","present tense","past tense","future tense","voice","narration","direct speech","indirect speech","article","preposition","sentence","verb","noun","pronoun","adjective","adverb","modal","punctuation","synonym","antonym","degree","comparison","parts of speech","subject verb agreement","right form of verb","tag question","suffix","prefix","spelling","capitalization","composition","paragraph writing","letter writing","application writing","essay writing","grammar"),
     "_science_topic": ("measurement", "পরিমাপ ও একক", "একক"),
@@ -128,20 +128,33 @@ def detect_subject(query: str) -> str | None:
     map to their book. Returns graph subject value or None.
     """
     q = _ascii(query)
+    # Stream/group names are not subjects: "science group physics" is
+    # Physics (not general বিজ্ঞান), "humanities group history" is
+    # History, "বিজ্ঞান বিভাগের পদার্থবিজ্ঞান" is Physics. Strip the
+    # group phrase so its keyword cannot collide with the subject.
+    q = re.sub(r"\b(?:science|commerce|arts|humanities|business studies)\s+(?:group|stream|section)\b", " ", q)
+    q = re.sub(r"(?:বিজ্ঞান|ব্যবসায়|ব্যবসায়|মানবিক)\s*(?:বিভাগ|শাখা)(?:ের|র)?", " ", q)
     # Explicit subject/book name always beats a topic hint: "BGS
     # liberation war" is BGS, not History; "English grammar tense" is
     # grammar, not English For Today. Short Latin aliases need word
     # boundaries so ram/ict/bgs do not fire inside other words.
     for topic_pass in (False, True):
-        best, best_len = None, 0
+        best, best_len, best_pri = None, 0, -1
+        # Specific SSC subjects beat generic ones on equal-length hits
+        # ("SSC science physics": physics, not বিজ্ঞান general science).
+        _pri = {"physics": 9, "chemistry": 9, "biology": 9, "higher_math": 9,
+                "accounting": 8, "finance": 8, "business": 8, "geography": 8,
+                "economics": 8, "civics": 8, "history": 8, "bangla_grammar": 8,
+                "english_grammar": 8, "home_science": 8, "science": 1,
+                "math": 1, "bangla": 1, "english": 1}
         for key, words in _SUBJECT_WORDS.items():
             if key.startswith("_") != topic_pass:
                 continue
             subj = key[1:].removesuffix("_topic") if key.startswith("_") else key
             for w in words:
                 hit = bool(re.search(rf"\b{re.escape(w)}\b", q)) if w.isascii() and len(w) <= 4 else w in q
-                if hit and len(w) > best_len:
-                    best, best_len = subj, len(w)
+                if hit and (len(w), _pri.get(subj, 5)) > (best_len, best_pri):
+                    best, best_len, best_pri = subj, len(w), _pri.get(subj, 5)
         if best:
             return best
     return None
@@ -454,6 +467,16 @@ class HybridGraphRetriever:
                                    " ".join(extract_headings(str(node.properties.get("text", ""))))])
             title_tokens = set(_tokens(title_text))
             qset = [t for t in q_tokens if len(t) >= 3 and not t.isdigit()]
+            # Exact chapter-name phrase in title/topic/heading/body
+            # heading line: ordinal-only chapter_title metadata (e.g.
+            # পঞ্চম অধ্যায়) hides real titles like সালোকসংশ্লেষণ /
+            # ভৌত রাশি এবং তাদের পরিমাপ inside chunk text.
+            body_low = str(node.properties.get("text", "")).lower()
+            bigrams = [" ".join(qset[k:k + 2]) for k in range(len(qset) - 1)]
+            if any(len(b) >= 6 and (b in title_text.lower() or b in body_low) for b in bigrams):
+                score += 4.0  # exact chapter-name phrase
+            elif any(len(t) >= 6 and t in title_text.lower() for t in qset):
+                score += 2.0  # exact long title token (সালোকসংশ্লেষণ)
             if qset and title_tokens:
                 hits = sum(1 for t in qset if any(
                     tt == t or tt.startswith(t) or t.startswith(tt) for tt in title_tokens))
@@ -627,6 +650,12 @@ class HybridGraphRetriever:
                 continue
             chosen[node.id] = (node, score)
         if not chosen and scored:
+            # Never substitute a different exercise/question: if the
+            # requested problem number is absent, fall through to
+            # lexical search (honest not-found) instead of presenting
+            # another question as the requested one.
+            if intent.kind == "exercise" and intent.problem_no:
+                return []
             chosen[scored[0][0].id] = scored[0]
         by_book_page = {}
         for node in chunks:

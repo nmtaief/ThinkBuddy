@@ -136,8 +136,8 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         ("higher_math", ["higher math", "উচ্চতর গণিত", "ucchotor"]),
         ("bangla_grammar", ["bangla grammar", "বাংলা ব্যাকরণ", "সমাস", "সন্ধি", "কারক", "ব্যাসবাক্য", "সাধু", "চলিত", "ধ্বনি", "বর্ণ", "উপসর্গ", "প্রত্যয়", "বাগধারা", "এক কথায় প্রকাশ", "সমার্থক", "বিপরীতার্থক"]),
         ("english_grammar", ["english grammar", "ইংরেজি ব্যাকরণ", "tense", "parts of speech", "voice", "narration", "preposition", "article", "modal", "punctuation", "synonym", "antonym", "adverb", "adjective", "pronoun", "right form of verb", "tag question", "grammar"]),
-        ("physics", ["physics", "পদার্থ", "podartho"]),
-        ("chemistry", ["chemistry", "রসায়ন", "roshayon"]),
+        ("physics", ["physics", "পদার্থবিজ্ঞান", "podarthobiggan", "পদার্থ", "podartho"]),
+        ("chemistry", ["chemistry", "রসায়নবিজ্ঞান", "রসায়ন", "roshayon"]),
         ("biology", ["biology", "জীববিজ্ঞান", "jibbiggan", "photosynthesis", "saloksongshleshon", "সালোকসংশ্লেষণ", "mitochondria", "মাইটোকন্ড্রিয়া", "meiosis", "মিয়োসিস"]),
         ("accounting", ["accounting", "হিসাববিজ্ঞান", "hisabbiggan", "debit", "credit", "journal", "ledger", "trial balance", "ডেবিট", "ক্রেডিট", "জাবেদা", "jabeda", "খতিয়ান", "রেওয়ামিল"]),
         ("finance", ["finance and banking", "finance", "banking", "ফিন্যান্স", "ব্যাংকিং", "bank account", "central bank", "cheque", "ব্যাংক হিসাব", "কেন্দ্রীয় ব্যাংক", "চেক", "bank", "ব্যাংক"]),
@@ -145,7 +145,7 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         ("geography", ["geography", "ভূগোল", "bhugol", "climate", "weather", "jalbayu", "জলবায়ু", "আবহাওয়া", "ভূমিকম্প"]),
         ("economics", ["economics", "অর্থনীতি", "orthoniti", "demand", "supply", "chahida", "jogan", "চাহিদা", "যোগান"]),
         ("civics", ["civics", "পৌরনীতি", "pouroniti", "constitution", "songbidhan", "সংবিধান", "নাগরিক অধিকার", "গণতন্ত্র"]),
-        ("bgs", ["bangladesh and global studies", "bangladesh o bishwo porichoy", "bishwo porichoy", "global studies", "bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "বিশ্বপরিচয়", "language movement", "ভাষা আন্দোলন", "rivers of bangladesh", "নদী", "nodi", "ক্ষুদ্র নৃ-গোষ্ঠী", "দুর্যোগ"]),
+        ("bgs", ["bangladesh and global studies", "bangladesh o bishwo porichoy", "bishwo porichoy", "global studies", "bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "বিশ্বপরিচয়", "independence of bangladesh", "bangladesh independence", "independence", "স্বাধীন বাংলাদেশ", "বাংলাদেশের স্বাধীনতা", "স্বাধীনতা", "language movement", "ভাষা আন্দোলন", "rivers of bangladesh", "নদী", "nodi", "ক্ষুদ্র নৃ-গোষ্ঠী", "দুর্যোগ"]),
         ("history", ["history", "ইতিহাস", "itihas", "liberation war", "muktijuddho", "মুক্তিযুদ্ধ", "1971", "১৯৭১", "বিশ্বসভ্যতা"]),
         ("career", ["career education", "career", "ক্যারিয়ার শিক্ষা", "ক্যারিয়ার"]),
         ("agriculture", ["agriculture", "কৃষি শিক্ষা", "krishi", "ফসল উৎপাদন"]),
@@ -158,7 +158,16 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         ("english", ["english", "ইংরেজি"]),
         ("bangla", ["charupath", "চারুপাঠ", "anandapath", "আনন্দপাঠ", "saptoborna", "সপ্তবর্ণা", "sahitya kanika", "সাহিত্য কণিকা", "bangla", "বাংলা"]),
     ]
+    # Stream/group keyword is not the subject ("science group
+    # physics" -> physics, not general science).
+    clean_lower = re.sub(r"\b(?:science|commerce|arts|humanities|business studies)\s+(?:group|stream|section)\b", " ", clean_lower)
+    clean_lower = re.sub(r"(?:বিজ্ঞান|ব্যবসায়|ব্যবসায়|মানবিক)\s*(?:বিভাগ|শাখা)(?:ের|র)?", " ", clean_lower)
+    if ("history" in clean_lower or "ইতিহাস" in clean_lower) and not any(
+            w in clean_lower for w in ("bgs", "বিশ্বপরিচয়", "global studies")):
+        intent.subject = "history"
     for _subj, _words in _subjects:
+        if intent.subject:
+            break
         if any(w in clean_lower for w in _words):
             intent.subject = _subj
             break
@@ -172,8 +181,11 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         if ch_name in clean_lower:
             if not intent.subject:
                 intent.subject = subj
-            if not intent.chapter:
-                intent.chapter = ch_num
+            # Do NOT pin chapter number from the name map: it is
+            # class-specific (photosynthesis = SSC Biology ch.14 but
+            # Class-6 Science ch.5) and a wrong pin hard-filters the
+            # correct book to an empty pool. Title/phrase retrieval
+            # locates the chapter instead.
             break
 
     # 6. Exercise label detection (e.g. 9.1, 1.1, অনুশীলনী ১, ex 1.2)
