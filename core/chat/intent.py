@@ -135,7 +135,7 @@ def parse_student_intent(text: str) -> ExtractedIntent:
     _subjects = [
         ("higher_math", ["higher math", "উচ্চতর গণিত", "ucchotor"]),
         ("bangla_grammar", ["bangla grammar", "বাংলা ব্যাকরণ", "সমাস", "সন্ধি", "কারক", "ব্যাসবাক্য", "সাধু", "চলিত", "ধ্বনি", "বর্ণ", "উপসর্গ", "প্রত্যয়", "বাগধারা", "এক কথায় প্রকাশ", "সমার্থক", "বিপরীতার্থক"]),
-        ("english_grammar", ["english grammar", "ইংরেজি ব্যাকরণ", "tense", "parts of speech", "voice", "narration", "preposition", "article", "modal", "punctuation", "synonym", "antonym", "adverb", "adjective", "pronoun", "right form of verb", "tag question", "grammar"]),
+        ("english_grammar", ["english grammar and composition", "english grammar", "grammar and composition", "ইংরেজি ব্যাকরণ", "tense", "parts of speech", "voice", "narration", "preposition", "article", "modal", "punctuation", "synonym", "antonym", "adverb", "adjective", "pronoun", "right form of verb", "tag question", "grammar"]),
         ("physics", ["physics", "পদার্থবিজ্ঞান", "podarthobiggan", "পদার্থ", "podartho"]),
         ("chemistry", ["chemistry", "রসায়নবিজ্ঞান", "রসায়ন", "roshayon"]),
         ("biology", ["biology", "জীববিজ্ঞান", "jibbiggan", "photosynthesis", "saloksongshleshon", "সালোকসংশ্লেষণ", "mitochondria", "মাইটোকন্ড্রিয়া", "meiosis", "মিয়োসিস"]),
@@ -145,17 +145,18 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         ("geography", ["geography", "ভূগোল", "bhugol", "climate", "weather", "jalbayu", "জলবায়ু", "আবহাওয়া", "ভূমিকম্প"]),
         ("economics", ["economics", "অর্থনীতি", "orthoniti", "demand", "supply", "chahida", "jogan", "চাহিদা", "যোগান"]),
         ("civics", ["civics", "পৌরনীতি", "pouroniti", "constitution", "songbidhan", "সংবিধান", "নাগরিক অধিকার", "গণতন্ত্র"]),
-        ("bgs", ["bangladesh and global studies", "bangladesh o bishwo porichoy", "bishwo porichoy", "global studies", "bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "বিশ্বপরিচয়", "independence of bangladesh", "bangladesh independence", "independence", "স্বাধীন বাংলাদেশ", "বাংলাদেশের স্বাধীনতা", "স্বাধীনতা", "language movement", "ভাষা আন্দোলন", "rivers of bangladesh", "নদী", "nodi", "ক্ষুদ্র নৃ-গোষ্ঠী", "দুর্যোগ"]),
+        ("bgs", ["bangladesh and global studies", "bangladesh o bishwo porichoy", "bangladesh o bishwa porichoy", "bishwo porichoy", "bishwa porichoy", "global studies", "bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "বাংলাদেশ ও বিশ্ব পরিচয়", "বিশ্বপরিচয়", "বিশ্ব পরিচয়", "independence of bangladesh", "bangladesh independence", "independence", "স্বাধীন বাংলাদেশ", "বাংলাদেশের স্বাধীনতা", "স্বাধীনতা", "language movement", "ভাষা আন্দোলন", "rivers of bangladesh", "নদী", "nodi", "ক্ষুদ্র নৃ-গোষ্ঠী", "দুর্যোগ"]),
         ("history", ["history", "ইতিহাস", "itihas", "liberation war", "muktijuddho", "মুক্তিযুদ্ধ", "1971", "১৯৭১", "বিশ্বসভ্যতা"]),
-        ("career", ["career education", "career", "ক্যারিয়ার শিক্ষা", "ক্যারিয়ার"]),
+        ("career", ["career education", "career", "kormo o jibonmukhi", "কর্ম ও জীবনমুখী শিক্ষা", "কর্ম ও জীবনমুখী", "জীবনমুখী শিক্ষা", "ক্যারিয়ার শিক্ষা", "ক্যারিয়ার"]),
+        ("physical_education", ["physical education", "sharirik shikkha", "sharirik shiksha", "শারীরিক শিক্ষা ও স্বাস্থ্য", "শারীরিক শিক্ষা", "স্বাস্থ্য শিক্ষা"]),
         ("agriculture", ["agriculture", "কৃষি শিক্ষা", "krishi", "ফসল উৎপাদন"]),
         ("home_science", ["home science", "গার্হস্থ্য বিজ্ঞান", "গার্হস্থ্য", "খাদ্য ও পুষ্টি"]),
         ("arts", ["arts and crafts", "চারু ও কারুকলা", "চারুকলা", "চিত্রাঙ্কন"]),
         ("ict", ["ict", "তথ্য ও যোগাযোগ", "computer", "কম্পিউটার", " ram", " rom", "internet", "ইন্টারনেট", "binary", "বাইনারি", "logic gate", "লজিক গেট"]),
         ("islam", ["islam", "ইসলাম", "five pillars", "ইসলামের স্তম্ভ", "নামাজ", "রোজা", "truthfulness", "সত্যবাদিতা", "সত্যবাদী"]),
         ("math", ["math", "maths", "গণিত", "gonit", "onko", "অঙ্ক", "algebra", "geometry", "trigonometry", "ত্রিকোণমিতি", "পরিসংখ্যান", "statistics"]),
-        ("science", ["science", "বিজ্ঞান", "biggan", "measurement and unit", "পরিমাপ ও একক"]),
-        ("english", ["english", "ইংরেজি"]),
+        ("science", ["general science", "science", "সাধারণ বিজ্ঞান", "বিজ্ঞান", "biggan", "measurement and unit", "পরিমাপ ও একক"]),
+        ("english", ["english for today", "eft", "english", "ইংরেজি"]),
         ("bangla", ["charupath", "চারুপাঠ", "anandapath", "আনন্দপাঠ", "saptoborna", "সপ্তবর্ণা", "sahitya kanika", "সাহিত্য কণিকা", "bangla", "বাংলা"]),
     ]
     # Stream/group keyword is not the subject ("science group
@@ -168,7 +169,10 @@ def parse_student_intent(text: str) -> ExtractedIntent:
     for _subj, _words in _subjects:
         if intent.subject:
             break
-        if any(w in clean_lower for w in _words):
+        # Latin aliases need word boundaries ("bank" in "bankrupt",
+        # "arts" in "parts of speech", "set"/"stat" chapter names).
+        if any((bool(re.search(rf"\b{re.escape(w)}\b", clean_lower)) if w.isascii()
+                else w in clean_lower) for w in _words):
             intent.subject = _subj
             break
 
@@ -178,7 +182,8 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         intent.chapter = m_ch.group(1)
 
     for ch_name, (subj, ch_num) in CHAPTER_NAME_MAP.items():
-        if ch_name in clean_lower:
+        if (bool(re.search(rf"\b{re.escape(ch_name)}\b", clean_lower))
+                if ch_name.isascii() else ch_name in clean_lower):
             if not intent.subject:
                 intent.subject = subj
             # Do NOT pin chapter number from the name map: it is
@@ -195,8 +200,11 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         if "." in m_ex.group(1):
             intent.chapter = m_ex.group(1).split(".")[0]
     else:
-        # Standalone decimal like "9.1 er 5 no"
-        m_dec = re.search(r"\b([0-9]+\.[0-9]+)\b", clean_lower)
+        # Standalone decimal like "9.1 er 5 no" -- but not a measurement
+        # ("3.5 cm", "pi 3.14"), which previously became exercise 3.5.
+        m_dec = re.search(
+            r"\b([0-9]+\.[0-9]+)\b(?=.*(?:\bno\b|নং|নম্বর|question|প্রশ্ন|exercise|অনুশীলনী|onushiloni|math|অঙ্ক))",
+            clean_lower)
         if m_dec:
             intent.exercise_label = f"অনুশীলনী {m_dec.group(1)}"
             intent.chapter = m_dec.group(1).split(".")[0]
@@ -209,19 +217,21 @@ def parse_student_intent(text: str) -> ExtractedIntent:
 
     # 7. Question number detection (e.g. "3 no", "৩ নং", "no 5", "question 3", "৫ নম্বর")
     # First match "no 3", "question 3", "নং ৩", "নম্বর ৩"
-    m_q = re.search(r"(?:no|নং|নম্বর|নাম্বার|number|question|প্রশ্ন)\s*[:.]?\s*([0-9]+)", clean_lower)
+    # Strip page/chapter references first: "page 42 no" / "chapter 9 no"
+    # are not question 42/9.
+    q_rest = re.sub(r"(?:page|পৃষ্ঠা|pristha|chapter|অধ্যায়|অধ্যায়|unit|lesson)\s*(?:no|নং)?\.?\s*[0-9]+(?:\.[0-9]+)?", " ", clean_lower)
+    m_q = re.search(r"(?:question|প্রশ্ন|proshno)\s*(?:no|নং|নম্বর|নাম্বার|number)?\s*[:.]?\s*([0-9]+)|(?:^|\s)no\.?\s*([0-9]+)\b", q_rest)
     if m_q:
-        intent.question_no = int(m_q.group(1))
+        intent.question_no = int(m_q.group(1) or m_q.group(2))
     else:
-        # Match "3 no", "৩ নং", "৩ নম্বর" (ensure not part of a decimal like 1.1)
-        m_q2 = re.search(r"(?<!\.)\b([0-9]+)\s*(?:no|নং|নম্বর|নাম্বার|number)", clean_lower)
+        m_q2 = re.search(r"(?<!\.)\b([0-9]+)\s*(?:no|নং|নম্বর|নাম্বার|number)", q_rest)
         if m_q2:
             intent.question_no = int(m_q2.group(1))
 
     # 8. Subpart detection (e.g. "ক", "খ", "গ", "ঘ", "part a", "a")
-    m_sub = re.search(r"\b([কখগঘabcd])\s*(?:নং|পার্ট|part)?\b", clean_lower)
+    m_sub = re.search(r"(?:question|প্রশ্ন|part|পার্ট)\s*([কখগঘabcd])\b|\b([কখগঘ])\s*(?:নং|পার্ট|part)\b", clean_lower)
     if m_sub and intent.question_no is not None:
-        raw_sub = m_sub.group(1)
+        raw_sub = m_sub.group(1) or m_sub.group(2)
         # normalize a->ক, b->খ, c->গ, d->ঘ
         trans_sub = {"a": "ক", "b": "খ", "c": "গ", "d": "ঘ"}
         intent.subpart = trans_sub.get(raw_sub, raw_sub)

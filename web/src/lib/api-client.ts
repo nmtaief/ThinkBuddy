@@ -1,10 +1,23 @@
 import { ClientConfig, TodayPayload, QuizAttempt, QuizReviewItem } from "./types";
 
+function readCsrfCookie(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/(?:^|;\s*)tb_csrf=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 async function proxyFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method || "GET").toUpperCase();
+  const csrf = method !== "GET" ? readCsrfCookie() : null;
   const res = await fetch(`/api/proxy${path}`, {
     ...init,
+    credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
+      // The BFF proxy rejects mutating requests from a logged-in session
+      // without this header; tb_csrf is the non-httpOnly cookie set by
+      // saveSession() alongside the httpOnly session cookie.
+      ...(csrf ? { "x-csrf-token": csrf } : {}),
       ...(init?.headers || {}),
     },
   });
@@ -26,16 +39,70 @@ async function proxyFetch<T>(path: string, init?: RequestInit): Promise<T> {
   });
 }
 
+// Auth lives in the Next.js BFF routes (/api/auth, /api/auth/demo), which set
+// and read the httpOnly tb_session cookie. It must NOT go through
+// /api/proxy/v1/auth/*: the proxy allow-list has no auth/me, auth/demo or
+// auth/logout rule, so those calls 403'd -- which is why a page reload always
+// landed back on the login screen even with a valid session cookie.
+async function getAuthStatus(): Promise<{ authenticated: boolean; user?: any }> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch("/api/auth", {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (res.status === 401) return { authenticated: false };
+      if (res.ok) return res.json();
+      if (res.status < 500) return { authenticated: false };
+    } catch {
+      // Transient network error: retry once before showing the login screen.
+    }
+    if (attempt === 0) await new Promise((r) => setTimeout(r, 600));
+  }
+  return { authenticated: false };
+}
+
+async function demoLogin(role: string): Promise<{ user: any }> {
+  const res = await fetch("/api/auth/demo", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+async function logout(): Promise<{ status: string }> {
+  let csrf = readCsrfCookie();
+  if (!csrf) {
+    // tb_csrf may have been cleared separately; GET /api/auth returns the
+    // session's csrfToken so logout can still clear the session cookie.
+    const status = await fetch("/api/auth", {
+      credentials: "same-origin",
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    csrf = status?.csrfToken || null;
+  }
+  const res = await fetch("/api/auth", {
+    method: "DELETE",
+    credentials: "same-origin",
+    headers: csrf ? { "x-csrf-token": csrf } : {},
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return { status: "ok" };
+}
+
 export const apiClient = {
   getConfig: () => proxyFetch<ClientConfig>("/v1/client/config"),
   getClientConfig: () => proxyFetch<ClientConfig>("/v1/client/config"),
-  getAuthStatus: () => proxyFetch<{ authenticated: boolean; user?: any }>("/v1/auth/me"),
-  login: (role: string, name: string) =>
-    proxyFetch<{ user: any }>("/v1/auth/demo", {
-      method: "POST",
-      body: JSON.stringify({ role, name }),
-    }),
-  logout: () => proxyFetch<{ status: string }>("/v1/auth/logout", { method: "POST" }),
+  getAuthStatus,
+  // Legacy name kept for page.tsx handleLogin; this is the judges' demo login.
+  login: (role: string, _name?: string) => demoLogin(role),
+  logout,
   getChildren: () => proxyFetch<any[]>("/v1/families/children"),
   updateTaskStatus: (taskId: string, status: string) =>
     proxyFetch<{ status: string }>(`/v1/tasks/${encodeURIComponent(taskId)}`, {

@@ -99,7 +99,16 @@ BANGLISH_ALIASES: dict[str, str] = {
     "sotobadita": "সত্যবাদিতা সত্য ইসলাম",
     "rivers": "নদী পদ্মা মেঘনা যমুনা বাংলাদেশ",
     "nodi": "নদী বাংলাদেশ",
-    "language movement": "ভাষা আন্দোলন রাষ্ট্রভাষা একুশে ফেব্রুয়ারি",
+    "bgs": "বাংলাদেশ ও বিশ্বপরিচয়",
+    "bishwo porichoy": "বাংলাদেশ ও বিশ্বপরিচয়",
+    "sharirik shikkha": "শারীরিক শিক্ষা",
+    "physical education": "শারীরিক শিক্ষা",
+    "kormo o jibonmukhi": "কর্ম ও জীবনমুখী শিক্ষা",
+    "onushiloni": "অনুশীলনী",
+    "oddhay": "অধ্যায়",
+    "pristha": "পৃষ্ঠা",
+    "proshno": "প্রশ্ন",
+    "salokshongshleshon": "সালোকসংশ্লেষণ",
 }
 
 _BANGLA_VARIANT_MAP = str.maketrans(
@@ -141,4 +150,7 @@ def normalize_query(query: str) -> str:
         if re.search(rf"\b{re.escape(banglish)}\b", lower):
             expanded_parts.append(canonical)
 
+    # Append the OCR/spelling-folded form so variant spellings match
+    # folded index tokens (retrieval._tokens folds both sides).
+    expanded_parts.append(normalize_bangla_variants(nfc))
     return " ".join(dict.fromkeys(expanded_parts))
