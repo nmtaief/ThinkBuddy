@@ -90,6 +90,13 @@ class OpenRouterGateway(LLMGateway):
         self.classifier_model = classifier_model
         self.api_key = api_key
         self.api_base = (api_base or "https://openrouter.ai/api/v1").rstrip("/")
+        # Defense in depth: never send a DeepSeek key/model to OpenRouter
+        # (401 "invalid API key, not OpenRouter" in prod logs).
+        if (primary_model or "").lower().startswith("deepseek") and "deepseek.com" not in self.api_base:
+            logger.warning("DeepSeek model with non-DeepSeek base %s; forcing api.deepseek.com", self.api_base)
+            self.api_base = "https://api.deepseek.com"
+        if "deepseek.com" in self.api_base and not (fallback_model or "").lower().startswith("deepseek"):
+            self.fallback_model = "deepseek-chat"
         self.temperature = temperature
         self.max_tokens = max_tokens
 
