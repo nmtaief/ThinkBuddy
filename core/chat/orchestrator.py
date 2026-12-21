@@ -156,8 +156,15 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
     if exact:
         chunks = exact
     seen, out = set(), []
+    top_score = max((getattr(c, "score", 0) for c in chunks), default=0)
+    top_book = chunks[0].book_title if chunks else None
     for c in chunks:
         if getattr(c, "score", 0) < 0.55:
+            continue
+        # Drop wrong chips: a second chip must be from the same book
+        # and near the top score, else it is a neighbour/expansion
+        # chunk from another chapter/subject presented as a source.
+        if out and (c.book_title != top_book or getattr(c, "score", 0) < 0.8 * top_score):
             continue
         key = (c.book_title, c.chapter_title, c.printed_page)
         if key in seen:
