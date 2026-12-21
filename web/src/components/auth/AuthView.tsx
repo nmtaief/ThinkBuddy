@@ -30,6 +30,14 @@ export const AuthView: React.FC<AuthViewProps> = ({
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", backgroundColor: "var(--color-bg)", color: "var(--color-text)" }}>
+      {isLoading && (
+        <div role="status" aria-label="Loading demo" style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, backgroundColor: "var(--color-bg)", color: "var(--color-text)" }}>
+          <Logo size={96} />
+          <div aria-hidden="true" style={{ width: 36, height: 36, borderRadius: "50%", border: "4px solid var(--color-border)", borderTopColor: "var(--color-primary)", animation: "tb-spin 0.8s linear infinite" }} />
+          <div style={{ fontSize: 15, fontWeight: 600, color: "var(--color-text-muted)" }}>ডেমো লোড হচ্ছে... / Loading demo...</div>
+          <style>{`@keyframes tb-spin { to { transform: rotate(360deg); } }`}</style>
+        </div>
+      )}
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "var(--space-4) var(--space-6)", borderBottom: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
           <Logo size={44} />
