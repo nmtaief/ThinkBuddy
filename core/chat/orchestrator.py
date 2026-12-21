@@ -155,6 +155,37 @@ class ChatOrchestrator:
             return OpenRouterGateway()
         return gw
 
+
+    async def _resolve_deepseek_db_config(self) -> dict[str, Any] | None:
+        """Admin DB DeepSeek config (key/model/base) takes priority over env."""
+        try:
+            from core.admin.models import AITutorConfig
+
+            config = (
+                await self.db.execute(
+                    select(AITutorConfig).order_by(AITutorConfig.created_at.asc()).limit(1)
+                )
+            ).scalar_one_or_none()
+            if not config or not config.is_enabled or not config.api_key:
+                return None
+            primary = (config.primary_model or "").strip()
+            base = (config.api_base or "").strip()
+            is_ds = (
+                primary.lower().startswith("deepseek")
+                or "deepseek.com" in base
+                or (config.llm_provider or "").strip().lower() == "deepseek"
+            )
+            if not is_ds:
+                return None
+            return {
+                "api_key": config.api_key,
+                "model": primary or "deepseek-chat",
+                "base_url": "https://api.deepseek.com",
+            }
+        except Exception as exc:
+            logger.debug("DeepSeek DB config lookup failed: %s", exc)
+            return None
+
     async def get_cached_turn(
         self,
         student_id: uuid.UUID,
@@ -885,7 +916,8 @@ class ChatOrchestrator:
                 "deepseek": _cfg.DEEPSEEK_API_KEY,
                 "claude": _cfg.ANTHROPIC_API_KEY,
             }.get(_provider, "")
-            if not (_provider_key or "").strip():
+            _ds_db = await self._resolve_deepseek_db_config() if _provider == "deepseek" else None
+            if not (_provider_key or "").strip() and not _ds_db:
                 logger.info(
                     "Provider '%s' has no API key configured; falling back to configured LLM gateway.",
                     _provider,
@@ -894,7 +926,11 @@ class ChatOrchestrator:
         if _provider in ("gemini", "deepseek", "claude"):
             from core.chat.tool_orchestrator import LLMToolOrchestrator
 
-            tool_orch = LLMToolOrchestrator()
+            tool_orch = LLMToolOrchestrator(
+                deepseek_api_key=(_ds_db or {}).get("api_key"),
+                deepseek_model=(_ds_db or {}).get("model"),
+                deepseek_base_url=(_ds_db or {}).get("base_url"),
+            )
             status_queue: asyncio.Queue[str | None] = asyncio.Queue()
 
             async def _emit_status(status_msg: str) -> None:
@@ -1438,10 +1474,18 @@ class ChatOrchestrator:
                 return resp
 
         # 2.5. Decoupled Multi-Provider Tool Routing (when provider is explicitly selected)
-        if getattr(payload, "provider", None) in ("gemini", "deepseek", "claude"):
+        _json_provider = getattr(payload, "provider", None)
+        _json_ds_db = (
+            await self._resolve_deepseek_db_config() if _json_provider == "deepseek" else None
+        )
+        if _json_provider in ("gemini", "deepseek", "claude"):
             from core.chat.tool_orchestrator import LLMToolOrchestrator
 
-            tool_orch = LLMToolOrchestrator()
+            tool_orch = LLMToolOrchestrator(
+                deepseek_api_key=(_json_ds_db or {}).get("api_key"),
+                deepseek_model=(_json_ds_db or {}).get("model"),
+                deepseek_base_url=(_json_ds_db or {}).get("base_url"),
+            )
             res = await tool_orch.run(
                 query=payload.content,
                 provider=payload.provider,
