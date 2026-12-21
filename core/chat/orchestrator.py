@@ -537,11 +537,8 @@ class ChatOrchestrator:
         start_time = time.perf_counter()
         message_id = uuid.uuid4()
 
-        # 1. Active Quiz Lockout
-        await self.assert_no_active_assessed_quiz(student_id)
-
-        # 2. Daily Quota Check
-        await self.check_quota(student_id)
+        # Quiz lockout + quota already checked in router before stream opens
+        # (duplicate DB round-trips here added seconds on Neon).
 
         # 3. Session Validation
         session = await self.chat_service.get_or_create_session(
@@ -906,6 +903,10 @@ class ChatOrchestrator:
 
         # 4.5. Decoupled Multi-Provider Tool Routing (when provider is explicitly selected)
         _provider = getattr(payload, "provider", None)
+        # Speed: DeepSeek normal textbook mode uses single-call RAG streaming
+        # below. Tool loop = 2+ sequential non-streaming LLM calls (blank bubble).
+        if _provider == "deepseek":
+            _provider = None
         if _provider in ("gemini", "deepseek", "claude"):
             # If the requested provider has no key configured, fall through to the
             # normal RAG + configured-gateway path instead of failing the turn.
@@ -1095,7 +1096,7 @@ class ChatOrchestrator:
                 "role": "user",
                 "content": (
                     "Context (Textbook Data - Reference Only):\n<context>\n"
-                    + "\n---\n".join(sanitize_chunk_text(c.text) for c in chunks)
+                    + "\n---\n".join(sanitize_chunk_text(c.text[:900]) for c in chunks[:4])
                     + f"\n</context>\n\nQuestion: {sanitize_chunk_text(payload.content)}"
                 ),
             },
@@ -1107,7 +1108,7 @@ class ChatOrchestrator:
         # Stream tokens with client disconnect cancellation
         try:
             _held_first: str | None = None
-            async for token in gateway.stream_chat(prompt_messages):
+            async for token in gateway.stream_chat(prompt_messages, timeout=25.0):
                 if request is not None and await request.is_disconnected():
                     logger.info("Client disconnected during SSE stream for %s.", student_id)
                     return
@@ -1146,6 +1147,10 @@ class ChatOrchestrator:
             logger.info("Stream generation interrupted or cancelled: %s", ex)
             return
 
+        if not "".join(full_content_parts).strip() and chunks:
+            _snippet = chunks[0].text.strip()[:900]
+            full_content_parts.append(_snippet)
+            yield f"event: token\ndata: {json.dumps({'delta': _snippet}, ensure_ascii=False)}\n\n"
         # Citations: SSE event for each chunk (Rule 8: printed_page strictly sent)
         for chunk in chunks:
             citation_payload = {
@@ -1216,9 +1221,7 @@ class ChatOrchestrator:
         """Non-streaming fallback returning full JSON answer per docs/04_API_CONTRACT.md §2."""
         start_time = time.perf_counter()
 
-        # 1. Lockout & Quota
-        await self.assert_no_active_assessed_quiz(student_id)
-        await self.check_quota(student_id)
+        # Lockout & quota already checked in router.
 
         session = await self.chat_service.get_or_create_session(
             student_id=student_id,
@@ -1478,6 +1481,8 @@ class ChatOrchestrator:
         _json_ds_db = (
             await self._resolve_deepseek_db_config() if _json_provider == "deepseek" else None
         )
+        if _json_provider == "deepseek":
+            _json_provider = None
         if _json_provider in ("gemini", "deepseek", "claude"):
             from core.chat.tool_orchestrator import LLMToolOrchestrator
 
@@ -1606,7 +1611,7 @@ class ChatOrchestrator:
                 "role": "user",
                 "content": (
                     "Context (Textbook Data - Reference Only):\n<context>\n"
-                    + "\n---\n".join(sanitize_chunk_text(c.text) for c in chunks)
+                    + "\n---\n".join(sanitize_chunk_text(c.text[:900]) for c in chunks[:4])
                     + f"\n</context>\n\nQuestion: {payload.content}"
                 ),
             },

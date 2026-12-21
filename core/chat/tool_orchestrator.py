@@ -280,7 +280,7 @@ class LLMToolOrchestrator:
             res = await self._run_deepseek(
                 query=query,
                 system_prompt=system_prompt,
-                model=model or self._deepseek_model or "deepseek-chat",
+                model="deepseek-chat",
                 history=history,
                 on_status=on_status,
                 seen_chunk_keys=seen_chunk_keys,
@@ -425,7 +425,8 @@ class LLMToolOrchestrator:
                 model=model,
                 messages=messages,
                 tools=tools,
-                temperature=0.4,
+                temperature=0.3,
+                max_tokens=800,
             )
             usage = getattr(response, "usage", None)
             if usage:
