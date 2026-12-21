@@ -18,7 +18,6 @@ from core.common.metrics import metrics_endpoint, metrics_middleware
 from core.common.redis import check_redis_ready, close_redis
 from core.common.sentry import init_sentry
 from core.common.telemetry import setup_telemetry
-from rag.embedding import verify_embedding_compatibility
 
 logger = logging.getLogger(__name__)
 
@@ -44,27 +43,20 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         enabled=settings.OTEL_ENABLED,
         endpoint=settings.OTEL_EXPORTER_OTLP_ENDPOINT,
     )
-    # Fail-loud check for RAG vector embedding dimensions and model compatibility
-    app.state.vector_search_enabled = False
-    app.state.embedding_model_loaded = False
-    app.state.embedding_error = None
-
+    # GraphRAG knowledge base check: load graph, report counts.
+    app.state.graph_nodes = 0
+    app.state.graph_edges = 0
+    app.state.graph_error = None
     try:
-        async for session in get_db_session():
-            await verify_embedding_compatibility(session)
-            app.state.vector_search_enabled = True
-            app.state.embedding_model_loaded = True
-            logger.info("RAG vector embeddings and BGE-M3 model verified successfully.")
-            break
+        from rag.graph.loader import get_graph_store
+
+        counts = get_graph_store().counts()
+        app.state.graph_nodes = counts.get("nodes", 0)
+        app.state.graph_edges = counts.get("edges", 0)
+        logger.info("GraphRAG KB ready: %s", counts)
     except Exception as ex:
-        app.state.vector_search_enabled = False
-        app.state.embedding_model_loaded = False
-        app.state.embedding_error = str(ex)
-        logger.critical(
-            "CRITICAL: RAG embedding check failed: %s. Vector search is DISABLED. Mock embeddings forbidden.",
-            ex,
-            exc_info=True,
-        )
+        app.state.graph_error = str(ex)
+        logger.critical("GraphRAG KB load failed: %s", ex, exc_info=True)
     yield
     await close_redis()
 
@@ -108,19 +100,14 @@ async def healthz() -> dict[str, str]:
 
 @app.get("/health/rag", tags=["Health"])
 async def health_rag() -> JSONResponse:
-    """Decoupled RAG health check reporting Qdrant, SyllabusIndex, Reranker, and LLM providers."""
-    qdrant_connected = False
-    qdrant_points_count = 0
+    """GraphRAG health: graph counts and syllabus chapters."""
+    graph_counts = {"nodes": 0, "edges": 0}
     try:
-        from rag.qdrant_store import get_qdrant_store
+        from rag.graph.loader import get_graph_store
 
-        q_store = get_qdrant_store()
-        info = q_store.client.get_collection(q_store.collection_name)
-        qdrant_connected = True
-        qdrant_points_count = int(info.points_count or 0)
+        graph_counts = get_graph_store().counts()
     except Exception as exc:
-        logger.warning("RAG health check Qdrant error: %s", exc)
-
+        logger.warning("Graph health check error: %s", exc)
     syllabus_chapters_count = 0
     try:
         from rag.syllabus_index import get_syllabus_index_store
@@ -129,16 +116,7 @@ async def health_rag() -> JSONResponse:
         s_store.load()
         syllabus_chapters_count = len(s_store.list_entries())
     except Exception as exc:
-        logger.warning("RAG health check SyllabusIndex error: %s", exc)
-
-    reranker_active = False
-    try:
-        from rag.reranker import get_reranker
-
-        reranker_active = bool(get_reranker().enabled)
-    except Exception:
-        reranker_active = False
-
+        logger.warning("SyllabusIndex health check error: %s", exc)
     configured_providers: list[str] = []
     if settings.GEMINI_API_KEY and settings.GEMINI_API_KEY.strip():
         configured_providers.append("gemini")
@@ -146,14 +124,14 @@ async def health_rag() -> JSONResponse:
         configured_providers.append("deepseek")
     if settings.ANTHROPIC_API_KEY and settings.ANTHROPIC_API_KEY.strip():
         configured_providers.append("claude")
-
+    ready = graph_counts.get("nodes", 0) > 0
     return JSONResponse(
-        status_code=status.HTTP_200_OK if qdrant_connected else status.HTTP_503_SERVICE_UNAVAILABLE,
+        status_code=status.HTTP_200_OK if ready else status.HTTP_503_SERVICE_UNAVAILABLE,
         content={
-            "qdrant_connected": qdrant_connected,
-            "qdrant_points_count": qdrant_points_count,
+            "graph_ready": ready,
+            "graph_nodes": graph_counts.get("nodes", 0),
+            "graph_edges": graph_counts.get("edges", 0),
             "syllabus_chapters_count": syllabus_chapters_count,
-            "reranker_active": reranker_active,
             "configured_providers": configured_providers,
         },
     )
@@ -161,7 +139,7 @@ async def health_rag() -> JSONResponse:
 
 @app.get("/readyz", tags=["Health"])
 async def readyz() -> JSONResponse:
-    """Readiness probe. Checks connectivity to PostgreSQL (pgvector) and Redis."""
+    """Readiness probe. Checks connectivity to PostgreSQL and Redis."""
     db_ok, db_msg = await check_database_ready()
     redis_ok, redis_msg = await check_redis_ready()
 
@@ -181,11 +159,9 @@ async def readyz() -> JSONResponse:
 
 @app.get("/health", tags=["Health"])
 async def comprehensive_health() -> JSONResponse:
-    """Comprehensive health endpoint reporting embedding model, DB, and LLM reachability."""
+    """Comprehensive health endpoint reporting GraphRAG, DB, and LLM reachability."""
     db_ok, db_msg = await check_database_ready()
-    emb_loaded = bool(getattr(app.state, "embedding_model_loaded", False))
-    vec_enabled = bool(getattr(app.state, "vector_search_enabled", False))
-    emb_err = getattr(app.state, "embedding_error", None)
+    graph_nodes = int(getattr(app.state, "graph_nodes", 0))
 
     # Check LLM reachability (without leaking key)
     llm_reachable = False
@@ -223,7 +199,7 @@ async def comprehensive_health() -> JSONResponse:
     except Exception as ex:
         llm_detail = f"error: {str(ex)[:100]}"
 
-    is_healthy = db_ok and emb_loaded and llm_reachable
+    is_healthy = db_ok and graph_nodes > 0 and llm_reachable
     status_str = "healthy" if is_healthy else "degraded"
 
     payload = {
@@ -231,9 +207,8 @@ async def comprehensive_health() -> JSONResponse:
         "service": "core",
         "db_reachable": db_ok,
         "db_detail": db_msg,
-        "embedding_model_loaded": emb_loaded,
-        "vector_search_enabled": vec_enabled,
-        "embedding_error": emb_err,
+        "graph_nodes": graph_nodes,
+        "graph_edges": int(getattr(app.state, "graph_edges", 0)),
         "llm_reachable": llm_reachable,
         "llm_status": llm_detail,
     }

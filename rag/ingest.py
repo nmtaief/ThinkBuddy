@@ -1,7 +1,7 @@
 """Curriculum and content ingestion pipeline.
 
 Reads validated Knowledge Factory JSONL manifest files, validates quality, generates
-multilingual embeddings, computes full-text tsvector indexes, and persists into Postgres.
+computes full-text tsvector indexes, persists into Postgres, and syncs the knowledge graph.
 
 Features:
 - Idempotent: re-running does not duplicate chunks
@@ -25,7 +25,6 @@ from sqlalchemy.dialects.postgresql import insert
 from core.common.config import settings
 from core.common.database import AsyncSessionLocal
 from core.curriculum.models import Book, Chapter, Chunk, Concept, IngestBatch
-from rag.embedding import EmbeddingProvider, get_embedding_provider
 
 logger = logging.getLogger(__name__)
 
@@ -44,14 +43,9 @@ class IngestResult:
 
 
 class CurriculumImporter:
-    """Imports Knowledge Factory JSONL manifest into PostgreSQL + pgvector storage."""
+    """Imports Knowledge Factory JSONL manifest into PostgreSQL and the graph."""
 
-    def __init__(
-        self,
-        embedding_provider: EmbeddingProvider | None = None,
-        min_ocr_quality: float | None = None,
-    ) -> None:
-        self.embedding_provider = embedding_provider or get_embedding_provider()
+    def __init__(self, min_ocr_quality: float | None = None) -> None:
         self.min_ocr_quality = (
             min_ocr_quality if min_ocr_quality is not None else settings.OCR_QUALITY_THRESHOLD
         )
@@ -237,17 +231,15 @@ class CurriculumImporter:
                         "ocr_quality": ocr_q,
                         "validation_flags": flags,
                         "retrievable": retrievable,
-                        "embedding_model": self.embedding_provider.model_name,
+                        "embedding_model": "graphrag",
                     }
                 )
 
-            # 7. Generate embeddings in batches for new chunks
+            # 7. No embedding model: GraphRAG seeding is lexical plus
+            # graph expansion. Legacy embedding column stays null.
             if pending_records:
-                texts_to_embed = [r["text"] for r in pending_records]
-                embeddings = await self.embedding_provider.embed_documents(texts_to_embed)
-
-                for r, emb in zip(pending_records, embeddings, strict=True):
-                    r["embedding"] = emb
+                for r in pending_records:
+                    r["embedding"] = None
 
                 # 8. Persist chunks in database (with idempotent upsert on conflict)
                 for rec in pending_records:
@@ -303,13 +295,14 @@ class CurriculumImporter:
             }
             await session.commit()
 
-            # Sync newly ingested manifest into Two-Layer Decoupled RAG (best-effort if Qdrant offline)
+            # Sync manifest into the knowledge graph (best effort).
             try:
-                from rag.reindex_qdrant import index_manifest_to_layers
+                from rag.graph.ingest import GraphIngestor
+                from rag.graph.loader import get_graph_store
 
-                await index_manifest_to_layers(path)
-            except Exception as q_exc:
-                logger.warning("Optional Qdrant/SyllabusIndex sync skipped: %s", q_exc)
+                GraphIngestor(get_graph_store()).ingest_manifest(path)
+            except Exception as g_exc:
+                logger.warning("Graph sync skipped: %s", g_exc)
 
             logger.info(
                 "Ingestion completed for book %s: %d newly ingested, %d skipped, %d unretrievable",

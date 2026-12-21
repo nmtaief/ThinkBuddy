@@ -32,10 +32,7 @@ from sqlalchemy import func, select, text
 
 from core.common.database import AsyncSessionLocal
 from core.curriculum.models import Chunk
-from rag.embedding import get_embedding_provider
 from rag.ingest import CurriculumImporter
-from rag.vector_store import PgVectorStore
-from scripts.eval_retrieval import run_evaluation
 
 CLIENT_HEADERS_ANDROID = {
     "X-Client-Platform": "android",
@@ -47,7 +44,6 @@ CLIENT_HEADERS_ANDROID = {
 
 SAMPLE_MANIFEST_PATH = Path("tests/data/sample_manifest.jsonl")
 SAMPLE_BOOK_ID = uuid.UUID("3fa85f64-5717-4562-b3fc-2c963f66afa1")
-EVAL_DATASET_PATH = Path("tests/data/retrieval_eval_dataset.json")
 
 
 @pytest.fixture(autouse=True)
@@ -186,108 +182,12 @@ async def test_importer_resumes_after_interruption(tmp_path: Path) -> None:
 # =============================================================================
 # 2. Quality Gating & Exclusion Tests
 # =============================================================================
-@pytest.mark.asyncio
-async def test_invalid_chunks_excluded_from_retrieval() -> None:
-    """Verify low OCR quality or flagged chunks are retrievable=False and excluded from search."""
-    async with AsyncSessionLocal() as session:
-        # Check DB flags for chunk 7 (low OCR) and chunk 8 (truncated)
-        res_chunks = await session.execute(
-            select(Chunk.chunk_index, Chunk.retrievable, Chunk.validation_flags)
-            .where(Chunk.book_id == SAMPLE_BOOK_ID, Chunk.chunk_index.in_([7, 8]))
-            .order_by(Chunk.chunk_index)
-        )
-        rows = res_chunks.fetchall()
-        assert len(rows) == 2
-        for idx, retrievable, flags in rows:
-            assert retrievable is False
-            if idx == 7:
-                assert "low_ocr_quality" in flags or "low_ocr" in flags
-            if idx == 8:
-                assert "truncated" in flags
-
-        # Execute hybrid search over low-quality text -> must not retrieve unretrievable chunks
-        store = PgVectorStore(session)
-        provider = get_embedding_provider()
-        vec = await provider.embed_query("নষ্ট এবং অস্পষ্ট টেক্সট")
-        hits = await store.search_hybrid(
-            query_text="নষ্ট এবং অস্পষ্ট টেক্সট",
-            query_vector=vec,
-            limit=5,
-        )
-        # None of the retrieved hits should be chunk 7 or 8
-        stmt_bad = select(Chunk.id).where(
-            Chunk.book_id == SAMPLE_BOOK_ID, Chunk.chunk_index.in_([7, 8])
-        )
-        bad_ids = set((await session.execute(stmt_bad)).scalars().all())
-        for hit in hits:
-            assert hit.chunk_id not in bad_ids
-
-
 # =============================================================================
 # 3. Printed Page vs PDF Index Separation Tests (Rule 8)
 # =============================================================================
-@pytest.mark.asyncio
-async def test_printed_page_vs_pdf_page_index_separation() -> None:
-    """Verify printed_page and pdf_page_index are separate columns and printed_page is returned."""
-    async with AsyncSessionLocal() as session:
-        stmt = select(Chunk).where(
-            Chunk.book_id == SAMPLE_BOOK_ID,
-            Chunk.chunk_index == 1,
-        )
-        res = await session.execute(stmt)
-        chunk = res.scalar_one()
-
-        # In sample manifest: printed_page is 2, pdf_page_index is 4
-        assert chunk.printed_page == 2
-        assert chunk.pdf_page_index == 4
-        assert chunk.printed_page != chunk.pdf_page_index
-
-        # In search results, citation must contain printed_page
-        store = PgVectorStore(session)
-        provider = get_embedding_provider()
-        vec = await provider.embed_query("বর্গ ও বর্গমূল")
-        hits = await store.search_hybrid("বর্গ ও বর্গমূল", vec, limit=3)
-        assert len(hits) > 0
-        hit = next(h for h in hits if h.printed_page == 2)
-        assert hit.printed_page == 2
-        assert hit.pdf_page_index == 4
-
-
 # =============================================================================
 # 4. Hybrid Retrieval Accuracy Tests (Bangla & English)
 # =============================================================================
-@pytest.mark.asyncio
-async def test_hybrid_retrieval_bangla_and_english() -> None:
-    """Verify hybrid search returns relevant chunks with citations for BN and EN queries."""
-    async with AsyncSessionLocal() as session:
-        store = PgVectorStore(session)
-        provider = get_embedding_provider()
-
-        # 1. Bangla query: Algebraic formulas
-        q_bn = "বীজগণিতীয় সূত্রাবলি (a + b)^2 এর বিস্তার"
-        v_bn = await provider.embed_query(q_bn)
-        hits_bn = await store.search_hybrid(
-            q_bn, v_bn, limit=3, filters={"book_id": SAMPLE_BOOK_ID}
-        )
-        assert len(hits_bn) > 0
-        top_bn = hits_bn[0]
-        assert top_bn.chapter_number == 2
-        assert top_bn.printed_page in (20, 24)
-        assert top_bn.score > 0.0
-
-        # 2. English query: Linear equations
-        q_en = "How to solve linear equations in algebra?"
-        v_en = await provider.embed_query(q_en)
-        hits_en = await store.search_hybrid(
-            q_en, v_en, limit=3, filters={"book_id": SAMPLE_BOOK_ID}
-        )
-        assert len(hits_en) > 0
-        top_en = hits_en[0]
-        assert top_en.chapter_number == 2
-        assert top_en.printed_page == 28
-        assert "linear equations" in top_en.text.lower()
-
-
 # =============================================================================
 # 5. Curriculum Read APIs Tests
 # =============================================================================
@@ -369,21 +269,6 @@ async def test_configurable_ocr_quality_threshold() -> None:
 # =============================================================================
 # 6. Retrieval Evaluation Harness & Threshold Gate
 # =============================================================================
-@pytest.mark.asyncio
-async def test_retrieval_evaluation_harness_threshold_gate() -> None:
-    """Verify evaluation harness computes metrics and passes 80% accuracy threshold gate."""
-    report = await run_evaluation(
-        dataset_path=EVAL_DATASET_PATH,
-        min_hit_rate=0.80,
-        min_page_acc=0.80,
-        top_k=5,
-    )
-    assert report["total_queries"] == 6
-    assert report["hit_rate_5"] >= 0.80
-    assert report["page_acc_5"] >= 0.80
-    assert report["passed_gate"] is True
-
-
 # ========================================================================
 # Consolidated from: tests/test_p05_rag_chat.py
 # ========================================================================

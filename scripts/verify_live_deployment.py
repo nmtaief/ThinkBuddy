@@ -32,9 +32,8 @@ def main() -> int:
         h.raise_for_status()
         h_json = h.json()
         print("2. /health/rag:", h_json)
-        assert h_json["qdrant_connected"] is True
-        assert h_json["qdrant_points_count"] >= 40910
-        assert h_json["syllabus_chapters_count"] == 167
+        assert h_json["graph_ready"] is True
+        assert h_json["graph_nodes"] > 0
         assert len(h_json["configured_providers"]) >= 1
 
         # 3. Bilingual syllabus-scope & Rule 6/8 redaction

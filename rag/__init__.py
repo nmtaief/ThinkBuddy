@@ -1,1 +1,1 @@
-"""ThinkBuddy RAG Module (Hybrid search, reranking, embeddings)."""
+"""ThinkBuddy RAG module: GraphRAG knowledge graph retrieval only."""

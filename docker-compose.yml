@@ -32,20 +32,6 @@ services:
       timeout: 5s
       retries: 5
 
-  qdrant:
-    image: qdrant/qdrant:v1.13.4
-    container_name: thinkbuddy-qdrant
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:6333:6333"
-      - "127.0.0.1:6334:6334"
-    volumes:
-      - qdrant_data:/qdrant/storage
-    healthcheck:
-      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333'"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
 
   silo:
     image: pgsty/silo:RELEASE.2026-10-18T00-00-00Z@sha256:2636fc4155d9a7e41ff58cdb65ddd13ba9304e67184e13c25bc5cb34016269d7
@@ -103,8 +89,6 @@ services:
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       DEFAULT_LLM_PROVIDER: ${DEFAULT_LLM_PROVIDER:-}
-      QDRANT_URL: http://qdrant:6333
-      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
       DEMO_MODE_ENABLED: ${DEMO_MODE_ENABLED:-false}
       DEMO_AI_CALL_CAP: ${DEMO_AI_CALL_CAP:-25}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
@@ -185,4 +169,3 @@ volumes:
   postgres_data:
   redis_data:
   silo_data:
-  qdrant_data:
