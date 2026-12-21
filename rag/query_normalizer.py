@@ -92,6 +92,14 @@ BANGLISH_ALIASES: dict[str, str] = {
     "songbidhan": "সংবিধান পৌরনীতি",
     "saloksongshleshon": "সালোকসংশ্লেষণ",
     "muktijuddho": "মুক্তিযুদ্ধ ১৯৭১ ইতিহাস",
+    "charupath": "চারুপাঠ বাংলা",
+    "anandapath": "আনন্দপাঠ বাংলা",
+    "saptoborna": "সপ্তবর্ণা বাংলা",
+    "truthfulness": "সত্যবাদিতা সত্যবাদী সত্য মিথ্যা ইসলাম",
+    "sotobadita": "সত্যবাদিতা সত্য ইসলাম",
+    "rivers": "নদী পদ্মা মেঘনা যমুনা বাংলাদেশ",
+    "nodi": "নদী বাংলাদেশ",
+    "language movement": "ভাষা আন্দোলন রাষ্ট্রভাষা একুশে ফেব্রুয়ারি",
 }
 
 _BANGLA_VARIANT_MAP = str.maketrans(
