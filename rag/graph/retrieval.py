@@ -126,6 +126,17 @@ def _ascii(text: str) -> str:
     return (text or "").lower().translate(_BN_DIGITS)
 
 
+def detect_subject_with_strength(query: str) -> tuple[str | None, str]:
+    """(subject, 'explicit'|'topic'|'none'). Topic hints must not
+    hard-filter as strongly as a named book (audit: পদ⊂সম্পদ,
+    বীজ⊂বীজগণিত, হজ⊂সহজ wrong-subject pools)."""
+    subj = _detect_subject_impl(query)
+    return subj, _LAST_SUBJECT_STRENGTH[0]
+
+
+_LAST_SUBJECT_STRENGTH = ["none"]
+
+
 def detect_subject(query: str) -> str | None:
     """Subject named/hinted in any query (structured or not).
 
@@ -133,6 +144,11 @@ def detect_subject(query: str) -> str | None:
     subject, and topic hints (RAM, five pillars, ভাষা আন্দোলন, সমাস)
     map to their book. Returns graph subject value or None.
     """
+    subj = _detect_subject_impl(query)
+    return subj
+
+
+def _detect_subject_impl(query: str) -> str | None:
     q = _ascii(query)
     # Stream/group names are not subjects: "science group physics" is
     # Physics (not general বিজ্ঞান), "humanities group history" is
@@ -158,11 +174,18 @@ def detect_subject(query: str) -> str | None:
                 continue
             subj = key[1:].removesuffix("_topic") if key.startswith("_") else key
             for w in words:
-                hit = bool(re.search(rf"\b{re.escape(w)}\b", q)) if w.isascii() else w in q
+                if w.isascii():
+                    hit = bool(re.search(rf"\b{re.escape(w)}\b", q))
+                elif len(w) <= 3:
+                    hit = bool(re.search(rf"(?<![\u0980-\u09ff]){re.escape(w)}(?![\u0980-\u09ff])", q))
+                else:
+                    hit = w in q
                 if hit and (len(w), _pri.get(subj, 5)) > (best_len, best_pri):
                     best, best_len, best_pri = subj, len(w), _pri.get(subj, 5)
         if best:
+            _LAST_SUBJECT_STRENGTH[0] = "topic" if topic_pass else "explicit"
             return best
+    _LAST_SUBJECT_STRENGTH[0] = "none"
     return None
 
 
@@ -381,6 +404,9 @@ def _header_pages(text: str) -> list[int]:
         r"|([^\n0-9০-৯]{2,30})\s+([০-৯0-9]{1,3}))\s*(?:\n|$)",
         text or "",
     ):
+        label = (m.group(2) or m.group(3) or "")
+        if re.search(r"অধ্যায়|অধ্যায়|প্রশ্ন|অনুশীলন|পাঠ|unit|lesson|chapter|exercise|question", label, re.I):
+            continue  # chapter/question/unit line, not a page header
         raw = (m.group(1) or m.group(4)).translate(_BN_DIGITS)
         if raw.isdigit() and 1 <= int(raw) <= 500:
             out.append(int(raw))
@@ -428,7 +454,8 @@ _FOLD = str.maketrans({
     "\u0988": "ই", "\u098a": "উ", "\u09c0": "ি", "\u09c2": "ু",
     "\u09b6": "স", "\u09b7": "স", "\u09df": "য", "\u09dc": "র",
     "\u09dd": "র", "\u09a3": "ন", "\u0982": "ঙ", "\u0981": "",
-    "\u09bc": "",
+    "\u09bc": "", "\u200c": "", "\u200d": "", "\u09c8": "\u09c7",
+    "\u09cc": "\u09cb", "\u09ce": "\u09a4",
 })
 
 
@@ -437,7 +464,11 @@ def _fold(text: str) -> str:
 
 
 def _tokens(text: str) -> list[str]:
-    return [t for t in _TOKEN_RE.findall(_fold((text or "").lower())) if t not in _STOP]
+    t = _fold((text or "").lower().translate(_BN_DIGITS))
+    toks = [x for x in _TOKEN_RE.findall(t) if x not in _STOP]
+    # Dotted section tokens: "9.1" must not tokenize to bare 9 and 1.
+    toks += [f"sec{m}" for m in re.findall(r"\b(\d+)\.(\d+)\b", t) for m in [".".join(m)]]
+    return toks
 
 
 def _as_int(value: Any) -> int | None:
@@ -520,6 +551,29 @@ class HybridGraphRetriever:
         self._index: list[tuple[Node, Counter[str], int]] | None = None
         self._df: Counter = Counter()
         self._avg_len = 1.0
+        self._meta: dict[str, dict] = {}
+        self._page_offset: dict[str, int] = {}
+
+    # Shared index per graph version: previously every chat request
+    # rebuilt/tokenized all 37k seed nodes (main OOM/latency risk).
+    _shared_cache: dict = {}
+
+    def _ensure_index(self) -> None:
+        if self._index is not None:
+            return
+        try:
+            key = (id(self.store), len(self.store.all_nodes()))
+        except Exception:
+            key = None
+        cached = self._shared_cache.get(key) if key else None
+        if cached is not None:
+            self._index, self._df, self._avg_len, self._meta, self._page_offset = cached
+            return
+        self._build_index()
+        if key:
+            type(self)._shared_cache.clear()
+            type(self)._shared_cache[key] = (
+                self._index, self._df, self._avg_len, self._meta, self._page_offset)
 
     def _build_index(self) -> None:
         docs: list[tuple[Node, Counter[str], int]] = []
@@ -568,6 +622,33 @@ class HybridGraphRetriever:
             df.update(counts.keys())
         self._index, self._df = docs, df
         self._avg_len = (total / len(docs)) if docs else 1.0
+        # Precompute per-node metadata once (was recomputed per query)
+        # and per-book printed_page offset by header vote (audit:
+        # offset -4 in 50/59 Bangla books, 68.4% of chunks).
+        votes: dict[str, Counter] = {}
+        for node, _c, _l in docs:
+            props = node.properties
+            text = str(props.get("text", ""))
+            headings = extract_headings(text)
+            title_text = " ".join([str(props.get("chapter_title", "")),
+                                   str(props.get("topic", "")), " ".join(headings)])
+            headers = _header_pages(text)
+            self._meta[node.id] = {
+                "headings": headings, "title_text": title_text,
+                "title_tokens": set(_tokens(title_text)), "headers": headers,
+                "eff_chapter": effective_chapter(props),
+            }
+            stored = _as_int(props.get("printed_page"))
+            book = str(props.get("book_id") or props.get("book_name") or "")
+            if stored is not None and book:
+                for h in headers:
+                    if abs(h - stored) <= 12:
+                        votes.setdefault(book, Counter())[h - stored] += 1
+        self._page_offset = {}
+        for book, counter in votes.items():
+            off, cnt = counter.most_common(1)[0]
+            if cnt >= 5 and cnt >= 0.5 * sum(counter.values()):
+                self._page_offset[book] = off
 
     def _seed_scores(
         self,
@@ -577,8 +658,7 @@ class HybridGraphRetriever:
         book_name: str | None,
         chapter_number: int | None,
     ) -> list[tuple[Node, float]]:
-        if self._index is None:
-            self._build_index()
+        self._ensure_index()
         from rag.query_normalizer import normalize_query
 
         q_tokens = _tokens(normalize_query(query))
@@ -610,10 +690,9 @@ class HybridGraphRetriever:
             # overlapping the query (prefix-tolerant for Bangla suffixes
             # and OCR drift) outweigh body BM25, which generic page-
             # bucket titles and long chunks otherwise dilute.
-            title_text = " ".join([str(node.properties.get("chapter_title", "")),
-                                   str(node.properties.get("topic", "")),
-                                   " ".join(extract_headings(str(node.properties.get("text", ""))))])
-            title_tokens = set(_tokens(title_text))
+            _m = self._meta.get(node.id) or {}
+            title_text = _m.get("title_text", "")
+            title_tokens = _m.get("title_tokens") or set(_tokens(title_text))
             qset = [t for t in q_tokens if len(t) >= 3 and not t.isdigit()]
             # Exact chapter-name phrase in title/topic/heading/body
             # heading line: ordinal-only chapter_title metadata (e.g.
@@ -654,8 +733,7 @@ class HybridGraphRetriever:
         Neighbouring chunks (same book, adjacent printed_page) are added
         so a problem split across chunks is complete.
         """
-        if self._index is None:
-            self._build_index()
+        self._ensure_index()
         cls = intent.class_level or class_level
         if cls == 10: cls = 9  # NCTB 9-10 books stored as class 9
         subj, cls = resolve_scope(intent.subject or subject, cls)
@@ -700,6 +778,9 @@ class HybridGraphRetriever:
             score = 0.0
             if intent.kind == "page" and intent.page:
                 page = _as_int(props.get("printed_page"))
+                _off = self._page_offset.get(str(props.get("book_id") or props.get("book_name") or ""), 0)
+                if page is not None and page + _off == intent.page:
+                    score += 90  # true student page via header-vote offset
                 if _actual_page_in_text(text, intent.page):
                     score += 100
                 if page == intent.page:
@@ -809,8 +890,10 @@ class HybridGraphRetriever:
                 _qt = props.get("question_type")
                 if getattr(intent, "question_type", None):
                     score += 40 if _qt == intent.question_type else -25 if _qt else 0
-                elif _qt in ("exercise", "creative"):
+                elif _qt == "exercise":
                     score += 15
+                elif _qt == "creative":
+                    score -= 25  # unasked creative sets repeat problem numbers
                 elif _qt == "mcq" and intent.kind == "exercise":
                     score -= 15  # MCQ sets repeat problem numbers
                 for lab in re.finditer(r"অনুশীলন[ীি]\s*([০-৯0-9]+)\s*\.\s*([০-৯0-9]+)", text):
@@ -881,12 +964,11 @@ class HybridGraphRetriever:
                     (intent.section and re.search(
                         rf"অনুশীলন[ীি]\s*(?:{_bn(int(intent.section.split('.')[0]))}|{intent.section.split('.')[0]})\s*\.\s*(?:{_bn(int(intent.section.split('.')[1]))}|{intent.section.split('.')[1]})", _t))
                     or (_pm and re.search(r"অনুশীলন[ীি]|সৃজনশীল|নমুনা প্রশ্ন|কর্ম[- ]অনুশীলন", _t[max(0, _pm.start() - 800):_pm.start()]))
-                    or node.properties.get("content_type") == "exercise_question"
                     or (_pm and intent.problem_no and intent.problem_no > 1
                         and _problem_pattern(intent.problem_no - 1).search(_t[:_pm.start()]))
                     or (subj in ("english", "english_grammar") and (
-                        unit_lesson_of(node.properties)[0] == intent.unit
-                        or unit_lesson_of(node.properties)[1] == intent.lesson
+                        (intent.unit is not None and unit_lesson_of(node.properties)[0] == intent.unit)
+                        or (intent.lesson is not None and unit_lesson_of(node.properties)[1] == intent.lesson)
                         or re.search(r"(?i)\b(activity|exercise|task)\b", _t)))
                 )
                 _ch = effective_chapter(node.properties)
@@ -953,6 +1035,13 @@ class HybridGraphRetriever:
             # presenting a different question/page as the requested one.
             structured_miss = intent.kind in ("exercise", "page")
         seeds = self._seed_scores(query, class_level, subject, book_name, chapter_number)
+        if not seeds and subject and detect_subject_with_strength(query)[1] == "topic":
+            # Topic hint guessed wrong book -> empty pool. Relax subject,
+            # suppress citation chips (structured_miss) on relaxed pass.
+            seeds = self._seed_scores(query, class_level, None, book_name, chapter_number)
+            if seeds:
+                subject = None
+                structured_miss = True
         results: dict[str, dict[str, Any]] = {}
         seed_ids, seed_scores = [], []
         for node, score in seeds[: max(top_k * 4, 12)]:
@@ -980,6 +1069,8 @@ class HybridGraphRetriever:
             logger.exception("Graph expansion failed, returning seeds")
             neighbors = []
         base = max(seed_scores)
+        _seed_score_by_id = dict(zip(seed_ids, seed_scores))
+        neighbors = neighbors[:24]  # cap: uncapped 2-hop displaced seeds
         for node, hop, via in neighbors:
             if node.type not in RESULT_TYPES:
                 continue
@@ -995,7 +1086,7 @@ class HybridGraphRetriever:
                 continue
             if not _in_scope(props, class_level, subject, book_name, chapter_number):
                 continue
-            score = base * HOP_DECAY.get(hop, 0.5)
+            score = base * 0.7 * HOP_DECAY.get(hop, 0.5)  # neighbours never outrank top seed
             if score < self.relevance_floor:
                 continue
             cleaned = _clean_hit(props, score, f"graph:{via.lower()}")

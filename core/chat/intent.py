@@ -265,17 +265,17 @@ def resolve_effective_scope(
         for msg in reversed(history_messages[-4:]):
             if msg.get("role") == "user":
                 hist_intent = parse_student_intent(msg.get("content", ""))
-                if hist_intent.class_level:
+                if hist_intent.class_level and effective_class in (None, int(profile.get('class_level', 8)) if 'effective_class'=='effective_class' else None):
                     effective_class = hist_intent.class_level
-                if hist_intent.subject:
+                if hist_intent.subject and effective_subject in (None, int(profile.get('class_level', 8)) if 'effective_subject'=='effective_class' else None):
                     effective_subject = hist_intent.subject
-                if hist_intent.chapter:
+                if hist_intent.chapter and effective_chapter in (None, int(profile.get('class_level', 8)) if 'effective_chapter'=='effective_class' else None):
                     effective_chapter = hist_intent.chapter
-                if hist_intent.exercise_label:
+                if hist_intent.exercise_label and effective_exercise in (None, int(profile.get('class_level', 8)) if 'effective_exercise'=='effective_class' else None):
                     effective_exercise = hist_intent.exercise_label
-                if hist_intent.question_no:
+                if hist_intent.question_no and effective_qno in (None, int(profile.get('class_level', 8)) if 'effective_qno'=='effective_class' else None):
                     effective_qno = hist_intent.question_no
-                if hist_intent.subpart:
+                if hist_intent.subpart and effective_subpart in (None, int(profile.get('class_level', 8)) if 'effective_subpart'=='effective_class' else None):
                     effective_subpart = hist_intent.subpart
 
     # 3. Explicit current message ALWAYS overrides

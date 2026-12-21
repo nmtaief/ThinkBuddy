@@ -198,8 +198,9 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
     exact = [c for c in chunks if getattr(c, "exact_match", False)]
     if exact:
         chunks = exact
+    chunks = sorted(chunks, key=lambda c: -getattr(c, "score", 0))
     seen, out = set(), []
-    top = max(chunks, key=lambda c: getattr(c, "score", 0))
+    top = chunks[0]
     top_score = getattr(top, "score", 0)
     for c in chunks:
         if getattr(c, "score", 0) < 0.55:
@@ -1334,7 +1335,7 @@ class ChatOrchestrator:
             student_id=student_id,
             user_content=payload.content,
             assistant_content=full_assistant_text,
-            citations=chunks,
+            citations=_dedupe_citations(chunks, confidence, answer=full_assistant_text),
             retrieval_confidence=confidence,
             tokens_in=tokens_in_count,
             tokens_out=tokens_out_count,
@@ -1793,7 +1794,7 @@ class ChatOrchestrator:
             student_id=student_id,
             user_content=payload.content,
             assistant_content=final_content,
-            citations=chunks,
+            citations=_dedupe_citations(chunks, confidence, answer=full_assistant_text),
             retrieval_confidence=confidence,
             tokens_in=toks_in,
             tokens_out=toks_out,
