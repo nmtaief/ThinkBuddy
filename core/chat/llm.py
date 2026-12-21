@@ -714,17 +714,13 @@ LiteLLMGateway = OpenRouterGateway
 
 
 async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
-    """Resolve active LLM gateway. DeepSeek env key is primary."""
+    """Resolve active LLM gateway.
+
+    Priority: admin-saved DB config (ai_tutor_configs) first, so a key saved
+    in /admin actually takes effect, then DEEPSEEK_API_KEY env, then OpenRouter env.
+    """
     import os
-    deepseek_key = os.getenv("DEEPSEEK_API_KEY")
-    if deepseek_key:
-        return OpenRouterGateway(
-            primary_model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
-            fallback_model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
-            api_key=deepseek_key,
-            api_base="https://api.deepseek.com",
-            temperature=0.4,
-        )
+
     if db is not None:
         try:
             from sqlalchemy import select
@@ -736,7 +732,8 @@ async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
             config = result.scalar_one_or_none()
             if config and config.is_enabled and config.api_key and config.llm_provider != "mock":
                 base_url = config.api_base or (
-                    "https://openrouter.ai/api/v1" if config.llm_provider == "openrouter" else None
+                    "https://api.deepseek.com" if config.llm_provider == "deepseek"
+                    else "https://openrouter.ai/api/v1" if config.llm_provider == "openrouter" else None
                 )
                 return OpenRouterGateway(
                     primary_model=config.primary_model,
@@ -745,22 +742,28 @@ async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
                     api_base=base_url,
                     temperature=config.temperature,
                 )
-
-            import os
-
-            env_key = os.getenv("OPENROUTER_API_KEY")
-            if env_key:
-                return OpenRouterGateway(
-                    primary_model=os.getenv(
-                        "DEFAULT_LLM_MODEL", "nvidia/nemotron-3.5-super-vl:free"
-                    ),
-                    fallback_model="nvidia/nemotron-3.5-lightning:free",
-                    api_key=env_key,
-                    api_base="https://openrouter.ai/api/v1",
-                    temperature=0.4,
-                )
         except Exception as ex:
             logger.debug("Could not load AITutorConfig for LLMGateway: %s", ex)
+
+    deepseek_key = os.getenv("DEEPSEEK_API_KEY")
+    if deepseek_key:
+        return OpenRouterGateway(
+            primary_model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
+            fallback_model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
+            api_key=deepseek_key,
+            api_base="https://api.deepseek.com",
+            temperature=0.4,
+        )
+
+    env_key = os.getenv("OPENROUTER_API_KEY")
+    if env_key:
+        return OpenRouterGateway(
+            primary_model=os.getenv("DEFAULT_LLM_MODEL", "nvidia/nemotron-3.5-super-vl:free"),
+            fallback_model="nvidia/nemotron-3.5-lightning:free",
+            api_key=env_key,
+            api_base="https://openrouter.ai/api/v1",
+            temperature=0.4,
+        )
 
     logger.warning("No active LLM API key configured in database or environment.")
     return None

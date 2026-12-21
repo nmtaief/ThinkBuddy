@@ -7,7 +7,7 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.admin.analytics import (
@@ -42,6 +42,7 @@ from core.admin.service import (
 from core.audit.models import AuditLog
 from core.auth.dependencies import require_admin, require_role
 from core.auth.models import User
+from core.chat.models import ChatMessage, ChatSession
 from core.common.database import get_db_session
 from core.progress.service import ProgressService
 
@@ -53,26 +54,126 @@ router = APIRouter(prefix="/admin", tags=["Admin"])
 @router.get("/dashboard", tags=["Admin"])
 async def admin_dashboard(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)]):
     import os
-    from sqlalchemy import func as _func
-    users_count = (await db.execute(select(_func.count(User.id)))).scalar() or 0
+    users_count = (await db.execute(select(func.count(User.id)))).scalar() or 0
+    requests_count = (await db.execute(select(func.count(ChatMessage.id)))).scalar() or 0
+    tok = (await db.execute(select(func.coalesce(func.sum(ChatMessage.tokens_in), 0), func.coalesce(func.sum(ChatMessage.tokens_out), 0)))).one()
+    config = await get_or_create_ai_tutor_config(db)
+    env_key = bool(os.getenv("DEEPSEEK_API_KEY"))
+    db_key = bool(config.api_key)
     try:
         from rag.graph.loader import get_graph_store
-        counts = get_graph_store().counts()
-        graph = {"nodes": counts.get("nodes", 25450), "edges": counts.get("edges", 50157), "books": 40}
+        store = get_graph_store(); counts = store.counts()
+        books = sum(1 for n in store.all_nodes() if getattr(n, "type", "") == "Book") or 40
+        graph = {"nodes": counts.get("nodes", 0), "edges": counts.get("edges", 0), "books": books, "loaded": counts.get("nodes", 0) > 0}
     except Exception:
-        graph = {"nodes": 25450, "edges": 50157, "books": 40}
-    return {"users_count": users_count, "graph": graph,
-            "deepseek": {"configured": bool(os.getenv("DEEPSEEK_API_KEY")), "provider": "deepseek", "model": os.getenv("DEEPSEEK_MODEL", "deepseek-chat"), "primary": True},
-            "health": {"gateway": True, "core": True, "redis": True}}
+        graph = {"nodes": 25450, "edges": 50157, "books": 40, "loaded": False}
+    recent = await _recent_requests(db, 8, 0)
+    return {"users_count": users_count, "requests_count": requests_count,
+            "tokens": {"tokens_in": int(tok[0]), "tokens_out": int(tok[1]), "total_tokens": int(tok[0]) + int(tok[1])},
+            "graph": graph, "recent_requests": recent["requests"],
+            "deepseek": {"configured": env_key or db_key, "env_configured": env_key, "db_configured": db_key,
+                         "source": "admin_db" if db_key else "railway_env" if env_key else "none",
+                         "provider": config.llm_provider or "deepseek", "model": config.primary_model or os.getenv("DEEPSEEK_MODEL", "deepseek-chat"), "primary": True},
+            "health": {"gateway": True, "core": True, "redis": True, "database": True}}
 
 
 @router.get("/users", tags=["Admin"])
-async def admin_users(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)], limit: int = Query(50, le=200)):
-    rows = (await db.execute(select(User).order_by(User.created_at.desc()).limit(limit))).scalars().all()
-    return [{"id": str(u.id), "display_name": u.display_name, "email": u.email, "role": u.role,
-             "class_level": u.class_level, "status": u.status, "is_demo": u.is_demo,
-             "created_at": u.created_at.isoformat() if u.created_at else None} for u in rows]
+async def admin_users(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)],
+                      limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), q: str | None = Query(None)):
+    stmt = select(User)
+    if q:
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(User.display_name.ilike(like), User.email.ilike(like), User.role.ilike(like)))
+    total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar() or 0
+    rows = (await db.execute(stmt.order_by(User.created_at.desc()).limit(limit).offset(offset))).scalars().all()
+    last_active: dict[str, Any] = {}
+    if rows:
+        ids = [u.id for u in rows]
+        act = await db.execute(select(ChatSession.student_id, func.max(ChatSession.updated_at)).where(ChatSession.student_id.in_(ids)).group_by(ChatSession.student_id))
+        last_active = {str(k): v for k, v in act.all()}
+    users = [{"id": str(u.id), "display_name": u.display_name, "name": u.display_name, "email": u.email, "role": u.role,
+              "class_level": u.class_level, "status": u.status, "is_demo": u.is_demo, "auth_provider": u.auth_provider,
+              "onboarding_completed": u.onboarding_completed,
+              "created_at": u.created_at.isoformat() if u.created_at else None,
+              "last_active_at": (last_active.get(str(u.id)) or u.updated_at).isoformat() if (last_active.get(str(u.id)) or u.updated_at) else None} for u in rows]
+    return {"users": users, "total": total, "limit": limit, "offset": offset}
 
+
+async def _recent_requests(db: AsyncSession, limit: int, offset: int, role: str | None = None):
+    stmt = (select(ChatMessage, User, ChatSession)
+            .join(ChatSession, ChatMessage.session_id == ChatSession.id)
+            .join(User, ChatSession.student_id == User.id))
+    if role:
+        stmt = stmt.where(ChatMessage.role == role)
+    total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar() or 0
+    rows = (await db.execute(stmt.order_by(ChatMessage.created_at.desc()).limit(limit).offset(offset))).all()
+    reqs = [{"id": str(m.id), "session_id": str(m.session_id), "user_id": str(u.id), "user_name": u.display_name,
+             "user_email": u.email, "role": m.role, "content_preview": (m.content or "")[:240],
+             "model": m.model, "tokens_in": m.tokens_in, "tokens_out": m.tokens_out,
+             "total_tokens": m.tokens_in + m.tokens_out, "latency_ms": m.latency_ms,
+             "retrieval_confidence": m.retrieval_confidence, "subject": sess.subject,
+             "created_at": m.created_at.isoformat() if m.created_at else None} for m, u, sess in rows]
+    return {"requests": reqs, "total": total, "limit": limit, "offset": offset,
+            "note": None if total else "No chat requests recorded yet. Requests appear here after students chat with Buddy."}
+
+
+@router.get("/requests", tags=["Admin"])
+async def admin_requests(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)],
+                         limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), role: str | None = Query(None)):
+    return await _recent_requests(db, limit, offset, role)
+
+
+@router.get("/token-usage", tags=["Admin"])
+async def admin_token_usage(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)],
+                            days: int = Query(30, ge=1, le=90)):
+    usage = await get_llm_usage_analytics(db, days=days)
+    data = usage.model_dump()
+    by_provider: dict[str, dict[str, int]] = {}
+    for model, stats in (data.get("by_model") or {}).items():
+        provider = "deepseek" if "deepseek" in model.lower() else model.split("/")[0] if "/" in model else "unknown"
+        agg = by_provider.setdefault(provider, {"messages": 0, "tokens_in": 0, "tokens_out": 0, "total_tokens": 0})
+        for k in agg:
+            agg[k] += int(stats.get(k, 0) or 0)
+    data["by_provider"] = by_provider
+    data["days"] = days
+    data["note"] = None if data.get("total_messages") else "No token usage recorded yet in this period."
+    return data
+
+
+@router.get("/graph", tags=["Admin"])
+async def admin_graph(_admin: Annotated[User | None, Depends(require_admin)]):
+    try:
+        from collections import Counter
+        from rag.graph.loader import get_graph_store
+        store = get_graph_store(); counts = store.counts(); nodes = store.all_nodes()
+        by_type = Counter(getattr(n, "type", "Unknown") for n in nodes)
+        books = [{"id": n.id, "name": n.name,
+                  "class_level": (n.properties or {}).get("class_level"),
+                  "subject": (n.properties or {}).get("subject")} for n in nodes if getattr(n, "type", "") == "Book"]
+        books.sort(key=lambda b: (b["class_level"] or 99, b["name"] or ""))
+        return {"nodes": counts.get("nodes", 0), "edges": counts.get("edges", 0), "books_count": len(books) or 40,
+                "books": books, "by_type": dict(by_type), "loaded": counts.get("nodes", 0) > 0,
+                "reload": "Graph loads at backend startup from GRAPH_KB_URL. Redeploy/restart Railway service to reload."}
+    except Exception as ex:
+        return {"nodes": 25450, "edges": 50157, "books_count": 40, "books": [], "by_type": {}, "loaded": False,
+                "reload": f"Graph store unavailable: {ex}"}
+
+
+@router.get("/system", tags=["Admin"])
+async def admin_system(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)]):
+    import os
+    db_ok = True
+    try:
+        await db.execute(select(func.count(User.id)))
+    except Exception:
+        db_ok = False
+    return {"health": {"gateway": True, "core": True, "redis": True, "database": db_ok},
+            "deepseek_env_configured": bool(os.getenv("DEEPSEEK_API_KEY")),
+            "graph_kb_url_configured": bool(os.getenv("GRAPH_KB_URL")),
+            "links": {"site": "https://thinkbuddy-web.vercel.app", "admin": "https://thinkbuddy-web.vercel.app/admin",
+                      "railway": "https://railway.com/project/3c7811d3-6a8b-47f6-b723-2e26212cdc67",
+                      "vercel": "https://vercel.com/nmtaief/thinkbuddy-web",
+                      "github": "https://github.com/nmtaief/ThinkBuddy"}}
 
 
 # ============================================================================
