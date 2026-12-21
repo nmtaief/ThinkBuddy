@@ -141,6 +141,7 @@ export default function Home() {
   const [lang, setLang] = useState<Language>("bn");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [isBooting, setIsBooting] = useState(true);
   const [isFirebaseModalOpen, setFirebaseModalOpen] = useState(false);
   const [config, setConfig] = useState<ClientConfig>({
     min_supported_version: "1.0.0",
@@ -208,7 +209,7 @@ export default function Home() {
         setCurrentTab(tabParam);
       }
     }
-    init();
+    init().finally(() => setIsBooting(false));
   }, []);
 
 
@@ -378,6 +379,18 @@ export default function Home() {
   const handleToggleTask = async (taskId: string, newStatus: "completed" | "pending") => {
     await apiClient.updateTaskStatus(taskId, newStatus);
   };
+
+  if (isBooting) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, backgroundColor: "var(--color-bg)", color: "var(--color-text)" }}>
+        <div style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: "var(--color-primary)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, fontWeight: 800 }}>T</div>
+        <div style={{ fontWeight: 800, fontSize: 20 }}>ThinkBuddy</div>
+        <div aria-label="Loading" style={{ width: 36, height: 36, borderRadius: "50%", border: "4px solid var(--color-border)", borderTopColor: "var(--color-primary)", animation: "tb-spin 0.8s linear infinite" }} />
+        <div style={{ fontSize: 14, color: "var(--color-text-muted)" }}>{lang === "bn" ? "লোড হচ্ছে..." : "Loading..."}</div>
+        <style>{`@keyframes tb-spin { to { transform: rotate(360deg); } }`}</style>
+      </div>
+    );
+  }
 
   // If unauthenticated, show secure login portal (Parent / Student login)
   if (!user) {
