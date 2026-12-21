@@ -82,11 +82,16 @@ class OpenRouterGateway(LLMGateway):
         classifier_model: str = "openai/gpt-4o-mini",
         api_key: str | None = None,
         api_base: str | None = None,
-        temperature: float = 0.4,
-        max_tokens: int = 1200,
+        temperature: float = 0.3,
+        max_tokens: int = 800,
     ) -> None:
-        self.primary_model = primary_model
-        self.fallback_model = fallback_model
+        # Speed: reasoning models (deepseek-v4-pro/reasoner) stream reasoning_content
+        # with empty content for 30-70s -> blank bubble + fallback second call.
+        def _fast(m: str) -> str:
+            ml=(m or "").lower()
+            return "deepseek-chat" if ml.startswith("deepseek") and any(x in ml for x in ("v4-pro","reasoner","r1")) else m
+        self.primary_model = _fast(primary_model)
+        self.fallback_model = _fast(fallback_model)
         self.classifier_model = classifier_model
         self.api_key = api_key
         self.api_base = (api_base or "https://openrouter.ai/api/v1").rstrip("/")
@@ -324,7 +329,7 @@ class OpenRouterGateway(LLMGateway):
             "model": model,
             "messages": messages,
             "temperature": self.temperature,
-            "max_tokens": self.max_tokens,
+            "max_tokens": min(self.max_tokens or 800, 800),
             "stream": stream,
             "frequency_penalty": 0.5,
             "presence_penalty": 0.2,
@@ -356,7 +361,7 @@ class OpenRouterGateway(LLMGateway):
         self,
         messages: list[dict[str, str]],
         model: str | None = None,
-        timeout: float | httpx.Timeout = 120.0,
+        timeout: float | httpx.Timeout = 25.0,
         tools: list[dict[str, Any]] | None = None,
         tool_executor: Any | None = None,
     ) -> AsyncIterator[str]:
@@ -556,7 +561,7 @@ class OpenRouterGateway(LLMGateway):
         self,
         messages: list[dict[str, str]],
         model: str | None = None,
-        timeout: float | httpx.Timeout = 120.0,
+        timeout: float | httpx.Timeout = 25.0,
         tools: list[dict[str, Any]] | None = None,
         tool_executor: Any | None = None,
     ) -> LLMGenerationResult:
@@ -773,7 +778,7 @@ async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
                     fallback_model=fallback,
                     api_key=config.api_key,
                     api_base=base_url,
-                    temperature=config.temperature,
+                    temperature=min(config.temperature or 0.3, 0.3),
                 )
         except Exception as ex:
             logger.debug("Could not load AITutorConfig for LLMGateway: %s", ex)
@@ -785,7 +790,7 @@ async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
             fallback_model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
             api_key=deepseek_key,
             api_base="https://api.deepseek.com",
-            temperature=0.4,
+            temperature=0.3,
         )
 
     env_key = os.getenv("OPENROUTER_API_KEY")
@@ -795,7 +800,7 @@ async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
             fallback_model="nvidia/nemotron-3.5-lightning:free",
             api_key=env_key,
             api_base="https://openrouter.ai/api/v1",
-            temperature=0.4,
+            temperature=0.3,
         )
 
     logger.warning("No active LLM API key configured in database or environment.")
