@@ -50,7 +50,8 @@ class LLMGateway(ABC):
         self,
         messages: list[dict[str, str]],
         model: str | None = None,
-        timeout: float = 30.0,
+        timeout: float = 35.0,
+        max_tokens: int | None = None,
         tools: list[dict[str, Any]] | None = None,
         tool_executor: Any | None = None,
     ) -> AsyncIterator[str]:
@@ -62,7 +63,8 @@ class LLMGateway(ABC):
         self,
         messages: list[dict[str, str]],
         model: str | None = None,
-        timeout: float = 30.0,
+        timeout: float = 35.0,
+        max_tokens: int | None = None,
         tools: list[dict[str, Any]] | None = None,
         tool_executor: Any | None = None,
     ) -> LLMGenerationResult:
@@ -83,7 +85,7 @@ class OpenRouterGateway(LLMGateway):
         api_key: str | None = None,
         api_base: str | None = None,
         temperature: float = 0.3,
-        max_tokens: int = 800,
+        max_tokens: int = 1000,
     ) -> None:
         # Speed: reasoning models (deepseek-v4-pro/reasoner) stream reasoning_content
         # with empty content for 30-70s -> blank bubble + fallback second call.
@@ -324,19 +326,20 @@ class OpenRouterGateway(LLMGateway):
         tools: list[dict[str, Any]] | None = None,
         stream: bool = False,
         include_privacy: bool = True,
+        max_tokens: int | None = None,
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "model": model,
             "messages": messages,
             "temperature": self.temperature,
-            "max_tokens": min(self.max_tokens or 800, 800),
+            "max_tokens": min(max_tokens or self.max_tokens or 1000, 1600),
             "stream": stream,
             "frequency_penalty": 0.5,
             "presence_penalty": 0.2,
             "num_ctx": 8192,
             "options": {
                 "num_ctx": 8192,
-                "num_predict": self.max_tokens or 1024,
+                "num_predict": min(max_tokens or self.max_tokens or 1000, 1600),
                 "temperature": self.temperature,
                 "repeat_penalty": 1.15,
                 "top_p": 0.9,
@@ -361,7 +364,8 @@ class OpenRouterGateway(LLMGateway):
         self,
         messages: list[dict[str, str]],
         model: str | None = None,
-        timeout: float | httpx.Timeout = 25.0,
+        timeout: float | httpx.Timeout = 35.0,
+        max_tokens: int | None = None,
         tools: list[dict[str, Any]] | None = None,
         tool_executor: Any | None = None,
     ) -> AsyncIterator[str]:
@@ -382,7 +386,7 @@ class OpenRouterGateway(LLMGateway):
                 tool_iterations = 0
                 while tool_iterations < 3:
                     payload = self._build_payload(
-                        target_model, current_messages, tools=tools, stream=False
+                        target_model, current_messages, tools=tools, stream=False, max_tokens=max_tokens
                     )
                     try:
                         resp = await client.post(chat_url, headers=headers, json=payload)
@@ -495,7 +499,7 @@ class OpenRouterGateway(LLMGateway):
             # 2. Final Answer Token Streaming Loop
             for active_model in dict.fromkeys([target_model, self.fallback_model]):
                 payload = self._build_payload(
-                    active_model, current_messages, tools=None, stream=True, include_privacy=True
+                    active_model, current_messages, tools=None, stream=True, include_privacy=True, max_tokens=max_tokens
                 )
                 try:
                     tokens_yielded = 0
@@ -561,7 +565,8 @@ class OpenRouterGateway(LLMGateway):
         self,
         messages: list[dict[str, str]],
         model: str | None = None,
-        timeout: float | httpx.Timeout = 25.0,
+        timeout: float | httpx.Timeout = 35.0,
+        max_tokens: int | None = None,
         tools: list[dict[str, Any]] | None = None,
         tool_executor: Any | None = None,
     ) -> LLMGenerationResult:
@@ -582,7 +587,7 @@ class OpenRouterGateway(LLMGateway):
                 tool_iterations = 0
                 while tool_iterations < 3:
                     payload = self._build_payload(
-                        target_model, current_messages, tools=tools, stream=False
+                        target_model, current_messages, tools=tools, stream=False, max_tokens=max_tokens
                     )
                     try:
                         resp = await client.post(chat_url, headers=headers, json=payload)
@@ -688,7 +693,7 @@ class OpenRouterGateway(LLMGateway):
 
             for active_model in dict.fromkeys([target_model, self.fallback_model]):
                 payload = self._build_payload(
-                    active_model, current_messages, tools=None, stream=False, include_privacy=True
+                    active_model, current_messages, tools=None, stream=False, include_privacy=True, max_tokens=max_tokens
                 )
                 try:
                     resp = await client.post(chat_url, headers=headers, json=payload)
