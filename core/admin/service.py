@@ -37,13 +37,14 @@ async def get_or_create_ai_tutor_config(db: AsyncSession) -> AITutorConfig:
     if config is None:
         import os
 
+        env_deepseek = os.getenv("DEEPSEEK_API_KEY")
         env_openrouter = os.getenv("OPENROUTER_API_KEY")
         config = AITutorConfig(
-            llm_provider="openrouter" if env_openrouter else "gemini",
-            api_key=env_openrouter,
-            api_base="https://openrouter.ai/api/v1" if env_openrouter else None,
-            primary_model="openrouter/auto" if env_openrouter else "gemini/gemini-1.5-flash",
-            fallback_model="openrouter/free" if env_openrouter else "openai/gpt-4o-mini",
+            llm_provider="deepseek" if env_deepseek else "openrouter" if env_openrouter else "gemini",
+            api_key=env_deepseek or env_openrouter,
+            api_base="https://api.deepseek.com" if env_deepseek else "https://openrouter.ai/api/v1" if env_openrouter else None,
+            primary_model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat") if env_deepseek else "openrouter/auto" if env_openrouter else "gemini/gemini-1.5-flash",
+            fallback_model="deepseek-chat" if env_deepseek else "openrouter/free" if env_openrouter else "openai/gpt-4o-mini",
             temperature=0.3,
             system_prompt="You are Buddy, the friendly and encouraging AI study tutor for ThinkBuddy. "
             "You teach students according to the NCTB curriculum in Bangla and English. "
@@ -147,10 +148,11 @@ async def update_ai_tutor_config(
 async def test_llm_connection(config: AITutorConfig, req: TestLLMRequest) -> TestLLMResponse:
     """Diagnostic check to ping the configured LLM API and measure latency."""
     start_time = time.perf_counter()
+    import os
     target_provider = req.provider or config.llm_provider
-    target_model = req.model or config.primary_model
-    target_key = req.api_key or config.api_key
-    target_base = req.api_base or config.api_base
+    target_model = req.model or (os.getenv("DEEPSEEK_MODEL", "deepseek-chat") if target_provider == "deepseek" else config.primary_model)
+    target_key = req.api_key or (os.getenv("DEEPSEEK_API_KEY") if target_provider == "deepseek" else None) or config.api_key
+    target_base = req.api_base or ("https://api.deepseek.com" if target_provider == "deepseek" else config.api_base)
 
     # Check if mock or no key
     if target_provider == "mock" or (not target_key and target_provider not in ("ollama", "mock")):
@@ -169,10 +171,12 @@ async def test_llm_connection(config: AITutorConfig, req: TestLLMRequest) -> Tes
 
     # 1. Direct OpenAI-compatible / OpenRouter HTTP execution
     if target_key and (
-        target_provider in ("openrouter", "openai", "groq", "ollama", "custom") or target_base
+        target_provider in ("deepseek", "openrouter", "openai", "groq", "ollama", "custom") or target_base
     ):
         base_url = target_base or (
-            "https://openrouter.ai/api/v1"
+            "https://api.deepseek.com"
+            if target_provider == "deepseek"
+            else "https://openrouter.ai/api/v1"
             if target_provider == "openrouter"
             else "https://api.groq.com/openai/v1"
             if target_provider == "groq"
