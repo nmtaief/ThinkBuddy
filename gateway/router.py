@@ -977,6 +977,12 @@ async def block_gateway_internal_routes(path: str) -> Response:
     )
 
 
+@router.get("/written-questions", tags=["Quiz"])
+async def written_questions_gateway(request: Request) -> Response:
+    """Written question bank (subject/level/board filters) -> core."""
+    return await forward_to_core(request)
+
+
 @router.post(
     "/students/{student_id}/quizzes",
     status_code=status.HTTP_201_CREATED,
