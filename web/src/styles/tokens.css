@@ -63,7 +63,7 @@
   --color-secondary: #175c36;
   --color-secondary-hover: #124a2c;
   --color-secondary-surface: #eaf2ec;
-  --color-bg: #f7f8f6;
+  --color-bg: #f4f7f2;
   --color-surface: #ffffff;
   --color-surface-hover: #eef2ee;
   --color-surface-elevated: #ffffff;
@@ -99,55 +99,56 @@
   --shadow-lg: 0 24px 60px rgb(20 20 18 / 0.10), 0 2px 8px rgb(20 20 18 / 0.06);
   --shadow-xl: 0 24px 60px rgb(20 20 18 / 0.10), 0 2px 8px rgb(20 20 18 / 0.06);
   /* Unslop demo palette */
-  --tb-bg:#f7f8f6; --tb-surface:#ffffff; --tb-wash:#eef2ee; --tb-ink:#141a16; --tb-muted:#4b5563;
+  --tb-bg:#f4f7f2; --tb-surface:#ffffff; --tb-wash:#eef2ee; --tb-ink:#141a16; --tb-muted:#4b5563;
   --tb-line:#d9dee6; --tb-line-strong:#b9c2d0; --tb-accent:#175c36; --tb-accent-wash:#e6f2e9;
   --tb-highlight:#1d4ed8; --tb-highlight-wash:#e3ecfd; --tb-pop:#ea580c; --tb-pop-wash:#fff1e6;
   --tb-wrong:#9b2c2c; --tb-wrong-wash:#f9ecec; color-scheme: light;
 }
 
 [data-theme="dark"], .dark, :root[data-theme="dark"] {
-  --color-primary: #4ade80;
-  --color-primary-hover: #86efac;
-  --color-primary-surface: #12291c;
-  --color-secondary: #7aa7ff;
-  --color-secondary-hover: #a8c2ff;
-  --color-secondary-surface: #1b2c52;
-  --color-bg: #0a1120;
-  --color-surface: #101a2e;
-  --color-surface-hover: #16233c;
-  --color-surface-elevated: #16233c;
-  --color-border: #26365a;
-  --color-border-focused: #7aa7ff;
+  /* Dark 2 · charcoal green (user-chosen, replaces navy dark) */
+  --color-primary: #93d9ac;
+  --color-primary-hover: #bde7ca;
+  --color-primary-surface: #1d2b21;
+  --color-secondary: #a3bce8;
+  --color-secondary-hover: #c2cfee;
+  --color-secondary-surface: #22302a;
+  --color-bg: #111613;
+  --color-surface: #1a211c;
+  --color-surface-hover: #202922;
+  --color-surface-elevated: #202922;
+  --color-border: #2e3a31;
+  --color-border-focused: #a3bce8;
 
-  --color-text-primary: #eef4ff;
-  --color-text: #eef4ff;
-  --color-text-secondary: #c7d4ea;
-  --color-text-muted: #a9b8d0;
-  --color-text-inverse: #101c3a;
+  --color-text-primary: #edf3ee;
+  --color-text: #edf3ee;
+  --color-text-secondary: #d3ddd4;
+  --color-text-muted: #aebbb0;
+  --color-text-inverse: #12241a;
 
-  --color-success: #4ade80;
-  --color-success-surface: #12291c;
+  --color-success: #93d9ac;
+  --color-success-surface: #1d2b21;
   --color-needs-practice: #ffb37a;
-  --color-needs-practice-surface: #3a2819;
-  --color-not-enough-data: #a9b8d0;
-  --color-not-enough-data-surface: #16233c;
+  --color-needs-practice-surface: #33271b;
+  --color-not-enough-data: #aebbb0;
+  --color-not-enough-data-surface: #202922;
   --color-warning: #ffb37a;
-  --color-warning-surface: #3a2819;
+  --color-warning-surface: #33271b;
   --color-danger: #fda4af;
-  --color-danger-surface: #3a1d2a;
-  --color-info: #7aa7ff;
-  --color-info-surface: #1b2c52;
+  --color-danger-surface: #33202a;
+  --color-info: #a3bce8;
+  --color-info-surface: #22302a;
 
-  --color-day-school: #4ade80;
-  --color-day-holiday: #7aa7ff;
-  --color-day-blackout: #64748b;
+  --color-day-school: #93d9ac;
+  --color-day-holiday: #a3bce8;
+  --color-day-blackout: #7e8d80;
   --color-day-exam: #ffb37a;
 
   --shadow-sm: none;
-  --shadow-md: 0 2px 8px rgb(0 0 0 / 0.4);
-  --shadow-lg: 0 24px 60px rgb(0 0 0 / 0.45), 0 2px 8px rgb(0 0 0 / 0.4);
-  --tb-bg:#0a1120; --tb-surface:#101a2e; --tb-wash:#14213a; --tb-ink:#eef4ff; --tb-muted:#a9b8d0;
-  --tb-line:#26365a; --tb-line-strong:#3a4f7a; --tb-accent:#4ade80; --tb-accent-wash:#12291c;
-  --tb-highlight:#7aa7ff; --tb-highlight-wash:#1b2c52; --tb-pop:#ffb37a; --tb-pop-wash:#3a2819;
-  --tb-wrong:#fda4af; --tb-wrong-wash:#3a1d2a; color-scheme: dark;
+  --shadow-md: 0 2px 8px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 24px 60px rgb(0 0 0 / 0.4), 0 2px 8px rgb(0 0 0 / 0.35);
+  --tb-bg:#111613; --tb-surface:#1a211c; --tb-wash:#202922; --tb-ink:#edf3ee; --tb-muted:#aebbb0;
+  --tb-line:#2e3a31; --tb-line-strong:#44584a; --tb-accent:#93d9ac; --tb-accent-wash:#1d2b21;
+  --tb-highlight:#a3bce8; --tb-highlight-wash:#22302a; --tb-pop:#ffb37a; --tb-pop-wash:#33271b;
+  --tb-wrong:#fda4af; --tb-wrong-wash:#33202a; color-scheme: dark;
 }

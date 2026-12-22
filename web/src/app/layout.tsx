@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import BackgroundLayer from "../components/BackgroundLayer";
 
 export const metadata: Metadata = {
   title: "ThinkBuddy – Smart Learning Companion",
@@ -16,7 +17,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#0a1120" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#111613" }],
 };
 
 export default function RootLayout({
@@ -31,7 +32,7 @@ export default function RootLayout({
         {/* Light is the default; only an explicit saved choice enables dark. */}
         <script dangerouslySetInnerHTML={{ __html: "try{if(!localStorage.getItem('tb_theme_v2')){localStorage.setItem('tb_theme_v2','1');localStorage.setItem('tb_theme','light');}var t=localStorage.getItem('tb_theme');t=t==='dark'?'dark':'light';document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.style.colorScheme=t;var l=localStorage.getItem('tb_lang');document.documentElement.lang=(l==='en'||l==='bn')?l:'bn';}catch(e){document.documentElement.setAttribute('data-theme','light');}" }} />
       </head>
-      <body>{children}</body>
+      <body><BackgroundLayer />{children}</body>
     </html>
   );
 }
