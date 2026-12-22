@@ -21,7 +21,7 @@ import unicodedata
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.quiz.models import (
@@ -80,6 +80,8 @@ class QuizBuilderService:
         subject: str | None = None,
         level: str | None = None,
         board: bool | None = None,
+        class_level: int | None = None,
+        chapter: str | None = None,
     ) -> list[Question]:
         """Query question bank, filter by pool, prefer unseen variants, mark recycled questions, and randomize order."""
         rng = random.Random(seed)
@@ -109,15 +111,61 @@ class QuizBuilderService:
             # Language is strict: Bangla UI gets Bangla questions, English
             # UI gets English questions (never a silent mix).
             stmt = stmt.where(Question.language == language)
-        if subject:
-            stmt = stmt.where(Question.rubric["subject"].astext == subject)
+        from core.quiz.topic_bank import (
+            chapter_tokens, class_level_values, subject_slugs,
+        )
+        slugs = subject_slugs(subject)
+        if slugs:
+            stmt = stmt.where(Question.rubric["subject"].astext.in_(slugs))
         if level in ("easy", "medium", "hard"):
             stmt = stmt.where(Question.rubric["level"].astext == level)
         if board:
             stmt = stmt.where(Question.rubric["board"].astext == "true")
+        class_values = class_level_values(class_level)
+        if class_values:
+            stmt = stmt.where(
+                Question.rubric["class_level"].astext.in_(class_values))
+        tokens = chapter_tokens(chapter)
+        if tokens:
+            stmt = stmt.where(or_(*[
+                Question.rubric["chapter"].astext.ilike(f"%{tok}%")
+                for tok in tokens
+            ]))
+        if mode == "practice":
+            # 14k bank: never load every candidate row to pick 5.
+            stmt = stmt.order_by(func.random()).limit(300)
 
         res = await self.db.execute(stmt)
         candidates = list(res.scalars().all())
+
+        if not candidates and mode == "practice" and (tokens or class_values):
+            # Topic ladder: chapter+class -> subject+class -> subject.
+            # Subject is never dropped, so the score still judges the
+            # studied subject instead of a random other subject.
+            for use_class in (True, False):
+                stmt2 = select(Question).where(
+                    Question.review_status == "approved",
+                    Question.type.in_(["mcq", "short"]),
+                    Question.pool.in_(allowed_pools))
+                if slugs:
+                    stmt2 = stmt2.where(
+                        Question.rubric["subject"].astext.in_(slugs))
+                if language:
+                    stmt2 = stmt2.where(Question.language == language)
+                if level in ("easy", "medium", "hard"):
+                    stmt2 = stmt2.where(
+                        Question.rubric["level"].astext == level)
+                if board:
+                    stmt2 = stmt2.where(
+                        Question.rubric["board"].astext == "true")
+                if use_class and class_values:
+                    stmt2 = stmt2.where(
+                        Question.rubric["class_level"].astext.in_(class_values))
+                stmt2 = stmt2.order_by(func.random()).limit(300)
+                candidates = list(
+                    (await self.db.execute(stmt2)).scalars().all())
+                if candidates:
+                    break
 
         if not candidates and mode == "practice" and not (subject or level or board):
             # Practice must start for demo+real: topic slug may not be a bank

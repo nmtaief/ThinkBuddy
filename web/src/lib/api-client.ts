@@ -127,7 +127,7 @@ export const apiClient = {
   // builder filters by concept/chapter and strict language, deduped.
   startPracticeQuiz: async (
     studentId: string,
-    opts?: { language?: string; topicId?: string; conceptIds?: string[]; chapterIds?: string[]; subject?: string; level?: string; board?: boolean }
+    opts?: { language?: string; topicId?: string; conceptIds?: string[]; chapterIds?: string[]; subject?: string; level?: string; board?: boolean; classLevel?: number; chapter?: string }
   ): Promise<QuizAttempt> => {
     const quiz = await proxyFetch<any>(`/v1/students/${encodeURIComponent(studentId)}/quizzes`, {
       method: "POST",
@@ -150,6 +150,8 @@ export const apiClient = {
         subject: opts?.subject || undefined,
         level: opts?.level || undefined,
         board: opts?.board || undefined,
+        class_level: opts?.classLevel || undefined,
+        chapter: opts?.chapter || undefined,
       }),
     });
     if (!started.current_item || !started.total_items) {
@@ -224,13 +226,26 @@ export const apiClient = {
         language: it.question?.language,
       }))
     ),
-  getWrittenQuestions: (opts?: { subject?: string; level?: string; board?: boolean; limit?: number }) => {
+  getWrittenQuestions: (opts?: { subject?: string; level?: string; board?: boolean; classLevel?: number; format?: string; chapter?: string; limit?: number }) => {
     const q = new URLSearchParams();
     if (opts?.subject) q.set("subject", opts.subject);
     if (opts?.level) q.set("level", opts.level);
     if (opts?.board) q.set("board", "true");
+    if (opts?.classLevel) q.set("class_level", String(opts.classLevel));
+    if (opts?.format) q.set("format", opts.format);
+    if (opts?.chapter) q.set("chapter", opts.chapter);
     q.set("limit", String(opts?.limit ?? 10));
     return proxyFetch<any>(`/v1/written-questions?${q.toString()}`);
+  },
+  // Post-study MCQ for one routine topic/chapter from the full bank.
+  getTopicQuestions: (opts?: { subject?: string; chapter?: string; classLevel?: number; language?: string; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (opts?.subject) q.set("subject", opts.subject);
+    if (opts?.chapter) q.set("chapter", opts.chapter);
+    if (opts?.classLevel) q.set("class_level", String(opts.classLevel));
+    if (opts?.language) q.set("language", opts.language);
+    q.set("limit", String(opts?.limit ?? 10));
+    return proxyFetch<any>(`/v1/topic-questions?${q.toString()}`);
   },
   submitChangeRequest: (..._args: unknown[]) =>
     proxyFetch<{ status: string }>("/v1/students/change-request", {

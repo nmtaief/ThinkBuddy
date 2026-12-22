@@ -33,6 +33,8 @@ interface ChapterMastery {
   confidence: number;
   state: "mastered" | "needs_practice" | "not_enough_data";
   box: number;
+  answered?: number;
+  correct?: number;
 }
 
 interface LastQuizResult {
@@ -137,6 +139,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
                 confidence: Math.min(1, (t.answered || 0) / 10),
                 state: (t.answered||0) < 5 ? "not_enough_data" : t.status === "strong" ? "mastered" : "needs_practice",
                 box: Math.min(4, (t.revision_step || 0) + 1),
+                answered: t.answered || 0,
+                correct: t.correct || 0,
               }))
           );
           return;
@@ -192,9 +196,17 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
   const weakTopics = masteryItems.filter((i) => i.state === "needs_practice");
   const masteredTopics = masteryItems.filter((i) => i.state === "mastered");
   const measured = masteryItems.filter((m) => m.state !== "not_enough_data");
-  const overallMastery = measured.length
-    ? Math.round(measured.reduce((acc, m) => acc + m.score, 0) / measured.length)
-    : 0;
+  // Overall must move as soon as any topic is measured: topics with
+  // answered questions count even before the 5-question confidence bar,
+  // otherwise a real quiz left Overall Mastery stuck at 0%.
+  const scored = masteryItems.filter((m) => (m.answered || 0) > 0);
+  const overallMastery = scored.length
+    ? Math.round(scored.reduce((acc, m) => acc + m.score, 0) / scored.length)
+    : measured.length
+      ? Math.round(measured.reduce((acc, m) => acc + m.score, 0) / measured.length)
+      : 0;
+  const totalAnswered = masteryItems.reduce((a, m) => a + (m.answered || 0), 0);
+  const totalCorrect = masteryItems.reduce((a, m) => a + (m.correct || 0), 0);
   const taskCompletionPct = Math.min(100, Math.round((tasksCompleted / Math.max(1, totalTasks)) * 100));
 
   // Derive Buddy's dynamic performance & results reaction
@@ -378,6 +390,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 font-medium">
             {masteredTopics.length} {lang === "bn" ? "টি অধ্যায় আয়ত্তে" : "chapters mastered"}
+            {totalAnswered > 0 && (lang === "bn"
+              ? ` • কুইজে ${toBengaliDigits(totalCorrect)}/${toBengaliDigits(totalAnswered)} সঠিক`
+              : ` • quiz ${totalCorrect}/${totalAnswered} correct`)}
           </p>
         </div>
       </div>

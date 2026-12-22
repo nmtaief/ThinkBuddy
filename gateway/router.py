@@ -983,6 +983,12 @@ async def written_questions_gateway(request: Request) -> Response:
     return await forward_to_core(request)
 
 
+@router.get("/topic-questions", tags=["Quiz"])
+async def topic_questions_gateway(request: Request) -> Response:
+    """Post-study topic MCQ from the bank -> core."""
+    return await forward_to_core(request)
+
+
 @router.post(
     "/students/{student_id}/quizzes",
     status_code=status.HTTP_201_CREATED,

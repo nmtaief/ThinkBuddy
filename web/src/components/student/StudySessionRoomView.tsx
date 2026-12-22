@@ -214,14 +214,51 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
 
   const [quizQuestions, setQuizQuestions] = useState<StudySessionQuizQuestion[]>(initialQuestions);
 
+  const [bankScope, setBankScope] = useState<string>("");
   useEffect(() => {
-    if (curriculumData.quiz_questions && curriculumData.quiz_questions.length > 0) {
-      setQuizQuestions(curriculumData.quiz_questions);
-      setSelectedAnswers({});
-      setQuizSubmitted(false);
-      setQuizScore(0);
-    }
-  }, [curriculumData]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const { apiClient } = await import("@/lib/api-client");
+        const { storedClassLevel } = await import("@/lib/qbank-subjects");
+        const chapterTitle = task.title.includes("—")
+          ? task.title.split("—").slice(1).join("—").trim()
+          : task.title;
+        const r = await apiClient.getTopicQuestions({
+          subject: task.subject,
+          chapter: chapterTitle,
+          classLevel: storedClassLevel(),
+          language: lang === "en" ? "en" : "bn",
+          limit: 10,
+        });
+        const items = Array.isArray(r?.items) ? r.items : [];
+        if (!cancelled && items.length > 0) {
+          setBankScope(r.matched_scope || "");
+          setQuizQuestions(items.map((q: any) => ({
+            id: q.id,
+            question_bn: q.question,
+            question_en: q.question,
+            options_bn: q.options || [],
+            options_en: q.options || [],
+            correctIndex: q.correct_index,
+            explanation_bn: q.explanation || "",
+            explanation_en: q.explanation || "",
+          })));
+          setSelectedAnswers({});
+          setQuizSubmitted(false);
+          setQuizScore(0);
+          return;
+        }
+      } catch {}
+      if (!cancelled && curriculumData.quiz_questions?.length > 0) {
+        setQuizQuestions(curriculumData.quiz_questions);
+        setSelectedAnswers({});
+        setQuizSubmitted(false);
+        setQuizScore(0);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [task, curriculumData]);
 
   const handleGenerateAiQuiz = async () => {
     setIsAiGeneratingQuiz(true);
@@ -906,9 +943,13 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                 {lang === "bn" ? "শিখন মূল্যায়ন কুইজ (Mastery Check)" : "Post-Study Mastery Check Quiz"}
               </h2>
               <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                {lang === "bn"
-                  ? `পৃষ্ঠা ${toBengaliDigits(startPage)}–${toBengaliDigits(endPage)} এর ধারণার ওপর ${toBengaliDigits(quizQuestions.length)}টি দ্রুত বহুনির্বাচনি প্রশ্ন`
-                  : `${quizQuestions.length} quick MCQs on pages ${startPage}–${endPage}`}
+                {bankScope
+                  ? (lang === "bn"
+                    ? `প্রশ্ন ব্যাংক থেকে এই ${bankScope.startsWith("chapter") ? "অধ্যায়ের" : "বিষয়ের"} ${toBengaliDigits(quizQuestions.length)}টি বহুনির্বাচনি — স্কোরে তোমার অগ্রগতি মাপা হবে`
+                    : `${quizQuestions.length} bank MCQs for this ${bankScope.startsWith("chapter") ? "chapter" : "subject"} — score updates your progress`)
+                  : (lang === "bn"
+                    ? `পৃষ্ঠা ${toBengaliDigits(startPage)}–${toBengaliDigits(endPage)} এর ধারণার ওপর ${toBengaliDigits(quizQuestions.length)}টি দ্রুত বহুনির্বাচনি প্রশ্ন`
+                    : `${quizQuestions.length} quick MCQs on pages ${startPage}–${endPage}`)}
               </span>
             </div>
           </div>

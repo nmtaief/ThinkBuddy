@@ -76,6 +76,8 @@ class StartAttemptRequest(BaseModel):
     subject: str | None = None
     level: str | None = None
     board: bool | None = None
+    class_level: int | None = None
+    chapter: str | None = None
     integrity_verdict: str | None = None
     integrity_token: str | None = None
 

@@ -78,6 +78,7 @@ export function storeLoopPayload(json: any): void {
       put("tb_study_loop_nightly", json.nightly ? JSON.stringify(json.nightly) : null);
     }
     const setup = json.setup || json;
+    if (setup?.class_level) put("tb_class_level", String(setup.class_level));
     if (setup?.exam_date) put("tb_exam_date", String(setup.exam_date));
     if (setup?.daily_hours) put("tb_daily_hours", String(setup.daily_hours));
   } catch {}
