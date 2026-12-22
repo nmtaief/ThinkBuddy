@@ -250,8 +250,9 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
           return;
         }
       } catch {}
-      if (!cancelled && curriculumData.quiz_questions?.length > 0) {
-        setQuizQuestions(curriculumData.quiz_questions);
+      const fallback = curriculumData.quiz_questions || [];
+      if (!cancelled && fallback.length > 0) {
+        setQuizQuestions(fallback);
         setSelectedAnswers({});
         setQuizSubmitted(false);
         setQuizScore(0);
