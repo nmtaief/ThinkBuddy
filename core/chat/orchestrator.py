@@ -810,6 +810,8 @@ class ChatOrchestrator:
             }
         except Exception as exc:
             logger.debug("DeepSeek DB config lookup failed: %s", exc)
+            with suppress(Exception):
+                await self.db.rollback()
             return None
 
     async def get_cached_turn(
@@ -932,6 +934,8 @@ class ChatOrchestrator:
                 return int(row[0]), str(row[1]), int(row[2] or 0), int(row[3] or 0)
         except Exception as ex:
             logger.debug("DB query for chapters failed: %s", ex)
+            with suppress(Exception):
+                await self.db.rollback()
 
         try:
             from sqlalchemy import text
@@ -949,6 +953,8 @@ class ChatOrchestrator:
                 return int(row2[0]), str(row2[1]), int(row2[2] or 0), int(row2[3] or 0)
         except Exception as ex:
             logger.debug("DB query for math_chapters failed: %s", ex)
+            with suppress(Exception):
+                await self.db.rollback()
 
         # Authoritative NCTB curriculum defaults
         if class_level == 6:
@@ -1163,8 +1169,13 @@ class ChatOrchestrator:
         # checks were reads, and 90+ queued requests each pinning a
         # Neon connection starved auth/login of pool checkouts. The
         # session transparently starts a new transaction on next use.
-        with suppress(Exception):
-            await self.db.rollback()
+        # Commit (not rollback) to release the connection without
+        # expiring loaded ORM objects; see router pre-stream note.
+        try:
+            await self.db.commit()
+        except Exception:
+            with suppress(Exception):
+                await self.db.rollback()
         sem = _chat_semaphore()
         acquired = False
         _CHAT_WAITING += 1
@@ -1192,10 +1203,24 @@ class ChatOrchestrator:
                         {"session_id": str(session_id), "status": "queued",
                          "queue_waiting": _CHAT_WAITING,
                          "retrieval_confidence": None}) + "\n\n")
-            async for chunk in self._stream_chat_turn_inner(
-                student_id, session_id, payload, request=request,
-                student_profile=student_profile, idempotency_key=idempotency_key):
-                yield chunk
+            try:
+                async for chunk in self._stream_chat_turn_inner(
+                    student_id, session_id, payload, request=request,
+                    student_profile=student_profile, idempotency_key=idempotency_key):
+                    yield chunk
+            except Exception as exc:  # noqa: BLE001
+                # Never raise through BaseHTTPMiddleware: it converts a
+                # mid-stream DB error into a bare 503 and the client
+                # loses the queued/meta events already produced.
+                logger.exception("stream_chat_turn inner failed: %s", type(exc).__name__)
+                with suppress(Exception):
+                    await self.db.rollback()
+                yield ("event: error\ndata: " + json.dumps(
+                    {"code": "DATABASE_UNAVAILABLE" if "sqlalchemy" in type(exc).__module__
+                     else "CHAT_STREAM_ERROR",
+                     "detail": type(exc).__name__,
+                     "message": "Server is busy right now. Please try again in a few seconds."})
+                    + "\n\n")
         finally:
             _CHAT_WAITING -= 1
             if acquired:
@@ -1269,6 +1294,8 @@ class ChatOrchestrator:
                     return
         except Exception as exc:  # noqa: BLE001 - cap must never crash chat
             logger.debug("Demo AI cap check skipped: %s", exc)
+            with suppress(Exception):
+                await self.db.rollback()
 
         # 4. Query Intent Classification
         gateway = await self._get_gateway()

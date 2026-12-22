@@ -473,6 +473,10 @@ async def rewrite_conversational_query(
                     return rewritten
             except Exception as ex:
                 logger.warning("Error querying dynamic last chapter: %s", ex)
+                try:
+                    await db.rollback()
+                except Exception:
+                    pass
 
         rewritten = f"{subj} শ্রেণি {cl} শেষ অধ্যায়"
         logger.info("Rewrite last chapter query: '%s' -> '%s'", raw_query, rewritten)

@@ -345,12 +345,16 @@ async def core_unhandled_exception_handler(_request: Any, exc: Exception) -> JSO
             },
         )
     if isinstance(exc, SQLAlchemyError):
-        logger.error("Core DB error [%s]: %s", request_id, type(exc).__name__)
+        # Full traceback in logs + exception class in body: the old
+        # handler logged only the class name with an empty request_id,
+        # which made the 2026-12-22 chat 503 undiagnosable from outside.
+        logger.exception("Core DB error [%s]: %s", request_id, type(exc).__name__)
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={
                 "error": {
                     "code": "DATABASE_UNAVAILABLE",
+                    "detail": type(exc).__name__,
                     "message": "ডেটাবেস সংযোগে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
                     "request_id": request_id,
                 }
