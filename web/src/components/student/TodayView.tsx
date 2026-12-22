@@ -5,7 +5,7 @@ import { CheckCircle2, Circle, RotateCcw, Flame, Target, X } from "lucide-react"
 import { AskAiButton } from "@/components/student/AskAiButton";
 import { DecodeText } from "@/components/fx/DecodeText";
 import { CheckmarkDraw } from "@/components/fx/CheckmarkDraw";
-import { QuickRevisionRail } from "@/components/student/QuickRevisionCarousel";
+import { DailyNotesCard } from "@/components/student/QuickRevisionCarousel";
 import { buildDeepQuestionExplanation } from "@/lib/deep-explanation-engine";
 import { StudySessionRoomView } from "@/components/student/StudySessionRoomView";
 import { ThinkBuddyMascot, MascotState } from "@/components/student/ThinkBuddyMascot";
@@ -517,9 +517,22 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
         )}
       </section>
-      <QuickRevisionRail
+      </div>
+
+      {/* Bottom of home: quick-revision entry (full carousel lives on
+          the Revision page), then Today's Note last. */}
+      <button
+        type="button"
+        className="tb-home-rev-entry tb-neu"
+        onClick={() => onNavigateTab?.("revision")}
+      >
+        <span>
+          {L(lang, "আজকের পড়া শেষ? ঝটপট রিভিশন দাও", "Finished today's study? Quick revision")}
+        </span>
+        <span aria-hidden="true">→</span>
+      </button>
+      <DailyNotesCard
         lang={lang}
-        studentId={studentId}
         routineTopics={pathItems.map((item: any) => ({
           subject: useRoutine ? localizeText(lang, item.subject) : (lang === "bn" ? item.subject_name_bn : localizeText(lang, item.subject_name_en || item.subject_name_bn)),
           title: itemTitle(item),
@@ -527,7 +540,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
           task_type: item.task_type,
         }))}
       />
-      </div>
 
       {quizTask && (
         <DailyQuizSheet

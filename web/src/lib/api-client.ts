@@ -279,6 +279,11 @@ export const apiClient = {
       body: JSON.stringify({ action }),
     }),
   getDailyNotes: () => proxyFetch<any>("/v1/daily-notes/today"),
+  setDailyNotesEnabled: (enabled: boolean) =>
+    proxyFetch<any>("/v1/daily-notes/settings", {
+      method: "PUT",
+      body: JSON.stringify({ enabled }),
+    }),
   submitChangeRequest: (..._args: unknown[]) =>
     proxyFetch<{ status: string }>("/v1/students/change-request", {
       method: "POST",

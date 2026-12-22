@@ -32,6 +32,10 @@ export interface RevisionCard {
 export interface DailyNotes {
   date: string;
   markdown: string;
+  enabled?: boolean;
+  aiTokens?: number;
+  sizeBytes?: number;
+  isDemoSample?: boolean;
 }
 
 export interface RoutineTopicLike {
@@ -181,10 +185,14 @@ export function normalizeDailyNotes(raw: unknown): DailyNotes | null {
   const r = raw as Record<string, unknown> | null;
   if (!r || typeof r !== "object") return null;
   const markdown = String(r.markdown ?? r.content ?? "").trim();
-  if (!markdown) return null;
+  if (!markdown && r.enabled !== false) return null;
   return {
     date: String(r.date ?? new Date().toISOString().slice(0, 10)),
     markdown,
+    enabled: r.enabled !== false,
+    aiTokens: Number(r.ai_tokens ?? 0),
+    sizeBytes: Number(r.size_bytes ?? markdown.length),
+    isDemoSample: Boolean(r.is_demo_sample),
   };
 }
 

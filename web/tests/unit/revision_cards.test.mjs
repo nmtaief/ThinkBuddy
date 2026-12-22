@@ -86,6 +86,10 @@ test("daily notes normalize + local markdown fallback", () => {
   assert.deepEqual(normalizeDailyNotes({ date: "2026-12-23", markdown: "# Hi" }), {
     date: "2026-12-23",
     markdown: "# Hi",
+    enabled: true,
+    aiTokens: 0,
+    sizeBytes: 4,
+    isDemoSample: false,
   });
   assert.equal(normalizeDailyNotes({ markdown: "  " }), null);
   const local = fallbackDailyNotes(
