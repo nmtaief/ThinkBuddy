@@ -67,7 +67,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
     }
     return 0;
   });
-  const [totalTasks, setTotalTasks] = useState(3);
+  const [totalTasks, setTotalTasks] = useState(0);
   const [lastQuizResult, setLastQuizResult] = useState<LastQuizResult | null>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -101,6 +101,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
       const savedTasks = localStorage.getItem("tb_completed_tasks_count");
       if (savedTasks !== null) setTasksCompleted(parseInt(savedTasks, 10) || 0);
       try {
+        const done = JSON.parse(localStorage.getItem(`tb_completed_task_ids_${new Date().toISOString().split("T")[0]}`) || "[]");
+        if (Array.isArray(done)) { setTasksCompleted(done.length); setTotalTasks(Math.max(done.length, 1)); }
+      } catch {}
+      try {
         const rawQuiz = localStorage.getItem("tb_last_quiz_result");
         if (rawQuiz) setLastQuizResult(JSON.parse(rawQuiz));
       } catch {}
@@ -125,7 +129,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
                 score: Math.round(t.score || 0),
                 confidence: Math.min(1, (t.answered || 0) / 10),
                 state: (t.answered||0) < 5 ? "not_enough_data" : t.status === "strong" ? "mastered" : "needs_practice",
-                box: t.status === "strong" ? 4 : t.status === "weak" ? 1 : 3,
+                box: Math.min(5, (t.revision_step || 0) + 1),
               }))
           );
           return;
@@ -177,9 +181,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
 
   const weakTopics = masteryItems.filter((i) => i.state === "needs_practice");
   const masteredTopics = masteryItems.filter((i) => i.state === "mastered");
-  const overallMastery = Math.round(
-    masteryItems.reduce((acc, m) => acc + m.score, 0) / Math.max(1, masteryItems.length)
-  );
+  const measured = masteryItems.filter((m) => m.state !== "not_enough_data");
+  const overallMastery = measured.length
+    ? Math.round(measured.reduce((acc, m) => acc + m.score, 0) / measured.length)
+    : 0;
   const taskCompletionPct = Math.min(100, Math.round((tasksCompleted / Math.max(1, totalTasks)) * 100));
 
   // Derive Buddy's dynamic performance & results reaction

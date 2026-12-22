@@ -273,7 +273,7 @@ export default function PlanTimelineView({
   const [newEndTime, setNewEndTime] = useState("13:00");
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    const loadSchedule = () => {
       try {
         const stored = localStorage.getItem("tb_active_schedule");
         if (stored) {
@@ -283,7 +283,14 @@ export default function PlanTimelineView({
           }
         }
       } catch {}
-    }
+    };
+    loadSchedule();
+    window.addEventListener("tb_study_loop_updated", loadSchedule);
+    window.addEventListener("tb_exam_plan_updated", loadSchedule);
+    return () => {
+      window.removeEventListener("tb_study_loop_updated", loadSchedule);
+      window.removeEventListener("tb_exam_plan_updated", loadSchedule);
+    };
   }, []);
 
   // Save timetable & sync with TodayView

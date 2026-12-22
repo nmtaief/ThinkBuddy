@@ -58,6 +58,7 @@ class QuestionIn(BaseModel):
 
 class AttemptIn(BaseModel):
     topic_id: str
+    attempt_id: str | None = None  # idempotency: same quiz never counts twice
     kind: Literal["quiz", "check", "revision"] = "quiz"
     questions: list[QuestionIn] = Field(min_length=1, max_length=50)
 
@@ -162,7 +163,11 @@ async def put_setup(student_id: uuid.UUID, payload: SetupIn,
             "chapter_id": t.chapter_id or prev.get("chapter_id"),
             "concept_id": t.concept_id or prev.get("concept_id"),
         })
+    if payload.exam_date < datetime.now(ZoneInfo("Asia/Dhaka")).date():
+        raise HTTPException(status_code=422, detail={
+            "code": "EXAM_DATE_PAST", "message": "Exam date is in the past."})
     state = {
+        "processed_quiz_attempts": (_state(row) or {}).get("processed_quiz_attempts") or [],
         "class_level": payload.class_level,
         "exam_date": payload.exam_date.isoformat(),
         "daily_hours": payload.daily_hours,
@@ -201,6 +206,8 @@ async def post_attempt(student_id: uuid.UUID, payload: AttemptIn,
         raise HTTPException(status_code=404, detail={
             "code": "STUDY_LOOP_NOT_SETUP", "message": "Do setup first."})
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
+    if payload.attempt_id and payload.attempt_id in (state.get("processed_quiz_attempts") or []):
+        return _payload(state)  # already counted (backend grading or retry)
     found = False
     questions = []
     for q in payload.questions:
@@ -220,6 +227,9 @@ async def post_attempt(student_id: uuid.UUID, payload: AttemptIn,
         raise HTTPException(status_code=404, detail={
             "code": "TOPIC_NOT_FOUND", "message": "Topic not in syllabus setup."})
     state = {**state, "topics": topics}
+    if payload.attempt_id:
+        state["processed_quiz_attempts"] = (
+            list(state.get("processed_quiz_attempts") or []) + [payload.attempt_id])[-50:]
     if payload.kind == "check":
         subj = next(t["subject"] for t in topics if t["id"] == payload.topic_id)
         state["pending_checks"] = [s for s in state.get("pending_checks") or []

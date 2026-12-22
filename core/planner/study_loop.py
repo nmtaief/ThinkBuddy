@@ -130,9 +130,14 @@ def reason_line(topic: dict[str, Any], kind: str, today: date) -> str:
 
 
 def _pick(topics: list[dict[str, Any]], minutes: int, kind: str, today: date,
-          focus: list[str], used: set[str], per_task: int = 25) -> list[dict[str, Any]]:
+          focus: list[str], used: set[str], per_task: int = 25,
+          scheduled: dict[str, int] | None = None) -> list[dict[str, Any]]:
     tasks, left = [], minutes
-    ranked = sorted(topics, key=lambda t: -priority(t, today, focus))
+    # Priority first, but each earlier day this week demotes a topic so the
+    # routine rotates instead of repeating day 1 seven times.
+    ranked = sorted(topics, key=lambda t: -(
+        priority(t, today, focus)
+        - 35 * (scheduled or {}).get(str(t.get("id")), 0)))
     for t in ranked:
         if left <= 0:
             break
@@ -175,6 +180,7 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
 
     routine = []
     strong_given_week_slot: set[str] = set()
+    scheduled_count: dict[str, int] = {}  # rotate: later days pick fresher topics
     for offset in range(days):
         day = today + timedelta(days=offset)
         if exam_date and day > exam_date:
@@ -199,10 +205,15 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                      or topic_status(float(t.get("score") or 0),
                                      int(t.get("answered") or 0)) != "strong"]
         used: set[str] = set()
+        # Demote topics already scheduled earlier this week so the 7 days
+        # are not identical copies of day 1.
+        def _rot(pool):
+            return sorted(pool, key=lambda t: scheduled_count.get(str(t.get("id")), 0))
+        weak_new, revision, quiz_pool = _rot(weak_new), _rot(revision), _rot(quiz_pool)
         tasks = (
-            _pick(weak_new, budget["study"], "study", day, focus, used)
-            + _pick(revision, budget["revision"], "revision", day, focus, used, per_task=15)
-            + _pick(quiz_pool, budget["quiz"], "quiz", day, focus, used, per_task=15)
+            _pick(weak_new, budget["study"], "study", day, focus, used, scheduled=scheduled_count)
+            + _pick(revision, budget["revision"], "revision", day, focus, used, per_task=15, scheduled=scheduled_count)
+            + _pick(quiz_pool, budget["quiz"], "quiz", day, focus, used, per_task=15, scheduled=scheduled_count)
         )
         # Totals must equal the student's daily budget: unused revision/quiz
         # minutes (e.g. nothing due today) move to study/quiz, never vanish,
@@ -214,7 +225,7 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                                     ("revision", topics, 15)):
                 if leftover <= 0:
                     break
-                extra = _pick(pool, leftover, kind, day, focus, used, per_task=per)
+                extra = _pick(pool, leftover, kind, day, focus, used, per_task=per, scheduled=scheduled_count)
                 tasks += extra
                 leftover -= sum(t["minutes"] for t in extra)
             if leftover > 0 and tasks:  # few topics: lengthen top task
@@ -241,11 +252,15 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                         "reason": f"{t.get('title')}: strong — small weekly slot to stay sharp",
                     })
         tasks = [t for t in tasks if t["minutes"] > 0]
+        for t in tasks:
+            scheduled_count[str(t["topic_id"])] = scheduled_count.get(str(t["topic_id"]), 0) + 1
+        actual_split = {k: sum(t["minutes"] for t in tasks if t["kind"] == k)
+                        for k in ("study", "revision", "quiz")}
         routine.append({
             "date": day.isoformat(),
             "exam_fortnight": fortnight,
             "planned_minutes": sum(t["minutes"] for t in tasks),
-            "split_minutes": budget,
+            "split_minutes": actual_split,
             "tasks": tasks,
         })
     return routine
@@ -266,9 +281,13 @@ def apply_attempt(topic: dict[str, Any], questions: list[dict[str, Any]],
     t["last_attempt_score"] = latest
     t["last_attempt_kind"] = kind
     t["last_attempt_date"] = today.isoformat()
-    if kind == "revision":
-        # Remembered or not is now in the score; advance the ladder.
-        step = int(t.get("revision_step") or 0) + 1
+    due = t.get("revision_due")
+    was_due = bool(due and date.fromisoformat(str(due)) <= today)
+    if kind == "revision" or was_due:
+        if latest >= 50:  # remembered: advance 1/3/7/16 ladder
+            step = int(t.get("revision_step") or 0) + 1
+        else:  # forgotten: restart ladder, revise tomorrow
+            step = 0
         t["revision_step"] = step
         t["revision_due"] = next_revision_date(today, step).isoformat()
     t["status"] = topic_status(float(t["score"]), int(t["answered"]))
