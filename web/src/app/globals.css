@@ -1065,3 +1065,24 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -0.01em; }
 .tb-path-buddy:focus-visible{box-shadow:0 0 0 3px var(--tb-highlight-wash)}
 @media(max-width:700px){.tb-step.is-buddy .tb-step-text{padding-top:40px}}
 @media(prefers-reduced-motion:reduce){.tb-path-buddy{transition:none}}
+
+/* Home: no big panel — greeting left, mini streak/target right, then curve */
+.tb-home-head{display:flex;justify-content:space-between;align-items:flex-start;gap:28px;flex-wrap:wrap;padding:6px 4px 0}
+.tb-home-head-copy{flex:1 1 380px;min-width:0}
+.tb-home-head .tb-editorial-title{font-size:clamp(32px,4.4vw,46px)}
+.tb-home-minis{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:10px;padding-top:6px}
+.tb-home-mini-row{display:flex;gap:10px}
+.tb-home-mini{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 14px;border:1px solid var(--tb-line);border-radius:999px;background:var(--tb-surface);color:var(--tb-ink);font-size:16px;font-weight:500;cursor:pointer}
+.tb-home-mini--streak svg{color:var(--tb-accent)}
+.tb-home-mini--target svg{color:var(--tb-highlight)}
+.tb-home-mini:hover{border-color:var(--tb-line-strong)}
+.tb-home-mini.is-open{border-color:var(--tb-line-strong);background:var(--tb-accent-wash)}
+.tb-home-mini--target.is-open{background:var(--tb-highlight-wash)}
+.tb-home-mini:focus-visible{outline:2px solid var(--tb-highlight);outline-offset:2px}
+.tb-home-mini-detail{margin:0;max-width:300px;text-align:right;display:flex;flex-direction:column;gap:2px}
+.tb-home-mini-detail strong{font-size:15.5px;font-weight:500;color:var(--tb-ink)}
+.tb-home-mini-detail span{font-size:14px;line-height:1.55;color:var(--tb-muted)}
+.tb-editorial-home .tb-home-path{background:transparent;border:0;border-top:1px solid var(--tb-line);border-radius:0;padding:20px 4px 0}
+.tb-editorial-home .tb-editorial-progress{background:transparent;border:0;border-radius:0;padding:0 4px;margin-top:2px}
+.tb-editorial-home .tb-editorial-routine{margin-top:8px}
+@media(max-width:700px){.tb-home-head{gap:14px}.tb-home-minis{align-items:flex-start}.tb-home-mini-detail{text-align:left}}
