@@ -276,6 +276,8 @@ from core.quiz.router import router as quiz_router  # noqa: E402
 from core.rag_tools.router import router as rag_tools_router  # noqa: E402
 from core.reviews.router import router as reviews_router  # noqa: E402
 from core.revision.router import router as revision_router  # noqa: E402
+from core.revision.daily_notes import router as daily_notes_router  # noqa: E402
+from core.revision.revision_cards import router as revision_cards_router  # noqa: E402
 from core.voice.router import router as voice_router  # noqa: E402
 
 internal_routers = [
@@ -294,6 +296,8 @@ internal_routers = [
     chat_router,
     progress_router,
     revision_router,
+    revision_cards_router,
+    daily_notes_router,
     notifications_router,
     parent_router,
     privacy_router,

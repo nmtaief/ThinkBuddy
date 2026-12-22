@@ -3,6 +3,9 @@ import { TodayPayload, StudyTask } from "@/lib/types";
 import { Language, translations, toBengaliDigits, L, fmtNum, localizeText } from "@/lib/i18n";
 import { CheckCircle2, Circle, RotateCcw, Flame, Target, X } from "lucide-react";
 import { AskAiButton } from "@/components/student/AskAiButton";
+import { DecodeText } from "@/components/fx/DecodeText";
+import { CheckmarkDraw } from "@/components/fx/CheckmarkDraw";
+import { QuickRevisionRail } from "@/components/student/QuickRevisionCarousel";
 import { buildDeepQuestionExplanation } from "@/lib/deep-explanation-engine";
 import { StudySessionRoomView } from "@/components/student/StudySessionRoomView";
 import { ThinkBuddyMascot, MascotState } from "@/components/student/ThinkBuddyMascot";
@@ -377,7 +380,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
       <header className="tb-home-head">
         <div className="tb-home-head-copy">
           <h1 className="tb-editorial-title">
-            {greeting}{firstName ? `, ${firstName}` : ""}.
+            <DecodeText text={`${greeting}${firstName ? `, ${firstName}` : ""}.`} />
           </h1>
           <p className="tb-editorial-meta">
             {fmtNum(lang, totalHours)} {L(lang, "ঘণ্টা", totalHours === 1 ? "hour" : "hours")} · {fmtNum(lang, totalBlocksCount)} {L(lang, "সেশন", "sessions")} · {completedBlocksCount === 0 ? L(lang, "এখনো কিছু শুরু হয়নি", "nothing done yet") : `${fmtNum(lang, completedBlocksCount)} ${L(lang, "শেষ", "done")}`}
@@ -429,6 +432,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       </header>
 
+      <div className="tb-home-cols">
+      <div className="tb-home-progresswrap">
       {examPlan?.feasibility_warning && (
         <div className="tb-home-path">
           <div className="tb-home-path-head">
@@ -452,6 +457,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <p>{fmtNum(lang, completedBlocksCount)} {L(lang, "এর মধ্যে", "of")} {fmtNum(lang, totalBlocksCount)} {L(lang, "সম্পন্ন", "done")} · {fmtNum(lang, dailyProgressPct)}%</p>
       </div>
 
+      </div>
       <section className="tb-editorial-routine" aria-label={isExamMode ? L(lang, "আজকের গ্যাপ মাইক্রো-প্ল্যান", "Today's gap micro-plan") : L(lang, "আজকের রুটিন", "Today's routine")}>
         {pathItems.length === 0 ? (
           <p className="tb-editorial-empty">{t.student.noTasksToday}</p>
@@ -485,7 +491,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       <circle className="tb-ring-track" cx="36" cy="36" r="33" />
                       <circle className="tb-ring-arc" cx="36" cy="36" r="33" strokeLinecap="round" strokeDasharray={`${(ringC * Math.max(ringFrac, 0.001)).toFixed(1)} ${ringC.toFixed(1)}`} />
                     </svg>
-                    <span className="tb-step-num">{isCurrent ? "" : isCompleted ? "✓" : fmtNum(lang, i + 1)}</span>
+                    <span className="tb-step-num">{isCurrent ? "" : isCompleted ? <CheckmarkDraw size={20} /> : fmtNum(lang, i + 1)}</span>
                   </button>
                   <div className="tb-step-text">
                     <div className="tb-step-kind">{kind}</div>
@@ -511,6 +517,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
         )}
       </section>
+      <QuickRevisionRail
+        lang={lang}
+        studentId={studentId}
+        routineTopics={pathItems.map((item: any) => ({
+          subject: useRoutine ? localizeText(lang, item.subject) : (lang === "bn" ? item.subject_name_bn : localizeText(lang, item.subject_name_en || item.subject_name_bn)),
+          title: itemTitle(item),
+          guidelines: useRoutine ? (item.guidelines ? localizeText(lang, item.guidelines) : "") : (item.why_sheet_reason ? (lang === "bn" ? item.why_sheet_reason : (item.why_sheet_reason_en || localizeText(lang, item.why_sheet_reason))) : ""),
+          task_type: item.task_type,
+        }))}
+      />
+      </div>
 
       {quizTask && (
         <DailyQuizSheet
@@ -807,6 +824,7 @@ const DailyQuizSheet: React.FC<{
                         >
                           <span className="tb-quizsheet-optnum">{fmtNum(lang, oi + 1)}</span>
                           <span>{opt}</span>
+                          {phase === "result" && oi === q.correctIndex && <CheckmarkDraw size={18} />}
                         </button>
                       );
                     })}

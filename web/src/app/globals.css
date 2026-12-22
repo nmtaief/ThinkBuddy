@@ -1289,3 +1289,141 @@ body>*:not(.tb-bglayer){position:relative;z-index:1}
 @media (prefers-reduced-motion: reduce){
   .tb-bglayer .tb-blob,.tb-bglayer .tb-doodle{animation:none!important}
 }
+
+/* ============================================================
+   FX + Quick Revision (feat/fx-revision-carousel)
+   Subtle neumorphism, dark-mode circular wipe (View Transitions),
+   Bangla-safe decode, checkmark draw, revision card carousel.
+   Calm Style A kept; exact Buddy mascot untouched; reduced-motion
+   disables every animation below.
+   ============================================================ */
+
+/* --- 1. Neumorphism: home mini pills, quiz options, cards --- */
+.tb-neu{box-shadow:var(--tb-neu-sm)}
+.tb-home-mini{box-shadow:var(--tb-neu-sm);border-color:transparent}
+.tb-home-mini:hover{border-color:var(--tb-line)}
+.tb-home-mini:active,.tb-home-mini.is-open{box-shadow:var(--tb-neu-inset)}
+.tb-quizsheet-opt{box-shadow:var(--tb-neu-sm);border-color:transparent;background:var(--tb-surface)}
+.tb-quizsheet-opt:hover{border-color:var(--tb-line-strong)}
+.tb-quizsheet-opt.is-picked{box-shadow:var(--tb-neu-inset);border-color:var(--tb-highlight)}
+.tb-quizsheet-opt.is-correct{box-shadow:var(--tb-neu-inset);border-color:var(--tb-accent)}
+.tb-quiz-option{box-shadow:var(--tb-neu-sm)}
+.content-area .card{box-shadow:var(--tb-neu-sm)!important;border-color:transparent!important}
+.content-area .card:hover{box-shadow:var(--tb-neu)!important;border-color:var(--tb-line)!important}
+.tb-revcard--top,.tb-dailynotes{box-shadow:var(--tb-neu)}
+
+/* --- 2. Dark-mode circular wipe (View Transitions + fallback) --- */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html.tb-theme-wipe::view-transition-new(root){
+  animation:tb-theme-wipe .55s ease-out both;
+  clip-path:circle(0 at var(--tb-wipe-x,50%) var(--tb-wipe-y,50%));
+}
+@keyframes tb-theme-wipe{
+  to{clip-path:circle(var(--tb-wipe-r,150vmax) at var(--tb-wipe-x,50%) var(--tb-wipe-y,50%))}
+}
+/* Fallback when startViewTransition is unavailable: gentle crossfade */
+html.tb-theme-fading body,html.tb-theme-fading body *{
+  transition:background-color .35s ease,color .35s ease,border-color .35s ease!important;
+}
+
+/* --- 3. Text decode (Latin/digits scramble, Bangla fades) --- */
+.tb-decode{white-space:pre-wrap}
+.tb-decode-fade{display:inline-block;animation:tb-decode-fade .5s ease both}
+@keyframes tb-decode-fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* --- 4. Checkmark draw --- */
+.tb-check-draw{display:inline-block;vertical-align:-3px;flex:none}
+.tb-check-draw path{stroke-dasharray:1;stroke-dashoffset:1;animation:tb-check-draw .45s ease-out .05s both}
+@keyframes tb-check-draw{to{stroke-dashoffset:0}}
+.tb-step.is-done .tb-check-draw{color:var(--tb-accent)}
+.tb-quizsheet-opt.is-correct .tb-check-draw{color:var(--tb-accent);margin-left:auto}
+
+/* --- 5. Home layout: main column + right revision rail --- */
+.tb-editorial-home{max-width:1180px}
+.tb-home-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px 36px;align-items:start;
+  grid-template-areas:"progress rail" "routine rail"}
+.tb-home-progresswrap{grid-area:progress;min-width:0}
+.tb-home-cols .tb-editorial-routine{grid-area:routine;min-width:0}
+.tb-revrail{grid-area:rail;position:sticky;top:84px;min-width:0}
+@media(max-width:1023px){
+  .tb-home-cols{grid-template-columns:minmax(0,1fr);grid-template-areas:"progress" "rail" "routine"}
+  .tb-revrail{position:static}
+}
+
+/* --- Quick Revision carousel with depth --- */
+.tb-revrail-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.tb-revrail-title{font-family:Georgia,var(--font-display);font-size:22px;font-weight:500;margin:0;color:var(--tb-ink)}
+.tb-revrail-nav{display:flex;align-items:center;gap:8px}
+.tb-revrail-count{color:var(--tb-muted);font-size:13.5px;white-space:nowrap}
+.tb-revrail-arrow{width:40px;height:40px;border-radius:50%;border:1px solid transparent;background:var(--tb-surface);
+  color:var(--tb-ink);display:grid;place-items:center;cursor:pointer}
+.tb-revrail-arrow:hover{border-color:var(--tb-line-strong)}
+.tb-revrail-arrow:active{box-shadow:var(--tb-neu-inset)}
+.tb-revrail-arrow:focus-visible,.tb-revcard--top:focus-visible,.tb-revbtn:focus-visible{
+  outline:2px solid var(--tb-highlight);outline-offset:2px}
+.tb-revstage{position:relative;height:308px;perspective:1100px;touch-action:pan-y}
+.tb-revcard{position:absolute;inset:0 14px 14px 0;border-radius:18px;background:var(--tb-surface);
+  border:1px solid var(--tb-line);border-top:4px solid var(--rev-colour,var(--tb-accent));
+  padding:20px 22px;overflow:hidden}
+.tb-revcard--behind{pointer-events:none}
+.tb-revcard--top{cursor:pointer;transition:transform .35s ease;will-change:transform}
+.tb-revflip{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .5s ease}
+.tb-revflip.is-flipped{transform:rotateY(180deg)}
+.tb-revface{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow-y:auto}
+.tb-revface--back{transform:rotateY(180deg)}
+.tb-revcard-subject{align-self:flex-start;font-size:12.5px;font-weight:600;letter-spacing:.04em;
+  color:var(--rev-colour,var(--tb-accent));
+  background:color-mix(in srgb,var(--rev-colour,var(--tb-accent)) 12%,var(--tb-surface));
+  border-radius:999px;padding:4px 12px}
+[data-theme="dark"] .tb-revcard-subject{
+  color:color-mix(in srgb,var(--rev-colour,var(--tb-accent)) 55%,#ffffff);
+  background:color-mix(in srgb,var(--rev-colour,var(--tb-accent)) 22%,var(--tb-surface))}
+.tb-revcard-meta{color:var(--tb-muted);font-size:13.5px;line-height:1.5}
+.tb-revcard-front{font-size:19px;line-height:1.55;color:var(--tb-ink);margin:6px 0 0}
+.tb-revcard-hint{margin-top:auto;color:var(--tb-muted);font-size:13.5px}
+.tb-revcard-points{margin:6px 0 0;padding-left:20px;color:var(--tb-ink);font-size:16px;line-height:1.65;
+  display:flex;flex-direction:column;gap:6px}
+.tb-revcard-source{margin-top:auto;color:var(--tb-muted);font-size:12.5px}
+.tb-revcard-mark{position:absolute;right:16px;bottom:14px;display:inline-flex;align-items:center;gap:5px;
+  font-size:13px;font-weight:600;color:var(--tb-accent)}
+.tb-revcard-mark.is-shaky{color:var(--tb-pop)}
+.tb-revrail-actions{display:flex;gap:12px;margin-top:16px}
+.tb-revbtn{flex:1;min-height:48px;border-radius:999px;border:1px solid transparent;background:var(--tb-surface);
+  font-size:15.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.tb-revbtn:active{box-shadow:var(--tb-neu-inset)}
+.tb-revbtn--know{color:var(--tb-accent)}
+.tb-revbtn--shaky{color:var(--tb-pop)}
+.tb-revrail-dots{display:flex;gap:6px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.tb-revrail-dots i{width:7px;height:7px;border-radius:50%;background:var(--tb-line-strong);opacity:.55}
+.tb-revrail-dots i.is-active{opacity:1;background:var(--tb-accent);transform:scale(1.25)}
+.tb-revrail-dots i.is-known{background:var(--tb-accent);opacity:.9}
+.tb-revrail-dots i.is-shaky{background:var(--tb-pop);opacity:.9}
+@media(max-width:1023px){
+  .tb-revstage{height:288px}
+  .tb-revcard{inset:0 16px 12px 0}
+}
+
+/* --- Daily notes (small, inside home rail) --- */
+.tb-dailynotes{margin-top:20px;border-radius:16px;background:var(--tb-surface);
+  border:1px solid var(--tb-line);padding:16px 18px}
+.tb-dailynotes-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tb-dailynotes-title{display:inline-flex;align-items:center;gap:8px;font-size:15.5px;font-weight:600;color:var(--tb-ink)}
+.tb-dailynotes-title svg{color:var(--tb-accent)}
+.tb-dailynotes-download{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:6px 12px;
+  border-radius:999px;border:1px solid var(--tb-line);background:transparent;color:var(--tb-highlight);
+  font-size:13.5px;font-weight:600;cursor:pointer}
+.tb-dailynotes-download:hover{border-color:var(--tb-highlight)}
+.tb-dailynotes-details{margin-top:8px}
+.tb-dailynotes-details summary{cursor:pointer;color:var(--tb-muted);font-size:14px;padding:6px 0;min-height:36px}
+.tb-dailynotes-body{white-space:pre-wrap;word-break:break-word;font-family:var(--font-bangla);
+  font-size:14px;line-height:1.65;color:var(--tb-ink);background:var(--tb-wash);
+  border-radius:10px;padding:14px;max-height:320px;overflow-y:auto;margin:6px 0 0}
+
+@media (prefers-reduced-motion: reduce){
+  .tb-decode-fade{animation:none}
+  .tb-check-draw path{animation:none;stroke-dashoffset:0}
+  .tb-revflip,.tb-revcard--top{transition:none}
+  html.tb-theme-wipe::view-transition-new(root){animation:none}
+  html.tb-theme-fading body,html.tb-theme-fading body *{transition:none!important}
+}

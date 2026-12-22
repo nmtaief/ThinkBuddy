@@ -264,6 +264,21 @@ export const apiClient = {
     q.set("limit", String(opts?.limit ?? 10));
     return proxyFetch<any>(`/v1/topic-questions?${q.toString()}`);
   },
+  // Quick Revision cards + daily notes. Daily rotation is seeded by the
+  // student server-side and defaults to the student's own class_level,
+  // so no class param is sent. Response: { date, total, items: [...] }.
+  getRevisionCards: (opts?: { subject?: string; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (opts?.subject) q.set("subject", opts.subject);
+    q.set("limit", String(opts?.limit ?? 12));
+    return proxyFetch<any>(`/v1/revision-cards/daily?${q.toString()}`);
+  },
+  postRevisionCardAction: (cardId: string, action: "know" | "shaky") =>
+    proxyFetch<any>(`/v1/revision-cards/${encodeURIComponent(cardId)}/action`, {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    }),
+  getDailyNotes: () => proxyFetch<any>("/v1/daily-notes/today"),
   submitChangeRequest: (..._args: unknown[]) =>
     proxyFetch<{ status: string }>("/v1/students/change-request", {
       method: "POST",
