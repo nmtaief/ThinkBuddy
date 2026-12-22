@@ -1,4 +1,5 @@
 import { toBengaliDigits } from "./i18n";
+import { genericExplanation } from "./quiz-help";
 
 export interface DeepExplanationInput {
   questionText: string;
@@ -100,9 +101,11 @@ export function buildDeepQuestionExplanation(
       ? `You selected "${chosenText}" (Option ${selectedIndex! + 1}). Unlike "${correctText}", "${chosenText}" does not satisfy the exact definition, formula, or condition stated in the question.`
       : null;
 
-    const coreExplanation =
-      baseExplanation ||
-      `"${correctText}" is the accurate answer according to your NCTB textbook concept.`;
+    const coreExplanation = genericExplanation({
+      question: questionText, options, studentAnswer: chosenText,
+      correctAnswer: correctText, explanation: baseExplanation,
+      subject, isCorrect, lang: "en",
+    });
 
     const stepByStepPoints: string[] = [
       `Core Concept: ${coreExplanation}`,
@@ -140,9 +143,11 @@ export function buildDeepQuestionExplanation(
       `তুমি "${chosenText}" (${toBengaliDigits(selectedIndex! + 1)}) বেছে নিয়েছো। কিন্তু প্রশ্নের মূল শর্ত ও পাঠ্যবইয়ের নিয়ম বিশ্লেষণ করলে দেখা যায় "${chosenText}" এই ক্ষেত্রের জন্য প্রযোজ্য নয় — এটি একটি কাছাকাছি বিভ্রান্তিকর বিকল্প (distractor)।`;
   }
 
-  const coreExplanation =
-    baseExplanation ||
-    `পাঠ্যবইয়ের মূল ধারণা অনুযায়ী "${correctText}" হলো এই প্রশ্নের সঠিক ও নির্ভুল উত্তর।`;
+  const coreExplanation = genericExplanation({
+    question: questionText, options, studentAnswer: chosenText,
+    correctAnswer: correctText, explanation: baseExplanation,
+    subject, isCorrect, lang: "bn",
+  });
 
   const stepByStepPoints: string[] = [
     `মূল ধারণা ও সূত্র: ${coreExplanation}`,

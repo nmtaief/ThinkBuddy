@@ -18,6 +18,12 @@ from core.quiz.models import Question, QuestionKey
 
 _NS = uuid.UUID("7c9e6679-7425-40de-944b-e07fc1f90ae7")
 
+# Process-level memo: once a bank is confirmed present in the DB, skip the
+# existence query on every quiz/topic/written request. Each Neon round
+# trip is ~0.85s in production, and the six ensure_* checks were adding
+# seconds to every practice start / topic-questions call.
+_seeded: set[str] = set()
+
 # (concept, language, stem, options, correct_index, explanation)
 _BANK: list[tuple[str, str, str, list[str], int, str]] = [
     ("trigonometry", "bn", "tan(3A) = √3 হলে A = কত?", ["45°", "30°", "20°", "15°"], 2, "tan 60° = √3, তাই 3A = 60°, A = 20°।"),
@@ -49,6 +55,8 @@ _BANK: list[tuple[str, str, str, list[str], int, str]] = [
 
 async def ensure_practice_seed(db: AsyncSession) -> int:
     """Insert seed bank if practice pool is empty. Returns rows present."""
+    if "curated-seed" in _seeded:
+        return 0
     existing = (
         await db.execute(
             select(Question.id)
@@ -61,6 +69,7 @@ async def ensure_practice_seed(db: AsyncSession) -> int:
         )
     ).scalar_one_or_none()
     if existing:
+        _seeded.add("curated-seed")
         return 0
     for i, (concept, lang, stem, options, correct, expl) in enumerate(_BANK):
         qid = uuid.uuid5(_NS, f"practice-seed-{lang}-{i}")
@@ -87,6 +96,7 @@ async def ensure_practice_seed(db: AsyncSession) -> int:
             .on_conflict_do_nothing(index_elements=["question_id"])
         )
     await db.flush()
+    _seeded.add("curated-seed")
     return len(_BANK)
 
 
@@ -118,14 +128,17 @@ def _load_drive_bank() -> list[dict]:
 
 async def ensure_drive_qbank(db: AsyncSession) -> int:
     """Idempotently seed Drive bank; returns rows inserted this call."""
-    rows = _load_drive_bank()
+    if "drive-qbank" in _seeded:
+        return 0
     existing = (
         await db.execute(
             select(Question.id).where(Question.origin == "drive-qbank").limit(1)
         )
     ).scalar_one_or_none()
     if existing:
+        _seeded.add("drive-qbank")
         return 0
+    rows = _load_drive_bank()
     q_values, k_values = [], []
     for r in rows:
         qid = uuid.uuid5(_DRIVE_NS, r["id"])
@@ -161,6 +174,7 @@ async def ensure_drive_qbank(db: AsyncSession) -> int:
         await db.execute(pg_insert(QuestionKey).values(k_values[i:i + 500])
                          .on_conflict_do_nothing(index_elements=["question_id"]))
     await db.flush()
+    _seeded.add("drive-qbank")
     return len(q_values)
 
 
@@ -187,14 +201,17 @@ def _load_class6_10_bank() -> list[dict]:
 
 async def ensure_class6_10_qbank(db: AsyncSession) -> int:
     """Idempotently seed class 6-10 bank; returns rows inserted this call."""
-    rows = _load_class6_10_bank()
+    if "class6-10-qbank" in _seeded:
+        return 0
     existing = (
         await db.execute(
             select(Question.id).where(Question.origin == "class6-10-qbank").limit(1)
         )
     ).scalar_one_or_none()
     if existing:
+        _seeded.add("class6-10-qbank")
         return 0
+    rows = _load_class6_10_bank()
     q_values, k_values = [], []
     for r in rows:
         qid = uuid.uuid5(_C610_NS, "c610:" + r["id"])
@@ -233,6 +250,7 @@ async def ensure_class6_10_qbank(db: AsyncSession) -> int:
         await db.execute(pg_insert(QuestionKey).values(k_values[i:i + 500])
                          .on_conflict_do_nothing(index_elements=["question_id"]))
     await db.flush()
+    _seeded.add("class6-10-qbank")
     return len(q_values)
 
 
@@ -281,12 +299,15 @@ def _load_open_bank(key: str) -> list[dict]:
 async def ensure_open_qbank(db: AsyncSession, key: str) -> int:
     """Idempotently seed one open-dataset bank; returns rows inserted."""
     _fname, origin, ns, review_status = _OPEN_BANKS[key]
+    if origin in _seeded:
+        return 0
     existing = (
         await db.execute(
             select(Question.id).where(Question.origin == origin).limit(1)
         )
     ).scalar_one_or_none()
     if existing:
+        _seeded.add(origin)
         return 0
     rows = _load_open_bank(key)
     q_values, k_values = [], []
@@ -332,6 +353,7 @@ async def ensure_open_qbank(db: AsyncSession, key: str) -> int:
         await db.execute(pg_insert(QuestionKey).values(k_values[i:i + 500])
                          .on_conflict_do_nothing(index_elements=["question_id"]))
     await db.flush()
+    _seeded.add(origin)
     return len(q_values)
 
 

@@ -91,6 +91,9 @@ class StartAttemptResponse(BaseModel):
     deadline_at: datetime
     attempt_token: str
     total_items: int
+    # Honest practice matching scope: chapter+class / subject+class /
+    # subject / generic / none (never a silently wrong subject).
+    matched_scope: str | None = None
     current_item: AttemptItemPublic | None = None
 
 

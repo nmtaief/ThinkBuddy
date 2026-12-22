@@ -234,6 +234,17 @@ export default function Home() {
   }, []);
 
 
+  // Ask AI (DeepSeek) buttons in quiz review hand off to Buddy chat
+  // via this event (prefill itself rides localStorage, see quiz-help).
+  useEffect(() => {
+    const onNavigate = (e: Event) => {
+      const tab = (e as CustomEvent).detail;
+      if (typeof tab === "string" && tab) setCurrentTab(tab);
+    };
+    window.addEventListener("tb_navigate_tab", onNavigate);
+    return () => window.removeEventListener("tb_navigate_tab", onNavigate);
+  }, []);
+
   useEffect(() => {
     const syncExam = () => {
       setTodayData((td:any)=> td ? {...td, exam_countdown: syncedExamCountdown(td.exam_countdown?.days_left ?? 60)} : td);
@@ -407,7 +418,7 @@ export default function Home() {
       // cookie (if it survived) is the only thing a reload could restore.
     } finally {
       // Next student/demo on this browser must not inherit subjects/scores.
-      try { ["tb_study_loop_scores","tb_study_loop_topics","tb_study_loop_routine","tb_active_schedule","tb_selected_subject_slugs","tb_selected_subject_names"].forEach((k)=>localStorage.removeItem(k)); } catch {}
+      try { ["tb_study_loop_scores","tb_study_loop_topics","tb_study_loop_routine","tb_active_schedule","tb_selected_subject_slugs","tb_selected_subject_names","tb_buddy_prefill"].forEach((k)=>localStorage.removeItem(k)); } catch {}
       setUser(null);
       setTodayData(null);
       setChildrenList([]);

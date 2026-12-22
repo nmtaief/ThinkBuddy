@@ -39,6 +39,9 @@ class QuizBuilderService:
 
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
+        # Honest scope of the last practice selection (chapter+class,
+        # subject+class, ...), surfaced on StartAttemptResponse.
+        self.last_matched_scope: str | None = None
 
     async def build_quiz(
         self,
@@ -52,7 +55,14 @@ class QuizBuilderService:
         time_limit_s: int = 600,
         task_id: uuid.UUID | None = None,
     ) -> Quiz:
-        """Create a quiz record for a student."""
+        """Create a quiz record for a student.
+
+        Practice quizzes serve 20 questions per topic (quick checks keep
+        their explicit smaller count); assessed counts are untouched.
+        """
+        if mode == "practice" and kind not in ("check", "quick_check"):
+            question_count = max(int(question_count or 0), 20)
+        question_count = max(1, min(int(question_count or 5), 50))
         quiz = Quiz(
             student_id=student_id,
             task_id=task_id,
@@ -96,98 +106,140 @@ class QuizBuilderService:
             except Exception:
                 logger.exception("drive qbank seed failed")
 
-        # 1. Base query filtered by mode pool ('both' or matching mode)
+        # 1. Candidate selection. Practice tops up through an honest
+        # ladder and NEVER drops below subject+class when both are known
+        # (study-loop topics carry subject/chapter/class, no concept id):
+        # chapter+class -> subject+class, relaxing only level/board, then
+        # language. The old code stopped at the first non-empty tier, so
+        # a 20-question topic quiz on a 9-question chapter served 9, and
+        # its last-resort tiers silently served other subjects.
         allowed_pools = [mode, "both"]
-        stmt = select(Question).where(
-            Question.review_status == "approved",
-            Question.type.in_(["mcq", "short"]),
-            Question.pool.in_(allowed_pools),
-        )
-        if chapter_ids:
-            stmt = stmt.where(Question.chapter_id.in_(chapter_ids))
-        if concept_ids:
-            stmt = stmt.where(Question.concept_id.in_(concept_ids))
-        if language:
-            # Language is strict: Bangla UI gets Bangla questions, English
-            # UI gets English questions (never a silent mix).
-            stmt = stmt.where(Question.language == language)
         from core.quiz.topic_bank import (
             chapter_tokens, class_level_values, subject_slugs,
         )
         slugs = subject_slugs(subject)
-        if slugs:
-            stmt = stmt.where(Question.rubric["subject"].astext.in_(slugs))
-        if level in ("easy", "medium", "hard"):
-            stmt = stmt.where(Question.rubric["level"].astext == level)
-        if board:
-            stmt = stmt.where(Question.rubric["board"].astext == "true")
         class_values = class_level_values(class_level)
-        if class_values:
-            stmt = stmt.where(
-                Question.rubric["class_level"].astext.in_(class_values))
         tokens = chapter_tokens(chapter)
-        if tokens:
-            stmt = stmt.where(or_(*[
-                Question.rubric["chapter"].astext.ilike(f"%{tok}%")
-                for tok in tokens
-            ]))
-        if mode == "practice":
-            # 14k bank: never load every candidate row to pick 5.
-            stmt = stmt.order_by(func.random()).limit(300)
+        self.last_matched_scope = None
 
-        res = await self.db.execute(stmt)
-        candidates = list(res.scalars().all())
+        def _stmt(*, use_chapter: bool, use_class: bool, use_language: bool,
+                  use_level_board: bool, use_concept: bool = True):
+            stmt = select(Question).where(
+                Question.review_status == "approved",
+                Question.type.in_(["mcq", "short"]),
+                Question.pool.in_(allowed_pools),
+            )
+            if chapter_ids:
+                stmt = stmt.where(Question.chapter_id.in_(chapter_ids))
+            if use_concept and concept_ids:
+                stmt = stmt.where(Question.concept_id.in_(concept_ids))
+            if use_language and language:
+                stmt = stmt.where(Question.language == language)
+            if slugs:
+                stmt = stmt.where(Question.rubric["subject"].astext.in_(slugs))
+            if use_level_board and level in ("easy", "medium", "hard"):
+                stmt = stmt.where(Question.rubric["level"].astext == level)
+            if use_level_board and board:
+                stmt = stmt.where(Question.rubric["board"].astext == "true")
+            if use_class and class_values:
+                stmt = stmt.where(
+                    Question.rubric["class_level"].astext.in_(class_values))
+            if use_chapter and tokens:
+                stmt = stmt.where(or_(*[
+                    Question.rubric["chapter"].astext.ilike(f"%{tok}%")
+                    for tok in tokens
+                ]))
+            return stmt
 
-        if not candidates and mode == "practice" and (tokens or class_values):
-            # Topic ladder: chapter+class -> subject+class -> subject.
-            # Subject is never dropped, so the score still judges the
-            # studied subject instead of a random other subject.
-            for use_class in (True, False):
-                stmt2 = select(Question).where(
-                    Question.review_status == "approved",
-                    Question.type.in_(["mcq", "short"]),
-                    Question.pool.in_(allowed_pools))
-                if slugs:
-                    stmt2 = stmt2.where(
-                        Question.rubric["subject"].astext.in_(slugs))
-                if language:
-                    stmt2 = stmt2.where(Question.language == language)
-                if level in ("easy", "medium", "hard"):
-                    stmt2 = stmt2.where(
-                        Question.rubric["level"].astext == level)
-                if board:
-                    stmt2 = stmt2.where(
-                        Question.rubric["board"].astext == "true")
-                if use_class and class_values:
-                    stmt2 = stmt2.where(
-                        Question.rubric["class_level"].astext.in_(class_values))
-                stmt2 = stmt2.order_by(func.random()).limit(300)
-                candidates = list(
-                    (await self.db.execute(stmt2)).scalars().all())
-                if candidates:
+        candidates: list[Question] = []
+        if mode == "practice" and subject and not slugs:
+            # Subject named but unmappable: serving another subject would
+            # silently judge the wrong topic. Serve none, honestly.
+            self.last_matched_scope = "none"
+            return []
+        if mode == "practice" and (slugs or tokens or class_values or concept_ids):
+            tiers: list[tuple[str, dict[str, bool]]] = []
+            for use_language in (True, False):
+                suffix = "" if use_language or not language else "+language_relaxed"
+                for use_level_board in (True, False):
+                    lb = "" if use_level_board or not (level or board) else "+level_relaxed"
+                    if tokens and class_values:
+                        tiers.append((f"chapter+class{lb}{suffix}", dict(
+                            use_chapter=True, use_class=True,
+                            use_language=use_language,
+                            use_level_board=use_level_board,
+                            use_concept=False)))
+                    elif tokens:
+                        tiers.append((f"chapter{lb}{suffix}", dict(
+                            use_chapter=True, use_class=False,
+                            use_language=use_language,
+                            use_level_board=use_level_board,
+                            use_concept=False)))
+                    if class_values:
+                        tiers.append((f"subject+class{lb}{suffix}", dict(
+                            use_chapter=False, use_class=True,
+                            use_language=use_language,
+                            use_level_board=use_level_board,
+                            use_concept=False)))
+                    elif slugs:
+                        tiers.append((f"subject{lb}{suffix}", dict(
+                            use_chapter=False, use_class=False,
+                            use_language=use_language,
+                            use_level_board=use_level_board,
+                            use_concept=False)))
+                    if not (level or board):
+                        break
+                if not language:
                     break
+            if not tiers and (concept_ids or chapter_ids):
+                tiers.append(("exact", dict(
+                    use_chapter=False, use_class=False, use_language=True,
+                    use_level_board=False, use_concept=True)))
+            seen_ids: set[uuid.UUID] = set()
+            seen_stems: set[str] = set()
+            for scope, kw in tiers:
+                if len(candidates) >= question_count:
+                    break
+                stmt = _stmt(**kw).order_by(func.random()).limit(300)
+                for q in (await self.db.execute(stmt)).scalars().all():
+                    stem = q.stem or {}
+                    text = stem.get("text") or stem.get("question") or str(stem)
+                    key = re.sub(r"[^0-9a-z\u0980-\u09ff]+", " ",
+                                 unicodedata.normalize("NFC", str(text)).lower()).strip()
+                    if q.id not in seen_ids and key not in seen_stems:
+                        seen_ids.add(q.id)
+                        seen_stems.add(key)
+                        candidates.append(q)
+                if candidates:
+                    self.last_matched_scope = scope
+            if not candidates:
+                self.last_matched_scope = "none"
+        else:
+            stmt = _stmt(use_chapter=True, use_class=True, use_language=True,
+                         use_level_board=True)
+            if mode == "practice":
+                stmt = stmt.order_by(func.random()).limit(300)
+            candidates = list((await self.db.execute(stmt)).scalars().all())
+            if candidates:
+                self.last_matched_scope = "exact" if (chapter_ids or concept_ids) else "any"
 
-        if not candidates and mode == "practice" and not (subject or level or board):
-            # Practice must start for demo+real: topic slug may not be a bank
-            # concept and bank language may differ. Relax topic, then language.
-            for extra in ({"language": language}, {}):
-                stmt2 = select(Question).where(Question.review_status == "approved", Question.type.in_(["mcq", "short"]), Question.pool.in_(allowed_pools))
-                if extra.get("language"): stmt2 = stmt2.where(Question.language == extra["language"])
-                candidates = list((await self.db.execute(stmt2)).scalars().all())
-                if candidates: break
-        if not candidates and mode == "practice":
-            # Bank never seeded in production: fill curated practice
-            # seed once, then re-query (language first, then any).
+        if not candidates and mode == "practice" and not (
+                subject or level or board or chapter or class_level
+                or concept_ids or chapter_ids):
+            # Generic practice with no topic constraint at all: fill the
+            # curated seed once, then re-query (language first, then any).
             from core.quiz.seed_bank import ensure_practice_seed
 
             await ensure_practice_seed(db=self.db)
-            for extra in ({"language": language}, {}):
-                stmt3 = select(Question).where(Question.review_status == "approved", Question.type.in_(["mcq", "short"]), Question.pool.in_(allowed_pools))
-                if extra.get("language"): stmt3 = stmt3.where(Question.language == extra["language"])
-                candidates = list((await self.db.execute(stmt3)).scalars().all())
-                if candidates: break
-        if not candidates and not chapter_ids and not concept_ids and not language:
-            # Fallback to any approved questions in allowed pool only if no specific chapters requested
+            for use_language in (True, False):
+                stmt3 = _stmt(use_chapter=False, use_class=False,
+                              use_language=use_language, use_level_board=False)
+                candidates = list(
+                    (await self.db.execute(stmt3)).scalars().all())
+                if candidates:
+                    self.last_matched_scope = "generic"
+                    break
+        if not candidates and mode != "practice" and not chapter_ids and not concept_ids and not language:
             fallback_res = await self.db.execute(
                 select(Question)
                 .where(
@@ -318,10 +370,20 @@ class QuizBuilderService:
                 else:
                     standalones_list.append(q)
 
-            selected_pool = list(standalones_list)
-            for group_questions in variant_groups_dict.values():
-                chosen = rng.choice(group_questions)
-                selected_pool.append(chosen)
+            if mode == "practice" and self.last_matched_scope not in (
+                    None, "any", "generic"):
+                # Tier order is priority order (chapter before subject
+                # top-up, already random within tier): take the first
+                # question_count so chapter questions are not diluted
+                # by the 300-row top-up pool.
+                for q in candidates:
+                    q._is_recycled = False
+                selected_pool = list(candidates[:question_count])
+            else:
+                selected_pool = list(standalones_list)
+                for group_questions in variant_groups_dict.values():
+                    chosen = rng.choice(group_questions)
+                    selected_pool.append(chosen)
 
         # Shuffle selected questions per student
         rng.shuffle(selected_pool)

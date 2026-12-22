@@ -17,6 +17,8 @@ export interface StudySessionQuizQuestion {
   correctIndex: number;
   explanation_bn: string;
   explanation_en?: string;
+  subject?: string;
+  chapter?: string;
 }
 
 export interface ResolvedStudySession {
@@ -43,7 +45,7 @@ export function getQuizQuestionsForSubjectAndChapter(params: {
   count?: number;
   seed?: number | string;
 }): StudySessionQuizQuestion[] {
-  const { subject, count = 15, seed } = params;
+  const { subject, count = 20, seed } = params;
   const subLower = (subject || "").toLowerCase();
   let poolKey: keyof typeof questionsDataset.subject_pools = "bangla";
   if (subLower.includes("গণিত") || subLower.includes("math")) poolKey = "math";
@@ -139,7 +141,7 @@ export function getStudyBreakdownForTask(params: {
       chapterTitle: params.chapterTitle,
       startPage,
       endPage,
-      count: 15,
+      count: 20,
     }),
   };
 }

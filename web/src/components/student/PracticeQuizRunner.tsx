@@ -8,6 +8,8 @@ import { QBANK_SUBJECTS, storedClassLevel } from "@/lib/qbank-subjects";
 import { MathRenderer } from "@/components/MathRenderer";
 import { getCQQuestions, evaluateCQAnswer, CQQuestionItem, CQEvaluationResult } from "@/lib/cq-topic-mapping";
 import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
+import { AskAiButton } from "@/components/student/AskAiButton";
+import { genericExplanation } from "@/lib/quiz-help";
 import { useVoiceBuddy } from "@/hooks/useVoiceBuddy";
 import { AlertCircle, CheckCircle, XCircle, ArrowRight, Smartphone, BookOpen, Sparkles, Check, HelpCircle, Volume2, Square } from "lucide-react";
 
@@ -644,6 +646,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                     <span className="badge badge-success">
                       প্রশ্ন {lang === "bn" ? toBengaliDigits(attempt.current_item.position) : attempt.current_item.position}
+                      {attempt.total_items ? ` / ${lang === "bn" ? toBengaliDigits(attempt.total_items) : attempt.total_items}` : ""}
                     </span>
                     <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
                       অনুশীলনী মোড
@@ -777,15 +780,28 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                     <MathRenderer content={item.question_text} />
                   </div>
 
-                  {item.explanation && (() => {
+                  {(() => {
+                    const topic = quizTopics.find((t) => t.id === selectedTopicId);
+                    const helpCtx = {
+                      question: item.question_text,
+                      options: (item.options || []).map((o) => o.text),
+                      studentAnswer: item.selected_answer_text || null,
+                      correctAnswer: item.correct_answer_text || null,
+                      explanation: item.explanation || "",
+                      subject: topic?.subject || qSubject || null,
+                      chapter: topic?.title || null,
+                      isCorrect: item.is_correct,
+                      lang: (lang === "en" ? "en" : "bn") as "bn" | "en",
+                    };
+                    const explanationText = genericExplanation(helpCtx);
                     const isThisSpeaking = voice.isSpeaking && speakingPos === item.position;
                     const speechText = item.is_correct
                       ? (lang === "bn"
-                          ? `সাবাশ! প্রশ্ন ${toBengaliDigits(item.position)} সঠিক হয়েছে। ব্যাখ্যা: ${item.explanation}`
-                          : `Great job on question ${item.position}! Explanation: ${item.explanation}`)
+                          ? `সাবাশ! প্রশ্ন ${toBengaliDigits(item.position)} সঠিক হয়েছে। ব্যাখ্যা: ${explanationText}`
+                          : `Great job on question ${item.position}! Explanation: ${explanationText}`)
                       : (lang === "bn"
-                          ? `মন খারাপ কোরো না! প্রশ্ন ${toBengaliDigits(item.position)} এর সঠিক ব্যাখ্যা শোনো: ${item.explanation}`
-                          : `Don't worry! Here is the explanation for question ${item.position}: ${item.explanation}`);
+                          ? `মন খারাপ কোরো না! প্রশ্ন ${toBengaliDigits(item.position)} এর সঠিক ব্যাখ্যা শোনো: ${explanationText}`
+                          : `Don't worry! Here is the explanation for question ${item.position}: ${explanationText}`);
 
                     return (
                     <div
@@ -846,8 +862,23 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                             </span>
                           </button>
                         </div>
+                        {(item.selected_answer_text || item.correct_answer_text) && (
+                          <div style={{ fontSize: "var(--text-xs)", marginBottom: 4 }}>
+                            {item.selected_answer_text && (
+                              <div>{lang === "bn" ? "তোমার উত্তর: " : "Your answer: "}<MathRenderer content={item.selected_answer_text} /></div>
+                            )}
+                            {item.correct_answer_text && (
+                              <div style={{ fontWeight: 700, color: "var(--color-success)" }}>
+                                {lang === "bn" ? "সঠিক উত্তর: " : "Correct answer: "}<MathRenderer content={item.correct_answer_text} />
+                              </div>
+                            )}
+                          </div>
+                        )}
                         <div>
-                          💡 <strong>{lang === "bn" ? "ব্যাখ্যা:" : "Explanation:"}</strong> <MathRenderer content={item.explanation} />
+                          💡 <strong>{lang === "bn" ? "ব্যাখ্যা:" : "Explanation:"}</strong> <MathRenderer content={explanationText} />
+                        </div>
+                        <div style={{ marginTop: 8 }}>
+                          <AskAiButton ctx={helpCtx} />
                         </div>
                       </div>
                     </div>

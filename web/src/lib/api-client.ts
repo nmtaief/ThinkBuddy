@@ -135,7 +135,7 @@ export const apiClient = {
         title: "Practice Quiz",
         kind: "practice",
         mode: "practice",
-        question_count: 5,
+        question_count: 20,
         concept_ids: opts?.conceptIds,
         chapter_ids: opts?.chapterIds,
       }),
@@ -215,16 +215,32 @@ export const apiClient = {
     }),
   getQuizReview: (attemptId: string) =>
     proxyFetch<any>(`/v1/attempts/${attemptId}/review`).then((res: any) =>
-      (res.items || []).map((it: any) => ({
-        position: it.position,
-        question_text: it.question?.stem?.text || it.question?.stem?.question || "",
-        is_correct: !!it.is_correct,
-        explanation:
-          it.explanation?.text || it.explanation?.explanation || "",
-        concept_id: it.question?.concept_id,
-        chapter_id: it.question?.chapter_id,
-        language: it.question?.language,
-      }))
+      (res.items || []).map((it: any) => {
+        const options = it.question?.options || [];
+        const textOf = (id: any) =>
+          options.find((o: any) => o.id === id)?.text || "";
+        const selectedId =
+          it.student_response?.selected_option_id || it.selected_option_id || "";
+        const correctId =
+          it.correct_answer?.correct_option_id || it.correct_option_id || "";
+        return {
+          position: it.position,
+          question_text: it.question?.stem?.text || it.question?.stem?.question || "",
+          is_correct: !!it.is_correct,
+          explanation:
+            (typeof it.explanation === "string" ? it.explanation : "") ||
+            it.explanation?.text || it.explanation?.explanation || "",
+          concept_id: it.question?.concept_id,
+          chapter_id: it.question?.chapter_id,
+          language: it.question?.language,
+          options,
+          selected_option_id: selectedId,
+          selected_answer_text: textOf(selectedId),
+          correct_option_id: correctId,
+          correct_answer_text:
+            textOf(correctId) || it.correct_answer?.correct_text || "",
+        };
+      })
     ),
   getWrittenQuestions: (opts?: { subject?: string; level?: string; board?: boolean; classLevel?: number; format?: string; chapter?: string; limit?: number }) => {
     const q = new URLSearchParams();

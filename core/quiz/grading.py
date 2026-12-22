@@ -64,21 +64,19 @@ class QuizGradingService:
         item.response = response
         item.time_spent_ms = time_spent_ms
 
-        # Fetch isolated key
-        key_res = await self.db.execute(
-            select(QuestionKey).where(QuestionKey.question_id == item.question_id)
-        )
-        q_key = key_res.scalar_one_or_none()
+        # Fetch isolated key + question type in one round trip.
+        row = (await self.db.execute(
+            select(QuestionKey, Question.type)
+            .join(Question, Question.id == QuestionKey.question_id, isouter=True)
+            .where(QuestionKey.question_id == item.question_id)
+        )).first()
+        q_key = row[0] if row else None
         if not q_key:
             logger.warning("No question key found for question %s", item.question_id)
             item.is_correct = False
             item.points = 0.0
             return False
-
-        # Fetch question details for type
-        q_res = await self.db.execute(select(Question).where(Question.id == item.question_id))
-        question = q_res.scalar_one_or_none()
-        q_type = question.type if question else "mcq"
+        q_type = row[1] or "mcq"
 
         is_correct = False
         if q_type == "mcq":
@@ -117,7 +115,13 @@ class QuizGradingService:
         return is_correct
 
     async def finalize_and_emit_signals(self, attempt: QuizAttempt) -> float:
-        """Compute final score, update attempt, and write learning signals with ON CONFLICT DO NOTHING."""
+        """Compute final score, update attempt, and write learning signals with ON CONFLICT DO NOTHING.
+
+        Batched: one items query + one questions query + one bulk signal
+        insert. The old per-item queries (~35 Neon round trips at ~0.85s)
+        pushed submit past the gateway timeout, so a graded attempt
+        surfaced to the student as a 500.
+        """
         items_res = await self.db.execute(
             select(AttemptItem).where(AttemptItem.attempt_id == attempt.id)
         )
@@ -132,84 +136,53 @@ class QuizGradingService:
         final_score = round((total_points / max_possible) * 100.0, 1) if max_possible > 0 else 0.0
         attempt.score = final_score
 
-        # Reduced mastery weight scaling for unverified devices (0.7x) and lowest weight on account downgrade (0.2x)
         raw_weight = getattr(attempt, "mastery_weight", 1.0)
         device_mult = 0.7 if getattr(attempt, "unverified_device", False) else 1.0
         device_mult = min(device_mult, raw_weight)
 
-        # Emit learning signals for mistakes and slow responses idempotently via ON CONFLICT DO NOTHING
-        for it in items:
-            recycled_mult = 0.7 if getattr(it, "is_recycled", False) else 1.0
+        q_res = await self.db.execute(
+            select(Question).where(
+                Question.id.in_([it.question_id for it in items]))
+        )
+        questions = {q.id: q for q in q_res.scalars().all()}
 
+        now = datetime.now(UTC)
+        signal_rows: list[dict[str, Any]] = []
+        for it in items:
+            q = questions.get(it.question_id)
+            if q is None:
+                continue
+            recycled_mult = 0.7 if getattr(it, "is_recycled", False) else 1.0
             # Correct signal (score must propagate to Progress, not only
             # mistakes): practice/assessed source names mastery understands.
             if it.is_correct is True:
-                q_res = await self.db.execute(select(Question).where(Question.id == it.question_id))
-                q = q_res.scalar_one_or_none()
-                if q:
-                    source = "practice_correct" if attempt.mode == "practice" else "quiz_correct"
-                    stmt_ok = (
-                        pg_insert(LearningSignal)
-                        .values(
-                            id=uuid.uuid4(),
-                            student_id=attempt.student_id,
-                            source=source,
-                            chapter_id=q.chapter_id,
-                            concept_id=q.concept_id,
-                            weight=round(1.0 * device_mult * recycled_mult, 2),
-                            ref_id=str(it.id),
-                            at=datetime.now(UTC),
-                        )
-                        .on_conflict_do_nothing(index_elements=["student_id", "source", "ref_id"])
-                    )
-                    await self.db.execute(stmt_ok)
-
-            # Mistake signal
+                signal_rows.append(dict(
+                    id=uuid.uuid4(), student_id=attempt.student_id,
+                    source="practice_correct" if attempt.mode == "practice" else "quiz_correct",
+                    chapter_id=q.chapter_id, concept_id=q.concept_id,
+                    weight=round(1.0 * device_mult * recycled_mult, 2),
+                    ref_id=str(it.id), at=now))
             if it.is_correct is False:
-                q_res = await self.db.execute(select(Question).where(Question.id == it.question_id))
-                q = q_res.scalar_one_or_none()
-                if q:
-                    weight_wrong = round(1.0 * device_mult * recycled_mult, 2)
-                    stmt_wrong = (
-                        pg_insert(LearningSignal)
-                        .values(
-                            id=uuid.uuid4(),
-                            student_id=attempt.student_id,
-                            source="practice_wrong" if attempt.mode == "practice" else "quiz_wrong",
-                            chapter_id=q.chapter_id,
-                            concept_id=q.concept_id,
-                            weight=weight_wrong,
-                            ref_id=str(it.id),
-                            at=datetime.now(UTC),
-                        )
-                        .on_conflict_do_nothing(index_elements=["student_id", "source", "ref_id"])
-                    )
-                    await self.db.execute(stmt_wrong)
-
-            # Slow response signal (> 90s)
+                signal_rows.append(dict(
+                    id=uuid.uuid4(), student_id=attempt.student_id,
+                    source="practice_wrong" if attempt.mode == "practice" else "quiz_wrong",
+                    chapter_id=q.chapter_id, concept_id=q.concept_id,
+                    weight=round(1.0 * device_mult * recycled_mult, 2),
+                    ref_id=str(it.id), at=now))
             if it.time_spent_ms > 90000:
-                q_res = await self.db.execute(select(Question).where(Question.id == it.question_id))
-                q = q_res.scalar_one_or_none()
-                if q:
-                    weight_slow = round(0.5 * device_mult * recycled_mult, 2)
-                    stmt_slow = (
-                        pg_insert(LearningSignal)
-                        .values(
-                            id=uuid.uuid4(),
-                            student_id=attempt.student_id,
-                            source="quiz_slow",
-                            chapter_id=q.chapter_id,
-                            concept_id=q.concept_id,
-                            weight=weight_slow,
-                            ref_id=str(it.id),
-                            at=datetime.now(UTC),
-                        )
-                        .on_conflict_do_nothing(index_elements=["student_id", "source", "ref_id"])
-                    )
-                    await self.db.execute(stmt_slow)
-
+                signal_rows.append(dict(
+                    id=uuid.uuid4(), student_id=attempt.student_id,
+                    source="quiz_slow",
+                    chapter_id=q.chapter_id, concept_id=q.concept_id,
+                    weight=round(0.5 * device_mult * recycled_mult, 2),
+                    ref_id=str(it.id), at=now))
+        if signal_rows:
+            await self.db.execute(
+                pg_insert(LearningSignal).values(signal_rows)
+                .on_conflict_do_nothing(
+                    index_elements=["student_id", "source", "ref_id"]))
         await self.db.flush()
-        await self._propagate_to_study_loop(attempt, items)
+        await self._propagate_to_study_loop(attempt, items, questions)
         try:
             from core.progress.service import ProgressService
 
@@ -218,7 +191,7 @@ class QuizGradingService:
             logger.exception("mastery recompute after quiz failed")
         return final_score
 
-    async def _propagate_to_study_loop(self, attempt: QuizAttempt, items: list) -> None:
+    async def _propagate_to_study_loop(self, attempt: QuizAttempt, items: list, questions: dict | None = None) -> None:
         """Quiz -> Study Loop topic score (70/30) -> rebuilt routine.
         Matches topics by concept_id, chapter_id, or normalized title;
         idempotent per attempt so re-submit never double-counts."""
@@ -242,11 +215,14 @@ class QuizGradingService:
             processed = list(state.get("processed_quiz_attempts") or [])
             if str(attempt.id) in processed:
                 return
+            if questions is None:
+                q_res = await self.db.execute(select(Question).where(
+                    Question.id.in_([it.question_id for it in items])))
+                questions = {q.id: q for q in q_res.scalars().all()}
+            from core.quiz.topic_bank import chapter_tokens, subject_slugs
             by_topic: dict[str, list[dict[str, Any]]] = {}
             for it in items:
-                q = (await self.db.execute(
-                    select(Question).where(Question.id == it.question_id)
-                )).scalar_one_or_none()
+                q = questions.get(it.question_id)
                 if q is None:
                     continue
                 match = None
@@ -262,6 +238,25 @@ class QuizGradingService:
                         _c = _norm(q.concept_id)
                         if _c and (_c in _norm(t.get("title")) or _c in _norm(t.get("id"))):
                             match = t; break
+                if match is None:
+                    # Study-loop topics usually have NO concept/chapter id:
+                    # match bank rubric subject + chapter against the topic
+                    # subject + title. Subject must match exactly (never
+                    # credit a topic from another subject's questions);
+                    # chapter tokens must overlap when both sides name one.
+                    rubric = q.rubric or {}
+                    q_slugs = subject_slugs(str(rubric.get("subject") or ""))
+                    q_tokens = set(chapter_tokens(str(rubric.get("chapter") or "")))
+                    for t in topics:
+                        t_slugs = subject_slugs(
+                            str(t.get("subject_slug") or t.get("subject") or ""))
+                        if not q_slugs or not set(q_slugs) & set(t_slugs):
+                            continue
+                        t_tokens = set(chapter_tokens(str(t.get("title") or "")))
+                        if q_tokens and t_tokens and not (q_tokens & t_tokens):
+                            continue
+                        match = t
+                        break
                 if match is None:
                     continue
                 diff = "hard" if (q.difficulty or 0.5) >= 0.75 else "easy" if (q.difficulty or 0.5) <= 0.35 else "medium"
