@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Language, translations, toBengaliDigits, fmtNum, L, localizeText} from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { MathRenderer } from "@/components/MathRenderer";
 import { apiClient } from "@/lib/api-client";
 import { QBANK_SUBJECTS } from "@/lib/qbank-subjects";

@@ -18,7 +18,7 @@ import {
   getActiveRevisionQueue,
 } from "@/lib/revision-queue-engine";
 import RevisionSessionView from "./RevisionSessionView";
-import { toBengaliDigits, Language, fmtNum, L, localizeText} from "@/lib/i18n";
+import { toBengaliDigits, Language, fmtNum, L, localizeText } from "@/lib/i18n";
 
 interface RevisionQueueViewProps {
   lang?: Language;

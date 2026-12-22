@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { ChildSummary, UploadedStudyNote } from "@/lib/types";
-import { Language, translations, toBengaliDigits, fmtNum, L, localizeText} from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import {
   Users,

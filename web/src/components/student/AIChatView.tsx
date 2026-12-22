@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { ChatMessage, ChatCitation } from "@/lib/types";
-import { Language, translations, toBengaliDigits, localizeText, fmtNum, L, localizeText} from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, localizeText, fmtNum, L } from "@/lib/i18n";
 import { MathRenderer } from "@/components/MathRenderer";
 import { ThinkBuddyMascot, StaticMascotAvatar, MascotState } from "@/components/student/ThinkBuddyMascot";
 import { useVoiceBuddy, voiceErrorMessage } from "@/hooks/useVoiceBuddy";

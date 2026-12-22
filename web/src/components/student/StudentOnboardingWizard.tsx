@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { Language, translations, toBengaliDigits, fmtNum, L, localizeText} from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { getSubjectsForClassAndGroup, SubjectItem, ChapterItem } from "@/lib/curriculum-data";
 import { computeClientAllocation, RoutineStrategy, DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
 import { csrfHeaders } from "@/lib/api-client";

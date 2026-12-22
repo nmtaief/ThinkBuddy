@@ -17,7 +17,7 @@ import {
   CheckCircle2,
   ShieldAlert,
 } from "lucide-react";
-import { Language, toBengaliDigits, fmtNum, L, localizeText} from "@/lib/i18n";
+import { Language, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { TodayPayload } from "@/lib/types";
 import { DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
 import { loadStoredNightly, loadStoredRoutine, routineToSchedule, type LoopNightly } from "@/lib/routine-sync";

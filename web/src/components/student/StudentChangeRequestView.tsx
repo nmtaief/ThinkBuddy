@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Language, translations, toBengaliDigits, fmtNum, L, localizeText} from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import { GitPullRequest, CheckCircle2 } from "lucide-react";
 

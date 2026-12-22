@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { StudyTask, PageStudyBreakdown, HomeworkTask } from "@/lib/types";
-import { Language, translations, toBengaliDigits, fmtNum, L, localizeText} from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import {
   enrichStudyTaskWithCurriculumData,
   getStudyBreakdownForTask,

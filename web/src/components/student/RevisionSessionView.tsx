@@ -18,7 +18,7 @@ import {
   getActiveRevisionQueue,
   recordRevisionReviewOutcome,
 } from "@/lib/revision-queue-engine";
-import { toBengaliDigits, fmtNum, L, localizeText} from "@/lib/i18n";
+import { toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
 import { useVoiceBuddy } from "@/hooks/useVoiceBuddy";
 import { buildDeepQuestionExplanation } from "@/lib/deep-explanation-engine";

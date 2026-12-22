@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { QuizAttempt, QuizReviewItem, ClientConfig } from "@/lib/types";
-import { Language, translations, toBengaliDigits, fmtNum, L, localizeText} from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { apiClient, csrfHeaders } from "@/lib/api-client";
 import { QBANK_SUBJECTS, storedClassLevel } from "@/lib/qbank-subjects";
 import { MathRenderer } from "@/components/MathRenderer";

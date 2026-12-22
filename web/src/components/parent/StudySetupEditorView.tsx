@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { StudySetup, ClientConfig } from "@/lib/types";
-import { Language, translations, toBengaliDigits, fmtNum, L, localizeText} from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import { Save, AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
 
