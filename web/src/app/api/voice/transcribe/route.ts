@@ -73,6 +73,15 @@ export async function POST(req: NextRequest) {
     const headers: Record<string, string> = {
       "ngrok-skip-browser-warning": "1",
       "X-User-Id": userId,
+      // Gateway ClientHeadersMiddleware rejects requests without these
+      // (HTTP 400 INVALID_CLIENT_HEADERS). The voice BFF routes originally
+      // omitted them, so capabilities reported tts_available=false and
+      // speak never reached Piper -- the UI silently used browser TTS.
+      "X-Client-Platform": "web",
+      "X-Client-Form-Factor": "desktop",
+      "X-App-Version": "1.0.0",
+      "X-Device-Id": `web-${userId}`,
+      "Accept-Language": "bn",
     };
     if (process.env.INTERNAL_SERVICE_TOKEN) {
       headers["X-Internal-Service-Token"] = process.env.INTERNAL_SERVICE_TOKEN;

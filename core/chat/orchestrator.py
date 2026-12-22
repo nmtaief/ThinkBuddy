@@ -493,7 +493,9 @@ def _citation_chapter_label(title: str, chapter_number) -> str:
 def _chapter_number_only_language(content: str) -> str | None:
     """Deterministic language for a chapter-number-only ask.
 
-    "Chapter 1" -> en, "অধ্যায় ১" -> bn, "oddhay 1" -> banglish,
+    "Chapter 1" -> en, "অধ্যায় ১" -> bn, "oddhay 1" -> bn
+    (Banglish input, Bangla-script answer unless Banglish is
+    explicitly requested),
     with or without the UI brief suffix in either language. A bare
     coordinate has too few letters for script-ratio voting and the
     Bangla textbook context / profile medium kept flipping the
@@ -506,49 +508,150 @@ def _chapter_number_only_language(content: str) -> str | None:
     if re.fullmatch(r"(?:অধ্যায়|অধ্যায়)\s*[-–:]?\s*[০-৯0-9]{1,2}", text):
         return "bn"
     if re.fullmatch(r"(?:oddhay|oddhyay)\s*[-–:]?\s*\d{1,2}", text, re.I):
-        return "banglish"
+        return "bn"
     return None
 
 
-def _mirror_language(content: str, fallback: str = "bn") -> str:
-    """Mirror student's language/register.
+def _explicit_language_request(content: str) -> str | None:
+    """Explicit answer-language request, last one wins.
 
-    Explicit request wins ("in English", "banglay bolo", "banglish e
-    bolo"). Otherwise script ratio decides: a mostly-English sentence
-    naming one Bangla term stays English; Bangla script stays bn;
-    Latin-script Bangla (Banglish function words) stays banglish.
-    Payload/profile medium must not override the actual message.
+    "in bangla" / "banglay bolo" / "বাংলায় বলো" -> bn,
+    "in english" / "english e bolo" -> en,
+    "in banglish" / "banglish e bolo" -> banglish.
+    A subject mention ("bangla boi er chapter 1") is NOT a request.
+    """
+    text = _strip_length_clause(content or "").lower()
+    hits: list[tuple[int, str]] = []
+    for lang, pat in (
+        ("banglish", r"\bin banglish\b|banglish\s*(?:e|te|tay)\s*(?:bolo|dao|explain|likho|answer)?\b|বাংলিশে"),
+        ("bn", r"\bin bangla\b|\bbangla\s*(?:te|tay|y)\s*(?:bolo|dao|explain|likho|answer)?\b|\bbanglay\s*(?:bolo|dao|explain|likho|answer)?\b|বাংলায়|বাংলাতে|বাংলা ভাষায়"),
+        ("en", r"\bin english\b|\benglish\s*(?:e|te|tay)\s*(?:bolo|dao|explain|likho|answer)?\b|\bingrejite\b|ইংরেজিতে|ইংরেজীতে"),
+    ):
+        for m in re.finditer(pat, text):
+            hits.append((m.start(), lang))
+    if not hits:
+        return None
+    return max(hits)[1]
+
+
+def _mirror_language(content: str, fallback: str = "bn") -> str:
+    """Answer language for a student message.
+
+    Explicit request wins ("in bangla", "in English", "banglish e
+    bolo"). Bangla script -> bn, English -> en. Banglish input
+    (Latin-script Bangla) -> bn: the student asked why Buddy
+    answers in Banglish ("banglish e kno korche"), so proper
+    Bangla script is the default and Banglish is used only when
+    explicitly requested. UI language never decides.
     """
     text = _strip_length_clause(content or "")
-    low = text.lower()
-    if re.search(r"\bin english\b|english e bolo|ingrejite bolo", low):
-        return "en"
-    if re.search(r"banglish e|banglish-e|in banglish", low):
-        return "banglish"
-    if re.search(r"banglay bolo|bangla te bolo|বাংলায় বলো|বাংলাতে বলো", low):
-        return "bn"
+    explicit = _explicit_language_request(text)
+    if explicit:
+        return explicit
     _chapter_only = _chapter_number_only_language(text)
     if _chapter_only:
         return _chapter_only
-    # UI prefix/suffix already stripped above: the answer language
-    # follows the student's own query (Bangla script -> bn even
-    # under English UI, English -> en even under Bangla UI,
-    # Banglish -> banglish), never the UI language.
     bn_letters = sum(1 for ch in text if "\u0980" <= ch <= "\u09ff")
     latin_letters = sum(1 for ch in text if ch.isascii() and ch.isalpha())
     if bn_letters and bn_letters >= latin_letters:
         return "bn"
-    words = re.findall(r"[a-z]+", low)
+    words = re.findall(r"[a-z]+", text.lower())
     if words:
         strong = sum(1 for w in words if w in _BANGLISH_STRONG)
         if strong >= 2 or (strong >= 1 and len(words) <= 14):
-            return "banglish"
+            return "bn"
     if latin_letters >= 3:
         return "en"
     if bn_letters:
         return "bn"
     return fallback or "bn"
 
+
+_FOLLOWUP_PATTERNS = (
+    # Language switch alone / with a redo verb: same topic, new language.
+    r"(?:please\s+)?(?:in\s+)?(?:bangla|english|banglish)(?:\s*(?:te|tay|y|e))?"
+    r"(?:\s+(?:bolo|dao|explain|likho|answer|kore\s+dao|bolen|den))?",
+    r"(?:banglay|bangla\s+te|english\s+e|banglish\s+e|বাংলায়|বাংলাতে|ইংরেজিতে)"
+    r"(?:\s+(?:বলো|বলুন|দাও|দিন|বোঝাও|explain|bolo|dao))?",
+    r"(?:translate|convert)(?:\s+(?:it|this|that))?(?:\s+(?:to|in)\s+(?:bangla|english|banglish))?",
+    # Repeat / continue / clarify the previous answer.
+    r"(?:please\s+)?(?:again|repeat|explain(?:\s+(?:again|more|it|this))?|more|continue|what|why|how)",
+    r"(?:abar|aro|ar\s*ektu|ektu)\s+(?:bolo|dao|bujhiye\s+dao|explain)(?:\s+to)?",
+    r"(?:bujhlam\s+na|bujhi\s+nai|bujhte\s+parlam\s+na|বুঝলাম\s+না|বুঝতে\s+পারলাম\s+না)",
+    r"(?:আবার|আরো|আরেকটু|একটু)\s*(?:বলো|বলুন|বুঝিয়ে\s+বলো|বুঝিয়ে\s+দাও|দাও)",
+    r"(?:বুঝিয়ে\s+বলো|বুঝিয়ে\s+দাও|কী|কি|কেন|কীভাবে)",
+    r"(?:etar|itar|this|that|er|এর|এটার)?\s*(?:example|udahoron|উদাহরণ)(?:\s+(?:dao|den|দাও|দিন))?",
+    r"(?:sohoj|easy|simple)(?:\s+kore)?(?:\s+(?:bolo|dao|explain|বলো))?",
+    r"(?:সহজ\s+করে|বিস্তারিত(?:ভাবে)?|সংক্ষেপে|short\s+e|briefly|in\s+detail|step\s+by\s+step)"
+    r"(?:\s+(?:bolo|dao|explain|বলো|দাও))?",
+    r"(?:etar|itar|this|that|এর|এটার)\s+(?:formula|definition|meaning|সূত্র|সংজ্ঞা|মানে)(?:\s+(?:ki|কী|কি))?",
+)
+
+
+def _is_context_followup(content: str) -> bool:
+    """Short same-chat follow-up with no new topic of its own.
+
+    "In bangla", "বাংলায় বলো", "abar bolo", "bujhlam na",
+    "example dao" refer to the previous turn. Treating "In bangla"
+    as a fresh query parsed "bangla" as the Bangla subject and
+    answered a different chapter (বাংলা নববর্ষ) instead of redoing
+    the previous math solution in Bangla.
+    """
+    text = _strip_length_clause(content or "").strip(" \t\r\n।.!?,:;()[]-–—")
+    text = re.sub(r"\s+", " ", text).lower()
+    if not text or len(text) > 80:
+        return False
+    return any(re.fullmatch(pat, text) for pat in _FOLLOWUP_PATTERNS)
+
+
+def _followup_prev(history_messages) -> tuple[str, str]:
+    """Last real user question + last assistant answer in this chat."""
+    prev_user = ""
+    prev_assistant = ""
+    for msg in reversed(history_messages or []):
+        role = msg.get("role")
+        text = str(msg.get("content", "")).strip()
+        if not text:
+            continue
+        if role == "assistant" and not prev_assistant:
+            prev_assistant = text
+        elif role == "user" and not prev_user and not _is_context_followup(text):
+            prev_user = text
+        if prev_user and prev_assistant:
+            break
+    return prev_user, prev_assistant
+
+
+def _prompt_question(content: str, history_messages, is_followup: bool,
+                     prev_user: str, prev_assistant: str) -> str:
+    """Question text for the LLM, carrying same-chat context.
+
+    A follow-up redoes/continues the SAME previous answer (language
+    words are the answer language, never a new subject/topic).
+    Other turns get the last exchange as context only when the new
+    message refers back to it; an explicit new topic always wins.
+    """
+    if is_followup:
+        return (
+            f"Previous question in this chat: {sanitize_chunk_text(prev_user)}\n"
+            f"Previous answer in this chat: {sanitize_chunk_text(prev_assistant[:1800])}\n"
+            f"Student follow-up: {sanitize_chunk_text(_strip_length_clause(content).strip())}\n"
+            "This is the SAME chat and SAME topic. Redo or continue the previous "
+            "answer only, applying the follow-up instruction (language/style/detail). "
+            "Do not change the topic, subject or chapter, and do not answer a new "
+            "question. A language name in the follow-up (Bangla/English/Banglish) "
+            "is the requested answer language, not a subject or topic."
+        )
+    if prev_user or prev_assistant:
+        return (
+            f"Previous question in this chat (context only): {sanitize_chunk_text(prev_user[:600])}\n"
+            f"Previous answer in this chat (context only): {sanitize_chunk_text(prev_assistant[:900])}\n"
+            f"New question: {sanitize_chunk_text(content)}\n"
+            "Use the previous exchange only if the new question refers back to it "
+            "(pronouns, 'eta', 'that', next part). If the new question names its own "
+            "topic, answer that topic and ignore the previous one."
+        )
+    return sanitize_chunk_text(content)
 
 def _language_instruction(language: str) -> str:
     return {
@@ -1052,6 +1155,16 @@ class ChatOrchestrator:
             session_id=session_id,
         )
 
+        # Same-chat context first: a short follow-up ("In bangla",
+        # "abar bolo") redoes the previous turn, it is not a new
+        # topic. History needs the persisted session id (the web
+        # BFF now returns it in the first meta event).
+        recent_history = await self.chat_service.get_recent_messages(session.id, limit=6)
+        _prev_user, _prev_assistant = _followup_prev(recent_history)
+        _is_followup = _is_context_followup(payload.content) and bool(_prev_user or _prev_assistant)
+        effective_content = _prev_user if (_is_followup and _prev_user) else payload.content
+        prompt_question = _prompt_question(
+            payload.content, recent_history, _is_followup, _prev_user, _prev_assistant)
         language = _mirror_language(payload.content, payload.language or (student_profile.get("medium") if student_profile else "bn") or "bn")
 
         # 3.5. Demo AI call cap (judges cannot burn API quota): fixed 2h window per demo user,
@@ -1087,7 +1200,7 @@ class ChatOrchestrator:
 
         # 4. Query Intent Classification
         gateway = await self._get_gateway()
-        intent = await gateway.classify_query(payload.content)
+        intent = await gateway.classify_query(effective_content)
 
         if intent == "quiz_integrity":
             refusal_text = (
@@ -1205,7 +1318,7 @@ class ChatOrchestrator:
             return
 
         if intent == "study_guidance":
-            q_lower = payload.content.lower()
+            q_lower = effective_content.lower()
             if "english" in q_lower or "ইংরেজি" in q_lower:
                 guidance_reply = (
                     "Don't worry at all! Building confidence in English takes time and steady daily practice. "
@@ -1273,9 +1386,8 @@ class ChatOrchestrator:
             return
 
         # 4a. Pedagogical & Conversational Scope Override
-        recent_history = await self.chat_service.get_recent_messages(session.id, limit=6)
-        pedagogical_override = await self._resolve_pedagogical_override(
-            payload.content, student_profile, recent_history, language
+        pedagogical_override = None if _is_followup else await self._resolve_pedagogical_override(
+            effective_content, student_profile, recent_history, language
         )
         if pedagogical_override is not None:
             ans_text, ans_cits = pedagogical_override
@@ -1327,7 +1439,7 @@ class ChatOrchestrator:
         )
 
         stream_math_intent = parse_math_query(
-            text=payload.content,
+            text=effective_content,
             default_class=int(
                 payload.class_override
                 or (student_profile.get("class_level") if student_profile else 8)
@@ -1335,7 +1447,7 @@ class ChatOrchestrator:
             ),
         )
 
-        if stream_math_intent.is_math_query:
+        if stream_math_intent.is_math_query and not _is_followup:
             math_res = await lookup_math_item(self.db, stream_math_intent)
             # Only authoritative indexed matches short-circuit. A not_found lookup
             # falls through to the normal RAG + LLM path so unindexed exercise
@@ -1444,7 +1556,7 @@ class ChatOrchestrator:
             async def _run_tool_loop() -> Any:
                 try:
                     return await tool_orch.run(
-                        query=payload.content,
+                        query=effective_content,
                         provider=payload.provider,
                         student_profile=student_profile,
                         language=language,
@@ -1521,7 +1633,7 @@ class ChatOrchestrator:
             rewrite_conversational_query,
         )
 
-        extracted_intent = parse_student_intent(payload.content)
+        extracted_intent = parse_student_intent(effective_content)
         effective_scope = resolve_effective_scope(
             current_intent=extracted_intent,
             history_messages=recent_history,
@@ -1529,7 +1641,7 @@ class ChatOrchestrator:
             class_override=payload.class_override,
         )
         effective_query = await rewrite_conversational_query(
-            raw_query=payload.content,
+            raw_query=effective_content,
             history_messages=recent_history,
             effective_scope=effective_scope,
             db=self.db,
@@ -1550,9 +1662,9 @@ class ChatOrchestrator:
             fallback_text = _not_found_text(language)
             try:
                 _fb = await gateway.generate_chat(
-                    _knowledge_fallback_messages(payload.content, language, chunks),
+                    _knowledge_fallback_messages(prompt_question, language, chunks),
                     timeout=35.0,
-                    max_tokens=_buddy_max_tokens(payload.content, effective_scope.get("subject") or extracted_intent.subject))
+                    max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
                 from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRFB
                 if _fb.content and _fb.content.strip() != _ERRFB:
                     fallback_text = _strip_jargon(_fb.content)
@@ -1561,7 +1673,7 @@ class ChatOrchestrator:
             except Exception:
                 pass
             meta_json = json.dumps(
-                {"message_id": str(message_id), "retrieval_confidence": confidence}
+                {"message_id": str(message_id), "session_id": str(session.id), "retrieval_confidence": confidence}
             )
             yield f"event: meta\ndata: {meta_json}\n\n"
             yield f"event: token\ndata: {json.dumps({'delta': fallback_text})}\n\n"
@@ -1592,7 +1704,7 @@ class ChatOrchestrator:
             return
 
         # 7. Confident Generation with Authoritative Citations
-        meta_json = json.dumps({"message_id": str(message_id), "retrieval_confidence": confidence})
+        meta_json = json.dumps({"message_id": str(message_id), "session_id": str(session.id), "retrieval_confidence": confidence})
         yield f"event: meta\ndata: {meta_json}\n\n"
 
         prompt_messages = [
@@ -1616,8 +1728,8 @@ class ChatOrchestrator:
                 "content": (
                     "Context (Textbook Data - Reference Only):\n<context>\n"
                     + "\n---\n".join(f"[{c.book_title} | chapter {c.chapter_number} {c.chapter_title} | printed page {c.printed_page}]\n" + sanitize_chunk_text(c.text[:1400]) for c in chunks[:6])
-                    + f"\n</context>\n\nQuestion: {sanitize_chunk_text(payload.content)}"
-                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}" + _chapter_only_prompt_note(payload.content)
+                    + f"\n</context>\n\nQuestion: {prompt_question}"
+                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}" + _chapter_only_prompt_note(effective_content)
                 ),
             },
         ]
@@ -1628,7 +1740,7 @@ class ChatOrchestrator:
         # Stream tokens with client disconnect cancellation
         try:
             _held_first: str | None = None
-            async for token in gateway.stream_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(payload.content, effective_scope.get("subject") or extracted_intent.subject)):
+            async for token in gateway.stream_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject)):
                 if request is not None and await request.is_disconnected():
                     logger.info("Client disconnected during SSE stream for %s.", student_id)
                     return
@@ -1653,7 +1765,7 @@ class ChatOrchestrator:
                 if _held_first.strip() == _ERR and chunks:
                     # Server unavailable: one non-stream retry first.
                     try:
-                        _retry = await gateway.generate_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(payload.content, effective_scope.get("subject") or extracted_intent.subject))
+                        _retry = await gateway.generate_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
                         if _retry.content and _retry.content.strip() != _ERR:
                             _txt = _strip_jargon(_retry.content)
                             full_content_parts.append(_txt); tokens_out_count += 1
@@ -1690,7 +1802,7 @@ class ChatOrchestrator:
             full_content_parts.append(_snippet)
             yield f"event: token\ndata: {json.dumps({'delta': _snippet}, ensure_ascii=False)}\n\n"
         # Citations: SSE event for each chunk (Rule 8: printed_page strictly sent)
-        for chunk in _dedupe_citations(chunks, confidence, answer="".join(full_content_parts), query=payload.content, expected_class=effective_scope.get("class_level")):
+        for chunk in _dedupe_citations(chunks, confidence, answer="".join(full_content_parts), query=effective_content, expected_class=effective_scope.get("class_level")):
             citation_payload = {
                 "chunk_id": str(chunk.chunk_id),
                 "book_title": chunk.book_title,
@@ -1715,7 +1827,7 @@ class ChatOrchestrator:
             student_id=student_id,
             user_content=payload.content,
             assistant_content=full_assistant_text,
-            citations=_dedupe_citations(chunks, confidence, answer=full_assistant_text, query=payload.content, expected_class=effective_scope.get("class_level")),
+            citations=_dedupe_citations(chunks, confidence, answer=full_assistant_text, query=effective_content, expected_class=effective_scope.get("class_level")),
             retrieval_confidence=confidence,
             tokens_in=tokens_in_count,
             tokens_out=tokens_out_count,
@@ -1765,11 +1877,21 @@ class ChatOrchestrator:
             student_id=student_id,
             session_id=session_id,
         )
+        # Same-chat context first: a short follow-up ("In bangla",
+        # "abar bolo") redoes the previous turn, it is not a new
+        # topic. History needs the persisted session id (the web
+        # BFF now returns it in the first meta event).
+        recent_history = await self.chat_service.get_recent_messages(session.id, limit=6)
+        _prev_user, _prev_assistant = _followup_prev(recent_history)
+        _is_followup = _is_context_followup(payload.content) and bool(_prev_user or _prev_assistant)
+        effective_content = _prev_user if (_is_followup and _prev_user) else payload.content
+        prompt_question = _prompt_question(
+            payload.content, recent_history, _is_followup, _prev_user, _prev_assistant)
         language = _mirror_language(payload.content, payload.language or (student_profile.get("medium") if student_profile else "bn") or "bn")
 
         # 2. Classification
         gateway = await self._get_gateway()
-        intent = await gateway.classify_query(payload.content)
+        intent = await gateway.classify_query(effective_content)
         if intent in [
             "quiz_integrity",
             "unsafe",
@@ -1797,7 +1919,7 @@ class ChatOrchestrator:
                     )
                 )
             elif intent == "study_guidance":
-                q_lower = payload.content.lower()
+                q_lower = effective_content.lower()
                 if "english" in q_lower or "ইংরেজি" in q_lower:
                     refusal_text = (
                         "Don't worry at all! Building confidence in English takes time and steady daily practice. "
@@ -1869,9 +1991,8 @@ class ChatOrchestrator:
             return resp
 
         # 2a. Pedagogical & Conversational Scope Override
-        recent_history = await self.chat_service.get_recent_messages(session.id, limit=6)
-        pedagogical_override = await self._resolve_pedagogical_override(
-            payload.content, student_profile, recent_history, language
+        pedagogical_override = None if _is_followup else await self._resolve_pedagogical_override(
+            effective_content, student_profile, recent_history, language
         )
         if pedagogical_override is not None:
             ans_text, ans_cits = pedagogical_override
@@ -1929,7 +2050,7 @@ class ChatOrchestrator:
         )
 
         json_math_intent = parse_math_query(
-            text=payload.content,
+            text=effective_content,
             default_class=int(
                 payload.class_override
                 or (student_profile.get("class_level") if student_profile else 8)
@@ -1937,7 +2058,7 @@ class ChatOrchestrator:
             ),
         )
 
-        if json_math_intent.is_math_query:
+        if json_math_intent.is_math_query and not _is_followup:
             math_res = await lookup_math_item(self.db, json_math_intent)
             # Indexed matches only; not_found falls through to RAG + LLM below.
             if math_res.status in ["single_match", "multiple_matches"]:
@@ -2028,7 +2149,7 @@ class ChatOrchestrator:
                 deepseek_base_url=(_json_ds_db or {}).get("base_url"),
             )
             res = await tool_orch.run(
-                query=payload.content,
+                query=effective_content,
                 provider=payload.provider,
                 student_profile=student_profile,
                 language=language,
@@ -2069,7 +2190,7 @@ class ChatOrchestrator:
             rewrite_conversational_query,
         )
 
-        extracted_intent = parse_student_intent(payload.content)
+        extracted_intent = parse_student_intent(effective_content)
         effective_scope = resolve_effective_scope(
             current_intent=extracted_intent,
             history_messages=recent_history,
@@ -2077,7 +2198,7 @@ class ChatOrchestrator:
             class_override=payload.class_override,
         )
         effective_query = await rewrite_conversational_query(
-            raw_query=payload.content,
+            raw_query=effective_content,
             history_messages=recent_history,
             effective_scope=effective_scope,
             db=self.db,
@@ -2098,9 +2219,9 @@ class ChatOrchestrator:
             fallback_text = _not_found_text(language)
             try:
                 _fb = await gateway.generate_chat(
-                    _knowledge_fallback_messages(payload.content, language, chunks),
+                    _knowledge_fallback_messages(prompt_question, language, chunks),
                     timeout=35.0,
-                    max_tokens=_buddy_max_tokens(payload.content, effective_scope.get("subject") or extracted_intent.subject))
+                    max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
                 from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRFB
                 if _fb.content and _fb.content.strip() != _ERRFB:
                     fallback_text = _strip_jargon(_fb.content)
@@ -2161,17 +2282,17 @@ class ChatOrchestrator:
                 "content": (
                     "Context (Textbook Data - Reference Only):\n<context>\n"
                     + "\n---\n".join(f"[{c.book_title} | chapter {c.chapter_number} {c.chapter_title} | printed page {c.printed_page}]\n" + sanitize_chunk_text(c.text[:1400]) for c in chunks[:6])
-                    + f"\n</context>\n\nQuestion: {payload.content}"
-                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}" + _chapter_only_prompt_note(payload.content)
+                    + f"\n</context>\n\nQuestion: {prompt_question}"
+                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}" + _chapter_only_prompt_note(effective_content)
                 ),
             },
         ]
-        gen_result = await gateway.generate_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(payload.content, effective_scope.get("subject") or extracted_intent.subject))
+        gen_result = await gateway.generate_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
         from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERR0
         if gen_result.content == _ERR0:
             # Server unavailable: retry once before snippet fallback.
             await asyncio.sleep(1.0)
-            gen_result = await gateway.generate_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(payload.content, effective_scope.get("subject") or extracted_intent.subject))
+            gen_result = await gateway.generate_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
         latency_ms = int((time.perf_counter() - start_time) * 1000)
 
         final_content = _strip_jargon(gen_result.content)
@@ -2194,7 +2315,7 @@ class ChatOrchestrator:
             student_id=student_id,
             user_content=payload.content,
             assistant_content=final_content,
-            citations=_dedupe_citations(chunks, confidence, answer=final_content, query=payload.content, expected_class=effective_scope.get("class_level")),
+            citations=_dedupe_citations(chunks, confidence, answer=final_content, query=effective_content, expected_class=effective_scope.get("class_level")),
             retrieval_confidence=confidence,
             tokens_in=toks_in,
             tokens_out=toks_out,
@@ -2214,7 +2335,7 @@ class ChatOrchestrator:
                 printed_page=c.printed_page,  # Rule 8: Authoritative printed page number
                 score=c.score,
             )
-            for c in _dedupe_citations(chunks, confidence, answer=final_content, query=payload.content, expected_class=effective_scope.get("class_level"))
+            for c in _dedupe_citations(chunks, confidence, answer=final_content, query=effective_content, expected_class=effective_scope.get("class_level"))
         ]
 
         response_obj = ChatMessageResponse(

@@ -5,7 +5,7 @@ import { ChatMessage, ChatCitation } from "@/lib/types";
 import { Language, translations, toBengaliDigits } from "@/lib/i18n";
 import { MathRenderer } from "@/components/MathRenderer";
 import { ThinkBuddyMascot, StaticMascotAvatar, MascotState } from "@/components/student/ThinkBuddyMascot";
-import { useVoiceBuddy, VOICE_ERROR_MESSAGES } from "@/hooks/useVoiceBuddy";
+import { useVoiceBuddy, voiceErrorMessage } from "@/hooks/useVoiceBuddy";
 import {
   analyzeEnglishWriting,
   enqueueVocabWordIntoRevision,
@@ -499,7 +499,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
         setJustCompleted(true);
         setTimeout(() => setJustCompleted(false), 2500);
         if (buddyVoiceEnabled) {
-          voice.speakText(fullAssistantReply, "friendly", lang === "bn" ? "bn" : "en");
+          voice.speakText(fullAssistantReply, "friendly", lang === "bn" ? "bn" : "en", assistantMessageId);
         }
       }
     } catch (err: unknown) {
@@ -824,10 +824,11 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
             justifyContent: "space-between",
           }}
         >
-          <span>{VOICE_ERROR_MESSAGES[voice.voiceError] || voice.voiceError}</span>
+          <span>{voiceErrorMessage(voice.voiceError, lang === "en" ? "en" : "bn")}</span>
           <button
             type="button"
-            onClick={() => voice.stopSpeaking()}
+            aria-label={lang === "bn" ? "বন্ধ করুন" : "Dismiss"}
+            onClick={() => voice.clearVoiceError()}
             style={{
               background: "transparent",
               border: "none",
@@ -1061,9 +1062,9 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                     <button
                       type="button"
                       onClick={() =>
-                        voice.isSpeaking
+                        voice.isSpeaking && voice.speakingMessageId === msg.id
                           ? voice.stopSpeaking()
-                          : voice.speakText(msg.text, "friendly", lang === "bn" ? "bn" : "en")
+                          : voice.speakText(msg.text, "friendly", lang === "bn" ? "bn" : "en", msg.id)
                       }
                       style={{
                         display: "inline-flex",
@@ -1078,11 +1079,11 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                       }}
                     >
                       <Volume2 size={13} />
-                      <span>{voice.isSpeaking ? (lang === "bn" ? "থামাও" : "Stop") : (lang === "bn" ? "শোনো" : "Listen")}</span>
+                      <span>{voice.isSpeaking && voice.speakingMessageId === msg.id ? (lang === "bn" ? "থামাও" : "Stop") : (lang === "bn" ? "শোনো" : "Listen")}</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => voice.speakText(msg.text, "friendly", lang === "bn" ? "bn" : "en")}
+                      onClick={() => voice.speakText(msg.text, "friendly", lang === "bn" ? "bn" : "en", msg.id)}
                       title={lang === "bn" ? "পুনরায় শোনো" : "Replay"}
                       style={{
                         display: "inline-flex",

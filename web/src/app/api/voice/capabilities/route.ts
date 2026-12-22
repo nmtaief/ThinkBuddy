@@ -34,6 +34,15 @@ export async function GET() {
         "X-Internal-Service-Token": internalToken,
         "ngrok-skip-browser-warning": "1",
         "User-Agent": "ThinkBuddy-BFF/1.0",
+        // Gateway ClientHeadersMiddleware rejects requests without these
+      // (HTTP 400 INVALID_CLIENT_HEADERS). The voice BFF routes originally
+        // omitted them, so capabilities reported tts_available=false and
+        // speak never reached Piper -- the UI silently used browser TTS.
+        "X-Client-Platform": "web",
+        "X-Client-Form-Factor": "desktop",
+        "X-App-Version": "1.0.0",
+        "X-Device-Id": `web-${session.user.id}`,
+        "Accept-Language": "bn",
       },
       signal: AbortSignal.timeout(3000),
     });

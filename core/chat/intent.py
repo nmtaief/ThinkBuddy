@@ -160,6 +160,16 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         ("english", ["english for today", "eft", "english", "ইংরেজি"]),
         ("bangla", ["charupath", "চারুপাঠ", "anandapath", "আনন্দপাঠ", "saptoborna", "সপ্তবর্ণা", "sahitya kanika", "সাহিত্য কণিকা", "bangla", "বাংলা"]),
     ]
+    # Answer-language request is not the subject: "in bangla" /
+    # "banglay bolo" / "in english" after a math answer must not
+    # re-scope retrieval to Bangla/English (it answered বাংলা
+    # নববর্ষ for a trig follow-up). Subject prefix from the UI
+    # ("[বিষয় / Subject: ...]") is separate and still counts.
+    clean_lower = re.sub(
+        r"\bin\s+(?:bangla|english|banglish)\b"
+        r"|\b(?:banglay|bangla\s+te|english\s+e|banglish\s+e)\s*(?:bolo|dao|explain|likho)?\b"
+        r"|বাংলায়\s*(?:বলো|বলুন|দাও)?|বাংলাতে\s*(?:বলো|দাও)?|ইংরেজিতে\s*(?:বলো|দাও)?",
+        " ", clean_lower)
     # Stream/group keyword is not the subject ("science group
     # physics" -> physics, not general science).
     clean_lower = re.sub(r"\b(?:science|commerce|arts|humanities|business studies)\s+(?:group|stream|section)\b", " ", clean_lower)
@@ -360,6 +370,26 @@ async def rewrite_conversational_query(
     q_clean = normalize_digits(raw_query).strip()
     q_lower = q_clean.lower()
     scope = effective_scope or {}
+
+    # Case -1: Language-switch / repeat follow-up ("In bangla",
+    # "বাংলায় বলো", "abar bolo", "bujhlam na"): same topic as the
+    # previous user question, never a fresh subject search.
+    _followup_re = (
+        r"(?:please\s+)?(?:in\s+)?(?:bangla|english|banglish)(?:\s*(?:te|tay|y|e))?"
+        r"(?:\s+(?:bolo|dao|explain|likho|answer|kore\s+dao))?"
+        r"|(?:banglay|bangla\s+te|english\s+e|banglish\s+e|বাংলায়|বাংলাতে|ইংরেজিতে)"
+        r"(?:\s+(?:বলো|বলুন|দাও|explain|bolo|dao))?"
+        r"|(?:abar|aro)\s+(?:bolo|dao|bujhiye\s+dao)|bujhlam\s+na"
+        r"|আবার\s*(?:বলো|বুঝিয়ে\s+বলো)|বুঝলাম\s+না|example\s+dao|উদাহরণ\s+দাও")
+    _q_stripped = re.sub(r"^\s*\[[^\]]*\]\s*", " ", q_lower)
+    _q_stripped = re.sub(r"\([^)]*\)\s*$", " ", _q_stripped).strip(" \t\r\n।.!?,")
+    if history_messages and re.fullmatch(_followup_re, _q_stripped):
+        for msg in reversed(history_messages):
+            if msg.get("role") == "user":
+                prev_text = str(msg.get("content", "")).strip()
+                if prev_text and not re.fullmatch(_followup_re, prev_text.lower().strip(" .!?।")):
+                    logger.info("Rewrite follow-up query: '%s' -> '%s'", raw_query, prev_text)
+                    return prev_text
 
     # Case 0: Retry triggers ("Try again", "আবার চেষ্টা করো")
     retry_triggers = ["try again", "আবার চেষ্টা করো", "আবার চেষ্টা কর", "retry", "আবার বলো", "আবার বলো তো"]
