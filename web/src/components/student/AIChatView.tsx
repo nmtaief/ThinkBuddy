@@ -569,6 +569,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
 
   return (
     <div
+      className="tb-chat-shell"
       style={{
         display: "flex",
         flexDirection: "column",
