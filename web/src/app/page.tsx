@@ -154,6 +154,24 @@ async function withStudyLoopTasks(td:any, sid:string){
     return {...td,tasks,tasks_total_count:tasks.length,tasks_completed_count:0,remaining_minutes:tasks.reduce((a:number,t:any)=>a+(t.estimated_minutes||0),0),exam_countdown:syncedExamCountdown(td?.exam_countdown?.days_left??60)};
   }catch{return td;}
 }
+function HomeSkeleton({ lang }: { lang: string }) {
+  return (
+    <div className="tb-skeleton-home" role="status" aria-label={lang === "bn" ? "লোড হচ্ছে" : "Loading"}>
+      <div className="tb-skeleton-box">
+        <div className="tb-skeleton-line w40" />
+        <div className="tb-skeleton-line tall w80" />
+        <div className="tb-skeleton-line w60" />
+        <div className="tb-skeleton-circle" />
+      </div>
+      <div className="tb-skeleton-box"><div className="tb-skeleton-line w40" /><div className="tb-skeleton-line" /></div>
+      <div className="tb-skeleton-box">
+        <div className="tb-skeleton-line w40" />
+        <div className="tb-skeleton-line" /><div className="tb-skeleton-line" /><div className="tb-skeleton-line w80" />
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
   const [lang, setLang] = useState<Language>(() => (typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "bn"));
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -456,14 +474,7 @@ export default function Home() {
   };
 
   if (isBooting) {
-    return (
-      <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, backgroundColor: "var(--color-bg)", color: "var(--color-text)" }}>
-        <Logo size={72} />
-        <div aria-label="Loading" style={{ width: 36, height: 36, borderRadius: "50%", border: "4px solid var(--color-border)", borderTopColor: "var(--color-primary)", animation: "tb-spin 0.8s linear infinite" }} />
-        <div style={{ fontSize: 14, color: "var(--color-text-muted)" }}>{lang === "bn" ? "লোড হচ্ছে..." : "Loading..."}</div>
-        <style>{`@keyframes tb-spin { to { transform: rotate(360deg); } }`}</style>
-      </div>
-    );
+    return <main style={{ minHeight: "100vh", backgroundColor: "var(--color-bg)" }}><HomeSkeleton lang={lang} /></main>;
   }
 
   // If unauthenticated, show secure login portal (Parent / Student login)
@@ -625,6 +636,7 @@ export default function Home() {
                   }}
                 />
               </>)}
+              {currentTab === "today" && !todayData && <HomeSkeleton lang={lang} />}
               {currentTab === "today" && todayData && (
                 <TodayView
                   studentId={user.student_id || user.id}
