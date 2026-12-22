@@ -198,6 +198,7 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
     # Verify chips against what the student actually asked: wrong
     # subject / wrong chapter / wrong page chips are suppressed even
     # when retrieval scored them highly (student-50 audit).
+    _intent = None
     if query:
         try:
             from rag.graph.retrieval import detect_subject_with_strength, parse_structured_intent
@@ -207,9 +208,16 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
                 if _subj and _strength == "explicit" and getattr(c, "subject", "") and c.subject != _subj:
                     return False
                 if _intent is not None and _intent.chapter is not None and c.chapter_number is not None:
-                    if _intent.kind == "chapter" and c.chapter_number != _intent.chapter:
+                    if _intent.kind in ("chapter", "subsection") and c.chapter_number != _intent.chapter:
                         return False
                     if _intent.kind == "exercise" and abs(c.chapter_number - _intent.chapter) > 1:
+                        return False
+                if _intent is not None and _intent.kind == "subsection":
+                    _sid = str(getattr(c, "subsection_id", "") or "")
+                    if _intent.section and _sid and _sid != _intent.section:
+                        return False
+                    if _intent.part and re.match(r"(?:পাঠ|path)-\d+$", _sid) \
+                            and _sid not in (f"পাঠ-{_intent.part}", f"path-{_intent.part}"):
                         return False
                 if _intent is not None and _intent.kind == "page" and _intent.page and c.printed_page:
                     if abs(c.printed_page - _intent.page) > 1 and not getattr(c, "exact_match", False):
@@ -221,7 +229,15 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
         except Exception:
             pass
     exact = [c for c in chunks if getattr(c, "exact_match", False)]
-    if exact:
+    if _intent is not None:
+        # Citation exact-only for structured asks (page / exercise /
+        # chapter / subsection): a near chunk must not chip as the
+        # requested coordinate. No exact hit -> no chips, the answer
+        # itself stays honest about what was found.
+        if not exact:
+            return []
+        chunks = exact
+    elif exact:
         chunks = exact
     chunks = sorted(chunks, key=lambda c: -getattr(c, "score", 0))
     seen, out = set(), []

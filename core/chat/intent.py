@@ -37,6 +37,7 @@ class ExtractedIntent:
     exercise_label: str | None = None
     question_no: int | None = None
     subpart: str | None = None
+    subsection: str | None = None  # "2.3" section or "পাঠ-3" part
     is_retry: bool = False
     is_asking_library: bool = False
 
@@ -133,7 +134,7 @@ def parse_student_intent(text: str) -> ExtractedIntent:
 
     # 4. Subject detection (all graph subjects; longest/most specific first)
     _subjects = [
-        ("higher_math", ["higher math", "উচ্চতর গণিত", "ucchotor"]),
+        ("higher_math", ["higher mathematics", "higher math", "higher-math", "উচ্চতর গণিত", "উচ্চতরগণিত", "হায়ার ম্যাথ", "হায়ার ম্যাথ", "ucchotoro gonit", "ucchotor gonit", "uchchotoro gonit", "uchchotor gonit", "ucchotor"]),
         ("bangla_grammar", ["bangla grammar", "বাংলা ব্যাকরণ", "সমাস", "সন্ধি", "কারক", "ব্যাসবাক্য", "সাধু", "চলিত", "ধ্বনি", "বর্ণ", "উপসর্গ", "প্রত্যয়", "বাগধারা", "এক কথায় প্রকাশ", "সমার্থক", "বিপরীতার্থক"]),
         ("english_grammar", ["english grammar and composition", "english grammar", "grammar and composition", "ইংরেজি ব্যাকরণ", "tense", "parts of speech", "voice", "narration", "preposition", "article", "modal", "punctuation", "synonym", "antonym", "adverb", "adjective", "pronoun", "right form of verb", "tag question", "grammar"]),
         ("physics", ["physics", "পদার্থবিজ্ঞান", "podarthobiggan", "পদার্থ", "podartho"]),
@@ -215,6 +216,24 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         elif "onushiloni" in clean_lower or "অনুশীলনী" in clean_lower or "exercise" in clean_lower:
             intent.exercise_label = "অনুশীলনী"
 
+    # 6b. Subsection / bold-heading coordinate ("subsection 2.3",
+    # "chapter 2 path 3", "পাঠ ৩"): v6 subsection_id address.
+    m_subsec = re.search(
+        r"(?:subsection|sub-section|sub section|section|অংশ|উপঅধ্যায়|উপ-অধ্যায়)"
+        r"\s*[-–]?\s*([0-9]+\.[0-9]+)"
+        r"|([0-9]+\.[0-9]+)\s*(?:subsection|sub-section|section|অংশ)",
+        clean_lower)
+    if m_subsec:
+        intent.subsection = m_subsec.group(1) or m_subsec.group(2)
+        if not intent.chapter:
+            intent.chapter = intent.subsection.split(".")[0]
+    else:
+        m_path = re.search(
+            r"(?:পাঠ|path|part|অংশ|subsection|sub-section)"
+            r"\s*[-–]?\s*([0-9]+)(?!\s*\.\s*[0-9])", clean_lower)
+        if m_path:
+            intent.subsection = f"পাঠ-{m_path.group(1)}"
+
     # 7. Question number detection (e.g. "3 no", "৩ নং", "no 5", "question 3", "৫ নম্বর")
     # First match "no 3", "question 3", "নং ৩", "নম্বর ৩"
     # Strip page/chapter references first: "page 42 no" / "chapter 9 no"
@@ -259,6 +278,7 @@ def resolve_effective_scope(
     effective_exercise = None
     effective_qno = None
     effective_subpart = None
+    effective_subsection = None
 
     # 2. Inspect recent conversation history (last 3 user messages)
     if history_messages:
@@ -277,6 +297,8 @@ def resolve_effective_scope(
                     effective_qno = hist_intent.question_no
                 if hist_intent.subpart and effective_subpart in (None, int(profile.get('class_level', 8)) if 'effective_subpart'=='effective_class' else None):
                     effective_subpart = hist_intent.subpart
+                if hist_intent.subsection and effective_subsection is None:
+                    effective_subsection = hist_intent.subsection
 
     # 3. Explicit current message ALWAYS overrides
     if current_intent.class_level is not None:
@@ -291,6 +313,8 @@ def resolve_effective_scope(
         effective_qno = current_intent.question_no
     if current_intent.subpart is not None:
         effective_subpart = current_intent.subpart
+    if current_intent.subsection is not None:
+        effective_subsection = current_intent.subsection
 
     if effective_exercise == "অনুশীলনী" and effective_chapter:
         effective_exercise = f"অনুশীলনী {effective_chapter}"
@@ -302,6 +326,7 @@ def resolve_effective_scope(
         "exercise_label": effective_exercise,
         "question_no": effective_qno,
         "subpart": effective_subpart,
+        "subsection": effective_subsection,
     }
 
 
