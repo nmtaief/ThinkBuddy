@@ -49,7 +49,7 @@ export default function GlobalError({
               padding: "10px 20px",
               borderRadius: "10px",
               border: "none",
-              backgroundColor: "#2456d6",
+              backgroundColor: "#175c36",
               color: "var(--tb-surface, #ffffff)",
               fontSize: "14px",
               fontWeight: 600,

@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { Language, translations } from "@/lib/i18n";
+import { Language } from "@/lib/i18n";
 import { Moon, Sun, Globe } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { EmailPasswordAuthForm } from "@/components/auth/EmailPasswordAuthForm";
+import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
 import { SessionUser } from "@/lib/types";
 
 interface AuthViewProps {
@@ -17,6 +18,10 @@ interface AuthViewProps {
   onOpenFirebaseModal: () => void;
 }
 
+/* Unauthenticated home = the approved unslop demo, exactly:
+   sticky hairline nav, Newsreader hero, meet-Buddy card with the
+   exact animated mascot, app preview card, stats strip, loop,
+   then the real login (email/password + judges' demo) in a demo card. */
 export const AuthView: React.FC<AuthViewProps> = ({
   lang,
   theme,
@@ -24,97 +29,276 @@ export const AuthView: React.FC<AuthViewProps> = ({
   onToggleTheme,
   onGoogleSuccess,
 }) => {
-  const t = translations[lang];
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const demoLogin = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const r = await fetch("/api/auth/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: "student" }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Demo login failed");
+      if (onGoogleSuccess && d.user) onGoogleSuccess(d.user);
+      else window.location.reload();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Demo login failed");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", backgroundColor: "var(--color-bg)", color: "var(--color-text)" }}>
+    <div style={{ minHeight: "100vh", backgroundColor: "var(--tb-bg)", color: "var(--tb-ink)" }}>
       {isLoading && (
-        <div role="status" aria-label="Loading demo" style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, backgroundColor: "var(--color-bg)", color: "var(--color-text)" }}>
+        <div role="status" aria-label="Loading demo" style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, backgroundColor: "var(--tb-bg)", color: "var(--tb-ink)" }}>
           <Logo size={96} />
-          <div aria-hidden="true" style={{ width: 36, height: 36, borderRadius: "50%", border: "4px solid var(--color-border)", borderTopColor: "var(--color-primary)", animation: "tb-spin 0.8s linear infinite" }} />
-          <div style={{ fontSize: 15, fontWeight: 600, color: "var(--color-text-muted)" }}>ডেমো লোড হচ্ছে... / Loading demo...</div>
+          <div aria-hidden="true" style={{ width: 36, height: 36, borderRadius: "50%", border: "4px solid var(--tb-line)", borderTopColor: "var(--tb-accent)", animation: "tb-spin 0.8s linear infinite" }} />
+          <div style={{ fontSize: 15, fontWeight: 600, color: "var(--tb-muted)" }}>ডেমো লোড হচ্ছে... / Loading demo...</div>
           <style>{`@keyframes tb-spin { to { transform: rotate(360deg); } }`}</style>
         </div>
       )}
-      <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "var(--space-4) var(--space-6)", borderBottom: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-          <Logo size={44} />
-          <div>
-            <div style={{ fontWeight: 800, fontSize: "var(--text-xl)" }}>{t.app.title}</div>
-            <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>{t.app.tagline}</div>
+
+      <header className="tb-header">
+        <div className="tb-wrap tb-nav">
+          <a className="tb-wordmark" href="#top">
+            <Logo size={38} />
+            ThinkBuddy<span className="dot">.</span>
+          </a>
+          <nav aria-label="Main">
+            <a href="#login">Buddy</a>
+            <a href="#login">Routine</a>
+            <a href="#login">Quiz</a>
+            <a href="#subjects">Subjects</a>
+            <a href="#loop">How it works</a>
+          </nav>
+          <div className="tb-nav-tools">
+            <button onClick={onToggleLang} className="btn-secondary" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <Globe size={15} />
+              <span>{lang === "bn" ? "English" : "বাংলা"}</span>
+            </button>
+            <button onClick={onToggleTheme} className="btn-secondary" style={{ width: 40, height: 40, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }} aria-label="Toggle theme">
+              {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
+            </button>
+            <a className="tb-btn tb-btn-small" href="#login">Start studying</a>
           </div>
-        </div>
-        <div style={{ display: "flex", gap: "var(--space-2)" }}>
-          <button onClick={onToggleLang} className="btn-secondary touch-target" style={{ display: "flex", gap: "var(--space-1)", fontSize: "var(--text-sm)" }}>
-            <Globe size={16} /><span>{lang === "bn" ? "English" : "বাংলা"}</span>
-          </button>
-          <button onClick={onToggleTheme} className="btn-secondary touch-target" style={{ width: 44, height: 44, padding: 0 }}>
-            {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
-          </button>
         </div>
       </header>
 
-      <main style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: "var(--space-6)" }}>
-        <div className="card" style={{ width: "100%", maxWidth: 440, padding: "var(--space-8)", boxShadow: "var(--shadow-lg)", borderRadius: "var(--radius-xl)", backgroundColor: "var(--color-surface)" }}>
-          <div style={{ textAlign: "center", marginBottom: "var(--space-6)" }}>
-            <h1 style={{ fontSize: "var(--text-2xl)", fontWeight: 800 }}>
-              {lang === "bn" ? "ThinkBuddy-তে স্বাগতম" : "Welcome to ThinkBuddy"}
-            </h1>
-            <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", marginTop: "var(--space-1)" }}>
-              {lang === "bn" ? "ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করো" : "Log in with email and password"}
-            </p>
-          </div>
-
-          <EmailPasswordAuthForm
-            role="student"
-            onSuccess={(newUser) => {
-              if (onGoogleSuccess && newUser) onGoogleSuccess(newUser);
-              else window.location.reload();
-            }}
-          />
-
-          {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
-            <div style={{ marginTop: "var(--space-6)", padding: "var(--space-4)", borderRadius: "var(--radius-lg)", border: "1px dashed var(--color-primary)", backgroundColor: "var(--color-primary-surface)", textAlign: "center" }}>
-              <div style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--color-primary)", marginBottom: "var(--space-2)" }}>
-                {lang === "bn" ? "ডেমো লগইন (বিচারকদের জন্য)" : "Demo Login (for judges)"}
+      <main id="top">
+        <div className="tb-hero">
+          <div className="tb-wrap tb-hero-grid">
+            <div>
+              <span className="tb-mono">Class 6–10 · NCTB syllabus</span>
+              <h1>
+                Study the chapter.
+                <br />
+                <em>Prove</em> you learned it.
+              </h1>
+              <p className="tb-lede">
+                ThinkBuddy turns your textbook into a daily routine: learn a topic with Buddy,
+                answer 20 questions on it, and watch your progress update. In Bangla or English,
+                by text or voice.
+              </p>
+              <div className="tb-hero-cta">
+                <a className="tb-btn" href="#login">
+                  Open ThinkBuddy
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </a>
+                <a className="tb-btn tb-btn-ghost" href="#loop">How it works</a>
               </div>
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={async () => {
-                  setIsLoading(true);
-                  setError(null);
-                  try {
-                    const r = await fetch("/api/auth/demo", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ role: "student" }),
-                    });
-                    const d = await r.json().catch(() => ({}));
-                    if (!r.ok) throw new Error(d.error || "Demo login failed");
-                    if (onGoogleSuccess && d.user) onGoogleSuccess(d.user);
-                    else window.location.reload();
-                  } catch (e: unknown) {
-                    setError(e instanceof Error ? e.message : "Demo login failed");
-                  } finally {
-                    setIsLoading(false);
-                  }
-                }}
-                className="btn-outline touch-target"
-                style={{ width: "100%", fontSize: "var(--text-sm)", fontWeight: 700 }}
-              >
-                {isLoading ? "..." : lang === "bn" ? "ডেমো শিক্ষার্থী হিসেবে প্রবেশ" : "Enter as Demo Student"}
-              </button>
-              {error && <div role="alert" style={{ marginTop: "var(--space-2)", fontSize: "var(--text-xs)", fontWeight: 600, color: "var(--color-danger, #b91c1c)" }}>{error}</div>}
+              <p className="tb-hero-note">
+                Built on the NCTB books you already study from — nothing extra to buy, nothing off-syllabus.
+              </p>
+              <div className="tb-meet">
+                <ThinkBuddyMascot state="idle" size={92} customBubble={"Let's start today's first session! ✦"} />
+                <div>
+                  <span className="tb-mono">Meet Buddy</span>
+                  <strong>Your textbook companion.</strong>
+                  <p>Buddy explains the chapter, checks your 20 answers, and adjusts tomorrow&rsquo;s routine.</p>
+                </div>
+              </div>
             </div>
-          )}
+
+            <div className="tb-app" aria-label="Preview of today's routine in ThinkBuddy">
+              <div className="tb-app-bar">
+                <span className="tb-dot" /><span className="tb-dot" /><span className="tb-dot" />
+                <span className="tb-mono">Today · Tuesday</span>
+              </div>
+              <div className="tb-app-body">
+                <div className="tb-app-mascot">
+                  <ThinkBuddyMascot state="idle" size={74} customBubble={"Let's start today's first session! ✦"} />
+                  <div className="tb-app-mascot-copy">
+                    <span className="tb-mono">নিয়মিত অধ্যয়ন</span>
+                    <strong>Today&rsquo;s Study Plan &amp; Progress</strong>
+                  </div>
+                </div>
+                <div className="tb-app-head">
+                  <strong>Today&rsquo;s routine</strong>
+                  <span>3 of 4 done</span>
+                </div>
+                <div className="tb-task done">
+                  <span className="tb-check">✓</span>
+                  <div>
+                    <div className="tb-task-title">Mathematics — Algebraic expressions</div>
+                    <div className="tb-task-sub">Chapter 3 · Study with Buddy</div>
+                  </div>
+                  <div className="tb-task-meta">25 min</div>
+                </div>
+                <div className="tb-task done">
+                  <span className="tb-check">✓</span>
+                  <div>
+                    <div className="tb-task-title">Mastery quiz — Algebraic expressions</div>
+                    <div className="tb-task-sub">20 questions · Scored 17/20</div>
+                  </div>
+                  <div className="tb-task-meta">85%</div>
+                </div>
+                <div className="tb-task done">
+                  <span className="tb-check">✓</span>
+                  <div>
+                    <div className="tb-task-title">English — Narration</div>
+                    <div className="tb-task-sub">Grammar · Written practice</div>
+                  </div>
+                  <div className="tb-task-meta">20 min</div>
+                </div>
+                <div className="tb-task">
+                  <span className="tb-check" />
+                  <div>
+                    <div className="tb-task-title">Science — Force and pressure</div>
+                    <div className="tb-task-sub">Chapter 5 · Up next</div>
+                  </div>
+                  <div className="tb-task-meta">30 min</div>
+                </div>
+              </div>
+              <div className="tb-score">
+                <div className="tb-score-row">
+                  <strong>Algebraic expressions</strong>
+                  <span>85% mastery</span>
+                </div>
+                <div className="tb-bar"><i style={{ width: "85%" }} /></div>
+                <p>Strong. Buddy moves this topic to weekly revision and brings Science forward.</p>
+              </div>
+            </div>
+          </div>
         </div>
+
+        <div className="tb-stats">
+          <div className="tb-wrap tb-stats-grid">
+            <div className="tb-stat"><b>67</b><span>NCTB books in the knowledge base</span></div>
+            <div className="tb-stat"><b>14,283</b><span>Board and practice questions, mapped to chapters</span></div>
+            <div className="tb-stat"><b>20</b><span>MCQs after every topic you study</span></div>
+            <div className="tb-stat"><b>6–10</b><span>Classes covered, Bangla and English medium</span></div>
+          </div>
+        </div>
+
+        <section className="tb-section" id="login">
+          <div className="tb-wrap tb-login-grid">
+            <div>
+              <div className="tb-section-head" style={{ marginBottom: 0 }}>
+                <span className="tb-mono">Start studying</span>
+                <h2>Everything in one place, nothing in the way.</h2>
+                <p>
+                  Buddy, routine, quiz, written practice and homework — log in and today&rsquo;s
+                  routine is already waiting.
+                </p>
+              </div>
+            </div>
+            <div className="tb-login-card">
+              <h2 style={{ fontSize: 28, lineHeight: 1.2, margin: "0 0 6px" }}>
+                {lang === "bn" ? "ThinkBuddy-তে স্বাগতম" : "Welcome to ThinkBuddy"}
+              </h2>
+              <p style={{ fontSize: 14.5, color: "var(--tb-muted)", marginBottom: 22 }}>
+                {lang === "bn" ? "ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করো" : "Log in with email and password"}
+              </p>
+              <EmailPasswordAuthForm
+                role="student"
+                onSuccess={(newUser) => {
+                  if (onGoogleSuccess && newUser) onGoogleSuccess(newUser);
+                  else window.location.reload();
+                }}
+              />
+              {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
+                <div className="tb-demo-box">
+                  <span className="tb-mono" style={{ color: "var(--tb-pop)", display: "block", marginBottom: 10 }}>
+                    {lang === "bn" ? "ডেমো লগইন (বিচারকদের জন্য)" : "Demo Login (for judges)"}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={demoLogin}
+                    className="tb-btn"
+                    style={{ width: "100%" }}
+                  >
+                    {isLoading ? "..." : lang === "bn" ? "ডেমো শিক্ষার্থী হিসেবে প্রবেশ" : "Enter as Demo Student"}
+                  </button>
+                  {error && (
+                    <div role="alert" style={{ marginTop: 10, fontSize: 13, fontWeight: 600, color: "var(--tb-wrong)" }}>
+                      {error}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section className="tb-section tb-loop" id="loop">
+          <div className="tb-wrap">
+            <div className="tb-section-head">
+              <span className="tb-mono">How it works</span>
+              <h2>One loop, repeated daily.</h2>
+            </div>
+            <div className="tb-steps">
+              <div className="tb-step">
+                <span className="num">01</span>
+                <h3>Study with Buddy</h3>
+                <p>Read the chapter with an explanation that stays inside your textbook, in your language.</p>
+              </div>
+              <div className="tb-step">
+                <span className="num">02</span>
+                <h3>Take the quiz</h3>
+                <p>20 MCQs on that exact topic, with an explanation for every answer you miss.</p>
+              </div>
+              <div className="tb-step">
+                <span className="num">03</span>
+                <h3>See your progress</h3>
+                <p>Mastery per chapter, updated the moment you submit — no waiting, no guessing.</p>
+              </div>
+              <div className="tb-step">
+                <span className="num">04</span>
+                <h3>Tomorrow adjusts</h3>
+                <p>The routine rebuilds overnight around your score, homework and weak spots.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="tb-section" id="subjects" style={{ paddingTop: 64 }}>
+          <div className="tb-wrap">
+            <div className="tb-section-head">
+              <span className="tb-mono">Subjects</span>
+              <h2>Your whole syllabus, chapter by chapter.</h2>
+              <p>Mathematics, Science, Bangla, English, BGS, ICT and more — mapped to the NCTB books, board questions labelled by board, year and difficulty.</p>
+            </div>
+            <a className="tb-btn" href="#login">Start studying</a>
+          </div>
+        </section>
       </main>
 
-      <footer style={{ textAlign: "center", padding: "var(--space-4)", fontSize: "var(--text-xs)", color: "var(--color-text-muted)", borderTop: "1px solid var(--color-border)" }}>
-        ThinkBuddy &copy; 2026
+      <footer>
+        <div className="tb-wrap">
+          <div className="tb-foot">
+            <span className="tb-wordmark" style={{ fontSize: 16 }}>
+              <Logo size={36} />
+              ThinkBuddy<span className="dot">.</span>
+            </span>
+            <span>ThinkBuddy © 2026 · Class 6–10 · NCTB syllabus</span>
+          </div>
+        </div>
       </footer>
     </div>
   );

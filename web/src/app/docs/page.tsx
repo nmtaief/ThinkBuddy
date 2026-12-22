@@ -229,7 +229,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
               style={{ padding: "10px 14px", borderRadius: 8, border: "1px solid var(--tb-line-strong)", backgroundColor: "var(--tb-wash)", color: "var(--tb-ink)", fontSize: 13 }}
             />
             {authError && <span style={{ color: "var(--tb-wrong)", fontSize: 12 }}>{authError}</span>}
-            <button type="submit" style={{ padding: "10px 16px", borderRadius: 8, backgroundColor: "#2456d6", color: "#fff", border: "none", fontWeight: 700, cursor: "pointer" }}>
+            <button type="submit" style={{ padding: "10px 16px", borderRadius: 8, backgroundColor: "var(--tb-accent)", color: "#fff", border: "none", fontWeight: 700, cursor: "pointer" }}>
               Unlock Evaluator / Admin View
             </button>
           </form>
@@ -241,7 +241,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "var(--tb-bg)", color: "var(--tb-ink)", fontFamily: "var(--font-bangla)" }}>
       {/* ============================================================ */}
-      {/* 1. TOP HEADER & ACCESS CONTROL BAR                           */}
+      {/* 1. TOP HEADER & ACCESS CONTROL BAR */}
       {/* ============================================================ */}
       <header
         style={{
@@ -258,7 +258,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
           {/* Logo & Status Badge */}
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <Link href="/" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 8 }}>
-              <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "#2456d6", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 900, fontSize: 16 }}>
+              <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "var(--tb-accent)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 900, fontSize: 16 }}>
                 TB
               </div>
               <span style={{ fontSize: 18, fontWeight: 800, color: "var(--tb-ink)" }}>ThinkBuddy</span>
@@ -283,7 +283,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                 fontSize: 13,
                 fontWeight: 700,
                 cursor: "pointer",
-                backgroundColor: activeTab === "pitch" ? "#2456d6" : "transparent",
+                backgroundColor: activeTab === "pitch" ? "var(--tb-accent)" : "transparent",
                 color: activeTab === "pitch" ? "#fff" : "var(--tb-muted)",
                 display: "flex",
                 alignItems: "center",
@@ -303,7 +303,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                 fontSize: 13,
                 fontWeight: 700,
                 cursor: "pointer",
-                backgroundColor: activeTab === "tech" ? "#2456d6" : "transparent",
+                backgroundColor: activeTab === "tech" ? "var(--tb-accent)" : "transparent",
                 color: activeTab === "tech" ? "#fff" : "var(--tb-muted)",
                 display: "flex",
                 alignItems: "center",
@@ -323,7 +323,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                 fontSize: 13,
                 fontWeight: 700,
                 cursor: "pointer",
-                backgroundColor: activeTab === "dashboard" ? "#2456d6" : "transparent",
+                backgroundColor: activeTab === "dashboard" ? "var(--tb-accent)" : "transparent",
                 color: activeTab === "dashboard" ? "#fff" : "var(--tb-muted)",
                 display: "flex",
                 alignItems: "center",
@@ -368,7 +368,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
             <button
               onClick={() => setIsAdminOpen(true)}
               title="Admin access & schedule controls"
-              style={{ padding: "8px 14px", borderRadius: 8, border: "none", backgroundColor: "#2456d6", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700 }}
+              style={{ padding: "8px 14px", borderRadius: 8, border: "none", backgroundColor: "var(--tb-accent)", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700 }}
             >
               <Settings size={14} />
               <span>Admin Panel</span>
@@ -380,13 +380,13 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
       {/* Main Content Container */}
       <main style={{ maxWidth: 1140, margin: "0 auto", padding: "40px 20px 80px" }}>
         {/* ============================================================ */}
-        {/* VIEW 1: YC-STYLE PITCH DECK                                 */}
+        {/* VIEW 1: YC-STYLE PITCH DECK */}
         {/* ============================================================ */}
         {activeTab === "pitch" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 48 }}>
             {/* Hero / Deck Banner */}
             <div style={{ textAlign: "center", maxWidth: 860, margin: "0 auto" }}>
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 8, backgroundColor: "var(--tb-highlight-wash)", border: "1px solid #2456d6", padding: "4px 14px", borderRadius: 20, color: "var(--tb-highlight)", fontSize: 13, fontWeight: 700, marginBottom: 16 }}>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 8, backgroundColor: "var(--tb-highlight-wash)", border: "1px solid var(--tb-line)", padding: "4px 14px", borderRadius: 20, color: "var(--tb-highlight)", fontSize: 13, fontWeight: 700, marginBottom: 16 }}>
                 <Sparkles size={14} />
                 <span>LearnSphere AI Track • AI Teacher Domain</span>
               </div>
@@ -397,7 +397,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                 100% textbook-grounded, bilingual (Bangla & English) AI personal tutor bridging the $4B private tutoring divide with camera-based handwritten homework evaluation and adaptive spaced repetition.
               </p>
               <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
-                <Link href="/" style={{ padding: "12px 28px", borderRadius: 10, backgroundColor: "#2456d6", color: "#fff", fontWeight: 700, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <Link href="/" style={{ padding: "12px 28px", borderRadius: 10, backgroundColor: "var(--tb-accent)", color: "#fff", fontWeight: 700, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
                   <span>Launch Live App</span>
                   <ExternalLink size={16} />
                 </Link>
@@ -448,21 +448,21 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 20, marginTop: 20 }}>
                 <div style={{ backgroundColor: "var(--tb-wash)", padding: 20, borderRadius: 12, border: "1px solid var(--tb-wash)" }}>
-                  <div style={{ fontSize: 20, marginBottom: 8 }}>📖</div>
+                  <div style={{ fontSize: 20, marginBottom: 8 }}></div>
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--tb-highlight)", margin: "0 0 8px" }}>Textbook-Grounded RAG</h3>
                   <p style={{ fontSize: 14, color: "var(--tb-muted)", lineHeight: 1.6, margin: 0 }}>
                     Every AI explanation provides exact textbook citations down to the chapter and printed page number (e.g. Science Ch 4, Page 43). Zero hallucinations guaranteed.
                   </p>
                 </div>
                 <div style={{ backgroundColor: "var(--tb-wash)", padding: 20, borderRadius: 12, border: "1px solid var(--tb-wash)" }}>
-                  <div style={{ fontSize: 20, marginBottom: 8 }}>📸</div>
+                  <div style={{ fontSize: 20, marginBottom: 8 }}></div>
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--tb-accent)", margin: "0 0 8px" }}>Handwritten Notebook Evaluation</h3>
                   <p style={{ fontSize: 14, color: "var(--tb-muted)", lineHeight: 1.6, margin: 0 }}>
                     Students solve problems in their physical exercise books, take a photo with their phone camera, and receive instant rubric grading across concept, formula, and reasoning dimensions.
                   </p>
                 </div>
                 <div style={{ backgroundColor: "var(--tb-wash)", padding: 20, borderRadius: 12, border: "1px solid var(--tb-wash)" }}>
-                  <div style={{ fontSize: 20, marginBottom: 8 }}>🧠</div>
+                  <div style={{ fontSize: 20, marginBottom: 8 }}></div>
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--tb-highlight)", margin: "0 0 8px" }}>Leitner Spaced Revision</h3>
                   <p style={{ fontSize: 14, color: "var(--tb-muted)", lineHeight: 1.6, margin: 0 }}>
                     Automated flashcard intervals (1, 3, 7, 14, 30 days) and weak-subject boost multipliers beat the forgetting curve before school and board exams.
@@ -556,14 +556,14 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                           width: 52,
                           height: 52,
                           borderRadius: "50%",
-                          backgroundColor: "#2456d6",
+                          backgroundColor: "var(--tb-accent)",
                           color: "#fff",
                           fontWeight: 800,
                           fontSize: 18,
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          border: "2px solid #2456d6",
+                          border: "1px solid var(--tb-accent)",
                           flexShrink: 0,
                         }}
                       >
@@ -586,7 +586,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
         )}
 
         {/* ============================================================ */}
-        {/* VIEW 2: TECHNICAL WHITEPAPER                                 */}
+        {/* VIEW 2: TECHNICAL WHITEPAPER */}
         {/* ============================================================ */}
         {activeTab === "tech" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 40 }}>
@@ -607,46 +607,46 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
               <div style={{ backgroundColor: "var(--tb-wash)", borderRadius: 12, border: "1px solid var(--tb-line)", padding: 24, overflowX: "auto", fontFamily: "var(--font-mono), monospace", fontSize: 12, lineHeight: 1.5, color: "var(--tb-highlight)" }}>
                 <pre style={{ margin: 0 }}>
 {`+-----------------------------------------------------------------------------------+
-|                            CLIENT PLATFORMS & DEVICES                             |
-|  - Web Portal (Next.js 16 / Turbopack / Practice & Analytics)                     |
-|  - Android Mobile (Kotlin / Jetpack Compose / FLAG_SECURE Assessed Exams)         |
-|  - External LLM Hosts via MCP (Claude Desktop, Cursor, Custom Agent CLI)          |
+| CLIENT PLATFORMS & DEVICES |
+| - Web Portal (Next.js 16 / Turbopack / Practice & Analytics) |
+| - Android Mobile (Kotlin / Jetpack Compose / FLAG_SECURE Assessed Exams) |
+| - External LLM Hosts via MCP (Claude Desktop, Cursor, Custom Agent CLI) |
 +-----------------------------------------------------------------------------------+
                                         | (HTTPS / SSE Stream / stdio MCP)
                                         v
 +-----------------------------------------------------------------------------------+
-|                        API GATEWAY & BACKEND FOR FRONTEND                         |
-|  - Rate Limiting (Redis Token Bucket) & Client Token Isolation (HttpOnly Cookie)  |
-|  - Role-Based Access Control (Student / Parent / Admin / Teacher)                 |
+| API GATEWAY & BACKEND FOR FRONTEND |
+| - Rate Limiting (Redis Token Bucket) & Client Token Isolation (HttpOnly Cookie) |
+| - Role-Based Access Control (Student / Parent / Admin / Teacher) |
 +-----------------------------------------------------------------------------------+
                                         |
                  +----------------------+----------------------+
-                 v                                             v
-+---------------------------------------+   +---------------------------------------+
-|          FASTAPI CORE SERVICES        |   |       THINKBUDDY MCP SERVER           |
-|  - Curriculum Router & Syllabi        |   |  - search_curriculum_excerpts         |
-|  - Planner & Spaced Revision Engine   |   |  - get_cq_rubric (4-tier ক, খ, গ, ঘ)  |
-|  - Homework & CQ Rubric Grading API   |   |  - evaluate_cq_answer                 |
-|  - English Writing & Vocab Coach      |   |  - get_spaced_revision_deck           |
-+---------------------------------------+   +---------------------------------------+
-                 |                                             |
+                 v v
++---------------------------------------+ +---------------------------------------+
+| FASTAPI CORE SERVICES | | THINKBUDDY MCP SERVER |
+| - Curriculum Router & Syllabi | | - search_curriculum_excerpts |
+| - Planner & Spaced Revision Engine | | - get_cq_rubric (4-tier ক, খ, গ, ঘ) |
+| - Homework & CQ Rubric Grading API | | - evaluate_cq_answer |
+| - English Writing & Vocab Coach | | - get_spaced_revision_deck |
++---------------------------------------+ +---------------------------------------+
+                 | |
                  +----------------------+----------------------+
                                         |
                                         v
 +-----------------------------------------------------------------------------------+
-|                             DATA & PERSISTENCE LAYER                              |
-|  - PostgreSQL 16 + pgvector (HNSW Index for dense bilingual embeddings)          |
-|  - Redis 7.2 (Celery broker, session cache, Leitner spaced queues)                |
-|  - NCTB Knowledge Base (Official textbook chunks, printed page citations)         |
+| DATA & PERSISTENCE LAYER |
+| - PostgreSQL 16 + pgvector (HNSW Index for dense bilingual embeddings) |
+| - Redis 7.2 (Celery broker, session cache, Leitner spaced queues) |
+| - NCTB Knowledge Base (Official textbook chunks, printed page citations) |
 +-----------------------------------------------------------------------------------+
                                         |
                                         v
 +-----------------------------------------------------------------------------------+
-|                   MULTI-MODEL INFERENCE ORCHESTRATION (LiteLLM)                   |
-|  - Gemini (Antigravity): Primary development & multimodal OCR homework analysis   |
-|  - Claude (Anthropic): Prompt optimization & nuanced CQ pedagogical rubrics       |
-|  - DeepSeek: Cost-effective mathematical reasoning & API verification             |
-|  - Qwen 2.5: Multilingual Bengali tokenization testing & local Ollama fuzzing     |
+| MULTI-MODEL INFERENCE ORCHESTRATION (LiteLLM) |
+| - Gemini (Antigravity): Primary development & multimodal OCR homework analysis |
+| - Claude (Anthropic): Prompt optimization & nuanced CQ pedagogical rubrics |
+| - DeepSeek: Cost-effective mathematical reasoning & API verification |
+| - Qwen 2.5: Multilingual Bengali tokenization testing & local Ollama fuzzing |
 +-----------------------------------------------------------------------------------+`}
                 </pre>
               </div>
@@ -656,7 +656,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
             <section style={{ backgroundColor: "var(--tb-surface)", borderRadius: 16, border: "1px solid var(--tb-line)", padding: "28px 32px" }}>
               <h3 style={{ fontSize: 18, fontWeight: 800, color: "var(--tb-ink)", margin: "0 0 16px" }}>Handwritten Homework Evaluation Data Flow</h3>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
-                <div style={{ backgroundColor: "var(--tb-wash)", padding: 16, borderRadius: 10, borderLeft: "3px solid #2456d6" }}>
+                <div style={{ backgroundColor: "var(--tb-wash)", padding: 16, borderRadius: 10, borderLeft: "3px solid var(--tb-pop)" }}>
                   <span style={{ fontSize: 11, fontWeight: 700, color: "var(--tb-highlight)" }}>STEP 1</span>
                   <h4 style={{ fontSize: 14, fontWeight: 700, color: "var(--tb-ink)", margin: "4px 0" }}>Camera Capture</h4>
                   <p style={{ fontSize: 12, color: "var(--tb-muted)", margin: 0 }}>Student snaps photo of handwritten exercise book with pen/pencil diagrams and equations.</p>
@@ -741,7 +741,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
         )}
 
         {/* ============================================================ */}
-        {/* VIEW 3: LIVE SYSTEM DASHBOARD                                */}
+        {/* VIEW 3: LIVE SYSTEM DASHBOARD */}
         {/* ============================================================ */}
         {activeTab === "dashboard" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 36 }}>
@@ -830,7 +830,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
       </main>
 
       {/* ============================================================ */}
-      {/* 4. ADMIN & ACCESS CONTROL MODAL DRAWER                       */}
+      {/* 4. ADMIN & ACCESS CONTROL MODAL DRAWER */}
       {/* ============================================================ */}
       {isAdminOpen && (
         <div style={{ position: "fixed", inset: 0, zIndex: 100, backgroundColor: "rgba(0,0,0,0.75)", display: "flex", justifyContent: "flex-end", backdropFilter: "blur(4px)" }}>
@@ -970,7 +970,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
 
             <button
               onClick={() => setIsAdminOpen(false)}
-              style={{ padding: "12px", borderRadius: 8, backgroundColor: "#2456d6", color: "var(--tb-ink)", border: "none", fontWeight: 700, cursor: "pointer", marginTop: "auto" }}
+              style={{ padding: "12px", borderRadius: 8, backgroundColor: "var(--tb-accent)", color: "var(--tb-ink)", border: "none", fontWeight: 700, cursor: "pointer", marginTop: "auto" }}
             >
               Done & Save Settings
             </button>

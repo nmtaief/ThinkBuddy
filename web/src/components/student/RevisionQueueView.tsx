@@ -130,7 +130,7 @@ export default function RevisionQueueView({
         <button
           disabled={queue.length === 0}
           onClick={() => handleStartSession()}
-          className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all self-start sm:self-auto cursor-pointer"
+          className="flex items-center gap-2 px-6 py-3 bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all self-start sm:self-auto cursor-pointer"
         >
           <RotateCcw className="w-4 h-4 animate-spin-reverse" />
           <span>
@@ -325,7 +325,7 @@ export default function RevisionQueueView({
                     {item.book_title}
                   </span>
                   <span className="text-indigo-600 dark:text-indigo-400 font-semibold">
-                    📖 এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? toBengaliDigits(item.printed_page_start) : item.printed_page_start}–{lang === "bn" ? toBengaliDigits(item.printed_page_end) : item.printed_page_end}
+                     এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? toBengaliDigits(item.printed_page_start) : item.printed_page_start}–{lang === "bn" ? toBengaliDigits(item.printed_page_end) : item.printed_page_end}
                   </span>
                 </div>
               </div>

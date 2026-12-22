@@ -325,7 +325,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
       </div>
 
       {/* ============================================================ */}
-      {/* TAB 1: CQ HOMEWORK TASKS (খাতায় সমাধানের বাড়ির কাজ)       */}
+      {/* TAB 1: CQ HOMEWORK TASKS (খাতায় সমাধানের বাড়ির কাজ) */}
       {/* ============================================================ */}
       {activeTab === "cq_hw" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>

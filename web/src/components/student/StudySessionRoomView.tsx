@@ -556,23 +556,23 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
 
   const resultBubble = !quizSubmitted
     ? answeredCount === quizQuestions.length && quizQuestions.length > 0
-      ? (lang === "bn" ? "সব উত্তর দেওয়া শেষ! ফলাফল দেখো! 🚀" : "All answered! Click to view score! 🚀")
+      ? (lang === "bn" ? "সব উত্তর দেওয়া শেষ! ফলাফল দেখো! " : "All answered! Click to view score! ")
       : answeredCount > 0
         ? (lang === "bn"
-            ? `${toBengaliDigits(answeredCount)}/${toBengaliDigits(quizQuestions.length)} উত্তর দিয়েছো, দারুণ! 💡`
-            : `${answeredCount}/${quizQuestions.length} answered, keep going! 💡`)
-        : (lang === "bn" ? "প্রশ্নগুলো পড়ে সঠিক উত্তর বাছাই করো! 🎯" : "Pick your answers below! 🎯")
+            ? `${toBengaliDigits(answeredCount)}/${toBengaliDigits(quizQuestions.length)} উত্তর দিয়েছো, দারুণ! `
+            : `${answeredCount}/${quizQuestions.length} answered, keep going! `)
+        : (lang === "bn" ? "প্রশ্নগুলো পড়ে সঠিক উত্তর বাছাই করো! " : "Pick your answers below! ")
     : quizPct >= 80
       ? (lang === "bn"
-          ? `অসাধারণ! ${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)} (${toBengaliDigits(quizPct)}%)! 🏆`
-          : `Awesome! ${quizScore}/${quizQuestions.length} (${quizPct}%)! 🏆`)
+          ? `অসাধারণ! ${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)} (${toBengaliDigits(quizPct)}%)! `
+          : `Awesome! ${quizScore}/${quizQuestions.length} (${quizPct}%)! `)
       : quizPct >= 50
         ? (lang === "bn"
-            ? `ভালো করেছো! স্কোর ${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)} 🌟`
-            : `Good job! Scored ${quizScore}/${quizQuestions.length} 🌟`)
+            ? `ভালো করেছো! স্কোর ${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)} `
+            : `Good job! Scored ${quizScore}/${quizQuestions.length} `)
         : (lang === "bn"
-            ? `চিন্তা নেই (${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)})! ব্যাখ্যাগুলো পড়ি 💪`
-            : `Keep practicing (${quizScore}/${quizQuestions.length})! Let's review 💪`);
+            ? `চিন্তা নেই (${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)})! ব্যাখ্যাগুলো পড়ি `
+            : `Keep practicing (${quizScore}/${quizQuestions.length})! Let's review `);
 
   const totalChecklistItems = defaultPagesBreakdown.length + homeworkList.length + 1;
   const doneChecklistItems = completedPagesCount + completedHwCount + (quizSubmitted ? 1 : 0);
@@ -585,18 +585,18 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
         : "idle";
   const progressBubble =
     sessionProgressPct === 100
-      ? (lang === "bn" ? "সেশন ১০০% সম্পন্ন! চমৎকার! 🌟" : "100% session complete! Amazing! 🌟")
+      ? (lang === "bn" ? "সেশন ১০০% সম্পন্ন! চমৎকার! " : "100% session complete! Amazing! ")
       : quizSubmitted
         ? (lang === "bn"
-            ? `কুইজ স্কোর ${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)}! সেশন শেষ করতে পারো 🎉`
-            : `Quiz score ${quizScore}/${quizQuestions.length}! Ready to finish 🎉`)
+            ? `কুইজ স্কোর ${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)}! সেশন শেষ করতে পারো `
+            : `Quiz score ${quizScore}/${quizQuestions.length}! Ready to finish `)
         : doneChecklistItems > 0
           ? (lang === "bn"
-              ? `দারুণ! অগ্রগতি ${toBengaliDigits(sessionProgressPct)}% সম্পন্ন হয়েছে 🚀`
-              : `Great pace! ${sessionProgressPct}% progress done 🚀`)
+              ? `দারুণ! অগ্রগতি ${toBengaliDigits(sessionProgressPct)}% সম্পন্ন হয়েছে `
+              : `Great pace! ${sessionProgressPct}% progress done `)
           : (lang === "bn"
-              ? "পৃষ্ঠা পড়ে টিক দাও, আমি সাথে আছি! 📖"
-              : "Check off pages as you read! 📖");
+              ? "পৃষ্ঠা পড়ে টিক দাও, আমি সাথে আছি! "
+              : "Check off pages as you read! ");
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
@@ -1320,8 +1320,8 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                             size={60}
                             customBubble={
                               isThisSpeaking
-                                ? (lang === "bn" ? "ব্যাখ্যা শোনাচ্ছি... 🔊" : "Speaking... 🔊")
-                                : (lang === "bn" ? "সাবাশ! সঠিক উত্তর! 🎉" : "Bravo! Spot on! 🎉")
+                                ? (lang === "bn" ? "ব্যাখ্যা শোনাচ্ছি... " : "Speaking... ")
+                                : (lang === "bn" ? "সাবাশ! সঠিক উত্তর! " : "Bravo! Spot on! ")
                             }
                           />
                           <div style={{ flex: 1, minWidth: 230, display: "flex", flexDirection: "column", gap: 6 }}>
@@ -1362,7 +1362,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                               ))}
                             </ul>
                             <div style={{ fontSize: "11px", color: "var(--tb-accent)", fontWeight: 600 }}>
-                              💡 {deep.memoryTip}
+                               {deep.memoryTip}
                             </div>
                             <AskAiButton ctx={{
                               question: lang === "bn" ? q.question_bn : (q.question_en || q.question_bn),
@@ -1386,8 +1386,8 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                           marginTop: "var(--space-4)",
                           padding: "var(--space-5)",
                           borderRadius: "var(--radius-xl)",
-                          background: "linear-gradient(135deg, rgba(239, 68, 68, 0.07) 0%, rgba(245, 158, 11, 0.07) 100%)",
-                          border: "2px solid rgba(239, 68, 68, 0.35)",
+                          background: "var(--tb-wrong-wash)",
+                          border: "1px solid var(--tb-wrong)",
                           display: "flex",
                           alignItems: "flex-start",
                           gap: "var(--space-4)",
@@ -1400,10 +1400,10 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                           size={78}
                           customBubble={
                             isThisSpeaking
-                              ? (lang === "bn" ? "মন দিয়ে শুনো... 🔊" : "Listen closely... 🔊")
+                              ? (lang === "bn" ? "মন দিয়ে শুনো... " : "Listen closely... ")
                               : deep.wasAnswered
-                                ? (lang === "bn" ? "ইস! একটু ভুল হয়ে গেছে 😢" : "Oops! Not quite right 😢")
-                                : (lang === "bn" ? "উত্তর দাওনি! চলো শিখে নিই 💡" : "Skipped! Let's learn it 💡")
+                                ? (lang === "bn" ? "ইস! একটু ভুল হয়ে গেছে " : "Oops! Not quite right ")
+                                : (lang === "bn" ? "উত্তর দাওনি! চলো শিখে নিই " : "Skipped! Let's learn it ")
                           }
                         />
                         <div style={{ flex: 1, minWidth: 250, display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
@@ -1411,7 +1411,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                             <div style={{ fontSize: "var(--text-sm)", fontWeight: 800, color: "var(--tb-wrong)" }}>
                               {deep.wasAnswered
                                 ? (lang === "bn" ? "❌ তোমার উত্তরটি সঠিক হয়নি — চলো বিস্তারিত বুঝে নিই!" : "❌ Not quite right — let's break it down!")
-                                : (lang === "bn" ? "⏭️ এই প্রশ্নটির উত্তর দেওয়া হয়নি — সঠিক সমাধান দেখে নাও!" : "⏭️ Unanswered — check the solution below!")}
+                                : (lang === "bn" ? "⏭ এই প্রশ্নটির উত্তর দেওয়া হয়নি — সঠিক সমাধান দেখে নাও!" : "⏭ Unanswered — check the solution below!")}
                             </div>
 
                             <button
@@ -1436,7 +1436,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                               <span>
                                 {isThisSpeaking
                                   ? (lang === "bn" ? "থামাও" : "Stop Voice")
-                                  : (lang === "bn" ? "🔊 বাডির কণ্ঠে ব্যাখ্যা শুনো" : "🔊 Hear Buddy Explain")}
+                                  : (lang === "bn" ? " বাডির কণ্ঠে ব্যাখ্যা শুনো" : " Hear Buddy Explain")}
                               </span>
                             </button>
                           </div>
@@ -1496,7 +1496,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                               lineHeight: 1.55,
                             }}
                           >
-                            💡 <strong>{lang === "bn" ? "৩. মনে রাখার কৌশল: " : "3. Memory Tip: "}</strong>
+                             <strong>{lang === "bn" ? "৩. মনে রাখার কৌশল: " : "3. Memory Tip: "}</strong>
                             {deep.memoryTip}
                           </div>
                           <AskAiButton ctx={{
@@ -1606,7 +1606,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                       fontWeight: 700,
                     }}
                   >
-                    ⚠️ {quizValidationMsg}
+                    ⚠ {quizValidationMsg}
                   </div>
                 )}
               </div>

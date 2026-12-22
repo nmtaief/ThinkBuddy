@@ -40,21 +40,21 @@ export const Navbar: React.FC<NavbarProps> = ({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "0 var(--space-4)",
-          height: 56,
+          padding: "0 24px",
+          height: 64,
           backgroundColor: "var(--color-surface)",
           borderBottom: "1px solid var(--color-border)",
           position: "sticky",
           top: 0,
           zIndex: 50,
-          boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
+          boxShadow: "none",
         }}
       >
         {/* Brand */}
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-          <Logo size={36} />
+          <Logo size={38} />
           <span style={{ fontWeight: 800, fontSize: "var(--text-lg)", letterSpacing: "-0.02em" }}>
-            ThinkBuddy
+            ThinkBuddy<span style={{ color: "var(--tb-highlight)" }}>.</span>
           </span>
         </div>
 
@@ -160,8 +160,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div
             style={{
               position: "absolute", inset: 0,
-              backgroundColor: "rgba(15,23,42,0.5)",
-              backdropFilter: "blur(3px)",
+              backgroundColor: "rgba(22,22,19,0.45)",
+              
             }}
             onClick={() => setDrawerOpen(false)}
           />

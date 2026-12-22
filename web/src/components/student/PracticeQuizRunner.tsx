@@ -437,7 +437,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                             <span style={{ fontWeight: 600, color: "var(--tb-pop)" }}>অনুপস্থিত বা আবশ্যক পয়েন্ট:</span>
                             {evalRes.missing_keywords.map((k, i) => (
                               <span key={i} style={{ backgroundColor: "var(--tb-pop-wash)", color: "var(--tb-pop)", padding: "1px 6px", borderRadius: 4 }}>
-                                ⚠️ {k}
+                                ⚠ {k}
                               </span>
                             ))}
                           </div>
@@ -506,7 +506,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
               lineHeight: 1.6,
             }}
           >
-            🛡️ <strong>সিকিউর কুইজ স্ট্যান্ডার্ড (05_SECURE_QUIZ.md):</strong> ব্রাউজারে স্ক্রিনশট ও ক্লিপবোর্ড
+             <strong>সিকিউর কুইজ স্ট্যান্ডার্ড (05_SECURE_QUIZ.md):</strong> ব্রাউজারে স্ক্রিনশট ও ক্লিপবোর্ড
             সুরক্ষা নির্ভরযোগ্যভাবে নিশ্চিত করা সম্ভব নয় বলে ওয়েব ভার্সনে শুধুমাত্র প্র্যাকটিস কুইজ অনুমোদিত।
             মূল্যায়ন কুইজ শুরু করতে আপনার অ্যান্ড্রয়েড ডিভাইসে ThinkBuddy অ্যাপ ব্যবহার করুন।
           </div>
@@ -571,7 +571,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                 <ThinkBuddyMascot
                   state="idle"
                   size={100}
-                  customBubble={lang === "bn" ? "চলো কুইজ দিয়ে পড়া ঝালাই করে নিই! 🎯" : "Let's test our knowledge with a quiz! 🎯"}
+                  customBubble={lang === "bn" ? "চলো কুইজ দিয়ে পড়া ঝালাই করে নিই! " : "Let's test our knowledge with a quiz! "}
                 />
               </div>
               <h3 style={{ fontSize: "var(--text-xl)", fontWeight: 700, marginBottom: "var(--space-2)" }}>
@@ -635,11 +635,11 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                       ? (lang === "bn" ? "উত্তর যাচাই করছি... ⏳" : "Checking answer...")
                       : feedback
                       ? feedback.isCorrect
-                        ? (lang === "bn" ? "🎉 দারুণ! সঠিক উত্তর! +১০" : "🎉 Awesome! Correct! +10")
-                        : (lang === "bn" ? "💡 মন খারাপ কোরো না, আবার চেষ্টা করো!" : "💡 Keep going, try again!")
+                        ? (lang === "bn" ? " দারুণ! সঠিক উত্তর! +১০" : " Awesome! Correct! +10")
+                        : (lang === "bn" ? " মন খারাপ কোরো না, আবার চেষ্টা করো!" : " Keep going, try again!")
                       : selectedOption
-                      ? (lang === "bn" ? "নিশ্চিত? উত্তর জমা দাও! 🚀" : "Confident? Submit answer! 🚀")
-                      : (lang === "bn" ? "সঠিক উত্তরটি বাছাই করো 🎯" : "Choose the right option 🎯")
+                      ? (lang === "bn" ? "নিশ্চিত? উত্তর জমা দাও! " : "Confident? Submit answer! ")
+                      : (lang === "bn" ? "সঠিক উত্তরটি বাছাই করো " : "Choose the right option ")
                   }
                 />
                 <div style={{ flex: 1 }}>
@@ -728,15 +728,15 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
             const reviewBubble =
               scorePct >= 80
                 ? (lang === "bn"
-                    ? `অসাধারণ! ${toBengaliDigits(correctCount)}/${toBengaliDigits(totalCount)} (${toBengaliDigits(scorePct)}%)! 🏆`
-                    : `Awesome! ${correctCount}/${totalCount} (${scorePct}%)! 🏆`)
+                    ? `অসাধারণ! ${toBengaliDigits(correctCount)}/${toBengaliDigits(totalCount)} (${toBengaliDigits(scorePct)}%)! `
+                    : `Awesome! ${correctCount}/${totalCount} (${scorePct}%)! `)
                 : scorePct >= 50
                   ? (lang === "bn"
-                      ? `ভালো করেছো! ${toBengaliDigits(correctCount)}/${toBengaliDigits(totalCount)} সঠিক! 🌟`
-                      : `Nice effort! ${correctCount}/${totalCount} correct! 🌟`)
+                      ? `ভালো করেছো! ${toBengaliDigits(correctCount)}/${toBengaliDigits(totalCount)} সঠিক! `
+                      : `Nice effort! ${correctCount}/${totalCount} correct! `)
                   : (lang === "bn"
-                      ? `মন খারাপ কোরো না (${toBengaliDigits(correctCount)}/${toBengaliDigits(totalCount)})! চলো ব্যাখ্যাগুলো পড়ি 💪`
-                      : `Keep going (${correctCount}/${totalCount})! Let's check explanations 💪`);
+                      ? `মন খারাপ কোরো না (${toBengaliDigits(correctCount)}/${toBengaliDigits(totalCount)})! চলো ব্যাখ্যাগুলো পড়ি `
+                      : `Keep going (${correctCount}/${totalCount})! Let's check explanations `);
 
             return (
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
@@ -824,10 +824,10 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                         size={item.is_correct ? 54 : 74}
                         customBubble={
                           isThisSpeaking
-                            ? (lang === "bn" ? "শোনো... 🔊" : "Listening... 🔊")
+                            ? (lang === "bn" ? "শোনো... " : "Listening... ")
                             : item.is_correct
-                              ? (lang === "bn" ? "সাবাশ! সঠিক! 🎉" : "Great! Correct! 🎉")
-                              : (lang === "bn" ? "ইস! ভুল হয়ে গেছে 😢" : "Oops! Missed it 😢")
+                              ? (lang === "bn" ? "সাবাশ! সঠিক! " : "Great! Correct! ")
+                              : (lang === "bn" ? "ইস! ভুল হয়ে গেছে " : "Oops! Missed it ")
                         }
                       />
                       <div style={{ flex: 1, minWidth: 220 }}>
@@ -858,7 +858,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                             <span>
                               {isThisSpeaking
                                 ? (lang === "bn" ? "থামাও" : "Stop")
-                                : (lang === "bn" ? "🔊 ব্যাখ্যা শুনো" : "🔊 Listen")}
+                                : (lang === "bn" ? " ব্যাখ্যা শুনো" : " Listen")}
                             </span>
                           </button>
                         </div>
@@ -875,7 +875,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                           </div>
                         )}
                         <div>
-                          💡 <strong>{lang === "bn" ? "ব্যাখ্যা:" : "Explanation:"}</strong> <MathRenderer content={explanationText} />
+                           <strong>{lang === "bn" ? "ব্যাখ্যা:" : "Explanation:"}</strong> <MathRenderer content={explanationText} />
                         </div>
                         <div style={{ marginTop: 8 }}>
                           <AskAiButton ctx={helpCtx} />

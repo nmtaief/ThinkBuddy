@@ -615,13 +615,13 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
             const activeCustomBubble = isStreaming || toolStatus || voice.isRecording || voice.isSpeaking
               ? undefined
               : hasLatestError
-                ? (lang === "bn" ? "একটু সমস্যা হয়েছে! আবার চেষ্টা করো 🤔" : "Hit a snag! Try again 🤔")
+                ? (lang === "bn" ? "একটু সমস্যা হয়েছে! আবার চেষ্টা করো " : "Hit a snag! Try again ")
                 : latestWritingScore !== undefined
                   ? (lang === "bn"
-                      ? `দারুণ লেখা! স্কোর ${toBengaliDigits(latestWritingScore)}/১০ 🌟`
-                      : `Great writing! Score ${latestWritingScore}/10 🌟`)
+                      ? `দারুণ লেখা! স্কোর ${toBengaliDigits(latestWritingScore)}/১০ `
+                      : `Great writing! Score ${latestWritingScore}/10 `)
                   : justCompleted
-                    ? (lang === "bn" ? "দারুণ প্রশ্ন! বুঝিয়ে দিয়েছি 🌟" : "Great question! Solved it 🌟")
+                    ? (lang === "bn" ? "দারুণ প্রশ্ন! বুঝিয়ে দিয়েছি " : "Great question! Solved it ")
                     : undefined;
 
             return (
@@ -898,8 +898,8 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                 size={124}
                 customBubble={
                   voice.isRecording
-                    ? "🎙️ শুনছি... বলো!"
-                    : "কী জানতে চাও? আমি প্রস্তুত! 💡"
+                    ? " শুনছি... বলো!"
+                    : "কী জানতে চাও? আমি প্রস্তুত! "
                 }
               />
             </div>
@@ -963,8 +963,8 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                       ? "শুনছি... কথা শেষ হলে চাপ দাও"
                       : "Listening... click when done"
                     : lang === "bn"
-                      ? "মুখে বলো — আমি শুনে সমাধান দেবো! 🎙️"
-                      : "Speak to Buddy — I'll solve it! 🎙️"}
+                      ? "মুখে বলো — আমি শুনে সমাধান দেবো! "
+                      : "Speak to Buddy — I'll solve it! "}
                 </span>
               </button>
             </div>
@@ -1257,7 +1257,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                             }}
                           >
                             <div style={{ fontWeight: 600 }}>
-                              ⚠️ {g.issue} ⟶ <span style={{ color: "var(--tb-accent)", fontWeight: 700 }}>{g.suggestion}</span>
+                              ⚠ {g.issue} ⟶ <span style={{ color: "var(--tb-accent)", fontWeight: 700 }}>{g.suggestion}</span>
                             </div>
                             <div style={{ fontSize: "10px", color: "var(--tb-pop)", marginTop: 2 }}>
                               {g.explanation}
