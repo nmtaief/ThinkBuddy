@@ -73,6 +73,9 @@ class StartAttemptRequest(BaseModel):
     topic_id: str | None = None
     concept_ids: list[str] | None = None
     chapter_ids: list[uuid.UUID] | None = None
+    subject: str | None = None
+    level: str | None = None
+    board: bool | None = None
     integrity_verdict: str | None = None
     integrity_token: str | None = None
 

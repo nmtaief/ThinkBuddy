@@ -16,6 +16,7 @@ export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "attempt_answer", pattern: /^attempts\/[^/]+\/items\/[^/]+\/answer$/, methods: ["POST"] },
   { name: "attempt_submit", pattern: /^attempts\/[^/]+\/submit$/, methods: ["POST"] },
   { name: "attempt_review", pattern: /^attempts\/[^/]+\/review$/, methods: ["GET"] },
+  { name: "written_questions", pattern: /^written-questions$/, methods: ["GET"] },
   { name: "student_today", pattern: /^students\/[^/]+\/today$/, methods: ["GET"] },
   { name: "task_detail", pattern: /^tasks\/[^/]+$/, methods: ["PATCH"] },
   { name: "student_plan", pattern: /^students\/[^/]+\/plan$/, methods: ["GET"] },

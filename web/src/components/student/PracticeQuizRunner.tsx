@@ -70,6 +70,9 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
     } catch { return []; }
   });
   const [selectedTopicId, setSelectedTopicId] = useState<string>("");
+  const [qSubject, setQSubject] = useState<string>("");
+  const [qLevel, setQLevel] = useState<string>("");
+  const [qBoard, setQBoard] = useState<boolean>(false);
 
   const startQuiz = async () => {
     setLoading(true); setQuizError("");
@@ -80,6 +83,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
         topicId: topic?.concept_id || topic?.id,
         conceptIds: topic?.concept_id ? [topic.concept_id] : undefined,
         chapterIds: topic?.chapter_id ? [topic.chapter_id] : undefined,
+        subject: qSubject || undefined, level: qLevel || undefined, board: qBoard || undefined,
       });
       setAttempt(att);
       setFeedback(null);
@@ -519,7 +523,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
       {/* Practice Quiz Flow */}
       {activeTab === "practice" && (
         <div>
-          {!attempt && !review && quizTopics.length > 0 && (
+          {!attempt && !review && (
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <label style={{ fontSize: "var(--text-xs)", fontWeight: 600 }}>
                 {lang === "bn" ? "টপিক:" : "Topic:"}
@@ -531,9 +535,24 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                   <option key={t.id} value={t.id}>{t.subject} — {t.title}</option>
                 ))}
               </select>
-              <span style={{ fontSize: "var(--text-xs)", opacity: 0.7 }}>
-                {lang === "bn" ? "ভাষা: বাংলা" : "Language: English"}
-              </span>
+              <select value={qSubject} onChange={(e) => setQSubject(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
+                <option value="">{lang === "bn" ? "সব বিষয় (৯-১০)" : "All subjects (9-10)"}</option>
+                <option value="physics">{lang === "bn" ? "পদার্থবিজ্ঞান" : "Physics"}</option>
+                <option value="chemistry">{lang === "bn" ? "রসায়ন" : "Chemistry"}</option>
+                <option value="biology">{lang === "bn" ? "জীববিজ্ঞান" : "Biology"}</option>
+                <option value="general_math">{lang === "bn" ? "সাধারণ গণিত" : "General Math"}</option>
+                <option value="higher_math">{lang === "bn" ? "উচ্চতর গণিত" : "Higher Math"}</option>
+              </select>
+              <select value={qLevel} onChange={(e) => setQLevel(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
+                <option value="">{lang === "bn" ? "সব লেভেল" : "All levels"}</option>
+                <option value="easy">{lang === "bn" ? "সহজ (Easy)" : "Easy"}</option>
+                <option value="medium">{lang === "bn" ? "মাঝারি (Medium)" : "Medium"}</option>
+                <option value="hard">{lang === "bn" ? "কঠিন (Hard)" : "Hard"}</option>
+              </select>
+              <label style={{ fontSize: "var(--text-xs)", fontWeight: 600, display: "inline-flex", gap: 4, alignItems: "center" }}>
+                <input type="checkbox" checked={qBoard} onChange={(e) => setQBoard(e.target.checked)} />
+                {lang === "bn" ? "বোর্ড-স্টাইল (সৃজনশীল)" : "Board-style (CQ)"}
+              </label>
             </div>
           )}
           {!attempt && !review && (

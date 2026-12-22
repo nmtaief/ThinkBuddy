@@ -77,9 +77,18 @@ class QuizBuilderService:
         difficulty_target: float = 0.5,
         seed: int | None = None,
         language: str | None = None,
+        subject: str | None = None,
+        level: str | None = None,
+        board: bool | None = None,
     ) -> list[Question]:
         """Query question bank, filter by pool, prefer unseen variants, mark recycled questions, and randomize order."""
         rng = random.Random(seed)
+        if mode == "practice":
+            try:
+                from core.quiz.seed_bank import ensure_drive_qbank
+                await ensure_drive_qbank(self.db)
+            except Exception:
+                logger.exception("drive qbank seed failed")
 
         # 1. Base query filtered by mode pool ('both' or matching mode)
         allowed_pools = [mode, "both"]
@@ -96,11 +105,17 @@ class QuizBuilderService:
             # Language is strict: Bangla UI gets Bangla questions, English
             # UI gets English questions (never a silent mix).
             stmt = stmt.where(Question.language == language)
+        if subject:
+            stmt = stmt.where(Question.rubric["subject"].astext == subject)
+        if level in ("easy", "medium", "hard"):
+            stmt = stmt.where(Question.rubric["level"].astext == level)
+        if board:
+            stmt = stmt.where(Question.rubric["board"].astext == "true")
 
         res = await self.db.execute(stmt)
         candidates = list(res.scalars().all())
 
-        if not candidates and mode == "practice":
+        if not candidates and mode == "practice" and not (subject or level or board):
             # Practice must start for demo+real: topic slug may not be a bank
             # concept and bank language may differ. Relax topic, then language.
             for extra in ({"language": language}, {}):

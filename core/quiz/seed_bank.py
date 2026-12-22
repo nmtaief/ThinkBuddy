@@ -88,3 +88,77 @@ async def ensure_practice_seed(db: AsyncSession) -> int:
         )
     await db.flush()
     return len(_BANK)
+
+
+# --- Drive question bank (Class 9-10 Science) ---------------------------
+# Source: Drive folder 1XslzaGbJq2UdkDWTydGM4QKVZ8cN3Vge
+# physics/higher_math/general_math/chemistry/biology question_bank.jsonl
+# 1715 rows -> 1711 after dedupe (4 duplicate stems), 0 invalid.
+# Classification: difficulty level easy/medium/hard from source rubric;
+# board=True = creative_part (সৃজনশীল CQ, the board-exam format; source
+# has no board-year tag, so never labelled as a specific board/year).
+# MCQ -> practice quiz; short/numerical/creative -> written (broad).
+import json as _json
+import os as _os
+
+_DRIVE_NS = uuid.UUID("9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d")
+_LEVEL_DIFF = {"easy": 0.25, "medium": 0.55, "hard": 0.85}
+_BN_OPT = {"ক": 0, "খ": 1, "গ": 2, "ঘ": 3}
+_drive_cache: list[dict] | None = None
+
+
+def _load_drive_bank() -> list[dict]:
+    global _drive_cache
+    if _drive_cache is None:
+        path = _os.path.join(_os.path.dirname(__file__), "data", "drive_qbank.json")
+        with open(path, encoding="utf-8") as fh:
+            _drive_cache = _json.load(fh)
+    return _drive_cache
+
+
+async def ensure_drive_qbank(db: AsyncSession) -> int:
+    """Idempotently seed Drive bank; returns rows inserted this call."""
+    rows = _load_drive_bank()
+    existing = (
+        await db.execute(
+            select(Question.id).where(Question.origin == "drive-qbank").limit(1)
+        )
+    ).scalar_one_or_none()
+    if existing:
+        return 0
+    q_values, k_values = [], []
+    for r in rows:
+        qid = uuid.uuid5(_DRIVE_NS, r["id"])
+        is_mcq = r["format"] == "mcq"
+        stem_text = (f"{r['stimulus']}\n\n" if r.get("stimulus") else "") + r["question"]
+        if r.get("part"):
+            stem_text = f"({r['part']}) {stem_text}"
+        expl = r["answer"] + ("\n" + "\n".join(r["steps"]) if r.get("steps") else "")
+        q_values.append(dict(
+            id=qid, type="mcq" if is_mcq else "broad",
+            concept_id=(r["concepts"][0][:64] if r.get("concepts") else r["subject"]),
+            difficulty=_LEVEL_DIFF.get(r["level"], 0.5), language="bn",
+            stem={"text": stem_text},
+            options=[{"id": f"opt_{j}", "text": t} for j, t in enumerate(r["options"] or [])],
+            rubric={"subject": r["subject"], "level": r["level"], "board": bool(r["board"]),
+                    "chapter": r["chapter"], "chapter_id": r["chapter_id"],
+                    "format": r["format"], "part": r.get("part"),
+                    "cognitive": r.get("cognitive"), "origin_kind": r.get("origin"),
+                    "ref": r.get("ref"), "source_id": r["id"], "class_level": "9-10"},
+            explanation={"text": expl}, source_chunk_ids=[],
+            origin="drive-qbank", review_status="approved", pool="practice",
+        ))
+        k_values.append(dict(
+            id=uuid.uuid5(_DRIVE_NS, r["id"] + ":key"), question_id=qid,
+            correct_option_id=(f"opt_{_BN_OPT[r['correct']]}" if is_mcq else None),
+            correct_text=None if is_mcq else r["answer"],
+            accepted_answers=[], grading_rules={}, explanation={"text": expl},
+        ))
+    for i in range(0, len(q_values), 500):
+        await db.execute(pg_insert(Question).values(q_values[i:i + 500])
+                         .on_conflict_do_nothing(index_elements=["id"]))
+    for i in range(0, len(k_values), 500):
+        await db.execute(pg_insert(QuestionKey).values(k_values[i:i + 500])
+                         .on_conflict_do_nothing(index_elements=["question_id"]))
+    await db.flush()
+    return len(q_values)
