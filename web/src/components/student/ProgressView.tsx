@@ -227,32 +227,32 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
   const performanceInsightsBn: string[] = [
     lastQuizResult
       ? lastQuizResult.percentage >= 75
-        ? `সর্বশেষ কুইজে ${toBengaliDigits(lastQuizResult.score)}/${toBengaliDigits(lastQuizResult.total)} (${toBengaliDigits(lastQuizResult.percentage)}%) পেয়েছো — চমৎকার! 🏆`
-        : `সর্বশেষ কুইজে ${toBengaliDigits(lastQuizResult.score)}/${toBengaliDigits(lastQuizResult.total)} হয়েছে — একটু অনুশীলনেই ১০০% হবে! 💪`
+        ? `সর্বশেষ কুইজে ${toBengaliDigits(lastQuizResult.score)}/${toBengaliDigits(lastQuizResult.total)} (${toBengaliDigits(lastQuizResult.percentage)}%) পেয়েছো — চমৎকার! `
+        : `সর্বশেষ কুইজে ${toBengaliDigits(lastQuizResult.score)}/${toBengaliDigits(lastQuizResult.total)} হয়েছে — একটু অনুশীলনেই ১০০% হবে! `
       : overallMastery >= 75
-        ? `তোমার সামগ্রিক দক্ষতা ${toBengaliDigits(overallMastery)}% — দারুণ এগোচ্ছো! 🌟`
-        : `সামগ্রিক দক্ষতা ${toBengaliDigits(overallMastery)}% — আজই রিভিশন দিয়ে আরও এগিয়ে যাও! 💡`,
+        ? `তোমার সামগ্রিক দক্ষতা ${toBengaliDigits(overallMastery)}% — দারুণ এগোচ্ছো! `
+        : `সামগ্রিক দক্ষতা ${toBengaliDigits(overallMastery)}% — আজই রিভিশন দিয়ে আরও এগিয়ে যাও! `,
     weakTopics.length > 0
-      ? `${weakTopics[0].subject}-এর "${weakTopics[0].chapter}"-এ একটু বেশি মনোযোগ দাও! 🎯`
-      : "সব অধ্যায়েই দারুণ ভারসাম্য রয়েছে — চালিয়ে যাও! 🚀",
+      ? `${weakTopics[0].subject}-এর "${weakTopics[0].chapter}"-এ একটু বেশি মনোযোগ দাও! `
+      : "সব অধ্যায়েই দারুণ ভারসাম্য রয়েছে — চালিয়ে যাও! ",
     streakDays > 0
-      ? `${toBengaliDigits(streakDays)} দিনের ধারাবাহিকতা বজায় আছে — প্রতিদিন ৩০ মিনিট পড়ো! 🔥`
+      ? `${toBengaliDigits(streakDays)} দিনের ধারাবাহিকতা বজায় আছে — প্রতিদিন ৩০ মিনিট পড়ো! `
       : "আজ থেকে তোমার পড়াশোনার স্ট্রিক শুরু করো! ✨",
   ];
 
   const performanceInsightsEn: string[] = [
     lastQuizResult
       ? lastQuizResult.percentage >= 75
-        ? `Awesome ${lastQuizResult.score}/${lastQuizResult.total} (${lastQuizResult.percentage}%) in your latest quiz! 🏆`
-        : `Scored ${lastQuizResult.score}/${lastQuizResult.total} last quiz — a quick review will boost it! 💪`
+        ? `Awesome ${lastQuizResult.score}/${lastQuizResult.total} (${lastQuizResult.percentage}%) in your latest quiz! `
+        : `Scored ${lastQuizResult.score}/${lastQuizResult.total} last quiz — a quick review will boost it! `
       : overallMastery >= 75
-        ? `Overall mastery is ${overallMastery}% — keep shining! 🌟`
-        : `Overall mastery is ${overallMastery}% — start today's revision to level up! 💡`,
+        ? `Overall mastery is ${overallMastery}% — keep shining! `
+        : `Overall mastery is ${overallMastery}% — start today's revision to level up! `,
     weakTopics.length > 0
-      ? `Let's practice ${weakTopics[0].subject}: ${weakTopics[0].chapter}! 🎯`
-      : "Great mastery balance across all chapters! 🚀",
+      ? `Let's practice ${weakTopics[0].subject}: ${weakTopics[0].chapter}! `
+      : "Great mastery balance across all chapters! ",
     streakDays > 0
-      ? `${streakDays}-day study streak active! Keep it going! 🔥`
+      ? `${streakDays}-day study streak active! Keep it going! `
       : "Start your daily study streak today! ✨",
   ];
 
@@ -277,7 +277,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
         {/* Spaced Revision Quick Action */}
         <button
           onClick={goRevision}
-          className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-xs font-bold rounded-xl shadow-md hover:shadow-lg transition-all self-start sm:self-auto cursor-pointer"
+          className="flex items-center gap-2 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-md hover:shadow-lg transition-all self-start sm:self-auto cursor-pointer"
         >
           <RotateCcw className="w-4 h-4" />
           {lang === "bn" ? `আজকের রিভিশন শুরু করো (${toBengaliDigits(dueRevisionCount)}টি বাকি)` : `Start Daily Revision (${dueRevisionCount} Due)`}
@@ -285,7 +285,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
       </div>
 
       {/* Buddy Performance & Results Coach Banner */}
-      <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-indigo-50 dark:from-emerald-950/40 dark:via-slate-900 dark:to-indigo-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className=" border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
           <ThinkBuddyMascot
             state={buddyState}

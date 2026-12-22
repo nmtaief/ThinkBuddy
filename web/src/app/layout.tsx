@@ -29,7 +29,7 @@ export default function RootLayout({
       <head>
         <link rel="manifest" href="/manifest.json" />
         {/* Light is the default; only an explicit saved choice enables dark. */}
-        <script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('tb_theme');t=t==='dark'?'dark':'light';document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.setAttribute('data-theme','light');}" }} />
+        <script dangerouslySetInnerHTML={{ __html: "try{if(!localStorage.getItem('tb_theme_v2')){localStorage.setItem('tb_theme_v2','1');localStorage.setItem('tb_theme','light');}var t=localStorage.getItem('tb_theme');t=t==='dark'?'dark':'light';document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.setAttribute('data-theme','light');}" }} />
       </head>
       <body>{children}</body>
     </html>

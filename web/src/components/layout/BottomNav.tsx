@@ -47,7 +47,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ role, currentTab, onSelect
         paddingTop: 8,
         height: 64,
         zIndex: 9999,
-        boxShadow: "0 -2px 10px rgba(0, 0, 0, 0.05)",
+        boxShadow: "none",
       }}
     >
       {links.map((link) => {
@@ -72,7 +72,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ role, currentTab, onSelect
               flex: 1,
             }}
           >
-            <Icon size={20} />
+            <Icon size={19} />
             <span>{link.label}</span>
           </button>
         );

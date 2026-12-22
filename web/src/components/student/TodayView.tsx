@@ -278,14 +278,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
     dailyProgressPct >= 75 ? "happy" : completedBlocksCount > 0 ? "idle" : "idle";
   const todayMascotBubble =
     dailyProgressPct === 100
-      ? (lang === "bn" ? "আজকের সব পড়া শেষ! সাবাশ! 🏆" : "All today's study done! Bravo! 🏆")
+      ? (lang === "bn" ? "আজকের সব পড়া শেষ! সাবাশ! " : "All today's study done! Bravo! ")
       : completedBlocksCount > 0
         ? (lang === "bn"
-            ? `${toBengaliDigits(completedBlocksCount)}/${toBengaliDigits(totalBlocksCount)} সেশন শেষ! দারুণ! 🌟`
-            : `${completedBlocksCount}/${totalBlocksCount} sessions done! 🌟`)
+            ? `${toBengaliDigits(completedBlocksCount)}/${toBengaliDigits(totalBlocksCount)} সেশন শেষ! দারুণ! `
+            : `${completedBlocksCount}/${totalBlocksCount} sessions done! `)
         : isExamMode
-          ? (lang === "bn" ? "শান্ত মনে শুরু করো, আমি সাথে আছি! 💡" : "Start calm, I'm with you! 💡")
-          : (lang === "bn" ? "আজকের প্রথম সেশন শুরু করো! 🚀" : "Let's start today's first session! 🚀");
+          ? (lang === "bn" ? "শান্ত মনে শুরু করো, আমি সাথে আছি! " : "Start calm, I'm with you! ")
+          : (lang === "bn" ? "আজকের প্রথম সেশন শুরু করো! " : "Let's start today's first session! ");
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
@@ -294,9 +294,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
         className="card"
         style={{
           background: isExamMode
-            ? "linear-gradient(135deg, rgba(99, 102, 241, 0.10) 0%, rgba(244, 63, 94, 0.08) 100%)"
-            : "linear-gradient(135deg, rgba(37, 99, 235, 0.06) 0%, rgba(16, 185, 129, 0.08) 100%)",
-          border: isExamMode ? "1px solid rgba(99, 102, 241, 0.3)" : "1px solid var(--color-border)",
+            ? "var(--tb-pop-wash)"
+            : "var(--tb-accent-wash)",
+          border: isExamMode ? "1px solid var(--tb-pop)" : "1px solid var(--color-border)",
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
@@ -658,7 +658,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 {/* Math Exercise Reference if applicable */}
                 {block.math_exercise_label && (
                   <div style={{ fontSize: "12px", color: "var(--color-primary)", fontWeight: 600 }}>
-                    📖 পাঠ্যবইয়ের অনুশীলন: {block.math_exercise_label} (নমুনা ৩-৫টি বহুনির্বাচনি ও সৃজনশীল প্রশ্ন)
+                     পাঠ্যবইয়ের অনুশীলন: {block.math_exercise_label} (নমুনা ৩-৫টি বহুনির্বাচনি ও সৃজনশীল প্রশ্ন)
                   </div>
                 )}
 

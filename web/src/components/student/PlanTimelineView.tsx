@@ -445,7 +445,7 @@ export default function PlanTimelineView({
       {/* Hero Exam Milestone & Roadmap */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Countdown card */}
-        <div className="bg-gradient-to-br from-indigo-500 to-indigo-700 text-white rounded-2xl p-5 shadow-sm space-y-2">
+        <div className="bg-emerald-700 text-white rounded-2xl p-5 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-indigo-100 text-xs font-semibold">
             <span className="uppercase tracking-wider">
               {lang === "bn" ? "টার্গেট পরীক্ষা" : "Upcoming Exam"}

@@ -89,7 +89,7 @@ const PROVIDERS: ProviderOption[] = [
     badge: "RECOMMENDED",
     tagline: "One unified API key for 200+ models (Gemini, Claude, Llama 3, DeepSeek)",
     defaultBase: "https://openrouter.ai/api/v1",
-    accentGradient: "from-blue-600 to-indigo-600",
+    accentGradient: "",
     borderActive: "border-blue-500 bg-blue-50/50 dark:bg-blue-950/20",
     recommendedModels: [
       { id: "openrouter/auto", name: "Auto Router (Free/Smart)", tag: "RECOMMENDED" },
@@ -105,7 +105,7 @@ const PROVIDERS: ProviderOption[] = [
     name: "Google Gemini",
     badge: "DIRECT",
     tagline: "Official Google DeepMind Gemini API with native multimodal speed",
-    accentGradient: "from-emerald-600 to-teal-600",
+    accentGradient: "",
     borderActive: "border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20",
     recommendedModels: [
       { id: "gemini/gemini-1.5-flash", name: "Gemini 1.5 Flash", tag: "DEFAULT" },
@@ -119,7 +119,7 @@ const PROVIDERS: ProviderOption[] = [
     badge: "DIRECT",
     tagline: "Direct official OpenAI developer API for GPT-4o series",
     defaultBase: "https://api.openai.com/v1",
-    accentGradient: "from-sky-600 to-blue-700",
+    accentGradient: "",
     borderActive: "border-sky-500 bg-sky-50/50 dark:bg-sky-950/20",
     recommendedModels: [
       { id: "openai/gpt-4o-mini", name: "GPT-4o Mini", tag: "RECOMMENDED" },
@@ -131,7 +131,7 @@ const PROVIDERS: ProviderOption[] = [
     name: "Anthropic",
     badge: "DIRECT",
     tagline: "Claude 3.5 Sonnet and Haiku via Anthropic direct API",
-    accentGradient: "from-amber-600 to-orange-600",
+    accentGradient: "",
     borderActive: "border-amber-500 bg-amber-50/50 dark:bg-amber-950/20",
     recommendedModels: [
       { id: "anthropic/claude-3-5-sonnet-20241022", name: "Claude 3.5 Sonnet", tag: "NUANCED" },
@@ -144,7 +144,7 @@ const PROVIDERS: ProviderOption[] = [
     badge: "FASTEST",
     tagline: "Sub-second LPU inference for Llama 3 models",
     defaultBase: "https://api.groq.com/openai/v1",
-    accentGradient: "from-purple-600 to-pink-600",
+    accentGradient: "",
     borderActive: "border-purple-500 bg-purple-50/50 dark:bg-purple-950/20",
     recommendedModels: [
       { id: "groq/llama-3.3-70b-versatile", name: "Llama 3.3 70B", tag: "FAST" },
@@ -157,7 +157,7 @@ const PROVIDERS: ProviderOption[] = [
     badge: "PRIVATE",
     tagline: "Offline self-hosted local inference without internet dependency",
     defaultBase: "http://localhost:11434/v1",
-    accentGradient: "from-slate-600 to-slate-800",
+    accentGradient: "",
     borderActive: "border-slate-500 bg-slate-50/50 dark:bg-slate-900/40",
     recommendedModels: [
       { id: "ollama/llama3.2", name: "Llama 3.2 3B", tag: "LOCAL" },
@@ -169,7 +169,7 @@ const PROVIDERS: ProviderOption[] = [
     name: "Custom Base URL",
     badge: "OPENAI-COMPATIBLE",
     tagline: "Any standard OpenAI-compatible API endpoint, proxy, or gateway",
-    accentGradient: "from-zinc-600 to-neutral-800",
+    accentGradient: "",
     borderActive: "border-zinc-500 bg-zinc-50/50 dark:bg-zinc-900/40",
     recommendedModels: [
       { id: "default-model", name: "Default Custom Model" },
@@ -433,7 +433,7 @@ export const AdminAITutorView: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Top Banner / Hero Header */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 p-6 sm:p-8 text-white shadow-2xl">
+      <div className="relative overflow-hidden rounded-3xl border border-slate-800 p-6 sm:p-8 text-white shadow-2xl">
         <div className="absolute top-0 right-0 -mt-12 -mr-12 w-80 h-80 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/3 -mb-12 w-64 h-64 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
 
@@ -458,7 +458,7 @@ export const AdminAITutorView: React.FC = () => {
           </div>
 
           {/* Status Badge Box */}
-          <div className="flex flex-col sm:flex-row md:flex-col gap-2 shrink-0 bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-md">
+          <div className="flex flex-col sm:flex-row md:flex-col gap-2 shrink-0 bg-white/5 border border-white/10 rounded-2xl p-4">
             <div className="flex items-center gap-2">
               <span className={`w-2.5 h-2.5 rounded-full ${config?.has_api_key ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
@@ -597,7 +597,7 @@ export const AdminAITutorView: React.FC = () => {
                   >
                     <div className="flex items-start justify-between gap-2 mb-1.5">
                       <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-slate-100">
-                        <span className={`w-2.5 h-2.5 rounded-full bg-gradient-to-r ${p.accentGradient}`} />
+                        <span className={`w-2.5 h-2.5 rounded-full bg-emerald-600`} />
                         {p.name}
                       </div>
                       {p.badge && (
@@ -621,7 +621,7 @@ export const AdminAITutorView: React.FC = () => {
 
           {/* OpenRouter Callout Box if OpenRouter is selected */}
           {llmProvider === "openrouter" && (
-            <div className="rounded-2xl bg-gradient-to-r from-blue-500/10 via-indigo-500/10 to-transparent border border-blue-200 dark:border-blue-900/60 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="rounded-2xl to-transparent border border-blue-200 dark:border-blue-900/60 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 text-xs font-bold text-blue-700 dark:text-blue-300">
                   <Globe className="w-4 h-4" />

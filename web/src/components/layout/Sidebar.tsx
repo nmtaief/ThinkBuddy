@@ -55,12 +55,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
     <aside
       className="sidebar-container"
       style={{
-        width: 260,
+        width: 240,
         backgroundColor: "var(--color-surface)",
         borderRight: "1px solid var(--color-border)",
         display: "flex",
         flexDirection: "column",
-        padding: "var(--space-4) var(--space-2)",
+        padding: "24px 12px",
         flexShrink: 0,
       }}
     >
@@ -79,18 +79,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
                 alignItems: "center",
                 gap: "var(--space-3)",
                 padding: "var(--space-3) var(--space-4)",
-                borderRadius: "var(--radius-md)",
+                borderRadius: 10,
                 backgroundColor: isActive ? "var(--color-primary-surface)" : "transparent",
                 color: isActive ? "var(--color-primary)" : "var(--color-text-secondary)",
                 fontWeight: isActive ? 600 : 500,
-                fontSize: "var(--text-sm)",
+                fontSize: 14.5,
                 textAlign: "left",
                 width: "100%",
                 justifyContent: "flex-start",
                 transition: "all 0.15s ease",
               }}
             >
-              <Icon size={20} />
+              <Icon size={18} />
               <span>{link.label}</span>
             </button>
           );

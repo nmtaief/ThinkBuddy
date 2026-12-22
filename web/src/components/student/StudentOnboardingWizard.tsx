@@ -766,7 +766,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
               ✓ রুটিন সফলভাবে সক্রিয় হয়েছে (Plan Activated)
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-              🎉 অভিনন্দন! তোমার ব্যক্তিগত স্টাডি প্ল্যান সফলভাবে চালু হয়েছে!
+               অভিনন্দন! তোমার ব্যক্তিগত স্টাডি প্ল্যান সফলভাবে চালু হয়েছে!
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-lg mx-auto">
               তোমার নির্বাচিত বিষয়সমূহ, দুর্বল বিষয়ের অতিরিক্ত মনোযোগ, প্রতিদিন ৫০% পড়া, ৩০% রিভিশন ও ২০% কুইজ ড্যাশবোর্ডে সেট করা হয়েছে।
@@ -905,7 +905,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
             <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              💡 {lang === "bn" ? "টিপ: পরীক্ষার তারিখ, বিষয় ও দৈনিক পড়ার সময় উল্লেখ করলে প্ল্যান আরও নিখুঁত হয়।" : "Tip: Mention exam date, weak subjects, and daily hours for best results."}
+               {lang === "bn" ? "টিপ: পরীক্ষার তারিখ, বিষয় ও দৈনিক পড়ার সময় উল্লেখ করলে প্ল্যান আরও নিখুঁত হয়।" : "Tip: Mention exam date, weak subjects, and daily hours for best results."}
             </span>
 
             <button
@@ -1153,7 +1153,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                   : "bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600"
                               }`}
                             >
-                              {isFocus ? "🎯 ফোকাস বিষয়" : "ফোকাস?"}
+                              {isFocus ? " ফোকাস বিষয়" : "ফোকাস?"}
                             </button>
 
                             <button
@@ -1418,8 +1418,8 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   {lang === "bn"
-                    ? "💡 তোমার সময় অনুযায়ী বেছে নাও — রুটিন ঠিক এই বাজেটেই তৈরি হবে (৫০% পড়া, ৩০% রিভিশন, ২০% কুইজ)।"
-                    : "💡 Pick what fits your day — the routine is built to exactly this budget (50% study, 30% revision, 20% quiz)."}
+                    ? " তোমার সময় অনুযায়ী বেছে নাও — রুটিন ঠিক এই বাজেটেই তৈরি হবে (৫০% পড়া, ৩০% রিভিশন, ২০% কুইজ)।"
+                    : " Pick what fits your day — the routine is built to exactly this budget (50% study, 30% revision, 20% quiz)."}
                 </p>
               </div>
 
@@ -1675,7 +1675,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                             : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                         }`}
                       >
-                        📅 দিনভিত্তিক রুটিন (Day-by-Day View)
+                         দিনভিত্তিক রুটিন (Day-by-Day View)
                       </button>
                       <button
                         type="button"
@@ -1686,7 +1686,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                             : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                         }`}
                       >
-                        📊 বিষয়ভিত্তিক সারাংশ (Subject Breakdown)
+                         বিষয়ভিত্তিক সারাংশ (Subject Breakdown)
                       </button>
                     </div>
                     <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
@@ -1717,7 +1717,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                             >
                               <span className="text-xs font-bold leading-tight">{day.day_name_bn}</span>
                               <span className={`text-[10px] font-normal leading-tight ${isSelected ? "text-blue-100" : "opacity-80"}`}>
-                                {day.is_weekend ? `🏖️ ছুটি (${day.daily_revision_minutes}মি রিভিশন)` : `🏫 ${day.items.length}টি বিষয়`}
+                                {day.is_weekend ? ` ছুটি (${day.daily_revision_minutes}মি রিভিশন)` : ` ${day.items.length}টি বিষয়`}
                               </span>
                             </button>
                           );
@@ -1755,11 +1755,11 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
 
                             {/* Friday & Saturday 2-Hour Mega Revision Banner */}
                             {day.is_weekend && (
-                              <div className="p-3.5 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/30 border border-amber-200 dark:border-amber-900/60 flex items-start gap-3">
+                              <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/60 flex items-start gap-3">
                                 <RotateCcw className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
                                 <div>
                                   <div className="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-                                    <span>🔄 সাপ্তাহিক মেগা রিভিশন ও প্র্যাকটিস ব্লক</span>
+                                    <span> সাপ্তাহিক মেগা রিভিশন ও প্র্যাকটিস ব্লক</span>
                                     <span className="px-2 py-0.5 rounded-md bg-amber-200/80 dark:bg-amber-800 text-amber-900 dark:text-amber-100 text-[10px] font-black">
                                       {day.daily_revision_minutes} মিনিট
                                     </span>
@@ -1821,13 +1821,13 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
 
                                     <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 dark:text-slate-300 pt-0.5">
                                       <span className="text-blue-600 dark:text-blue-400">
-                                        📖 পড়া: {item.study_minutes} মি ({item.total_minutes ? Math.round(item.study_minutes/item.total_minutes*100) : 0}%)
+                                         পড়া: {item.study_minutes} মি ({item.total_minutes ? Math.round(item.study_minutes/item.total_minutes*100) : 0}%)
                                       </span>
                                       <span className="text-emerald-600 dark:text-emerald-400">
-                                        🔄 রিভিশন: {item.revision_minutes} মি ({item.total_minutes ? Math.round(item.revision_minutes/item.total_minutes*100) : 0}%)
+                                         রিভিশন: {item.revision_minutes} মি ({item.total_minutes ? Math.round(item.revision_minutes/item.total_minutes*100) : 0}%)
                                       </span>
                                       <span className="text-rose-600 dark:text-rose-400">
-                                        🎯 কুইজ: {item.quiz_minutes||0} মি ({item.total_minutes ? Math.round((item.quiz_minutes||0)/item.total_minutes*100) : 0}%)
+                                         কুইজ: {item.quiz_minutes||0} মি ({item.total_minutes ? Math.round((item.quiz_minutes||0)/item.total_minutes*100) : 0}%)
                                       </span>
                                     </div>
                                   </div>
@@ -2043,7 +2043,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
 
       {/* Topic-Mapped CQ (ক ও খ) Questions Drawer / Modal */}
       {selectedCqChapter && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 animate-fadeIn">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
             {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">

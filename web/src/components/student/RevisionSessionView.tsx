@@ -138,15 +138,15 @@ export default function RevisionSessionView({
     const revBubble =
       revPct >= 80
         ? (lang === "bn"
-            ? `চমৎকার রিভিশন! ${toBengaliDigits(score)}/${toBengaliDigits(items.length)} সঠিক! 🏆`
-            : `Awesome revision! ${score}/${items.length} correct! 🏆`)
+            ? `চমৎকার রিভিশন! ${toBengaliDigits(score)}/${toBengaliDigits(items.length)} সঠিক! `
+            : `Awesome revision! ${score}/${items.length} correct! `)
         : revPct >= 50
           ? (lang === "bn"
-              ? `ভালো হয়েছে! ${toBengaliDigits(score)}/${toBengaliDigits(items.length)} সঠিক 🌟`
-              : `Nice work! ${score}/${items.length} correct 🌟`)
+              ? `ভালো হয়েছে! ${toBengaliDigits(score)}/${toBengaliDigits(items.length)} সঠিক `
+              : `Nice work! ${score}/${items.length} correct `)
           : (lang === "bn"
-              ? `ভুলগুলো বক্স ১-এ রাখা হয়েছে — আরেকবার চর্চা করো! 💡`
-              : `Missed items moved to Box 1 — keep practicing! 💡`);
+              ? `ভুলগুলো বক্স ১-এ রাখা হয়েছে — আরেকবার চর্চা করো! `
+              : `Missed items moved to Box 1 — keep practicing! `);
 
     return (
       <div className="max-w-xl mx-auto py-10 px-4 text-center space-y-6">
@@ -270,7 +270,7 @@ export default function RevisionSessionView({
             {currentItem.subject} • {currentItem.chapter_title}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-            📖 {currentItem.book_title} (পৃষ্ঠা {lang === "bn" ? toBengaliDigits(currentItem.printed_page_start) : currentItem.printed_page_start}–{lang === "bn" ? toBengaliDigits(currentItem.printed_page_end) : currentItem.printed_page_end})
+             {currentItem.book_title} (পৃষ্ঠা {lang === "bn" ? toBengaliDigits(currentItem.printed_page_start) : currentItem.printed_page_start}–{lang === "bn" ? toBengaliDigits(currentItem.printed_page_end) : currentItem.printed_page_end})
           </div>
           <h3 className="text-base font-bold text-slate-900 dark:text-white leading-relaxed">
             {currentItem.question.question_bn}
@@ -340,10 +340,10 @@ export default function RevisionSessionView({
                 size={deep.isCorrect ? 56 : 74}
                 customBubble={
                   voice.isSpeaking
-                    ? (lang === "bn" ? "শোনো... 🔊" : "Listen... 🔊")
+                    ? (lang === "bn" ? "শোনো... " : "Listen... ")
                     : deep.isCorrect
-                      ? (lang === "bn" ? "সাবাশ! ঠিক হয়েছে! 🎉" : "Bravo! Correct! 🎉")
-                      : (lang === "bn" ? "ইস! একটু ভুল হয়েছে 😢" : "Oops! Missed it 😢")
+                      ? (lang === "bn" ? "সাবাশ! ঠিক হয়েছে! " : "Bravo! Correct! ")
+                      : (lang === "bn" ? "ইস! একটু ভুল হয়েছে " : "Oops! Missed it ")
                 }
               />
               <div className="flex-1 space-y-2.5">
@@ -370,7 +370,7 @@ export default function RevisionSessionView({
                     {voice.isSpeaking ? <Square className="w-3 h-3" /> : <Volume2 className="w-3.5 h-3.5" />}
                     {voice.isSpeaking
                       ? (lang === "bn" ? "থামাও" : "Stop")
-                      : (lang === "bn" ? "🔊 বাডির কণ্ঠে ব্যাখ্যা শুনো" : "🔊 Listen to Buddy")}
+                      : (lang === "bn" ? " বাডির কণ্ঠে ব্যাখ্যা শুনো" : " Listen to Buddy")}
                   </button>
                 </div>
 
@@ -393,7 +393,7 @@ export default function RevisionSessionView({
                 </div>
 
                 <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold flex items-center gap-1">
-                  📖 এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? toBengaliDigits(currentItem.question.textbook_page) : currentItem.question.textbook_page}
+                   এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? toBengaliDigits(currentItem.question.textbook_page) : currentItem.question.textbook_page}
                 </div>
               </div>
             </div>

@@ -302,7 +302,7 @@ export default function Home() {
                     task_type: "study",
                     estimated_minutes: it.total_minutes,
                     status: "pending",
-                    guidelines: `📖 পড়া: ${it.study_minutes} মি • 🔄 রিভিশন: ${it.revision_minutes} মি`,
+                    guidelines: ` পড়া: ${it.study_minutes} মি • রিভিশন: ${it.revision_minutes} মি`,
                   })
                 );
               });
@@ -518,9 +518,9 @@ export default function Home() {
         <div
           role="status"
           style={{
-            backgroundColor: "var(--color-warning-surface, #fef3c7)",
-            color: "var(--color-warning, #92400e)",
-            borderBottom: "1px solid var(--color-warning, #b45309)",
+            backgroundColor: "var(--tb-pop-wash)",
+            color: "var(--tb-ink)",
+            borderBottom: "1px solid var(--tb-line)",
             textAlign: "center",
             fontSize: "var(--text-xs)",
             fontWeight: 700,
@@ -528,8 +528,8 @@ export default function Home() {
           }}
         >
           {lang === "bn"
-            ? "🎓 ডেমো মোড — বিচারকদের জন্য তৈরি নমুনা অ্যাকাউন্ট। আপনার পরিবর্তন সংরক্ষিত হবে না।"
-            : "🎓 Demo mode — sample judge account. Your changes will not be saved."}
+            ? " ডেমো মোড — বিচারকদের জন্য তৈরি নমুনা অ্যাকাউন্ট। আপনার পরিবর্তন সংরক্ষিত হবে না।"
+            : " Demo mode — sample judge account. Your changes will not be saved."}
         </div>
       )}
 
@@ -592,7 +592,7 @@ export default function Home() {
                                 task_type: "study",
                                 estimated_minutes: it.total_minutes,
                                 status: "pending",
-                                guidelines: `📖 পড়া: ${it.study_minutes} মি • 🔄 রিভিশন: ${it.revision_minutes} মি`,
+                                guidelines: ` পড়া: ${it.study_minutes} মি • রিভিশন: ${it.revision_minutes} মি`,
                               })
                             );
                           });

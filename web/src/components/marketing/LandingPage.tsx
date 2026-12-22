@@ -56,7 +56,7 @@ export default function LandingPage({
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors">
       {/* Top Navigation */}
-      <header className="sticky top-0 z-40 w-full backdrop-blur-md bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800">
+      <header className="sticky top-0 z-40 w-full bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           {/* Brand */}
           <div className="flex items-center gap-3">
@@ -64,7 +64,7 @@ export default function LandingPage({
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <span className="font-extrabold text-lg tracking-tight bg-gradient-to-r from-indigo-600 to-blue-600 bg-clip-text text-transparent">
+              <span className="font-extrabold text-lg tracking-tight">
                 ThinkBuddy
               </span>
               <span className="hidden sm:inline-block ml-2 text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
@@ -110,7 +110,7 @@ export default function LandingPage({
             <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
             <span>
               {isBn
-                ? "🇧🇩 জাতীয় শিক্ষাক্রম (NCTB) ৬ষ্ঠ থেকে ১০ম শ্রেণির জন্য ডেডিকেটেড এআই গৃহশিক্ষক"
+                ? " জাতীয় শিক্ষাক্রম (NCTB) ৬ষ্ঠ থেকে ১০ম শ্রেণির জন্য ডেডিকেটেড এআই গৃহশিক্ষক"
                 : "Dedicated AI Tutor for NCTB Curriculum (Class 6 to 10)"}
             </span>
           </div>
@@ -120,14 +120,14 @@ export default function LandingPage({
             {isBn ? (
               <>
                 পড়াশোনায় আর কোনো দ্বিধা নয়, সাথে আছে{" "}
-                <span className="bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-500 bg-clip-text text-transparent">
+                <span className="">
                   ThinkBuddy
                 </span>
               </>
             ) : (
               <>
                 Master Your Textbooks with Your Personal{" "}
-                <span className="bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-500 bg-clip-text text-transparent">
+                <span className="">
                   AI Companion
                 </span>
               </>
@@ -179,7 +179,7 @@ export default function LandingPage({
               {/* Buddy response bubble */}
               <div className="flex items-start gap-3">
                 <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 flex items-center justify-center flex-shrink-0 text-xs font-bold">
-                  🤖
+                  
                 </div>
                 <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-800 rounded-2xl rounded-tl-sm p-4 text-xs space-y-2.5 max-w-md">
                   <div className="font-semibold text-slate-800 dark:text-slate-200">
@@ -191,7 +191,7 @@ export default function LandingPage({
                     <div>৩. সঠিক: i ও ii (ক)</div>
                   </div>
                   <div className="pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between text-[10px] text-indigo-600 dark:text-indigo-400 font-medium">
-                    <span>📖 গণিত (৮ম শ্রেণি) • অনুশীলনী ১ (প্রশ্ন ৩) • পৃষ্ঠা নং ৯</span>
+                    <span> গণিত (৮ম শ্রেণি) • অনুশীলনী ১ (প্রশ্ন ৩) • পৃষ্ঠা নং ৯</span>
                     <span className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 px-1.5 py-0.5 rounded font-bold">
                       যাচাইকৃত সমাধান
                     </span>
@@ -341,14 +341,14 @@ export default function LandingPage({
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 text-left">
             {[
-              { name: isBn ? "গণিত" : "Mathematics", icon: "📐", chapters: 11 },
-              { name: isBn ? "বিজ্ঞান" : "Science", icon: "🔬", chapters: 14 },
-              { name: isBn ? "বাংলা" : "Bangla", icon: "📖", chapters: 16 },
-              { name: isBn ? "English" : "English", icon: "🌍", chapters: 12 },
-              { name: isBn ? "বাংলাদেশ ও বিশ্বপরিচয়" : "BGS", icon: "🇧🇩", chapters: 10 },
-              { name: isBn ? "তথ্য ও যোগাযোগ প্রযুক্তি" : "ICT", icon: "💻", chapters: 5 },
-              { name: isBn ? "ইসলাম ও নৈতিক শিক্ষা" : "Religion", icon: "🕌", chapters: 5 },
-              { name: isBn ? "হিন্দুধর্ম ও নৈতিক শিক্ষা" : "Hindu Studies", icon: "🕉️", chapters: 5 },
+              { name: isBn ? "গণিত" : "Mathematics", icon: "", chapters: 11 },
+              { name: isBn ? "বিজ্ঞান" : "Science", icon: "", chapters: 14 },
+              { name: isBn ? "বাংলা" : "Bangla", icon: "", chapters: 16 },
+              { name: isBn ? "English" : "English", icon: "", chapters: 12 },
+              { name: isBn ? "বাংলাদেশ ও বিশ্বপরিচয়" : "BGS", icon: "", chapters: 10 },
+              { name: isBn ? "তথ্য ও যোগাযোগ প্রযুক্তি" : "ICT", icon: "", chapters: 5 },
+              { name: isBn ? "ইসলাম ও নৈতিক শিক্ষা" : "Religion", icon: "", chapters: 5 },
+              { name: isBn ? "হিন্দুধর্ম ও নৈতিক শিক্ষা" : "Hindu Studies", icon: "", chapters: 5 },
             ].map((sub, idx) => (
               <div
                 key={idx}
@@ -370,7 +370,7 @@ export default function LandingPage({
       </section>
 
       {/* Bottom CTA Banner */}
-      <section className="py-14 bg-gradient-to-r from-indigo-600 to-blue-700 text-white px-4 sm:px-6 text-center space-y-4">
+      <section className="py-14 text-white px-4 sm:px-6 text-center space-y-4">
         <h2 className="text-2xl sm:text-3xl font-extrabold max-w-xl mx-auto leading-tight">
           {isBn ? "আজই শুরু করো তোমার স্মার্ট পড়াশোনা" : "Start Your Smart Study Journey Today"}
         </h2>
@@ -407,7 +407,7 @@ export default function LandingPage({
 
       {/* Auth Modal for Quick Selection */}
       {showAuthModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-5">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
