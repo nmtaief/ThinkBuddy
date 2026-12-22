@@ -763,25 +763,33 @@ body { font-size: 1.0625rem; line-height: 1.6; }
 
 /* ---- Home/Today unslop: match demo app-card (2026-12-22) ---- */
 .tb-today{max-width:1120px;margin:0 auto;width:100%}
-.tb-today .card{border-radius:16px;box-shadow:none!important}
-.tb-today-hero{background:var(--tb-surface)!important;border:1px solid var(--tb-line)!important;padding:28px!important}
+/* simple panels like feasibility screenshot: plain surface, hairline, bold colour accents */
+.tb-today .card{background:var(--tb-surface)!important;border:1px solid var(--tb-line);border-radius:16px;box-shadow:none!important}
+.tb-today-hero{border-left:4px solid var(--tb-accent)!important;padding:28px!important}
 .tb-today-hero>div:first-child{gap:22px!important}
-.tb-today-hero h1,.tb-today-hero>div>div>div:last-child{font-family:var(--font-display);font-size:clamp(28px,3vw,38px)!important;font-weight:500!important;line-height:1.15;letter-spacing:-.01em}
-.tb-today .tb-score{margin:0;background:var(--tb-accent-wash);border:1px solid var(--tb-line);border-radius:14px;padding:18px 22px}
+.tb-today-hero h1,.tb-today-hero>div>div>div:last-child{font-family:var(--font-display);font-size:clamp(28px,3vw,38px)!important;font-weight:700!important;line-height:1.15;letter-spacing:-.01em;color:var(--tb-ink)}
+.tb-today .tb-score{margin:0;background:var(--tb-surface);border:1px solid var(--tb-line);border-left:4px solid var(--tb-accent);border-radius:16px;padding:18px 22px}
+.tb-today .tb-score-row strong{font-size:17px;font-weight:800;color:var(--tb-accent)}
+.tb-today .tb-score-row span{font-weight:700;color:var(--tb-highlight)}
 .tb-today .tb-bar{height:8px}
-/* streak + exam: plain divided stats, no coloured icon circles / left bars */
-.tb-today>div:nth-of-type(3) .card{border-left:1px solid var(--tb-line)!important;padding:22px 26px!important}
+/* streak + exam: simple panels, green/blue accent edge + bold headings */
+.tb-today>div:nth-of-type(3) .card{padding:22px 26px!important}
+.tb-today>div:nth-of-type(3) .card:first-child{border-left:4px solid var(--tb-accent)!important}
+.tb-today>div:nth-of-type(3) .card:last-child{border-left:4px solid var(--tb-highlight)!important}
 .tb-today>div:nth-of-type(3) .card>div:first-child{width:auto!important;height:auto!important;background:transparent!important;border-radius:0!important}
-.tb-today>div:nth-of-type(3) svg{width:22px;height:22px;color:var(--tb-highlight)!important}
-/* feasibility: quiet surface, orange edge only */
-.tb-today>div:nth-of-type(4).card{background:var(--tb-surface)!important;border-left:3px solid var(--tb-pop)!important}
+.tb-today>div:nth-of-type(3) .card:first-child svg{width:24px;height:24px;color:var(--tb-accent)!important}
+.tb-today>div:nth-of-type(3) .card:last-child svg{width:24px;height:24px;color:var(--tb-highlight)!important}
+.tb-today>div:nth-of-type(3) .card>div:last-child>div:first-child{font-weight:800!important;color:var(--tb-highlight)!important}
+.tb-today>div:nth-of-type(3) .card>div:last-child>div:nth-child(2){font-weight:800!important;color:var(--tb-ink)}
+/* feasibility: quiet surface, blue edge, bold blue heading + green option titles */
+.tb-today>div:nth-of-type(4).card{background:var(--tb-surface)!important;border-left:4px solid var(--tb-highlight)!important}
 /* tasks: one demo app-card, hairline rows instead of stacked cards */
 .tb-today-list{background:var(--tb-surface);border:1px solid var(--tb-line);border-radius:16px;padding:6px 26px}
 .tb-today-task{padding:20px 0;border-bottom:1px solid var(--tb-line);background:transparent!important}
 .tb-today-task:last-child{border-bottom:0}
-.tb-today-task h3{font-size:18px!important;font-weight:600!important;line-height:1.4}
+.tb-today-task h3{font-size:18px!important;font-weight:700!important;line-height:1.4;color:var(--tb-ink)}
 .tb-today-task p{font-size:16px!important;line-height:1.6}
-.tb-today-task span[style*="backgroundColor"]{background:transparent!important;padding:0!important;font-family:var(--font-mono);font-size:12.5px!important;letter-spacing:.06em;text-transform:uppercase}
-.tb-today-task .btn-primary{border-radius:999px;padding:11px 22px}
-.tb-today h2{font-family:var(--font-display);font-weight:500!important}
+.tb-today-task span[style*="backgroundColor"]{background:transparent!important;padding:0!important;font-family:var(--font-mono);font-size:12.5px!important;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--tb-highlight)!important}
+.tb-today-task .btn-primary{border-radius:999px;padding:11px 22px;font-weight:700}
+.tb-today h2{font-family:var(--font-display);font-weight:700!important;color:var(--tb-ink)}
 @media(max-width:640px){.tb-today-hero{padding:20px!important}.tb-today-list{padding:4px 18px}.tb-today-task h3{font-size:17px!important}}

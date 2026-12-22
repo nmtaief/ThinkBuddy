@@ -296,9 +296,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
         className="card tb-today-hero"
         style={{
           background: isExamMode
-            ? "var(--tb-pop-wash)"
-            : "var(--tb-accent-wash)",
-          border: isExamMode ? "1px solid var(--tb-pop)" : "1px solid var(--color-border)",
+            ? "var(--tb-highlight-wash)"
+            : "var(--tb-surface)",
+          border: isExamMode ? "1px solid var(--tb-highlight)" : "1px solid var(--color-border)",
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
@@ -457,8 +457,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <div
           className="card"
           style={{
-            borderLeft: "4px solid var(--tb-pop)",
-            backgroundColor: "rgba(245, 158, 11, 0.08)",
+            borderLeft: "4px solid var(--tb-highlight)",
+            backgroundColor: "var(--tb-surface)",
             padding: "var(--space-4)",
             display: "flex",
             flexDirection: "column",
@@ -466,8 +466,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <AlertTriangle size={18} style={{ color: "var(--tb-pop)" }} />
-            <span style={{ fontSize: "var(--text-sm)", fontWeight: 800, color: "var(--tb-pop)" }}>
+            <AlertTriangle size={18} style={{ color: "var(--tb-highlight)" }} />
+            <span style={{ fontSize: "var(--text-sm)", fontWeight: 800, color: "var(--tb-highlight)" }}>
               {lang === "bn" ? examPlan.feasibility_warning.message_bn : examPlan.feasibility_warning.message_en}
             </span>
           </div>
@@ -485,13 +485,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 style={{
                   padding: "10px 14px",
                   borderRadius: "8px",
-                  border: userChoice === opt.id ? "2px solid var(--tb-pop)" : "1px solid var(--color-border)",
-                  backgroundColor: userChoice === opt.id ? "var(--tb-pop-wash)" : "var(--color-surface)",
+                  border: userChoice === opt.id ? "2px solid var(--tb-highlight)" : "1px solid var(--color-border)",
+                  backgroundColor: userChoice === opt.id ? "var(--tb-highlight-wash)" : "var(--color-surface)",
                   textAlign: "left",
                   cursor: "pointer",
                 }}
               >
-                <div style={{ fontSize: "var(--text-base)", fontWeight: 800, color: "var(--tb-pop)" }}>{lang === "bn" ? opt.title_bn : opt.title_en}</div>
+                <div style={{ fontSize: "var(--text-base)", fontWeight: 800, color: "var(--tb-accent)" }}>{lang === "bn" ? opt.title_bn : opt.title_en}</div>
                 <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>
                   {lang === "bn" ? opt.description_bn : opt.description_en}
                 </div>
