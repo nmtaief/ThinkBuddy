@@ -109,4 +109,46 @@ test("BFF proxy allow-list covers revision cards + daily notes only as specified
   assert.ok(route.includes("pattern: /^revision-cards\\/daily$/, methods: [\"GET\"]"));
   assert.ok(route.includes("pattern: /^revision-cards\\/[^/]+\\/action$/, methods: [\"POST\"]"));
   assert.ok(route.includes("pattern: /^daily-notes\\/today$/, methods: [\"GET\"]"));
+  assert.ok(route.includes("pattern: /^study-notes\\/meta$/, methods: [\"GET\"]"));
+  assert.ok(route.includes("pattern: /^study-notes$/, methods: [\"GET\"]"));
+  assert.ok(route.includes("pattern: /^study-notes\\/[^/]+\\/polish$/, methods: [\"POST\"]"));
+  assert.ok(route.includes("pattern: /^study-notes\\/[^/]+$/, methods: [\"GET\"]"));
+});
+
+import {
+  normalizeStudyNoteSummaries,
+  normalizeStudyNoteDetail,
+  normalizeStudyNotesMeta,
+  subjectLabel,
+  sourcePagesLabel,
+} from "../../src/lib/study-notes.ts";
+
+test("study notes summaries/detail/meta normalize the backend contract", () => {
+  const summaries = normalizeStudyNoteSummaries({
+    total: 2,
+    items: [
+      { id: "c9-physics-x", class: 9, class_label: "9-10", subject: "physics",
+        chapter: "তাপ", chapter_number: 5, part: "তাপমাত্রা", title: "তাপ: তাপমাত্রা",
+        source_pages: [80, 81], thin: false, markdown: "must not leak" },
+      { id: "", title: "dropped" },
+      null,
+    ],
+  });
+  assert.equal(summaries.length, 1);
+  assert.equal(summaries[0].class_label, "9-10");
+  assert.equal("markdown" in summaries[0], false);
+  const detail = normalizeStudyNoteDetail({ ...summaries[0], markdown: "# Note" });
+  assert.equal(detail.markdown, "# Note");
+  const meta = normalizeStudyNotesMeta({
+    total: 6792, thin_count: 1343, by_class: { "9": 3582 },
+    structure_class: 9,
+    structure: { physics: [{ chapter: "তাপ", chapter_number: 5, parts: ["তাপমাত্রা"], count: 3 }] },
+    default_class: 9,
+  });
+  assert.equal(meta.total, 6792);
+  assert.equal(meta.structure.physics[0].parts[0], "তাপমাত্রা");
+  assert.equal(subjectLabel("bangla_grammar", "en"), "Bangla Grammar");
+  assert.equal(sourcePagesLabel([80, 81], "en"), "Textbook pp. 80–81");
+  assert.deepEqual(normalizeStudyNoteSummaries(undefined), []);
+  assert.equal(normalizeStudyNotesMeta(undefined), null);
 });

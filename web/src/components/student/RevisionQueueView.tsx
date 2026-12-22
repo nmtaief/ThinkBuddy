@@ -21,17 +21,20 @@ import {
 } from "@/lib/revision-queue-engine";
 import RevisionSessionView from "./RevisionSessionView";
 import { QuickRevisionRail } from "./QuickRevisionCarousel";
+import StudyNotesBrowser from "./StudyNotesBrowser";
 import { toBengaliDigits, Language, fmtNum, L, localizeText } from "@/lib/i18n";
 
 interface RevisionQueueViewProps {
   lang?: Language;
   studentId?: string;
+  classLevel?: number;
   onNavigateToToday?: () => void;
 }
 
 export default function RevisionQueueView({
   lang = "bn",
   studentId,
+  classLevel,
   onNavigateToToday,
 }: RevisionQueueViewProps) {
   const [queue, setQueue] = useState<AuthenticRevisionItem[]>([]);
@@ -148,6 +151,9 @@ export default function RevisionQueueView({
       <div className="tb-revpage-carousel">
         <QuickRevisionRail lang={lang} studentId={studentId} routineTopics={[]} />
       </div>
+
+      {/* Real study notes, inside Revision (no new tab/section) */}
+      <StudyNotesBrowser lang={lang} classLevel={classLevel} />
 
       {/* Leitner 4-Box Pipeline Visualization */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">

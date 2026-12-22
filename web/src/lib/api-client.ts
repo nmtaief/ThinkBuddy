@@ -278,6 +278,33 @@ export const apiClient = {
       method: "POST",
       body: JSON.stringify({ action }),
     }),
+  // Real study notes (extractive textbook notes, summaries list +
+  // full markdown detail) and on-demand DeepSeek polish (cached after
+  // the first polish, then free).
+  getStudyNotesMeta: (classLevel?: number) => {
+    const q = new URLSearchParams();
+    if (classLevel) q.set("class_level", String(classLevel));
+    const qs = q.toString();
+    return proxyFetch<any>(`/v1/study-notes/meta${qs ? `?${qs}` : ""}`);
+  },
+  getStudyNotes: (opts?: { classLevel?: number; subject?: string; chapter?: string; part?: string; q?: string; limit?: number; offset?: number }) => {
+    const q = new URLSearchParams();
+    if (opts?.classLevel) q.set("class_level", String(opts.classLevel));
+    if (opts?.subject) q.set("subject", opts.subject);
+    if (opts?.chapter) q.set("chapter", opts.chapter);
+    if (opts?.part) q.set("part", opts.part);
+    if (opts?.q) q.set("q", opts.q);
+    q.set("limit", String(Math.min(50, opts?.limit ?? 20)));
+    if (opts?.offset) q.set("offset", String(opts.offset));
+    return proxyFetch<any>(`/v1/study-notes?${q.toString()}`);
+  },
+  getStudyNote: (noteId: string) =>
+    proxyFetch<any>(`/v1/study-notes/${encodeURIComponent(noteId)}`),
+  polishStudyNote: (noteId: string, lang?: "bn" | "en") =>
+    proxyFetch<any>(`/v1/study-notes/${encodeURIComponent(noteId)}/polish`, {
+      method: "POST",
+      body: JSON.stringify(lang ? { lang } : {}),
+    }),
   getDailyNotes: () => proxyFetch<any>("/v1/daily-notes/today"),
   setDailyNotesEnabled: (enabled: boolean) =>
     proxyFetch<any>("/v1/daily-notes/settings", {

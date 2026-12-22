@@ -1,5 +1,10 @@
 """Daily notes: deterministic markdown from student state, 0 AI tokens.
 
+The note embeds real study-note excerpts (core.revision.study_notes,
+extractive textbook notes) matched to today's/weak topics (max 3) and
+recent quiz mistakes (ai_adjustments["quiz_mistakes_v1"], max 5 listed,
+each with a linked note excerpt) -- still deterministic, still 0 tokens.
+
 No model is called. A note is templated from data the student already has:
 study-loop state (StudentStudySettings.ai_adjustments["study_loop_v1"],
 same store as core.planner.study_loop_router), ProgressDaily rows, and
@@ -38,6 +43,9 @@ STATE_KEY = "daily_notes_v1"
 ENABLED_KEY = "daily_notes_enabled"
 STUDY_LOOP_KEY = "study_loop_v1"
 MAX_SNAPSHOTS = 60
+MISTAKES_KEY = "quiz_mistakes_v1"
+MAX_MISTAKES_LISTED = 5
+MAX_STUDY_NOTE_EXCERPTS = 3
 
 
 def _today() -> date:
@@ -97,11 +105,53 @@ def _routine_tasks(state: dict[str, Any] | None, today: date) -> list[dict[str, 
         return []
 
 
+def _study_note_sections(tasks: list[dict[str, Any]],
+                         weak: list[dict[str, Any]],
+                         mistakes: list[dict[str, Any]],
+                         class_level: int | None,
+                         is_demo_sample: bool,
+                         ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Matched study-note excerpts for today + mistakes with linked notes."""
+    try:
+        from core.revision.study_notes import (matched_note_excerpts,
+                                               sample_note_excerpts)
+    except Exception:
+        logger.exception("daily notes: study notes unavailable")
+        return [], []
+    topics = [{"title": t.get("title"), "subject": t.get("subject")}
+              for t in tasks] + [
+              {"title": t.get("title"),
+               "subject": t.get("subject_slug") or t.get("subject")}
+              for t in weak]
+    try:
+        excerpts = matched_note_excerpts(
+            topics, class_level, MAX_STUDY_NOTE_EXCERPTS)
+        if not excerpts and is_demo_sample:
+            excerpts = sample_note_excerpts(class_level or 9,
+                                            MAX_STUDY_NOTE_EXCERPTS)
+        listed = []
+        for mistake in list(reversed(mistakes))[:MAX_MISTAKES_LISTED]:
+            linked = matched_note_excerpts(
+                [{"title": mistake.get("chapter"),
+                  "subject": mistake.get("subject")}],
+                class_level, 1, max_chars=300)
+            listed.append({**mistake,
+                           "note_id": linked[0]["note_id"] if linked else None,
+                           "note_title": linked[0]["title"] if linked else None,
+                           "note_excerpt": linked[0]["excerpt"] if linked else ""})
+        return excerpts, listed
+    except Exception:
+        logger.exception("daily notes: study-note matching failed")
+        return [], []
+
+
 def build_note(*, student_id: uuid.UUID, display_name: str,
                class_level: int | None, locale: str, today: date,
                state: dict[str, Any] | None,
                progress: list[ProgressDaily],
-               is_demo_sample: bool = False) -> dict[str, Any]:
+               is_demo_sample: bool = False,
+               mistakes: list[dict[str, Any]] | None = None,
+               ) -> dict[str, Any]:
     """Pure templating: student state in, markdown note out. No AI."""
     en = locale == "en"
     cards = daily_cards(student_id, class_level or (9 if is_demo_sample else None),
@@ -169,6 +219,32 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
         lines.append("- " + ("No cards for this class yet." if en
                              else "এই শ্রেণির জন্য এখনো কার্ড নেই।"))
 
+    study_excerpts, listed_mistakes = _study_note_sections(
+        tasks, weak, mistakes or [], class_level, is_demo_sample)
+    if study_excerpts:
+        lines += ["", "## " + ("Study notes for today" if en
+                               else "আজকের পড়ার নোট")]
+        for item in study_excerpts:
+            pages = item.get("source_pages") or []
+            page_text = (f" (pp. {pages[0]}–{pages[-1]})" if len(pages) > 1
+                         else f" (p. {pages[0]})" if pages else "")
+            lines.append(f"### {item.get('title')}{page_text}")
+            if item.get("excerpt"):
+                lines.append(item["excerpt"])
+            lines.append(f"`note_id: {item.get('note_id')}`")
+    if listed_mistakes:
+        lines += ["", "## " + ("Recent quiz mistakes" if en
+                               else "সাম্প্রতিক কুইজের ভুল")]
+        for mistake in listed_mistakes:
+            stem = str(mistake.get("stem") or "").strip()
+            label = stem[:160] if stem else (
+                f"{mistake.get('subject')} · {mistake.get('chapter')}")
+            lines.append(f"- {label} ({mistake.get('date')})")
+            if mistake.get("note_excerpt"):
+                lines.append(f"  - {mistake['note_title']}: "
+                             f"{mistake['note_excerpt']} "
+                             f"`note_id: {mistake.get('note_id')}`")
+
     lines += ["", "## " + ("Progress" if en else "অগ্রগতি")]
     if recent is not None:
         quiz = (f", quiz average {recent.quiz_avg:.0f}%"
@@ -205,6 +281,8 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
                               "subject": t.get("subject"),
                               "revision_due": t.get("revision_due")} for t in due[:5]],
             "card_ids": [c.get("id") for c in cards],
+            "study_notes": study_excerpts,
+            "quiz_mistakes": listed_mistakes,
             "days_to_exam": days_to_exam,
         },
     }
@@ -231,7 +309,10 @@ async def _note_for(db: AsyncSession, current_user: User,
                 "is_demo_sample": False, "generated_by": "deterministic",
                 "ai_tokens": 0, "cost_usd": 0.0, "enabled": False,
                 "size_bytes": 0, "markdown": "", "sections": {}}
+    mistakes = (((row.ai_adjustments or {}).get(MISTAKES_KEY) or [])
+                if row is not None else [])
     note = build_note(
+        mistakes=[m for m in mistakes if isinstance(m, dict)],
         student_id=student_id,
         display_name=current_user.display_name if own else "",
         class_level=(current_user.class_level if own else None)

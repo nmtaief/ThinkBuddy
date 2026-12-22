@@ -27,6 +27,8 @@ from core.planner.models import StudentStudySettings
 
 router = APIRouter(prefix="", tags=["Study Loop"])
 STATE_KEY = "study_loop_v1"
+MISTAKES_KEY = "quiz_mistakes_v1"
+MAX_MISTAKES = 50
 
 
 class TopicIn(BaseModel):
@@ -50,6 +52,12 @@ class SetupIn(BaseModel):
 
 class QuestionIn(BaseModel):
     correct: bool
+    # Optional question identity for the daily-note mistakes list;
+    # older clients that send only {correct} keep working.
+    question_id: str | None = Field(default=None, max_length=120)
+    subject: str | None = Field(default=None, max_length=100)
+    chapter: str | None = Field(default=None, max_length=200)
+    stem: str | None = Field(default=None, max_length=500)
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     seconds: float | None = Field(default=None, ge=0, le=3600)
     expected_seconds: float | None = Field(default=None, gt=0, le=3600)
@@ -97,11 +105,47 @@ def _state(row: StudentStudySettings | None) -> dict[str, Any] | None:
 
 
 async def _save(db: AsyncSession, row: StudentStudySettings,
-                state: dict[str, Any]) -> None:
+                state: dict[str, Any],
+                mistakes: list[dict[str, Any]] | None = None) -> None:
     adjustments = dict(row.ai_adjustments or {})
     adjustments[STATE_KEY] = state
+    if mistakes is not None:
+        adjustments[MISTAKES_KEY] = mistakes[-MAX_MISTAKES:]
     row.ai_adjustments = adjustments  # reassign so JSONB change is tracked
     await db.commit()
+
+
+def collect_mistakes(existing: list[dict[str, Any]] | None,
+                     payload: "AttemptIn", topic: dict[str, Any],
+                     today: date) -> list[dict[str, Any]]:
+    """Wrong answers from one attempt, capped, deduped by attempt+question.
+
+    Stored in ai_adjustments["quiz_mistakes_v1"] so the daily note can
+    list recent mistakes with a linked study-note excerpt. Questions
+    without metadata still record subject/chapter from the topic.
+    """
+    mistakes = [m for m in (existing or []) if isinstance(m, dict)]
+    seen = {(m.get("attempt_id"),
+             m.get("question_id") or m.get("stem") or "")
+            for m in mistakes}
+    for q in payload.questions:
+        if q.correct:
+            continue
+        key = (payload.attempt_id, q.question_id or q.stem or "")
+        if payload.attempt_id and key in seen:
+            continue
+        seen.add(key)
+        mistakes.append({
+            "question_id": q.question_id,
+            "subject": q.subject or topic.get("subject_slug")
+                       or topic.get("subject"),
+            "chapter": q.chapter or topic.get("title"),
+            "stem": (q.stem or "")[:500],
+            "topic_id": payload.topic_id,
+            "attempt_id": payload.attempt_id,
+            "date": today.isoformat(),
+        })
+    return mistakes[-MAX_MISTAKES:]
 
 
 def _payload(state: dict[str, Any]) -> dict[str, Any]:
@@ -218,6 +262,9 @@ async def post_attempt(student_id: uuid.UUID, payload: AttemptIn,
         raise HTTPException(status_code=404, detail={
             "code": "STUDY_LOOP_NOT_SETUP", "message": "Do setup first."})
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
+    if getattr(current_user, "is_demo", False):
+        # Demo sample: show the loop, never write scores or mistakes.
+        return {**_payload(state), "is_demo_sample": True, "stored": False}
     if payload.attempt_id and payload.attempt_id in (state.get("processed_quiz_attempts") or []):
         return _payload(state)  # already counted (backend grading or retry)
     found = False
@@ -246,7 +293,10 @@ async def post_attempt(student_id: uuid.UUID, payload: AttemptIn,
         subj = next(t["subject"] for t in topics if t["id"] == payload.topic_id)
         state["pending_checks"] = [s for s in state.get("pending_checks") or []
                                    if s != subj]
-    await _save(db, row, state)
+    topic = next(t for t in topics if t["id"] == payload.topic_id)
+    mistakes = collect_mistakes(
+        (row.ai_adjustments or {}).get(MISTAKES_KEY), payload, topic, today)
+    await _save(db, row, state, mistakes=mistakes)
     return _payload(state)
 
 

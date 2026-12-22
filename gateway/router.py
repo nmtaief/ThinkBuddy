@@ -1395,6 +1395,26 @@ async def revision_card_gateway(card_id: str, request: Request) -> Response:
     return await forward_to_core(request)
 
 
+@router.get("/study-notes/meta", tags=["Study Notes"])
+async def study_notes_meta_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/study-notes", tags=["Study Notes"])
+async def study_notes_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.post("/study-notes/{note_id}/polish", tags=["Study Notes"])
+async def study_note_polish_gateway(note_id: str, request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/study-notes/{note_id}", tags=["Study Notes"])
+async def study_note_gateway(note_id: str, request: Request) -> Response:
+    return await forward_to_core(request)
+
+
 @router.get("/daily-notes/today", tags=["Daily Notes"])
 async def daily_note_today_gateway(request: Request) -> Response:
     return await forward_to_core(request)

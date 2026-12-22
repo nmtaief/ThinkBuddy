@@ -46,6 +46,10 @@ export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "student_onboarding", pattern: /^students\/onboarding$/, methods: ["POST"] },
   { name: "revision_cards_daily", pattern: /^revision-cards\/daily$/, methods: ["GET"] },
   { name: "revision_card_action", pattern: /^revision-cards\/[^/]+\/action$/, methods: ["POST"] },
+  { name: "study_notes_meta", pattern: /^study-notes\/meta$/, methods: ["GET"] },
+  { name: "study_notes_list", pattern: /^study-notes$/, methods: ["GET"] },
+  { name: "study_note_polish", pattern: /^study-notes\/[^/]+\/polish$/, methods: ["POST"] },
+  { name: "study_note_detail", pattern: /^study-notes\/[^/]+$/, methods: ["GET"] },
   { name: "daily_notes_today", pattern: /^daily-notes\/today$/, methods: ["GET"] },
   { name: "daily_notes_settings", pattern: /^daily-notes\/settings$/, methods: ["PUT"] },
 ];
