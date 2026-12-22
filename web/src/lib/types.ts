@@ -111,6 +111,7 @@ export interface StudentChangeRequest {
 export interface ChatCitation {
   book_title: string;
   chapter_title: string;
+  chapter_number?: number | null;
   printed_page: number;
   snippet?: string;
 }

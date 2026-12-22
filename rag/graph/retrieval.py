@@ -162,10 +162,36 @@ _TOPIC_STOP = _STOP | {
     "explain", "বুঝিয়ে", "বুঝিয়ে", "বুঝাও", "দাও", "বলো", "summary",
     "সারসংক্ষেপ", "overview", "theke", "থেকে", "from", "in", "of",
     "higher", "math", "mathematics", "গণিত", "উচ্চতর", "class",
+    # UI artifacts / subject names are not topic evidence: the
+    # bilingual subject prefix and the Bangla brief suffix
+    # ("উত্তর দাও — মূল পয়েন্টগুলোই...") otherwise topic-hit later
+    # textbook chunks and drag chapter-summary chips to later
+    # pages (Chapter 1: Page 7/8 in English, পৃষ্ঠা ১৬/১৭ in Bangla).
+    "বিষয়", "subject", "বাংলা", "bangla", "english", "ইংরেজি",
+    "বিজ্ঞান", "science", "উত্তর", "মূল", "পয়েন্টগুলোই",
+    "অপ্রয়োজনীয়", "বিস্তার", "নয়", "বিস্তারিতভাবে", "ধাপে",
+    "answer", "key", "points", "only", "unnecessary", "detail",
+    "detailed", "step",
     "শ্রেণি", "শ্রেণী", "ssc", "boi", "বই", "বইয়ের", "book",
     "kake", "কাকে", "bole", "বলে", "ki", "কী", "what", "is",
     "example", "উদাহরণ", "dao", "den", "please", "ektu",
 }
+
+
+def strip_ui_artifacts(query: str) -> str:
+    """Remove frontend-added subject prefix / answer-length suffix.
+
+    Both are UI metadata, not the student's words: the bilingual
+    prefix ("[বিষয় / Subject: বাংলা (Bangla)]") and the brief/detailed
+    suffix in either UI language must not vote on answer language
+    or count as topic evidence in retrieval/citation derivation.
+    """
+    text = re.sub(r"^\s*\[বিষয়\s*/\s*Subject:[^\]]*\]\s*", " ", query or "")
+    text = re.sub(
+        r"\(\s*(?:Please answer (?:briefly|in detail)"
+        r"|সংক্ষেপে উত্তর দাও|বিস্তারিতভাবে ধাপে ধাপে বুঝিয়ে উত্তর দাও)"
+        r"[^)]*\)", " ", text, flags=re.I)
+    return text
 
 
 def query_topic_tokens(query: str) -> set[str]:
@@ -177,7 +203,7 @@ def query_topic_tokens(query: str) -> set[str]:
     topic, instead of parsing the LLM's correction phrasing.
     """
     out: set[str] = set()
-    for tok in _TOKEN_RE.findall(_ascii(query)):
+    for tok in _TOKEN_RE.findall(_ascii(strip_ui_artifacts(query))):
         if tok.isdigit() or len(tok) < 3 or tok in _TOPIC_STOP:
             continue
         out.update(_TOPIC_ALIASES.get(tok, (tok,)))
@@ -678,6 +704,44 @@ def _in_scope(
     return True
 
 
+_BN_DIGITS_OUT = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
+_ORDINAL_BN_WORDS = "|".join(sorted(_ORDINAL_BN, key=len, reverse=True))
+
+
+def citation_chapter_title(title: str, chapter_number: int | None) -> str:
+    """Chapter label for a citation chip: never a bare chapter word.
+
+    Some chunks store chapter_title="অধ্যায়" with the number only in
+    effective_chapter (Higher Math subset, page 7: chip read
+    "উচ্চতর গণিত • অধ্যায় • Page 7"). Insert the known number; a
+    title with no chapter number gets one prepended; a bare chapter
+    word with no known number is omitted rather than shown bare.
+    """
+    t = str(title or "").strip()
+    n = chapter_number if isinstance(chapter_number, int) and chapter_number > 0 else None
+    if n is None:
+        return "" if re.fullmatch(r"(?:অধ্যায়|অধ্যায়|chapter)", t, re.I) else t
+    bn = str(n).translate(_BN_DIGITS_OUT)
+    if (re.search(r"(?:অধ্যায়|অধ্যায়)\s*[-–:]?\s*[০-৯0-9]", t)
+            or re.search(rf"(?:{_ORDINAL_BN_WORDS})\s+(?:অধ্যায়|অধ্যায়)", t)
+            or re.search(r"\b(?:chapter|unit|lesson)\s*[-–:]?\s*\d", t, re.I)):
+        return t  # already carries its number
+    if re.fullmatch(r"(?:অধ্যায়|অধ্যায়)", t):
+        return f"অধ্যায় {bn}"
+    if re.fullmatch(r"chapter", t, re.I):
+        return f"Chapter {n}"
+    m = re.match(r"(অধ্যায়|অধ্যায়)(?![\s\-–:]*[০-৯0-9])", t)
+    if m:
+        return f"অধ্যায় {bn}{t[m.end():]}"
+    m = re.match(r"chapter(?![\s\-–:]*\d)", t, re.I)
+    if m:
+        return f"Chapter {n}{t[m.end():]}"
+    if t:
+        return (f"অধ্যায় {bn}, {t}" if re.search(r"[\u0980-\u09ff]", t)
+                else f"Chapter {n}, {t}")
+    return f"অধ্যায় {bn}"
+
+
 def _clean_hit(props: dict[str, Any], score: float, source: str) -> dict[str, Any]:
     chunk_id = str(props.get("chunk_id") or "")
     # Citation must show the real chapter/page, not bucket metadata:
@@ -696,7 +760,9 @@ def _clean_hit(props: dict[str, Any], score: float, source: str) -> dict[str, An
         "citation": {
             "book": props.get("book_name") or props.get("book_title") or "",
             "chapter_number": effective_chapter(props),
-            "chapter_title": props.get("chapter_title_clean") or props.get("chapter_title", ""),
+            "chapter_title": citation_chapter_title(
+                props.get("chapter_title_clean") or props.get("chapter_title", ""),
+                effective_chapter(props)),
             "printed_page": cite_page,
             "chunk_id": chunk_id,
         },
