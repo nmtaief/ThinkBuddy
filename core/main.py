@@ -247,6 +247,7 @@ from core.notifications.router import router as notifications_router  # noqa: E4
 from core.parent.router import router as parent_router  # noqa: E402
 from core.planner.admin_router import router as planner_admin_router  # noqa: E402
 from core.planner.router import router as planner_router  # noqa: E402
+from core.planner.study_loop_router import router as study_loop_router  # noqa: E402
 from core.privacy.router import router as privacy_router  # noqa: E402
 from core.progress.router import router as progress_router  # noqa: E402
 from core.questions.router import router as questions_router  # noqa: E402
@@ -263,6 +264,7 @@ internal_routers = [
     families_router,
     curriculum_router,
     planner_router,
+    study_loop_router,
     planner_admin_router,
     questions_router,
     quiz_router,

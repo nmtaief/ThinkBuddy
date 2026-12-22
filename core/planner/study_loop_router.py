@@ -1,0 +1,238 @@
+"""Study Loop v1 API: setup -> study -> measure -> score -> rebuild routine.
+
+State lives in the existing StudentStudySettings.ai_adjustments JSONB under
+"study_loop_v1" (no migration, minimal integration). Scoring/routine are the
+fixed formulas in core.planner.study_loop; AI is never used here.
+Signals v1: quiz results, answer time, revision dates/results only.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, date, datetime
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.auth.dependencies import get_current_user
+from core.auth.models import User
+from core.common.database import get_db_session
+from core.common.policy import can_access_student
+from core.planner import study_loop as loop
+from core.planner.models import StudentStudySettings
+
+router = APIRouter(prefix="", tags=["Study Loop"])
+STATE_KEY = "study_loop_v1"
+
+
+class TopicIn(BaseModel):
+    id: str = Field(min_length=1, max_length=120)
+    subject: str = Field(min_length=1, max_length=100)
+    title: str = Field(min_length=1, max_length=200)
+    mark: Literal["not_started", "done", "shaky"] = "not_started"
+    exam_importance: float = Field(default=1.0, ge=0.1, le=3.0)
+
+
+class SetupIn(BaseModel):
+    class_level: int = Field(ge=1, le=12)
+    exam_date: date
+    daily_hours: float = Field(ge=0.25, le=12)
+    focus_subjects: list[str] = Field(default_factory=list, max_length=2)
+    topics: list[TopicIn] = Field(min_length=1, max_length=300)
+
+
+class QuestionIn(BaseModel):
+    correct: bool
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
+    seconds: float | None = Field(default=None, ge=0, le=3600)
+    expected_seconds: float | None = Field(default=None, gt=0, le=3600)
+    hint_used: bool = False
+    retries: int = Field(default=0, ge=0, le=10)
+
+
+class AttemptIn(BaseModel):
+    topic_id: str
+    kind: Literal["quiz", "check", "revision"] = "quiz"
+    questions: list[QuestionIn] = Field(min_length=1, max_length=50)
+
+
+class StudiedIn(BaseModel):
+    topic_id: str
+
+
+async def _guard(user: User, student_id: uuid.UUID, db: AsyncSession) -> None:
+    if not await can_access_student(user, student_id, db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "FORBIDDEN_STUDENT_ACCESS",
+                    "message": "You cannot access this student's study loop."},
+        )
+
+
+async def _settings(db: AsyncSession, student_id: uuid.UUID,
+                    create: bool = False) -> StudentStudySettings | None:
+    row = (await db.execute(
+        select(StudentStudySettings).where(
+            StudentStudySettings.student_id == student_id)
+    )).scalar_one_or_none()
+    if row is None and create:
+        row = StudentStudySettings(student_id=student_id)
+        db.add(row)
+        await db.flush()
+    return row
+
+
+def _state(row: StudentStudySettings | None) -> dict[str, Any] | None:
+    if row is None:
+        return None
+    return (row.ai_adjustments or {}).get(STATE_KEY)
+
+
+async def _save(db: AsyncSession, row: StudentStudySettings,
+                state: dict[str, Any]) -> None:
+    adjustments = dict(row.ai_adjustments or {})
+    adjustments[STATE_KEY] = state
+    row.ai_adjustments = adjustments  # reassign so JSONB change is tracked
+    await db.commit()
+
+
+def _payload(state: dict[str, Any]) -> dict[str, Any]:
+    today = datetime.now(UTC).date()
+    topics = []
+    for t in state.get("topics") or []:
+        item = dict(t)
+        item["status"] = loop.topic_status(
+            float(t.get("score") or 0), int(t.get("answered") or 0))
+        item["priority"] = loop.priority(t, today, state.get("focus_subjects") or [])
+        topics.append(item)
+    topics.sort(key=lambda t: -t["priority"])
+    return {
+        "setup": {k: state.get(k) for k in
+                  ("class_level", "exam_date", "daily_hours", "focus_subjects")},
+        "topics": topics,
+        "routine": loop.build_routine(state, today, days=7),
+        "scoring": {
+            "formula": "new score = 70% old + 30% latest attempt",
+            "bands": {"weak": "<50", "improving": "50-75", "strong": ">75"},
+            "min_questions": loop.MIN_QUESTIONS_FOR_SCORE,
+            "revision_ladder_days": list(loop.REVISION_LADDER_DAYS),
+            "signals": ["quiz result", "answer time", "revision result"],
+        },
+    }
+
+
+@router.put("/students/{student_id}/study-loop/setup")
+async def put_setup(student_id: uuid.UUID, payload: SetupIn,
+                    current_user: Annotated[User, Depends(get_current_user)],
+                    db: Annotated[AsyncSession, Depends(get_db_session)]) -> dict[str, Any]:
+    """Setup in under 2 minutes: syllabus marks, exam, hours, focus (max 2).
+    Re-setup preserves measured scores for topics that still exist."""
+    await _guard(current_user, student_id, db)
+    row = await _settings(db, student_id, create=True)
+    assert row is not None
+    old = {t["id"]: t for t in (_state(row) or {}).get("topics") or []}
+    topics = []
+    for t in payload.topics:
+        prev = old.get(t.id, {})
+        topics.append({
+            **t.model_dump(),
+            "score": prev.get("score", loop.SEED_SCORE[t.mark]),
+            "answered": prev.get("answered", 0),
+            "correct": prev.get("correct", 0),
+            "revision_due": prev.get("revision_due"),
+            "revision_step": prev.get("revision_step", 0),
+            "last_studied": prev.get("last_studied"),
+        })
+    state = {
+        "class_level": payload.class_level,
+        "exam_date": payload.exam_date.isoformat(),
+        "daily_hours": payload.daily_hours,
+        "focus_subjects": payload.focus_subjects[:2],
+        "topics": topics,
+        # Shaky subjects get a 5-question check before trusting the guess.
+        "pending_checks": sorted({t.subject for t in payload.topics if t.mark == "shaky"}),
+    }
+    await _save(db, row, state)
+    return _payload(state)
+
+
+@router.get("/students/{student_id}/study-loop")
+async def get_loop(student_id: uuid.UUID,
+                   current_user: Annotated[User, Depends(get_current_user)],
+                   db: Annotated[AsyncSession, Depends(get_db_session)]) -> dict[str, Any]:
+    await _guard(current_user, student_id, db)
+    state = _state(await _settings(db, student_id))
+    if not state:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "STUDY_LOOP_NOT_SETUP",
+                    "message": "Study loop setup not done yet."})
+    return _payload(state)
+
+
+@router.post("/students/{student_id}/study-loop/attempts")
+async def post_attempt(student_id: uuid.UUID, payload: AttemptIn,
+                       current_user: Annotated[User, Depends(get_current_user)],
+                       db: Annotated[AsyncSession, Depends(get_db_session)]) -> dict[str, Any]:
+    """Measure -> score -> rebuilt routine in the response."""
+    await _guard(current_user, student_id, db)
+    row = await _settings(db, student_id)
+    state = _state(row)
+    if not state or row is None:
+        raise HTTPException(status_code=404, detail={
+            "code": "STUDY_LOOP_NOT_SETUP", "message": "Do setup first."})
+    today = datetime.now(UTC).date()
+    found = False
+    questions = []
+    for q in payload.questions:
+        item = q.model_dump()
+        # Ignore idle time: cap at 3x expected so a phone break is not a
+        # slow-answer penalty beyond the small >1.5x rule.
+        if item.get("seconds") and item.get("expected_seconds"):
+            item["seconds"] = min(item["seconds"], 3 * item["expected_seconds"])
+        questions.append(item)
+    topics = []
+    for t in state.get("topics") or []:
+        if t["id"] == payload.topic_id:
+            found = True
+            t = loop.apply_attempt(t, questions, payload.kind, today)
+        topics.append(t)
+    if not found:
+        raise HTTPException(status_code=404, detail={
+            "code": "TOPIC_NOT_FOUND", "message": "Topic not in syllabus setup."})
+    state = {**state, "topics": topics}
+    if payload.kind == "check":
+        subj = next(t["subject"] for t in topics if t["id"] == payload.topic_id)
+        state["pending_checks"] = [s for s in state.get("pending_checks") or []
+                                   if s != subj]
+    await _save(db, row, state)
+    return _payload(state)
+
+
+@router.post("/students/{student_id}/study-loop/studied")
+async def post_studied(student_id: uuid.UUID, payload: StudiedIn,
+                       current_user: Annotated[User, Depends(get_current_user)],
+                       db: Annotated[AsyncSession, Depends(get_db_session)]) -> dict[str, Any]:
+    """Mark studied -> revision scheduled +1/+3/+7/+16, routine rebuilt."""
+    await _guard(current_user, student_id, db)
+    row = await _settings(db, student_id)
+    state = _state(row)
+    if not state or row is None:
+        raise HTTPException(status_code=404, detail={
+            "code": "STUDY_LOOP_NOT_SETUP", "message": "Do setup first."})
+    today = datetime.now(UTC).date()
+    topics, found = [], False
+    for t in state.get("topics") or []:
+        if t["id"] == payload.topic_id:
+            found = True
+            t = loop.mark_studied(t, today)
+        topics.append(t)
+    if not found:
+        raise HTTPException(status_code=404, detail={
+            "code": "TOPIC_NOT_FOUND", "message": "Topic not in syllabus setup."})
+    state = {**state, "topics": topics}
+    await _save(db, row, state)
+    return _payload(state)

@@ -5,6 +5,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { TodayView } from "@/components/student/TodayView";
+import { StudyLoopView } from "@/components/student/StudyLoopView";
 import { PracticeQuizRunner } from "@/components/student/PracticeQuizRunner";
 import { AIChatView } from "@/components/student/AIChatView";
 import { ProgressView } from "@/components/student/ProgressView";
@@ -556,6 +557,9 @@ export default function Home() {
                     } catch {}
                   }}
                 />
+              )}
+              {currentTab === "today" && (
+                <StudyLoopView studentId={user.student_id || user.id} />
               )}
               {currentTab === "today" && todayData && (
                 <TodayView

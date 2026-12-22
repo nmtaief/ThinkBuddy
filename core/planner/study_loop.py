@@ -1,0 +1,261 @@
+"""Study Loop v1 — deterministic scoring + routine (no AI in scoring).
+
+Loop: set up -> study -> measure -> score each topic -> rebuild routine.
+AI/DeepSeek only explains/teaches (Buddy chat); every number here is a fixed
+formula so students/parents can trust and audit it.
+
+Signals v1 ONLY: quiz results, answer time, revision dates/results.
+Clarification-question signals are deliberately NOT used yet (topic tagging
+in chat is not reliable enough); they neither help nor penalise.
+
+Topic score (0-100):  new = 70% old + 30% latest attempt.
+  <50 weak, 50-75 improving, >75 strong.
+  Until >=5 answered questions: status "not_enough_data" (score still tracked).
+Attempt score: difficulty-weighted correctness; hint/retry = partial credit
+(0.5 of the question weight); slow (>1.5x expected, idle time ignored by
+caller capping) lowers that question's credit by 10% only.
+Routine priority: exam_importance x (100 - score)
+  + focus-subject boost + overdue-revision boost.
+Daily split: ~50% weak/new, ~30% revision, ~20% quiz.
+Revision ladder after studying a topic: +1, +3, +7, +16 days.
+Missed day: overdue work is spread over the next days (capped share/day),
+never piled onto tomorrow. Last 14 days before exam: revision + mock focus.
+Strong subjects still get a small weekly slot.
+Every task carries a human reason line, e.g.
+  "Trigonometry: 2 of 5 correct, revise today".
+"""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from typing import Any
+
+REVISION_LADDER_DAYS = (1, 3, 7, 16)
+MIN_QUESTIONS_FOR_SCORE = 5
+FOCUS_BOOST = 25.0
+OVERDUE_BOOST_PER_DAY = 8.0
+OVERDUE_BOOST_CAP = 40.0
+DAILY_SPLIT = {"study": 0.50, "revision": 0.30, "quiz": 0.20}
+EXAM_FORTNIGHT_SPLIT = {"study": 0.15, "revision": 0.50, "quiz": 0.35}
+# Initial score seed from the student's own setup mark (their guess).
+SEED_SCORE = {"not_started": 30.0, "shaky": 45.0, "done": 70.0}
+DIFFICULTY_WEIGHT = {"easy": 1.0, "medium": 1.5, "hard": 2.0}
+
+
+def clamp(x: float, lo: float = 0.0, hi: float = 100.0) -> float:
+    return max(lo, min(hi, x))
+
+
+def attempt_score(questions: list[dict[str, Any]]) -> float:
+    """0-100 for one attempt. Each q: correct, difficulty, seconds,
+    expected_seconds, hint_used, retries. Idle time must be excluded by the
+    caller (cap seconds at, say, 3x expected before sending)."""
+    if not questions:
+        return 0.0
+    earned = total = 0.0
+    for q in questions:
+        w = DIFFICULTY_WEIGHT.get(str(q.get("difficulty", "medium")).lower(), 1.5)
+        total += w
+        if not q.get("correct"):
+            continue
+        credit = 1.0
+        if q.get("hint_used") or int(q.get("retries") or 0) > 0:
+            credit = 0.5  # partial credit, never zero for trying with help
+        secs, exp = q.get("seconds"), q.get("expected_seconds")
+        if secs and exp and float(exp) > 0 and float(secs) > 1.5 * float(exp):
+            credit *= 0.9  # slow: small penalty only (could be a break)
+        earned += w * credit
+    return round(clamp(100.0 * earned / total) if total else 0.0, 1)
+
+
+def update_topic_score(old: float | None, latest_attempt: float) -> float:
+    """new = 70% old + 30% latest. First attempt seeds from itself blended
+    with the setup guess handled by caller passing the seed as `old`."""
+    if old is None:
+        return round(clamp(latest_attempt), 1)
+    return round(clamp(0.7 * old + 0.3 * latest_attempt), 1)
+
+
+def topic_status(score: float, answered: int) -> str:
+    if answered < MIN_QUESTIONS_FOR_SCORE:
+        return "not_enough_data"
+    if score < 50:
+        return "weak"
+    if score <= 75:
+        return "improving"
+    return "strong"
+
+
+def next_revision_date(studied_on: date, step: int) -> date:
+    """step 0..3 -> +1/+3/+7/+16 days; beyond ladder -> +16 again."""
+    idx = min(max(step, 0), len(REVISION_LADDER_DAYS) - 1)
+    return studied_on + timedelta(days=REVISION_LADDER_DAYS[idx])
+
+
+def priority(topic: dict[str, Any], today: date, focus_subjects: list[str]) -> float:
+    importance = float(topic.get("exam_importance") or 1.0)  # ~0.5..2.0
+    score = float(topic.get("score") if topic.get("score") is not None else 45.0)
+    p = importance * (100.0 - score)
+    if topic.get("subject") in focus_subjects:
+        p += FOCUS_BOOST
+    due = topic.get("revision_due")
+    if due:
+        overdue = (today - date.fromisoformat(str(due))).days
+        if overdue > 0:
+            p += min(OVERDUE_BOOST_CAP, overdue * OVERDUE_BOOST_PER_DAY)
+    if topic.get("mark") == "not_started":
+        p += 10.0
+    return round(p, 1)
+
+
+def reason_line(topic: dict[str, Any], kind: str, today: date) -> str:
+    name = topic.get("title") or topic.get("topic") or "Topic"
+    correct, answered = int(topic.get("correct") or 0), int(topic.get("answered") or 0)
+    bits: list[str] = []
+    if answered:
+        bits.append(f"{correct} of {answered} correct")
+    elif topic.get("mark") == "shaky":
+        bits.append("marked shaky in setup")
+    elif topic.get("mark") == "not_started":
+        bits.append("not started yet")
+    due = topic.get("revision_due")
+    if kind == "revision" and due:
+        overdue = (today - date.fromisoformat(str(due))).days
+        bits.append("revise today" if overdue <= 0 else f"revision {overdue}d overdue")
+    elif kind == "quiz":
+        bits.append("check quiz to measure")
+    elif kind == "study" and topic_status(float(topic.get("score") or 0), answered) == "weak":
+        bits.append("weak topic first")
+    return f"{name}: " + ", ".join(bits) if bits else str(name)
+
+
+def _pick(topics: list[dict[str, Any]], minutes: int, kind: str, today: date,
+          focus: list[str], used: set[str], per_task: int = 25) -> list[dict[str, Any]]:
+    tasks, left = [], minutes
+    ranked = sorted(topics, key=lambda t: -priority(t, today, focus))
+    for t in ranked:
+        if left <= 0:
+            break
+        key = f"{kind}:{t.get('id')}"
+        if key in used:
+            continue
+        used.add(key)
+        mins = min(per_task, left)
+        left -= mins
+        tasks.append({
+            "topic_id": t.get("id"), "subject": t.get("subject"),
+            "title": t.get("title"), "kind": kind, "minutes": mins,
+            "priority": priority(t, today, focus),
+            "score": t.get("score"),
+            "status": topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)),
+            "reason": reason_line(t, kind, today),
+        })
+    return tasks
+
+
+def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dict[str, Any]]:
+    """Rebuild the next `days` routine from current scores. Pure function:
+    same state + same date -> same routine (auditable, no AI)."""
+    topics: list[dict[str, Any]] = list(state.get("topics") or [])
+    focus: list[str] = list(state.get("focus_subjects") or [])[:2]
+    daily_minutes = int(round(float(state.get("daily_hours") or 2) * 60))
+    exam = state.get("exam_date")
+    exam_date = date.fromisoformat(str(exam)) if exam else None
+
+    # Missed-day spread: overdue revisions are distributed across the coming
+    # days (max ~1/3 of the revision budget per day from backlog), instead of
+    # all landing tomorrow. We simulate by virtual due dates.
+    backlog = [t for t in topics if t.get("revision_due")
+               and date.fromisoformat(str(t["revision_due"])) < today]
+    backlog.sort(key=lambda t: -priority(t, today, focus))
+    spread_due: dict[str, date] = {}
+    per_day_backlog = max(1, (len(backlog) + 2) // 3)
+    for i, t in enumerate(backlog):
+        spread_due[str(t.get("id"))] = today + timedelta(days=i // per_day_backlog)
+
+    routine = []
+    strong_given_week_slot: set[str] = set()
+    for offset in range(days):
+        day = today + timedelta(days=offset)
+        if exam_date and day > exam_date:
+            break
+        fortnight = bool(exam_date and 0 <= (exam_date - day).days <= 14)
+        split = EXAM_FORTNIGHT_SPLIT if fortnight else DAILY_SPLIT
+        budget = {k: int(round(daily_minutes * v)) for k, v in split.items()}
+        budget["study"] += daily_minutes - sum(budget.values())
+
+        def due_on(t: dict[str, Any], _day: date = day) -> bool:
+            due = spread_due.get(str(t.get("id"))) or (
+                date.fromisoformat(str(t["revision_due"])) if t.get("revision_due") else None)
+            return bool(due and due <= _day)
+
+        weak_new = [t for t in topics
+                    if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
+                    in ("weak", "not_enough_data", "improving")
+                    or t.get("mark") in ("not_started", "shaky")]
+        revision = [t for t in topics if due_on(t)]
+        quiz_pool = [t for t in topics
+                     if int(t.get("answered") or 0) < MIN_QUESTIONS_FOR_SCORE
+                     or topic_status(float(t.get("score") or 0),
+                                     int(t.get("answered") or 0)) != "strong"]
+        used: set[str] = set()
+        tasks = (
+            _pick(weak_new, budget["study"], "study", day, focus, used)
+            + _pick(revision, budget["revision"], "revision", day, focus, used, per_task=15)
+            + _pick(quiz_pool, budget["quiz"], "quiz", day, focus, used, per_task=15)
+        )
+        # Balance: strong subjects keep a small weekly slot (once in 7 days).
+        if offset == 6 or (days < 7 and offset == days - 1):
+            for t in topics:
+                subj = str(t.get("subject"))
+                if (topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)) == "strong"
+                        and subj not in strong_given_week_slot):
+                    strong_given_week_slot.add(subj)
+                    tasks.append({
+                        "topic_id": t.get("id"), "subject": t.get("subject"),
+                        "title": t.get("title"), "kind": "revision", "minutes": 10,
+                        "priority": priority(t, day, focus), "score": t.get("score"),
+                        "status": "strong",
+                        "reason": f"{t.get('title')}: strong — small weekly slot to stay sharp",
+                    })
+        routine.append({
+            "date": day.isoformat(),
+            "exam_fortnight": fortnight,
+            "planned_minutes": sum(t["minutes"] for t in tasks),
+            "split_minutes": budget,
+            "tasks": tasks,
+        })
+    return routine
+
+
+def apply_attempt(topic: dict[str, Any], questions: list[dict[str, Any]],
+                  kind: str, today: date) -> dict[str, Any]:
+    """Measure -> score. Mutates a copy; returns updated topic.
+    kind: quiz | check (5-question setup check) | revision."""
+    t = dict(topic)
+    latest = attempt_score(questions)
+    old = t.get("score")
+    if old is None:
+        old = SEED_SCORE.get(str(t.get("mark") or "shaky"), 45.0)
+    t["score"] = update_topic_score(float(old), latest)
+    t["answered"] = int(t.get("answered") or 0) + len(questions)
+    t["correct"] = int(t.get("correct") or 0) + sum(1 for q in questions if q.get("correct"))
+    t["last_attempt_score"] = latest
+    t["last_attempt_kind"] = kind
+    t["last_attempt_date"] = today.isoformat()
+    if kind == "revision":
+        # Remembered or not is now in the score; advance the ladder.
+        step = int(t.get("revision_step") or 0) + 1
+        t["revision_step"] = step
+        t["revision_due"] = next_revision_date(today, step).isoformat()
+    t["status"] = topic_status(float(t["score"]), int(t["answered"]))
+    return t
+
+
+def mark_studied(topic: dict[str, Any], today: date) -> dict[str, Any]:
+    t = dict(topic)
+    t["mark"] = "done"
+    t["last_studied"] = today.isoformat()
+    t["revision_step"] = 0
+    t["revision_due"] = next_revision_date(today, 0).isoformat()  # +1 day
+    return t
