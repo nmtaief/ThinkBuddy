@@ -57,12 +57,17 @@ elif is_worker:
     engine_kwargs["pool_timeout"] = settings.DB_POOL_TIMEOUT
     engine_kwargs["pool_pre_ping"] = True
     engine_kwargs["pool_recycle"] = 300
+    engine_kwargs["pool_use_lifo"] = True
 else:
     engine_kwargs["pool_size"] = settings.DB_POOL_SIZE
     engine_kwargs["max_overflow"] = settings.DB_MAX_OVERFLOW
     engine_kwargs["pool_timeout"] = settings.DB_POOL_TIMEOUT
     engine_kwargs["pool_pre_ping"] = True
     engine_kwargs["pool_recycle"] = 300
+    # LIFO: reuse the hottest connections and let idle ones age out
+    # (Neon pooled endpoint + scale-to-zero friendly), instead of
+    # round-robining 20+ connections open in one small container.
+    engine_kwargs["pool_use_lifo"] = True
 
 engine: AsyncEngine = create_async_engine(
     settings.DATABASE_URL,

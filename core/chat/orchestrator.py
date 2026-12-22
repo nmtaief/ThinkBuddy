@@ -44,12 +44,20 @@ from core.quiz.service import QuizService
 logger = logging.getLogger(__name__)
 
 _CHAT_SEM: asyncio.Semaphore | None = None
+_CHAT_WAITING = 0
+# Active streams are mostly LLM-IO-bound; retrieval CPU is bounded
+# separately (retriever semaphore) and DB connections are released
+# while queued (below), so 12 active is safe in one container and
+# drains a 20-student burst in ~2 waves instead of ~3.
+_CHAT_ACTIVE = 12
+_CHAT_MAX_WAITING = 96
+_CHAT_MAX_QUEUE_SECONDS = 90.0
 
 
 def _chat_semaphore() -> asyncio.Semaphore:
     global _CHAT_SEM
     if _CHAT_SEM is None:
-        _CHAT_SEM = asyncio.Semaphore(8)
+        _CHAT_SEM = asyncio.Semaphore(_CHAT_ACTIVE)
     return _CHAT_SEM
 
 
@@ -1142,27 +1150,54 @@ class ChatOrchestrator:
         self, student_id, session_id, payload, request=None,
         student_profile=None, idempotency_key=None,
     ) -> AsyncIterator[str]:
-        # Bounded concurrency queue: 100 simultaneous streams crashed Core
-        # (OOM/503). 8 active, rest queued with heartbeat status.
+        # Bounded concurrency queue: 100 simultaneous streams crashed
+        # Core (OOM/503). 12 active, rest queued with heartbeat
+        # status; queue itself is bounded (count + wait) so excess
+        # load fails fast with a clear busy error instead of holding
+        # unbounded streams/sessions until the proxy times out.
+        global _CHAT_WAITING
         yield ("event: meta\ndata: " + json.dumps(
             {"session_id": str(session_id), "status": "queued",
              "retrieval_confidence": None}) + "\n\n")
+        # Release the pooled DB connection while queued: pre-stream
+        # checks were reads, and 90+ queued requests each pinning a
+        # Neon connection starved auth/login of pool checkouts. The
+        # session transparently starts a new transaction on next use.
+        with suppress(Exception):
+            await self.db.rollback()
         sem = _chat_semaphore()
         acquired = False
+        _CHAT_WAITING += 1
         try:
+            if _CHAT_WAITING > _CHAT_MAX_WAITING + _CHAT_ACTIVE:
+                yield ("event: error\ndata: " + json.dumps(
+                    {"code": "SERVER_BUSY",
+                     "message": "Server is very busy right now. Please try again in a few seconds."})
+                    + "\n\n")
+                return
+            waited = 0.0
             while not acquired:
                 try:
-                    await asyncio.wait_for(sem.acquire(), timeout=5.0)
+                    await asyncio.wait_for(sem.acquire(), timeout=2.0)
                     acquired = True
                 except TimeoutError:
+                    waited += 2.0
+                    if waited >= _CHAT_MAX_QUEUE_SECONDS:
+                        yield ("event: error\ndata: " + json.dumps(
+                            {"code": "SERVER_BUSY",
+                             "message": "Server is very busy right now. Please try again in a few seconds."})
+                            + "\n\n")
+                        return
                     yield ("event: meta\ndata: " + json.dumps(
                         {"session_id": str(session_id), "status": "queued",
+                         "queue_waiting": _CHAT_WAITING,
                          "retrieval_confidence": None}) + "\n\n")
             async for chunk in self._stream_chat_turn_inner(
                 student_id, session_id, payload, request=request,
                 student_profile=student_profile, idempotency_key=idempotency_key):
                 yield chunk
         finally:
+            _CHAT_WAITING -= 1
             if acquired:
                 sem.release()
 

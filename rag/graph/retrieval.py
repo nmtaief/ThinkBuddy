@@ -9,8 +9,10 @@ Empty graph returns an empty result, never a vector fallback.
 
 from __future__ import annotations
 
+import bisect
 import logging
 import math
+from array import array
 import os
 import re
 from collections import Counter
@@ -793,11 +795,32 @@ class HybridGraphRetriever:
         self.relevance_floor = relevance_floor
         self.hops = max(1, min(hops, 2))
         self.enabled = graphrag_enabled() if enabled is None else enabled
-        self._index: list[tuple[Node, Counter[str], int]] | None = None
+        # (node, None, doc_len): per-doc token Counters are folded
+        # into the flat inverted index below and then dropped, which
+        # net-reduces resident memory vs keeping both.
+        self._index: list[tuple[Node, None, int]] | None = None
         self._df: Counter = Counter()
         self._avg_len = 1.0
         self._meta: dict[str, dict] = {}
         self._page_offset: dict[str, int] = {}
+        # Inverted index: token -> (start, end) into flat posting
+        # arrays (doc index, tf). Search scores only candidate docs
+        # that share a query/title token instead of full-scanning
+        # every seed doc's Counter on every query (the CPU/GIL
+        # bottleneck that serialized concurrent chats).
+        self._postings: dict[str, tuple[int, int]] = {}
+        self._posting_docs = array("i")
+        self._posting_tf = array("i")
+        self._vocab: list[str] = []
+        # Chapter-title token -> doc indices, for the exact-phrase /
+        # long-token title boosts that can fire on a substring match
+        # with no BM25 token match.
+        self._ct_postings: dict[str, array] = {}
+        self._ct_vocab: list[str] = []
+        # Structured search scope: (class_level, subject_lower) ->
+        # deduped Chunk nodes in index order (the exact set the old
+        # full scan filtered down to, precomputed once).
+        self._scope_chunks: dict[tuple, list[tuple[int, Node]]] = {}
 
     # Shared index per graph version: previously every chat request
     # rebuilt/tokenized all 37k seed nodes (main OOM/latency risk).
@@ -823,16 +846,22 @@ class HybridGraphRetriever:
             key = None
         cached = self._shared_cache.get(key) if key else None
         if cached is not None:
-            self._index, self._df, self._avg_len, self._meta, self._page_offset = cached
+            (self._index, self._df, self._avg_len, self._meta,
+             self._page_offset, self._postings, self._posting_docs,
+             self._posting_tf, self._vocab, self._ct_postings,
+             self._ct_vocab, self._scope_chunks) = cached
             return
         self._build_index()
         if key:
             type(self)._shared_cache.clear()
             type(self)._shared_cache[key] = (
-                self._index, self._df, self._avg_len, self._meta, self._page_offset)
+                self._index, self._df, self._avg_len, self._meta,
+                self._page_offset, self._postings, self._posting_docs,
+                self._posting_tf, self._vocab, self._ct_postings,
+                self._ct_vocab, self._scope_chunks)
 
     def _build_index(self) -> None:
-        docs: list[tuple[Node, Counter[str], int]] = []
+        docs: list[tuple[Node, Counter[str], int]] = []  # counters folded into postings below
         df: Counter[str] = Counter()
         total = 0
         for node in self.store.all_nodes():
@@ -928,6 +957,98 @@ class HybridGraphRetriever:
             off, cnt = counter.most_common(1)[0]
             if cnt >= 5 and cnt >= 0.5 * sum(counter.values()):
                 self._page_offset[book] = off
+        self._build_inverted_index(docs)
+
+    def _build_inverted_index(self, docs) -> None:
+        raw: dict[str, tuple[list, list]] = {}
+        for idx, (_node, counts, _length) in enumerate(docs):
+            for token, tf in counts.items():
+                entry = raw.get(token)
+                if entry is None:
+                    entry = raw[token] = ([], [])
+                entry[0].append(idx)
+                entry[1].append(tf)
+        self._vocab = sorted(raw)
+        self._postings = {}
+        posting_docs = array("i")
+        posting_tf = array("i")
+        for token in self._vocab:
+            doc_list, tf_list = raw[token]
+            start = len(posting_docs)
+            posting_docs.extend(doc_list)
+            posting_tf.extend(tf_list)
+            self._postings[token] = (start, len(posting_docs))
+        self._posting_docs, self._posting_tf = posting_docs, posting_tf
+        # Chapter-title substring-boost candidates.
+        ct_raw: dict[str, list] = {}
+        for idx, (node, _c, _l) in enumerate(docs):
+            ct_text = (self._meta.get(node.id) or {}).get("ct_text", "")
+            for token in set(_tokens(ct_text)):
+                ct_raw.setdefault(token, []).append(idx)
+        self._ct_vocab = sorted(ct_raw)
+        self._ct_postings = {t: array("i", v) for t, v in ct_raw.items()}
+        # Structured-search scope pools, deduped exactly as the old
+        # per-query scan deduped (first chunk per text prefix wins,
+        # index order preserved).
+        scope: dict[tuple, list[tuple[int, Node]]] = {}
+        seen_by_scope: dict[tuple, set] = {}
+        for idx, (node, _c, _l) in enumerate(docs):
+            if node.type != "Chunk" or not node.properties.get("text"):
+                continue
+            props = node.properties
+            key = (_as_int(props.get("class_level")),
+                   str(props.get("subject") or "").lower())
+            seen = seen_by_scope.setdefault(key, set())
+            text_key = hash(str(props.get("text", ""))[:400])
+            if text_key in seen:
+                continue
+            seen.add(text_key)
+            scope.setdefault(key, []).append((idx, node))
+        self._scope_chunks = scope
+        # Drop the per-doc Counters: postings now carry every tf.
+        self._index = [(node, None, length) for node, _c, length in docs]
+
+    def _expanded_tokens(self, token: str) -> list[str]:
+        """Vocab tokens prefix-related to token under the exact
+        stemming/title rules: len(v) >= 4, |len diff| <= 3, and one
+        is a prefix of the other. Sorted-vocab bisect finds the
+        startswith range; prefix-of-token variants are dict lookups.
+        """
+        out = []
+        vocab = self._vocab
+        i = bisect.bisect_left(vocab, token)
+        while i < len(vocab) and vocab[i].startswith(token):
+            v = vocab[i]
+            if v != token and len(v) >= 4 and len(v) - len(token) <= 3:
+                out.append(v)
+            i += 1
+        for k in range(max(4, len(token) - 3), len(token)):
+            v = token[:k]
+            if v in self._postings:
+                out.append(v)
+        return out
+
+    def _scope_pool(self, cls, subj) -> list[Node]:
+        """Deduped Chunk pool for a structured search, identical set
+        and order to filtering the whole index by class/subject."""
+        if cls is not None and subj:
+            return [n for _i, n in self._scope_chunks.get((cls, subj.lower()), [])]
+        merged: list[tuple[int, Node]] = []
+        for (c, skey), pool in self._scope_chunks.items():
+            if cls is not None and c != cls:
+                continue
+            if subj and skey != subj.lower():
+                continue
+            merged.extend(pool)
+        merged.sort(key=lambda item: item[0])
+        # Cross-scope dedupe matches the old scan (first text wins).
+        seen = set(); out = []
+        for _i, node in merged:
+            text_key = hash(str(node.properties.get("text", ""))[:400])
+            if text_key in seen:
+                continue
+            seen.add(text_key); out.append(node)
+        return out
 
     def _seed_scores(
         self,
@@ -944,25 +1065,71 @@ class HybridGraphRetriever:
         if not q_tokens or not self._index:
             return []
         n_docs = len(self._index)
+        qset = [t for t in q_tokens if len(t) >= 3 and not t.isdigit()]
+        bigrams = [" ".join(qset[k:k + 2]) for k in range(len(qset) - 1)]
+        _is_summary = bool(_SUMMARY_RE.search(query))
+        _is_solve = bool(_SOLVE_RE.search(query))
+        # Inverted-index candidate generation. A doc can only score
+        # > 0 via (a) an exact query-token posting, (b) a prefix-
+        # stemmed posting (Bangla suffix: পিথাগোরাস matches
+        # পিথাগোরাসের; length guard stops পদ -> পদার্থ), (c) a
+        # title/subsection token match -- title tokens are a subset
+        # of the indexed text, so (a)/(b) with the title rule's
+        # len>=3 threshold already cover them -- or (d) a chapter-
+        # title substring (exact phrase / long token) with no token
+        # match, covered by the ct-vocab substring scan. Scoring
+        # below is byte-for-byte the old full-scan arithmetic, run
+        # only over candidates in original index order (stable
+        # tie-breaking preserved).
+        candidates: set[int] = set()
+        # distinct token -> {doc_idx: (tf, df)} replicating the old
+        # per-doc exact/stem tf and df exactly.
+        token_maps: dict[str, dict[int, tuple[int, int]]] = {}
+        for token in dict.fromkeys(q_tokens):
+            df_token = self._df.get(token, 0)
+            tf_map: dict[int, tuple[int, int]] = {}
+            if len(token) >= 4:
+                for v in self._expanded_tokens(token):
+                    df_v = self._df.get(v, 0)
+                    start, end = self._postings[v]
+                    for pos in range(start, end):
+                        doc_idx = self._posting_docs[pos]
+                        prev = tf_map.get(doc_idx)
+                        if prev is None:
+                            tf_map[doc_idx] = (self._posting_tf[pos],
+                                                max(df_token, df_v))
+                        else:
+                            tf_map[doc_idx] = (prev[0] + self._posting_tf[pos],
+                                                max(prev[1], df_v))
+            elif len(token) == 3:
+                # No BM25 stemming below len 4, but title-token hits
+                # use len>=3: expanded docs are candidates only.
+                for v in self._expanded_tokens(token):
+                    start, end = self._postings[v]
+                    candidates.update(self._posting_docs[start:end])
+            exact = self._postings.get(token)
+            if exact is not None:
+                start, end = exact
+                for pos in range(start, end):
+                    # Exact tf wins outright: no stemming added.
+                    tf_map[self._posting_docs[pos]] = (self._posting_tf[pos], df_token)
+            token_maps[token] = tf_map
+            candidates.update(tf_map)
+        for token in dict.fromkeys(qset):
+            for ct_token in self._ct_vocab:
+                if token in ct_token:
+                    candidates.update(self._ct_postings[ct_token])
         scored = []
-        for node, counts, length in self._index:
+        for doc_idx in sorted(candidates):
+            node, _counts, length = self._index[doc_idx]
             if not _in_scope(node.properties, class_level, subject, book_name, chapter_number):
                 continue
             score = 0.0
             for token in q_tokens:
-                tf = counts.get(token, 0)
-                df = self._df.get(token, 0)
-                if not tf and len(token) >= 4:
-                    # Bangla suffix stemming: পিথাগোরাস matches
-                    # পিথাগোরাসের. Length-ratio guard stops short stems
-                    # matching unrelated long words (পদ -> পদার্থ).
-                    for doc_token, doc_tf in counts.items():
-                        if len(doc_token) >= 4 and abs(len(doc_token) - len(token)) <= 3 and (
-                                doc_token.startswith(token) or token.startswith(doc_token)):
-                            tf += doc_tf
-                            df = max(df, self._df.get(doc_token, 0))
-                if not tf:
+                hit = token_maps[token].get(doc_idx)
+                if not hit:
                     continue
+                tf, df = hit
                 idf = math.log(1 + (n_docs - df + 0.5) / (df + 0.5))
                 score += idf * (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * length / self._avg_len))
             # Chapter-name / subsection fuzzy match: title+heading tokens
@@ -972,7 +1139,6 @@ class HybridGraphRetriever:
             _m = self._meta.get(node.id) or {}
             title_text = _m.get("title_text", "")
             title_tokens = _m.get("title_tokens") or set(_tokens(title_text))
-            qset = [t for t in q_tokens if len(t) >= 3 and not t.isdigit()]
             # Exact chapter-name phrase in title/topic/heading/body
             # heading line: ordinal-only chapter_title metadata (e.g.
             # পঞ্চম অধ্যায়) hides real titles like সালোকসংশ্লেষণ /
@@ -984,7 +1150,6 @@ class HybridGraphRetriever:
             # boundary chunks labelled Pattern contain Munafa headings
             # and previously outranked the Munafa chapter itself.
             title_low = _m.get("ct_text") or _fold(title_text.lower())
-            bigrams = [" ".join(qset[k:k + 2]) for k in range(len(qset) - 1)]
             if any(len(b) >= 6 and b in title_low for b in bigrams):
                 score += 8.0  # exact chapter-name phrase
             elif any(len(t) >= 6 and t in title_low for t in qset):
@@ -1005,11 +1170,11 @@ class HybridGraphRetriever:
                         score += 1.5  # full chapter-name match
             if score > 0:
                 _p = node.properties
-                if _SUMMARY_RE.search(query):
+                if _is_summary:
                     if _p.get("is_chapter_opener"): score += 3.0
                     if _p.get("content_type") == "exercise_question" or _p.get("question_type") in ("mcq", "creative") or _p.get("exercise_id"):
                         score *= 0.3  # summary wants chapter body, not questions
-                if _SOLVE_RE.search(query) and (_p.get("exercise_id") or _p.get("content_type") == "exercise_question"):
+                if _is_solve and (_p.get("exercise_id") or _p.get("content_type") == "exercise_question"):
                     score += 2.0
                 scored.append((node, score / (score + 0.5)))
         scored.sort(key=lambda item: -item[1])
@@ -1031,24 +1196,12 @@ class HybridGraphRetriever:
         cls = intent.class_level or class_level
         if cls == 10: cls = 9  # NCTB 9-10 books stored as class 9
         subj, cls = resolve_scope(intent.subject or subject, cls)
-        chunks = []
-        for node, _counts, _len in self._index:
-            if node.type != "Chunk" or not node.properties.get("text"):
-                continue
-            props = node.properties
-            if cls is not None and _as_int(props.get("class_level")) != cls:
-                continue
-            if subj and str(props.get("subject") or "").lower() != subj.lower():
-                continue
-            chunks.append(node)
+        # Prebuilt (class, subject) pool: identical deduped set and
+        # order to the old full-index filter, without scanning all
+        # seed docs (and hashing every chunk text) per query.
+        chunks = self._scope_pool(cls, subj)
         if not chunks:
             return []
-        seen_text = set(); deduped = []
-        for node in chunks:
-            key = hash(str(node.properties.get("text", ""))[:400])
-            if key in seen_text: continue
-            seen_text.add(key); deduped.append(node)
-        chunks = deduped
         # Topic named beside a chapter coordinate ("chapter 2
         # subset"): the topic may live in another chapter. Score
         # topic-bearing chunks deterministically so the correct
@@ -1068,9 +1221,15 @@ class HybridGraphRetriever:
                      and abs((effective_chapter(n.properties) or a) - a) <= 1]
             pages = [x for x in pages if x is not None]
             if pages and intent.problem_no:
+                _prob_pat = _problem_pattern(intent.problem_no)
+                _prob_pages = sorted(
+                    _as_int(n.properties.get("printed_page"))
+                    for n in chunks
+                    if _as_int(n.properties.get("printed_page")) is not None
+                    and _prob_pat.search(str(n.properties.get("text", ""))))
                 def _density(pg):
-                    return sum(1 for n in chunks if pg <= (_as_int(n.properties.get("printed_page")) or -99) <= pg + 10
-                               and _problem_pattern(intent.problem_no).search(str(n.properties.get("text", ""))))
+                    return (bisect.bisect_right(_prob_pages, pg + 10)
+                            - bisect.bisect_left(_prob_pages, pg))
                 anchor = max(sorted(set(pages)), key=_density)
             elif pages:
                 anchor = min(pages)
@@ -1443,13 +1602,8 @@ class HybridGraphRetriever:
         # in resolve_scope remains only for older (v3) graphs.
         if subject in _SSC_BOOK_ONLY and class_level in (6, 7, 8):
             if self._index is None:
-                self._build_index()
-            junior = any(
-                n.type == "Chunk"
-                and _as_int(n.properties.get("class_level")) == class_level
-                and str(n.properties.get("subject") or "").lower() == subject
-                for n, _c, _l in self._index
-            )
+                self._ensure_index()
+            junior = bool(self._scope_chunks.get((class_level, subject)))
             if junior:
                 subject, class_level = subject, class_level
             else:

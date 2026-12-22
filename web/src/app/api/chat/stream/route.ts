@@ -144,6 +144,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Early SSE: return the stream (with a queued meta heartbeat)
+  // immediately instead of awaiting session creation + Core's
+  // pre-stream DB checks + queue admission before the first byte.
+  // That wait was the user-visible TTFB under load; auth/quota/busy
+  // failures still arrive as the same error events as before.
+  const handle = async (): Promise<NextResponse> => {
   try {
     let ensured = await ensureChatSession(session_id);
     if (!ensured.id || !UUID_RE.test(ensured.id)) {
@@ -217,7 +223,7 @@ export async function POST(req: NextRequest) {
           }
         },
       });
-      return new NextResponse(body, {
+      return new NextResponse(earlyBody, {
         headers: {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",
@@ -254,4 +260,69 @@ export async function POST(req: NextRequest) {
         : GATEWAY_WAKEUP_MESSAGE_BN
     );
   }
+  };
+
+  const encoder = new TextEncoder();
+  const queuedMeta = () =>
+    encoder.encode(
+      `event: meta\ndata: ${JSON.stringify({ status: "queued", retrieval_confidence: null })}\n\n`
+    );
+  const earlyBody = new ReadableStream({
+    async start(controller) {
+      let closed = false;
+      const enqueue = (chunk: Uint8Array) => {
+        if (closed) return;
+        try {
+          controller.enqueue(chunk);
+        } catch {
+          closed = true;
+        }
+      };
+      enqueue(queuedMeta());
+      const heartbeat = setInterval(() => enqueue(queuedMeta()), 5000);
+      try {
+        const res = await handle();
+        clearInterval(heartbeat);
+        if (!res.body) return;
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) enqueue(value);
+        }
+      } catch (err) {
+        clearInterval(heartbeat);
+        console.error("Gateway stream pump error:", err);
+        enqueue(
+          encoder.encode(
+            `event: error\ndata: ${JSON.stringify({
+              code: "BACKEND_ERROR",
+              message:
+                acceptLang === "en"
+                  ? "The server is waking up or is temporarily unavailable. Please try again in a few seconds."
+                  : GATEWAY_WAKEUP_MESSAGE_BN,
+            })}\n\n`
+          )
+        );
+      } finally {
+        clearInterval(heartbeat);
+        if (!closed) {
+          closed = true;
+          try {
+            controller.close();
+          } catch {
+            // client already disconnected
+          }
+        }
+      }
+    },
+  });
+  return new NextResponse(earlyBody, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    },
+  });
 }

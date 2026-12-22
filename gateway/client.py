@@ -35,7 +35,7 @@ class CoreServiceClient:
             self._client = httpx.AsyncClient(
                 transport=self.transport,
                 timeout=httpx.Timeout(60.0, connect=5.0),
-                limits=httpx.Limits(max_connections=100, max_keepalive_connections=50),
+                limits=httpx.Limits(max_connections=64, max_keepalive_connections=32),
             )
         return self._client
 
