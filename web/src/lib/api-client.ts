@@ -311,6 +311,11 @@ export const apiClient = {
       method: "PUT",
       body: JSON.stringify({ enabled }),
     }),
+  setDailyNoteStyle: (style: string) =>
+    proxyFetch<any>("/v1/daily-notes/settings", {
+      method: "PUT",
+      body: JSON.stringify({ enabled: true, style }),
+    }),
   submitChangeRequest: (..._args: unknown[]) =>
     proxyFetch<{ status: string }>("/v1/students/change-request", {
       method: "POST",

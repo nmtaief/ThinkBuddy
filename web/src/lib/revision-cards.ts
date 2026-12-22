@@ -29,13 +29,31 @@ export interface RevisionCard {
   topic_id?: string;
 }
 
+export type DailyNoteStyle = "short" | "bullet" | "example" | "simple_bn";
+
+export interface DailyNotePersonal {
+  markdown: string;
+  style: DailyNoteStyle;
+  generatedBy: string;
+  cached: boolean;
+  tokensIn: number;
+  tokensOut: number;
+  costBdt: number;
+  isDemoSample: boolean;
+  fallbackReason?: string | null;
+  quota?: { limit: number; used_today: number; remaining: number };
+}
+
 export interface DailyNotes {
   date: string;
   markdown: string;
   enabled?: boolean;
   aiTokens?: number;
+  costBdt?: number;
   sizeBytes?: number;
   isDemoSample?: boolean;
+  style?: DailyNoteStyle;
+  personal?: DailyNotePersonal | null;
 }
 
 export interface RoutineTopicLike {
@@ -186,13 +204,34 @@ export function normalizeDailyNotes(raw: unknown): DailyNotes | null {
   if (!r || typeof r !== "object") return null;
   const markdown = String(r.markdown ?? r.content ?? "").trim();
   if (!markdown && r.enabled !== false) return null;
+  const p = (r.personal ?? null) as Record<string, unknown> | null;
+  const styleRaw = String(r.style ?? p?.style ?? "bullet");
+  const style = (["short", "bullet", "example", "simple_bn"].includes(styleRaw)
+    ? styleRaw
+    : "bullet") as DailyNoteStyle;
   return {
     date: String(r.date ?? new Date().toISOString().slice(0, 10)),
     markdown,
     enabled: r.enabled !== false,
     aiTokens: Number(r.ai_tokens ?? 0),
+    costBdt: Number(r.cost_bdt ?? 0),
     sizeBytes: Number(r.size_bytes ?? markdown.length),
     isDemoSample: Boolean(r.is_demo_sample),
+    style,
+    personal: p
+      ? {
+          markdown: String(p.markdown ?? ""),
+          style,
+          generatedBy: String(p.generated_by ?? ""),
+          cached: Boolean(p.cached),
+          tokensIn: Number(p.tokens_in ?? 0),
+          tokensOut: Number(p.tokens_out ?? 0),
+          costBdt: Number(p.cost_bdt ?? 0),
+          isDemoSample: Boolean(p.is_demo_sample),
+          fallbackReason: p.fallback_reason ? String(p.fallback_reason) : null,
+          quota: (p.quota as DailyNotePersonal["quota"]) ?? undefined,
+        }
+      : null,
   };
 }
 

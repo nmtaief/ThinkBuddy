@@ -1,4 +1,4 @@
-"""Daily notes: deterministic markdown from student state, 0 AI tokens.
+"""Daily notes: deterministic base (0 tokens) + capped DeepSeek personal layer.
 
 The note embeds real study-note excerpts (core.revision.study_notes,
 extractive textbook notes) matched to today's/weak topics (max 3) and
@@ -19,7 +19,10 @@ sample note built from class-9 cards instead.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
+import os
 import uuid
 from datetime import date, datetime, timedelta
 from typing import Annotated, Any
@@ -46,6 +49,149 @@ MAX_SNAPSHOTS = 60
 MISTAKES_KEY = "quiz_mistakes_v1"
 MAX_MISTAKES_LISTED = 5
 MAX_STUDY_NOTE_EXCERPTS = 3
+STYLE_KEY = "daily_note_style"
+PERSONAL_KEY = "daily_note_personal_v1"
+PERSONAL_STYLES = ("short", "bullet", "example", "simple_bn")
+PERSONAL_DAILY_LIMIT = 3
+PERSONAL_INPUT_CHAR_BUDGET = 3600  # ~<=1500 tokens incl. system prompt
+# Same DeepSeek estimate rates as core.planner.nightly / study_notes.
+COST_IN_PER_1M_USD = 0.15
+COST_OUT_PER_1M_USD = 0.60
+BDT_PER_USD = 122.0
+
+
+def personal_max_tokens() -> int:
+    try:
+        value = int(os.getenv("DAILY_NOTE_PERSONAL_MAX_TOKENS", "600"))
+    except ValueError:
+        value = 600
+    return max(100, min(600, value))
+
+
+def estimate_personal_cost(tokens_in: int, tokens_out: int) -> dict[str, float]:
+    usd = (max(0, tokens_in) * COST_IN_PER_1M_USD
+           + max(0, tokens_out) * COST_OUT_PER_1M_USD) / 1_000_000
+    return {"cost_usd": round(usd, 6), "cost_bdt": round(usd * BDT_PER_USD, 4)}
+
+
+def _strong_topics(state, limit=3):
+    topics = [t for t in ((state or {}).get("topics") or [])
+              if float(t.get("score") or 0) >= 75
+              and int(t.get("answered") or 0) >= 5]
+    topics.sort(key=lambda t: -float(t.get("score") or 0))
+    return topics[:limit]
+
+
+def _repeated_questions(state, limit=5):
+    nightly = (state or {}).get("nightly") or {}
+    signals = nightly.get("signals") or {} if isinstance(nightly, dict) else {}
+    chat = signals.get("chat") or {}
+    repeated = chat.get("repetitive") or []
+    out = []
+    for entry in repeated[:limit]:
+        if isinstance(entry, dict) and entry.get("question"):
+            out.append({"question": str(entry["question"])[:160],
+                        "count": int(entry.get("count") or 0)})
+    return out
+
+
+def personal_signals(*, state, mistakes, tasks, weak, locale):
+    """Compact own-student signals for the personal layer (no profile)."""
+    def topic(t):
+        return {"title": t.get("title"),
+                "subject": t.get("subject_slug") or t.get("subject"),
+                "score": t.get("score"), "answered": t.get("answered")}
+    return {
+        "locale": locale,
+        "weak_topics": [topic(t) for t in weak],
+        "strong_topics": [topic(t) for t in _strong_topics(state)],
+        "today_tasks": [{"title": t.get("title"), "subject": t.get("subject"),
+                         "kind": t.get("kind"), "reason": t.get("reason")}
+                        for t in tasks[:6]],
+        "recent_mistakes": [
+            {"subject": m.get("subject"), "chapter": m.get("chapter"),
+             "stem": str(m.get("stem") or "")[:160], "date": m.get("date")}
+            for m in list(reversed(mistakes or []))[:5]],
+        "repeated_questions": _repeated_questions(state),
+    }
+
+
+def personal_data_hash(signals, style, today):
+    raw = json.dumps({"signals": signals, "style": style,
+                      "date": today.isoformat()},
+                     sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+
+
+_STYLE_INSTRUCTIONS = {
+    "short": "Very short: at most 8 lines total.",
+    "bullet": "Bullet points only, grouped under the headings.",
+    "example": "Example-heavy: one concrete worked example or practice "
+               "question with answer for each weak topic (max 2).",
+    "simple_bn": "Simple Bangla (Bangla script), easy words, short sentences.",
+}
+
+
+def personal_messages(signals, base_excerpt, style, locale):
+    language = ("Bangla (Bangla script)" if style == "simple_bn"
+                or locale != "en" else "English")
+    system = (
+        "You write ONE personal layer on top of a school student's daily "
+        f"note, in {language}. Use ONLY the student signals and note "
+        "excerpt given: never invent marks, dates, or textbook facts "
+        "beyond the excerpt. Output markdown with exactly these headings: "
+        "## Weakness focus / ## Extra practice / ## Skip for now. "
+        "Weakness focus: name the weak topics with their scores and the "
+        "one thing to fix first. Extra practice: extra example/practice "
+        "for weak topics and recent mistakes only. Skip for now: strong "
+        "topics to compress or skip today (say none if there are none). "
+        f"Style: {_STYLE_INSTRUCTIONS.get(style, _STYLE_INSTRUCTIONS['bullet'])} "
+        "Be concise; this is a revision layer, not an essay.")
+    payload = {"student_signals": signals,
+               "base_note_excerpt": base_excerpt}
+    user = json.dumps(payload, ensure_ascii=False, default=str)
+    # Hard input budget: trim the excerpt, never the signals.
+    if len(user) > PERSONAL_INPUT_CHAR_BUDGET:
+        overflow = len(user) - PERSONAL_INPUT_CHAR_BUDGET
+        payload["base_note_excerpt"] = base_excerpt[:max(
+            0, len(base_excerpt) - overflow - 1)]
+        user = json.dumps(payload, ensure_ascii=False, default=str)
+    return [{"role": "system", "content": system},
+            {"role": "user", "content": user}]
+
+
+def demo_personal_sample(locale, style):
+    """Labelled deterministic sample for the demo account (no AI spend)."""
+    if locale == "en":
+        md = ("## Weakness focus\n- Sample: Algebra 38/100 — fix sign "
+              "rules first.\n## Extra practice\n- Sample practice: "
+              "simplify 3x - (2x - 5). Answer: x + 5.\n"
+              "## Skip for now\n- Sample: strong topics are compressed "
+              "so weak topics get the time.\n")
+    else:
+        md = ("## দুর্বলতায় মনোযোগ\n- নমুনা: বীজগণিত ৩৮/১০০ — আগে চিহ্নের "
+              "নিয়ম ঠিক করো।\n## বাড়তি অনুশীলন\n- নমুনা: 3x - (2x - 5) "
+              "সরল করো। উত্তর: x + 5।\n## আজ বাদ\n- নমুনা: শক্তিশালী "
+              "বিষয় ছোট করে দুর্বল বিষয়ে সময় দাও।\n")
+    return {"markdown": md, "style": style, "styles": list(PERSONAL_STYLES),
+            "generated_by": "demo_sample", "cached": True,
+            "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0,
+            "cost_bdt": 0.0, "is_demo_sample": True,
+            "fallback_reason": "demo_sample_only",
+            "quota": {"limit": PERSONAL_DAILY_LIMIT, "used_today": 0,
+                      "remaining": PERSONAL_DAILY_LIMIT}}
+
+
+async def _resolve_gateway(db):
+    """Active LLM gateway (admin DB config first, then env); test seam."""
+    try:
+        from core.chat.llm import get_active_llm_gateway
+
+        return await get_active_llm_gateway(db)
+    except Exception:
+        logger.exception("daily note personal: gateway lookup failed")
+        return None
+
 
 
 def _today() -> date:
@@ -283,9 +429,137 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
             "card_ids": [c.get("id") for c in cards],
             "study_notes": study_excerpts,
             "quiz_mistakes": listed_mistakes,
+            "strong_topics": [{"title": t.get("title"),
+                               "subject": t.get("subject"),
+                               "score": t.get("score")}
+                              for t in _strong_topics(state)],
+            "repeated_questions": _repeated_questions(state),
             "days_to_exam": days_to_exam,
         },
     }
+
+
+async def _personal_layer(db, *, current_user, target_id, row, state,
+                          mistakes, note, today, style):
+    """Capped DeepSeek personal layer; deterministic fallback, own data.
+
+    Cache: ai_adjustments[PERSONAL_KEY] keyed by student+date+style+
+    data-hash (stored on the student's own settings row). Regeneration
+    only happens when the hash changes (new quiz/mistake/style data),
+    max PERSONAL_DAILY_LIMIT paid generations per day. Demo and
+    parent-view never spend; they get the sample / cached layer only.
+    """
+    locale = current_user.locale or "bn"
+    if bool(getattr(current_user, "is_demo", False)) \
+            and target_id == current_user.id:
+        return demo_personal_sample(locale, style)
+    signals = personal_signals(
+        state=state, mistakes=mistakes,
+        tasks=note["sections"].get("tasks") or [],
+        weak=[{"title": t["title"], "subject": t["subject"],
+               "score": t["score"]} for t in
+              note["sections"].get("weak_topics") or []],
+        locale=locale)
+    data_hash = personal_data_hash(signals, style, today)
+    adjustments = dict(row.ai_adjustments or {}) if row is not None else {}
+    personal = dict(adjustments.get(PERSONAL_KEY) or {})
+    cache = dict(personal.get("cache") or {})
+    used = (int(personal.get("count") or 0)
+            if personal.get("date") == today.isoformat() else 0)
+    quota = {"limit": PERSONAL_DAILY_LIMIT, "used_today": used,
+             "remaining": max(0, PERSONAL_DAILY_LIMIT - used)}
+
+    def fallback(reason):
+        return {"markdown": "", "style": style,
+                "styles": list(PERSONAL_STYLES),
+                "generated_by": "deterministic_fallback", "cached": False,
+                "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0,
+                "cost_bdt": 0.0, "is_demo_sample": False,
+                "fallback_reason": reason, "quota": quota}
+
+    hit = cache.get(data_hash)
+    if isinstance(hit, dict) and hit.get("markdown"):
+        return {**hit, "style": style, "styles": list(PERSONAL_STYLES),
+                "generated_by": "deepseek", "cached": True,
+                "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0,
+                "cost_bdt": 0.0, "is_demo_sample": False,
+                "fallback_reason": None, "quota": quota}
+    if target_id != current_user.id:
+        return fallback("cached_only_for_viewer")
+    if used >= PERSONAL_DAILY_LIMIT:
+        return fallback("daily_limit_reached")
+    gateway = await _resolve_gateway(db)
+    if gateway is None:
+        return fallback("no_llm_configured")
+    model = (getattr(gateway, "primary_model", None)
+             or os.getenv("DEEPSEEK_MODEL", "deepseek-chat"))
+    if not (str(model).lower().startswith("deepseek")
+            or "deepseek.com" in str(getattr(gateway, "api_base", ""))):
+        return fallback("provider_not_deepseek")
+    await db.rollback()  # do not hold a DB transaction across the AI call
+    try:
+        result = await gateway.generate_chat(
+            personal_messages(signals, note["markdown"][:2400], style,
+                              locale),
+            timeout=35.0, max_tokens=personal_max_tokens())
+    except Exception:
+        logger.exception("daily note personal: DeepSeek call failed")
+        return fallback("llm_call_failed")
+    content = (getattr(result, "content", "") or "").strip()
+    result_model = getattr(result, "model", None) or model
+    if not content or result_model == "upstream-error" or len(content) < 40:
+        return fallback("llm_output_unusable")
+    tokens_in = int(getattr(result, "tokens_in", 0) or 0)
+    tokens_out = int(getattr(result, "tokens_out", 0) or 0)
+    cost = estimate_personal_cost(tokens_in, tokens_out)
+    entry = {"markdown": content, "model": result_model,
+             "date": today.isoformat(), "style": style,
+             "tokens_in": tokens_in, "tokens_out": tokens_out,
+             "total_tokens": tokens_in + tokens_out, **cost}
+    try:
+        row2 = await _settings(db, target_id)
+        if row2 is None:
+            row2 = StudentStudySettings(student_id=target_id,
+                                        ai_adjustments={})
+            db.add(row2)
+            await db.flush()
+        adjustments = dict(row2.ai_adjustments or {})
+        personal = dict(adjustments.get(PERSONAL_KEY) or {})
+        used_now = (int(personal.get("count") or 0)
+                    if personal.get("date") == today.isoformat() else 0)
+        cache = dict(personal.get("cache") or {})
+        cache[data_hash] = entry
+        # Keep only today's cache entries (hash embeds the date).
+        cache = {k: v for k, v in cache.items()
+                 if isinstance(v, dict)
+                 and v.get("date") == today.isoformat()}
+        history = list(personal.get("history") or [])
+        history.append({k: entry[k] for k in
+                        ("date", "style", "model", "tokens_in",
+                         "tokens_out", "total_tokens", "cost_usd",
+                         "cost_bdt")})
+        adjustments[PERSONAL_KEY] = {
+            "date": today.isoformat(), "count": used_now + 1,
+            "cache": cache, "history": history[-200:]}
+        row2.ai_adjustments = adjustments
+        await db.commit()
+        quota = {"limit": PERSONAL_DAILY_LIMIT,
+                 "used_today": used_now + 1,
+                 "remaining": max(0, PERSONAL_DAILY_LIMIT - used_now - 1)}
+    except Exception:
+        logger.exception("daily note personal: cache/history record failed")
+        await db.rollback()
+    try:
+        from core.chat.service import ChatService
+
+        await ChatService(db).record_usage(
+            target_id, tokens=tokens_in + tokens_out, count_message=False)
+    except Exception:
+        logger.exception("daily note personal: record_usage failed")
+    return {**entry, "styles": list(PERSONAL_STYLES),
+            "generated_by": "deepseek", "cached": False,
+            "is_demo_sample": False, "fallback_reason": None,
+            "quota": quota}
 
 
 async def _note_for(db: AsyncSession, current_user: User,
@@ -321,6 +595,24 @@ async def _note_for(db: AsyncSession, current_user: User,
         today=today, state=state, progress=progress,
         is_demo_sample=is_demo_sample,
     )
+    style = str((row.ai_adjustments or {}).get(STYLE_KEY) or "bullet") \
+        if row is not None else "bullet"
+    if style not in PERSONAL_STYLES:
+        style = "bullet"
+    note["style"] = style
+    note["personal"] = await _personal_layer(
+        db, current_user=current_user, target_id=student_id, row=row,
+        state=state,
+        mistakes=[m for m in mistakes if isinstance(m, dict)],
+        note=note, today=today, style=style)
+    note["ai_tokens"] = int(note["personal"].get("tokens_in") or 0) \
+        + int(note["personal"].get("tokens_out") or 0)
+    note["cost_usd"] = float(note["personal"].get("cost_usd") or 0.0)
+    note["cost_bdt"] = float(note["personal"].get("cost_bdt") or 0.0)
+    note["generated_by"] = ("deterministic+deepseek_personal"
+                            if note["personal"].get("markdown")
+                            and not note["personal"].get("is_demo_sample")
+                            else "deterministic")
     note["size_bytes"] = len(note["markdown"].encode("utf-8"))
     if persist and row is not None and not is_demo_sample:
         adjustments = dict(row.ai_adjustments or {})
@@ -353,22 +645,31 @@ async def daily_note_settings(
     payload: dict[str, Any] = Body(...),
     student_id: uuid.UUID | None = Query(None),
 ) -> dict[str, Any]:
-    """On/off toggle. Notes are deterministic: 0 AI tokens, $0 either way."""
+    """On/off + personal-layer style. Base note 0 tokens; personal capped."""
     target_id = await resolve_student_id(current_user, db, student_id)
     enabled = bool(payload.get("enabled", True))
+    style = str(payload.get("style") or "bullet")
+    if style not in PERSONAL_STYLES:
+        style = "bullet"
     if getattr(current_user, "is_demo", False) and target_id == current_user.id:
-        return {"enabled": enabled, "ai_tokens": 0, "cost_usd": 0.0,
-                "is_demo_sample": True}
+        return {"enabled": enabled, "style": style,
+                "styles": list(PERSONAL_STYLES), "ai_tokens": 0,
+                "cost_usd": 0.0, "is_demo_sample": True}
     row = await _settings(db, target_id)
     if row is None:
         row = StudentStudySettings(student_id=target_id, ai_adjustments={})
         db.add(row)
     adjustments = dict(row.ai_adjustments or {})
     adjustments[ENABLED_KEY] = enabled
+    if "style" in payload:
+        adjustments[STYLE_KEY] = style
+    else:
+        style = str(adjustments.get(STYLE_KEY) or "bullet")
     row.ai_adjustments = adjustments
     await db.commit()
-    return {"enabled": enabled, "ai_tokens": 0, "cost_usd": 0.0,
-            "is_demo_sample": False}
+    return {"enabled": enabled, "style": style,
+            "styles": list(PERSONAL_STYLES), "ai_tokens": 0,
+            "cost_usd": 0.0, "is_demo_sample": False}
 
 
 @router.get("/daily-notes/history", response_model=dict[str, Any])

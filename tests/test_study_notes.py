@@ -218,3 +218,120 @@ def test_polish_token_cap_env(monkeypatch):
     assert sn.polish_max_tokens() == 800
     monkeypatch.setenv("NOTES_POLISH_MAX_TOKENS", "abc")
     assert sn.polish_max_tokens() == 600
+
+
+# --- Daily-note personal layer (capped DeepSeek) ---
+from core.revision import daily_notes as dn
+
+
+def _personal_note():
+    return {"markdown": "# Daily note\nAlgebra excerpt.",
+            "sections": {"tasks": [{"title": "Algebra", "subject": "math",
+                                    "kind": "study", "reason": "weak"}],
+                         "weak_topics": [{"title": "Algebra",
+                                          "subject": "math", "score": 38}]}}
+
+
+def _personal_state():
+    return {"topics": [
+        {"title": "Algebra", "subject": "math", "score": 38, "answered": 10},
+        {"title": "Geometry", "subject": "math", "score": 90, "answered": 12}],
+        "nightly": {"signals": {"chat": {"repetitive": [
+            {"question": "sign rule?", "count": 3}]}}}}
+
+
+def test_personal_signals_hash_and_input_budget():
+    signals = dn.personal_signals(
+        state=_personal_state(),
+        mistakes=[{"subject": "math", "chapter": "Algebra",
+                   "stem": "3x-(2x-5)?", "date": "2026-12-22"}],
+        tasks=_personal_note()["sections"]["tasks"],
+        weak=[{"title": "Algebra", "subject": "math", "score": 38}],
+        locale="en")
+    assert signals["strong_topics"][0]["title"] == "Geometry"
+    assert signals["repeated_questions"][0]["count"] == 3
+    h1 = dn.personal_data_hash(signals, "bullet", date(2026, 12, 23))
+    assert h1 == dn.personal_data_hash(signals, "bullet", date(2026, 12, 23))
+    assert h1 != dn.personal_data_hash(signals, "short", date(2026, 12, 23))
+    msgs = dn.personal_messages(signals, "x" * 9000, "example", "en")
+    assert len(msgs[1]["content"]) <= dn.PERSONAL_INPUT_CHAR_BUDGET
+    assert "Weakness focus" in msgs[0]["content"]
+    cost = dn.estimate_personal_cost(1500, 600)
+    assert 0.05 < cost["cost_bdt"] < 0.15  # ~৳0.08-0.12 target band
+
+
+@pytest.mark.asyncio
+async def test_personal_demo_sample_no_spend(monkeypatch):
+    async def boom(_db):
+        raise AssertionError("demo must not call gateway")
+    monkeypatch.setattr(dn, "_resolve_gateway", boom)
+    out = await dn._personal_layer(
+        _FakeDB(), current_user=_user(is_demo=True),
+        target_id=_user(is_demo=True).id, row=None, state=None,
+        mistakes=[], note=_personal_note(), today=date(2026, 12, 23),
+        style="bullet")
+    # target != user id above would be viewer path; use same user:
+    user = _user(is_demo=True)
+    out = await dn._personal_layer(
+        _FakeDB(), current_user=user, target_id=user.id, row=None,
+        state=None, mistakes=[], note=_personal_note(),
+        today=date(2026, 12, 23), style="bullet")
+    assert out["generated_by"] == "demo_sample"
+    assert out["tokens_in"] == 0 and out["cost_bdt"] == 0.0
+    assert out["markdown"]
+
+
+@pytest.mark.asyncio
+async def test_personal_success_cache_and_daily_cap(monkeypatch):
+    calls = {"n": 0}
+
+    class FakeGateway:
+        primary_model = "deepseek-chat"
+        api_base = "https://api.deepseek.com"
+
+        async def generate_chat(self, messages, timeout=None, max_tokens=None):
+            calls["n"] += 1
+            assert max_tokens is not None and max_tokens <= 600
+            return SimpleNamespace(
+                content="## Weakness focus\n- Algebra 38/100.\n"
+                        "## Extra practice\n- Simplify 3x-(2x-5)=x+5.\n"
+                        "## Skip for now\n- Geometry.",
+                model="deepseek-chat", tokens_in=1200, tokens_out=300)
+
+    async def gateway(_db):
+        return FakeGateway()
+    monkeypatch.setattr(dn, "_resolve_gateway", gateway)
+
+    class Row:
+        ai_adjustments = {}
+    row = Row()
+
+    class DB(_FakeDB):
+        async def execute(self, _stmt):
+            return SimpleNamespace(scalar_one_or_none=lambda: row)
+    user = _user()
+    kwargs = dict(current_user=user, target_id=user.id, row=row,
+                  state=_personal_state(), mistakes=[],
+                  note=_personal_note(), today=date(2026, 12, 23),
+                  style="bullet")
+    first = await dn._personal_layer(DB(), **kwargs)
+    assert first["generated_by"] == "deepseek" and not first["cached"]
+    assert first["quota"]["used_today"] == 1
+    assert 0 < first["cost_bdt"] < 0.15
+    second = await dn._personal_layer(DB(), **kwargs)
+    assert second["cached"] is True and second["cost_bdt"] == 0.0
+    assert calls["n"] == 1  # same hash: free from cache
+    # Style change = new hash = one more paid generation, then cap at 3.
+    for style in ("short", "example"):
+        out = await dn._personal_layer(DB(), **{**kwargs, "style": style})
+        assert out["generated_by"] == "deepseek"
+    capped = await dn._personal_layer(
+        DB(), **{**kwargs, "style": "simple_bn"})
+    assert capped["fallback_reason"] == "daily_limit_reached"
+    assert capped["markdown"] == ""  # deterministic base note still shown
+    assert calls["n"] == 3
+
+
+def test_personal_token_cap_env(monkeypatch):
+    monkeypatch.setenv("DAILY_NOTE_PERSONAL_MAX_TOKENS", "5000")
+    assert dn.personal_max_tokens() == 600
