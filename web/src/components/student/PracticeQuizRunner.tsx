@@ -117,7 +117,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
 
         if (typeof window !== "undefined" && reviewItems.length > 0) {
           try {
-            const correctCount = reviewItems.filter((item) => item.is_correct).length;
+            const correctCount = reviewItems.filter((item: QuizReviewItem) => item.is_correct).length;
             const percentage = Math.round((correctCount / reviewItems.length) * 100);
             localStorage.setItem(
               "tb_last_quiz_result",
@@ -143,7 +143,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                 body: JSON.stringify({
                   topic_id: topic.id,
                   kind: "quiz",
-                  questions: reviewItems.map((r) => ({ correct: !!r.is_correct })),
+                  questions: reviewItems.map((r: QuizReviewItem) => ({ correct: !!r.is_correct })),
                 }),
               }).then((r) => (r.ok ? r.json() : null)).then((json) => {
                 if (json?.topics) {
