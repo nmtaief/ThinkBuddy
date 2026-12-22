@@ -7,7 +7,7 @@ import {
 } from "@/lib/session";
 import { SessionUser } from "@/lib/types";
 
-export const maxDuration = 10;
+export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   if (process.env.NEXT_PUBLIC_DEMO_MODE !== "true") {
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
           "ngrok-skip-browser-warning": "1",
         },
         body: JSON.stringify({ role }),
-        signal: AbortSignal.timeout(8500),
+        signal: AbortSignal.timeout(25000),
       });
     } catch {
       return NextResponse.json(

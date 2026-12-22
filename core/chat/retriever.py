@@ -22,6 +22,20 @@ from rag.graph.store import GraphStore
 
 logger = logging.getLogger(__name__)
 
+# Retrieval is pure-Python CPU (full-scan BM25). 20 concurrent scans
+# serialize on the GIL and starve auth/health. Bound CPU concurrency
+# with a fair queue, and cache identical scoped queries (demo bursts
+# repeat questions) with singleflight.
+import asyncio as _aio
+import copy as _copy
+import time as _time
+
+_RETRIEVAL_SEM = _aio.Semaphore(4)
+_RETRIEVAL_CACHE: dict[str, tuple[float, Any]] = {}
+_RETRIEVAL_INFLIGHT: dict[str, _aio.Future] = {}
+_CACHE_TTL = 3600.0
+_CACHE_MAX = 512
+
 # Minimum threshold for considering curriculum retrieval confident
 CONFIDENCE_THRESHOLD = 0.45
 
@@ -168,6 +182,36 @@ class ChatRetriever:
                 chapter_number = int(chapter) if chapter else None
             except (TypeError, ValueError):
                 chapter_number = None
+        _cache_key = f"{query.strip().lower()}|{sorted((student_profile or {}).items())}|{document_context}|{limit}"
+        _hit = _RETRIEVAL_CACHE.get(_cache_key)
+        if _hit and _time.monotonic() - _hit[0] < _CACHE_TTL:
+            return _copy.deepcopy(_hit[1])
+        _inflight = _RETRIEVAL_INFLIGHT.get(_cache_key)
+        if _inflight is not None:
+            return _copy.deepcopy(await _inflight)
+        _future: _aio.Future = _aio.get_running_loop().create_future()
+        _RETRIEVAL_INFLIGHT[_cache_key] = _future
+        try:
+            result = await self._retrieve_uncached(
+                query, student_profile, document_context, limit,
+                class_level, subject, chapter_number)
+            if len(_RETRIEVAL_CACHE) >= _CACHE_MAX:
+                _RETRIEVAL_CACHE.pop(next(iter(_RETRIEVAL_CACHE)), None)
+            _RETRIEVAL_CACHE[_cache_key] = (_time.monotonic(), _copy.deepcopy(result))
+            if not _future.done():
+                _future.set_result(result)
+            return result
+        except BaseException as exc:
+            if not _future.done():
+                _future.set_exception(exc)
+            raise
+        finally:
+            _RETRIEVAL_INFLIGHT.pop(_cache_key, None)
+
+    async def _retrieve_uncached(
+        self, query, student_profile, document_context, limit,
+        class_level, subject, chapter_number,
+    ) -> tuple[list[RetrievedChunk], float]:
         intent = parse_structured_intent(query)
         if intent is not None:
             class_level = intent.class_level or class_level
@@ -181,17 +225,18 @@ class ChatRetriever:
             # produced the repeated "server waking up" message.
             import asyncio as _asyncio
 
-            hits = await _asyncio.to_thread(
-                lambda: _asyncio.run(
-                    self.graph_retriever.search(
-                        query,
-                        top_k=limit * 3,
-                        class_level=class_level,
-                        subject=subject,
-                        chapter_number=chapter_number,
+            async with _RETRIEVAL_SEM:
+                hits = await _asyncio.to_thread(
+                    lambda: _asyncio.run(
+                        self.graph_retriever.search(
+                            query,
+                            top_k=limit * 3,
+                            class_level=class_level,
+                            subject=subject,
+                            chapter_number=chapter_number,
+                        )
                     )
                 )
-            )
         except Exception as ex:
             logger.warning("Graph retrieval failed: %s", ex)
             hits = []

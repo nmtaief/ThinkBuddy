@@ -1145,6 +1145,14 @@ class ChatOrchestrator:
         """
         start_time = time.perf_counter()
         message_id = uuid.uuid4()
+        # Early meta: first byte immediately, retrieval/DeepSeek follow.
+        # (Final meta with confidence is still sent before tokens.)
+        yield (
+            "event: meta\ndata: "
+            + json.dumps({"message_id": str(message_id), "session_id": str(session_id),
+                          "status": "searching", "retrieval_confidence": None})
+            + "\n\n"
+        )
 
         # Quiz lockout + quota already checked in router before stream opens
         # (duplicate DB round-trips here added seconds on Neon).

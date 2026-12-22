@@ -457,11 +457,11 @@ async def save_onboarding(request: Request) -> Response:
 
 @router.post("/auth/demo", response_model=TokenResponse, tags=["Auth"])
 async def demo_login(request: Request) -> Response:
-    """Env-gated one-click demo login for judges with its own 20/10m IP rate limit."""
+    """Env-gated demo login; 300/10m per IP so a judging hall on one NAT works."""
     trusted_ip = get_trusted_client_ip(request)
     ip_key = f"rl:auth_demo:ip:{trusted_ip}"
     allowed, retry_after = await RateLimiter.check_rate_limit(
-        ip_key, max_requests=20, window_seconds=600
+        ip_key, max_requests=300, window_seconds=600
     )
     if not allowed:
         req_id = request_id_ctx.get() or ""
@@ -944,16 +944,19 @@ async def submit_student_settings_change_request(
 # -------------------------------------------------------------------------
 
 
-def _get_authenticated_user_id(request: Request) -> str | None:
+def _get_authenticated_claims(request: Request) -> dict[str, Any]:
     auth_header = request.headers.get("Authorization")
     if auth_header and auth_header.startswith("Bearer "):
         token = auth_header.removeprefix("Bearer ").strip()
         try:
-            claims = decode_access_jwt(token)
-            return claims.get("sub")
+            return decode_access_jwt(token)
         except Exception:
-            return None
-    return None
+            return {}
+    return {}
+
+
+def _get_authenticated_user_id(request: Request) -> str | None:
+    return _get_authenticated_claims(request).get("sub")
 
 
 @router.api_route(
@@ -1226,11 +1229,14 @@ async def send_chat_message_gateway(
 ) -> Response:
     """Send message to AI tutor with dual user/IP rate limiting and SSE streaming support."""
     client_ip = get_trusted_client_ip(request)
-    user_id = _get_authenticated_user_id(request)
+    claims = _get_authenticated_claims(request)
+    user_id = claims.get("sub")
 
-    # 1. User-level rate limit (20 chat requests / min per user)
+    # 1. User-level rate limit (20/min). Demo judges share one student row,
+    # so bucket demo by token jti (one bucket per demo session), not user id.
     if user_id:
-        user_rate_key = build_rate_limit_key("chat_message_user", user_id)
+        bucket = claims.get("jti") if claims.get("is_demo") else user_id
+        user_rate_key = build_rate_limit_key("chat_message_user", str(bucket))
         user_ok, user_retry = await RateLimiter.check_rate_limit(
             key=user_rate_key,
             max_requests=20,
@@ -1250,11 +1256,11 @@ async def send_chat_message_gateway(
                 },
             )
 
-    # 2. IP-level ceiling (60 chat requests / min per IP)
+    # 2. IP ceiling 300/min: a classroom/judging hall shares one NAT IP.
     ip_rate_key = build_rate_limit_key("chat_message_ip", client_ip)
     ip_ok, ip_retry = await RateLimiter.check_rate_limit(
         key=ip_rate_key,
-        max_requests=60,
+        max_requests=300,
         window_seconds=60,
     )
     if not ip_ok:

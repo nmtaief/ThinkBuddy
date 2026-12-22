@@ -26,6 +26,18 @@ class CoreServiceClient:
         self.base_url = base_url.rstrip("/")
         self.service_token = service_token
         self.transport = transport
+        self._client: httpx.AsyncClient | None = None
+
+    def _pooled(self) -> httpx.AsyncClient:
+        # One pooled client: a fresh AsyncClient per request paid a new
+        # TCP connection to Core on every login/chat under load.
+        if self._client is None or self._client.is_closed:
+            self._client = httpx.AsyncClient(
+                transport=self.transport,
+                timeout=httpx.Timeout(60.0, connect=5.0),
+                limits=httpx.Limits(max_connections=100, max_keepalive_connections=50),
+            )
+        return self._client
 
     def _get_headers(self, extra_headers: dict[str, str] | None = None) -> dict[str, str]:
         headers = {}
@@ -38,11 +50,10 @@ class CoreServiceClient:
     async def check_core_ready(self) -> tuple[bool, str]:
         """Check if Core backend is alive and responding to health check."""
         try:
-            async with httpx.AsyncClient(transport=self.transport, timeout=3.0) as client:
-                res = await client.get(f"{self.base_url}/healthz")
-                if res.status_code == 200:
-                    return True, "Core service responding"
-                return False, f"Core returned HTTP {res.status_code}"
+            res = await self._pooled().get(f"{self.base_url}/healthz", timeout=3.0)
+            if res.status_code == 200:
+                return True, "Core service responding"
+            return False, f"Core returned HTTP {res.status_code}"
         except Exception as exc:  # noqa: BLE001
             logger.warning("Core readiness probe failed: %s", exc)
             return False, f"Core unreachable: {exc}"
@@ -60,15 +71,15 @@ class CoreServiceClient:
         """Forward an internal request to Core."""
         url = f"{self.base_url}/{path.lstrip('/')}"
         merged_headers = self._get_headers(headers)
-        async with httpx.AsyncClient(transport=self.transport, timeout=timeout) as client:
-            return await client.request(
-                method=method,
-                url=url,
-                params=params,
-                json=json_data,
-                content=content,
-                headers=merged_headers,
-            )
+        return await self._pooled().request(
+            method=method,
+            url=url,
+            params=params,
+            json=json_data,
+            content=content,
+            headers=merged_headers,
+            timeout=timeout,
+        )
 
     async def stream_request(
         self,
@@ -81,7 +92,7 @@ class CoreServiceClient:
         """Stream an internal request from Core without buffering tokens."""
         url = f"{self.base_url}/{path.lstrip('/')}"
         merged_headers = self._get_headers(headers)
-        client = httpx.AsyncClient(transport=self.transport, timeout=60.0)
+        client = self._pooled()
         req = client.build_request(
             method=method,
             url=url,
@@ -97,7 +108,6 @@ class CoreServiceClient:
                     yield chunk
             finally:
                 await resp.aclose()
-                await client.aclose()
 
         return resp.status_code, dict(resp.headers), body_stream()
 

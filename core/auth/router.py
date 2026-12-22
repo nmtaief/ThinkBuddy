@@ -32,6 +32,15 @@ from core.families.models import FamilyMember, ParentStudentLink, StudentProfile
 
 logger = logging.getLogger(__name__)
 
+# Demo identity is a single seeded row per role. Re-upserting it on every
+# login serializes 100 judges on the same row lock (504s in load test).
+# Cache the seeded user in-process with single-flight; later logins only
+# insert their own session row.
+import asyncio as _asyncio
+
+_demo_user_cache: dict[str, User] = {}
+_demo_seed_lock = _asyncio.Lock()
+
 router = APIRouter(tags=["Auth"])
 
 
@@ -608,7 +617,7 @@ async def refresh_session(
     db.add(new_session)
     await db.flush()
 
-    new_access = create_access_jwt(user.id, user.role)
+    new_access = create_access_jwt(user.id, user.role, extra_claims={'is_demo': True} if getattr(user, 'is_demo', False) else None)
 
     return TokenResponse(
         access_token=new_access,
@@ -816,7 +825,13 @@ async def demo_login(
             await db.execute(prof_stmt)
         return u
 
-    user = await with_db_retry(_upsert_demo)
+    user = _demo_user_cache.get(role)
+    if user is None:
+        async with _demo_seed_lock:
+            user = _demo_user_cache.get(role)
+            if user is None:
+                user = await with_db_retry(_upsert_demo)
+                _demo_user_cache[role] = user
 
     raw_refresh = generate_secure_token()
     refresh_hash = hash_token(raw_refresh)
@@ -833,7 +848,7 @@ async def demo_login(
     db.add(new_session)
     await db.flush()
 
-    access_token = create_access_jwt(user.id, user.role)
+    access_token = create_access_jwt(user.id, user.role, extra_claims={'is_demo': True})
     logger.info(
         "Demo login succeeded",
         extra={"user_id": str(user.id), "role": user.role, "is_demo": True, "step": "demo_login"},
