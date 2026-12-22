@@ -1400,6 +1400,11 @@ async def daily_note_today_gateway(request: Request) -> Response:
     return await forward_to_core(request)
 
 
+@router.put("/daily-notes/settings", tags=["Daily Notes"])
+async def daily_note_settings_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
 @router.get("/daily-notes/history", tags=["Daily Notes"])
 async def daily_note_history_gateway(request: Request) -> Response:
     return await forward_to_core(request)

@@ -1427,3 +1427,28 @@ html.tb-theme-fading body,html.tb-theme-fading body *{
   html.tb-theme-wipe::view-transition-new(root){animation:none}
   html.tb-theme-fading body,html.tb-theme-fading body *{transition:none!important}
 }
+
+/* --- 2026-12-23 layout: path topmost, revision on Revision page,
+   Today's Note at very bottom of home --- */
+.tb-home-cols{display:block}
+.tb-home-cols .tb-editorial-routine{max-width:760px;margin:0 auto}
+.tb-home-progresswrap{max-width:760px;margin:0 auto}
+.tb-revpage-carousel{max-width:560px;margin:0 auto;width:100%}
+.tb-revpage-carousel .tb-revrail{position:static}
+.tb-home-rev-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  width:100%;max-width:760px;margin:26px auto 0;padding:16px 20px;border-radius:16px;
+  border:1px solid var(--tb-line);background:var(--tb-surface);color:var(--tb-ink);
+  font-size:15.5px;font-weight:600;cursor:pointer;text-align:left}
+.tb-home-rev-entry:hover{border-color:var(--tb-highlight)}
+.tb-dailynotes{max-width:760px;margin:18px auto 8px}
+.tb-dailynotes-actions{display:inline-flex;align-items:center;gap:10px}
+.tb-dailynotes-cost{color:var(--tb-muted);font-size:13px;margin:6px 0 0}
+.tb-dailynotes-off{color:var(--tb-muted);font-size:14px;margin:10px 0 2px}
+.tb-note-toggle{width:48px;height:28px;border-radius:999px;border:1px solid var(--tb-line);
+  background:var(--tb-wash);cursor:pointer;padding:3px;display:inline-flex;align-items:center}
+.tb-note-toggle i{width:20px;height:20px;border-radius:50%;background:var(--tb-muted);
+  transition:transform .25s ease,background .25s ease}
+.tb-note-toggle.is-on{background:color-mix(in srgb,var(--tb-accent) 25%,var(--tb-surface))}
+.tb-note-toggle.is-on i{transform:translateX(20px);background:var(--tb-accent)}
+.tb-note-toggle:focus-visible{outline:2px solid var(--tb-highlight);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.tb-note-toggle i{transition:none}}

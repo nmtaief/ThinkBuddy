@@ -47,6 +47,7 @@ export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "revision_cards_daily", pattern: /^revision-cards\/daily$/, methods: ["GET"] },
   { name: "revision_card_action", pattern: /^revision-cards\/[^/]+\/action$/, methods: ["POST"] },
   { name: "daily_notes_today", pattern: /^daily-notes\/today$/, methods: ["GET"] },
+  { name: "daily_notes_settings", pattern: /^daily-notes\/settings$/, methods: ["PUT"] },
 ];
 
 export function matchEndpointRule(endpoint: string): EndpointRule | undefined {

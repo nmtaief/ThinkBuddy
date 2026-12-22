@@ -20,7 +20,7 @@ from datetime import date, datetime, timedelta
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +35,7 @@ from core.revision.revision_cards import daily_cards
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Daily Notes"])
 STATE_KEY = "daily_notes_v1"
+ENABLED_KEY = "daily_notes_enabled"
 STUDY_LOOP_KEY = "study_loop_v1"
 MAX_SNAPSHOTS = 60
 
@@ -193,6 +194,8 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
         "is_demo_sample": is_demo_sample,
         "generated_by": "deterministic",
         "ai_tokens": 0,
+        "cost_usd": 0.0,
+        "enabled": True,
         "markdown": "\n".join(lines) + "\n",
         "sections": {
             "tasks": tasks[:6],
@@ -220,6 +223,14 @@ async def _note_for(db: AsyncSession, current_user: User,
     # Display name/class come from the signed-in user when it is their own
     # note; for a linked parent view we do not leak extra profile fields.
     own = student_id == current_user.id
+    enabled = True
+    if row is not None:
+        enabled = bool((row.ai_adjustments or {}).get(ENABLED_KEY, True))
+    if not enabled:
+        return {"date": today.isoformat(), "student_id": str(student_id),
+                "is_demo_sample": False, "generated_by": "deterministic",
+                "ai_tokens": 0, "cost_usd": 0.0, "enabled": False,
+                "size_bytes": 0, "markdown": "", "sections": {}}
     note = build_note(
         student_id=student_id,
         display_name=current_user.display_name if own else "",
@@ -229,6 +240,7 @@ async def _note_for(db: AsyncSession, current_user: User,
         today=today, state=state, progress=progress,
         is_demo_sample=is_demo_sample,
     )
+    note["size_bytes"] = len(note["markdown"].encode("utf-8"))
     if persist and row is not None and not is_demo_sample:
         adjustments = dict(row.ai_adjustments or {})
         snapshots = dict(adjustments.get(STATE_KEY) or {})
@@ -251,6 +263,31 @@ async def daily_note_today(
     """Today's deterministic note for this student (own data only)."""
     target_id = await resolve_student_id(current_user, db, student_id)
     return await _note_for(db, current_user, target_id, _today(), persist=True)
+
+
+@router.put("/daily-notes/settings", response_model=dict[str, Any])
+async def daily_note_settings(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    payload: dict[str, Any] = Body(...),
+    student_id: uuid.UUID | None = Query(None),
+) -> dict[str, Any]:
+    """On/off toggle. Notes are deterministic: 0 AI tokens, $0 either way."""
+    target_id = await resolve_student_id(current_user, db, student_id)
+    enabled = bool(payload.get("enabled", True))
+    if getattr(current_user, "is_demo", False) and target_id == current_user.id:
+        return {"enabled": enabled, "ai_tokens": 0, "cost_usd": 0.0,
+                "is_demo_sample": True}
+    row = await _settings(db, target_id)
+    if row is None:
+        row = StudentStudySettings(student_id=target_id, ai_adjustments={})
+        db.add(row)
+    adjustments = dict(row.ai_adjustments or {})
+    adjustments[ENABLED_KEY] = enabled
+    row.ai_adjustments = adjustments
+    await db.commit()
+    return {"enabled": enabled, "ai_tokens": 0, "cost_usd": 0.0,
+            "is_demo_sample": False}
 
 
 @router.get("/daily-notes/history", response_model=dict[str, Any])

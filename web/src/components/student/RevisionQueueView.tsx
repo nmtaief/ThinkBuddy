@@ -20,6 +20,7 @@ import {
   getActiveRevisionQueue,
 } from "@/lib/revision-queue-engine";
 import RevisionSessionView from "./RevisionSessionView";
+import { QuickRevisionRail } from "./QuickRevisionCarousel";
 import { toBengaliDigits, Language, fmtNum, L, localizeText } from "@/lib/i18n";
 
 interface RevisionQueueViewProps {
@@ -141,6 +142,11 @@ export default function RevisionQueueView({
               : `Start Today's Revision (${dueItems.length} Due)`}
           </span>
         </button>
+      </div>
+
+      {/* Quick Revision depth carousel (moved from home 2026-12-23) */}
+      <div className="tb-revpage-carousel">
+        <QuickRevisionRail lang={lang} studentId={studentId} routineTopics={[]} />
       </div>
 
       {/* Leitner 4-Box Pipeline Visualization */}

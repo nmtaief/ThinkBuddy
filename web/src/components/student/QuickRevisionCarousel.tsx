@@ -17,8 +17,8 @@ import { DecodeText } from "@/components/fx/DecodeText";
 import { CheckmarkDraw } from "@/components/fx/CheckmarkDraw";
 
 /**
- * Quick Revision rail — merged into the existing home (right rail on
- * desktop, horizontal swipe stack on mobile), not a new section/page.
+ * Quick Revision carousel — lives on the Revision page (user direction
+ * 2026-12-23: not on the homepage; circular path stays topmost there).
  *
  * Cards come from GET /v1/revision-cards/daily via the BFF proxy
  * (student's own class by default); if it returns nothing the rail shows
@@ -323,19 +323,17 @@ export function QuickRevisionRail({
           />
         ))}
       </div>
-
-      <DailyNotesCard lang={lang} routineTopics={routineTopics} />
     </aside>
   );
 }
 
 /**
- * Today's notes, small, inside the home rail (existing section).
- * GET /v1/daily-notes/today via the BFF proxy; when absent, a local
- * markdown note is generated from today's routine so view/download
- * still work. Rendered as plain text — never injected HTML.
+ * Today's notes — very bottom of the homepage, after the circular path.
+ * Deterministic markdown: 0 AI tokens, $0/student/day, ~1-3 KB stored.
+ * On/off toggle stored per student (PUT /v1/daily-notes/settings);
+ * default ON because cost is zero. Rendered as plain text.
  */
-function DailyNotesCard({
+export function DailyNotesCard({
   lang,
   routineTopics,
 }: {
@@ -349,14 +347,37 @@ function DailyNotesCard({
     [routineKey, lang],
   );
   const [remote, setRemote] = useState<DailyNotes | null>(null);
+  const [enabled, setEnabled] = useState<boolean>(() => {
+    try { return localStorage.getItem("tb_daily_notes_enabled") !== "0"; }
+    catch { return true; }
+  });
+  const [saving, setSaving] = useState(false);
   const notes = remote ?? local;
+
+  const toggle = async () => {
+    const next = !enabled;
+    setEnabled(next);
+    try { localStorage.setItem("tb_daily_notes_enabled", next ? "1" : "0"); } catch {}
+    setSaving(true);
+    try {
+      await apiClient.setDailyNotesEnabled(next);
+      if (next) {
+        const raw = await apiClient.getDailyNotes();
+        setRemote(normalizeDailyNotes(raw));
+      }
+    } catch { /* local toggle still applies */ }
+    setSaving(false);
+  };
 
   useEffect(() => {
     let cancelled = false;
     apiClient
       .getDailyNotes()
       .then((raw) => {
-        if (!cancelled) setRemote(normalizeDailyNotes(raw));
+        if (cancelled) return;
+        const n = normalizeDailyNotes(raw);
+        setRemote(n);
+        if (n && n.enabled === false) setEnabled(false);
       })
       .catch(() => {
         /* API absent yet — local routine note stays. */
@@ -383,19 +404,45 @@ function DailyNotesCard({
           <NotebookPen size={16} aria-hidden="true" />
           {L(lang, "আজকের নোট", "Today's notes")}
         </span>
-        <button
-          type="button"
-          className="tb-dailynotes-download"
-          onClick={download}
-          aria-label={L(lang, "নোট ডাউনলোড করো (.md)", "Download notes (.md)")}
-        >
-          <Download size={15} aria-hidden="true" /> .md
-        </button>
+        <span className="tb-dailynotes-actions">
+          {enabled && notes.markdown && (
+            <button
+              type="button"
+              className="tb-dailynotes-download"
+              onClick={download}
+              aria-label={L(lang, "নোট ডাউনলোড করো (.md)", "Download notes (.md)")}
+            >
+              <Download size={15} aria-hidden="true" /> .md
+            </button>
+          )}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={enabled}
+            disabled={saving}
+            className={`tb-note-toggle${enabled ? " is-on" : ""}`}
+            onClick={toggle}
+            aria-label={L(lang, "আজকের নোট চালু/বন্ধ", "Daily notes on/off")}
+          >
+            <i />
+          </button>
+        </span>
       </div>
-      <details className="tb-dailynotes-details">
-        <summary>{L(lang, "নোট দেখো", "View notes")}</summary>
-        <pre className="tb-dailynotes-body">{notes.markdown}</pre>
-      </details>
+      <p className="tb-dailynotes-cost">
+        {L(lang, "খরচ: ০ AI টোকেন · ফ্রি", "Cost: 0 AI tokens · free")}
+        {notes.isDemoSample ? L(lang, " · ডেমো নমুনা", " · demo sample") : ""}
+      </p>
+      {enabled ? (
+        <details className="tb-dailynotes-details">
+          <summary>{L(lang, "নোট দেখো", "View notes")}</summary>
+          <pre className="tb-dailynotes-body">{notes.markdown}</pre>
+        </details>
+      ) : (
+        <p className="tb-dailynotes-off">
+          {L(lang, "নোট বন্ধ আছে। চালু করলেই আজকের নোট তৈরি হবে।",
+             "Notes are off. Turn on to generate today's note.")}
+        </p>
+      )}
     </div>
   );
 }
