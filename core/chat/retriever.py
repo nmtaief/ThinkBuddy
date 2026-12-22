@@ -45,7 +45,9 @@ class RetrievedChunk:
     subject: str = ""
     class_level: int | None = None
     subsection_title: str = ""
+    subsection_id: str = ""
     exercise_id: str = ""
+    exercise_kind: str = ""
 
 
 class Reranker(ABC):
@@ -212,7 +214,9 @@ class ChatRetriever:
                     subject=str(h.get("subject") or ""),
                     class_level=h.get("class_level"),
                     subsection_title=str(h.get("subsection_title") or ""),
+                    subsection_id=str(h.get("subsection_id") or ""),
                     exercise_id=str(h.get("exercise_id") or ""),
+                    exercise_kind=str(h.get("exercise_kind") or ""),
                 )
             )
         return await self._process_candidates(query, candidates, document_context, limit)

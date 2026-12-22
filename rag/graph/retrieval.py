@@ -71,7 +71,10 @@ _SUBJECT_WORDS = {
     "ict": ("ict", "তথ্য ও যোগাযোগ"),
     "bgs": ("bangladesh and global studies","bangladesh o bishwo porichoy","bangladesh o bishwa porichoy","bishwo porichoy","bishwa porichoy","global studies","bgs", "বাংলাদেশ ও বিশ্বপরিচয়","বাংলাদেশ ও বিশ্ব পরিচয়","বিশ্বপরিচয়","বিশ্ব পরিচয়"),
     "islam": ("islam", "ইসলাম"),
-    "higher_math": ("higher math", "ucchotor gonit", "উচ্চতর গণিত"),
+    "higher_math": ("higher mathematics", "higher math", "higher-math",
+                    "ucchotoro gonit", "ucchotor gonit", "uchchotoro gonit",
+                    "uchchotor gonit", "ucchotor", "উচ্চতর গণিত",
+                    "উচ্চতরগণিত", "হায়ার ম্যাথ", "হায়ার ম্যাথ"),
     "physics": ("physics", "podarthobiggan", "পদার্থবিজ্ঞান", "podartho", "পদার্থ"),
     "chemistry": ("chemistry", "roshayonbiggan", "রসায়নবিজ্ঞান", "roshayon", "রসায়ন"),
     "biology": ("biology", "jibbiggan", "জীববিজ্ঞান"),
@@ -115,7 +118,7 @@ _SUBJECT_WORDS = {
 
 @dataclass
 class StructuredIntent:
-    kind: str  # "exercise" | "page"
+    kind: str  # "exercise" | "page" | "chapter" | "subsection"
     chapter: int | None = None
     section: str | None = None  # e.g. "9.1"
     problem_no: int | None = None
@@ -127,6 +130,11 @@ class StructuredIntent:
     lesson: int | None = None  # English lesson within a unit
     problem_letter: str | None = None  # lettered question A/B/C (English)
     question_type: str | None = None  # graph v4: mcq | creative | exercise
+    # graph v6 exercise_kind: onushiloni | mcq | creative | activity |
+    # task | exercise. Problem numbers repeat across kinds, so the
+    # kind a student named must score/filter, not just question_type
+    # (most v6 chunks carry exercise_kind without question_type).
+    exercise_kind: str | None = None
 
 
 def _ascii(text: str) -> str:
@@ -269,17 +277,32 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
     ml = re.search(r"\blesson\s*[-–]?\s*(\d+)", q)
     if ml:
         lesson = int(ml.group(1))
-    pm_part = re.search(r"(?:পাঠ|path|part|অংশ|subsection)\s*[-–]?\s*(\d+)", q)
+    pm_part = re.search(
+        r"(?:পাঠ|path|part|অংশ|subsection|sub-section|sub section|উপঅধ্যায়|উপ-অধ্যায়)"
+        r"\s*[-–]?\s*(\d+)(?!\s*\.\s*\d)", q)
     if pm_part:
         part = int(pm_part.group(1))
     elif lesson is not None and subject not in ("english", "english_grammar"):
         part = lesson
+    # "subsection 2.3" / "2.3 section" / "অংশ ২.৩": a v6 subsection_id
+    # coordinate, not an exercise label. Previously only the chapter
+    # regex could set section, so these fell through to lexical search.
+    subsection_section = None
+    _msub = re.search(
+        r"(?:subsection|sub-section|sub section|section|অংশ|উপঅধ্যায়|উপ-অধ্যায়)"
+        r"\s*[-–]?\s*(\d+)\.(\d+)"
+        r"|(\d+)\.(\d+)\s*(?:subsection|sub-section|section|অংশ)",
+        q)
+    if _msub:
+        _a = _msub.group(1) or _msub.group(3)
+        _b = _msub.group(2) or _msub.group(4)
+        subsection_section = f"{_a}.{_b}"
     chapter = section = None
     m = re.search(
         r"(?:chapter|ch|chap|অধ্যায়|অধ্যায়|oddhay|oddhyay|অনুশীলনী|onushiloni|onushilony|onusiloni|anushiloni|onushilni|exercise|ex)"
         r"\s*(?:er|এর|of)?\s*(\d+)(?:\.(\d+))?",
         q,
-    ) or re.search(r"\b(\d+)\.(\d+)\b(?=.*(?:no|নং|নম্বর|math|অঙ্ক|অংক|question|প্রশ্ন|exercise|অনুশীলনী))", q)
+    ) or re.search(r"\b(\d+)\.(\d+)\b(?=.*(?:no|নং|নম্বর|math|অঙ্ক|অংক|question|প্রশ্ন|exercise|অনুশীলনী|subsection|section|path|পাঠ|অংশ))", q)
     if m:
         chapter = int(m.group(1))
         if m.group(2):
@@ -315,6 +338,19 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
             problem = ord(letter) - 64
     qtype = ("mcq" if re.search(r"\bmcq\b|বহুনির্বাচনি|বহুনির্বাচনী", q)
              else "creative" if "সৃজনশীল" in q or "creative" in q else None)
+    exercise_kind = (
+        "mcq" if qtype == "mcq"
+        else "creative" if qtype == "creative"
+        else "activity" if re.search(r"\bactivity\b", q)
+        else "task" if re.search(r"\btask\b", q)
+        else "onushiloni" if any(w in q for w in (
+            "অনুশীলনী", "onushiloni", "onushilony", "onusiloni",
+            "anushiloni", "onushilni"))
+        else None)  # generic exercise/ex: no kind (math = onushiloni)
+    if subsection_section and section is None:
+        section = subsection_section
+        if chapter is None:
+            chapter = int(subsection_section.split(".")[0])
     has_exercise_word = any(w in q for w in (
         "exercise", "অনুশীলনী", "onushiloni", "onushilony", "onusiloni",
         "anushiloni", "question", "প্রশ্ন", "proshno",
@@ -325,7 +361,17 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
                                 problem_no=problem, subject=subject,
                                 class_level=cls, part=part, unit=unit,
                                 lesson=lesson, problem_letter=letter,
-                                question_type=qtype)
+                                question_type=qtype,
+                                exercise_kind=exercise_kind)
+    if problem is None and not has_exercise_word and (
+            subsection_section is not None or part is not None):
+        # "chapter 2 path 3 bujhiye dao" / "subsection 2.3" / "পাঠ ৩":
+        # a bold-heading/subsection coordinate. Subject may come from
+        # the caller profile, so do not require it in the message.
+        return StructuredIntent("subsection", chapter=chapter,
+                                section=section, subject=subject,
+                                class_level=cls, part=part, unit=unit,
+                                lesson=lesson)
     if chapter is not None and (subject or _SUMMARY_RE.search(q)
                                  or re.search(r"\b(?:summary|overview|bujh|explain)\b|বুঝ|সারসংক্ষেপ", q)):
         # "BGS chapter 2 bujhiye dao" / "chapter 5 summary dao": overview.
@@ -341,10 +387,12 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
         return StructuredIntent("exercise", problem_no=problem, subject=subject,
                                 class_level=cls, part=part, unit=unit,
                                 lesson=lesson, problem_letter=letter,
-                                question_type=qtype)
+                                question_type=qtype,
+                                exercise_kind=exercise_kind)
     if (unit is not None or lesson is not None or part is not None) and (
             subject or problem is not None):
-        kind = "exercise" if (problem is not None or has_exercise_word) else "chapter"
+        kind = ("exercise" if (problem is not None or has_exercise_word)
+                else "subsection" if part is not None else "chapter")
         return StructuredIntent(kind, chapter=chapter, section=section,
                                 problem_no=problem, subject=subject,
                                 class_level=cls, part=part, unit=unit,
@@ -607,7 +655,9 @@ def _clean_hit(props: dict[str, Any], score: float, source: str) -> dict[str, An
         "topic": props.get("topic", ""),
         "content_type": props.get("content_type", ""),
         "subsection_title": props.get("subsection_title", ""),
+        "subsection_id": props.get("subsection_id", ""),
         "exercise_id": props.get("exercise_id", ""),
+        "exercise_kind": props.get("exercise_kind", ""),
     }
 
 
@@ -687,6 +737,10 @@ class HybridGraphRetriever:
                     " ".join([str(props.get("subsection_title", ""))] * 3),
                     _translit_variants(str(props.get("subsection_title", ""))),
                     str(props.get("subsection_id", "")),
+                    " ".join([str(props.get("subsection_id", ""))] * 2),
+                    (f"subsection {props.get('subsection_id')} section {props.get('subsection_id')}"
+                     if props.get("subsection_id") else ""),
+                    str(props.get("exercise_kind", "")),
                     " ".join(str(h) for h in (props.get("heading_texts") or [])),
                     (f"onushiloni {props.get('exercise_id')} exercise {props.get('exercise_id')} "
                      f"অনুশীলনী {props.get('exercise_id')}" if props.get("exercise_id") else ""),
@@ -902,7 +956,8 @@ class HybridGraphRetriever:
                 meta_ch = effective_chapter(props)
                 if intent.chapter is not None:
                     if meta_ch == intent.chapter:
-                        score += 80 if intent.kind == "chapter" else 30
+                        score += (80 if intent.kind == "chapter"
+                                  else 60 if intent.kind == "subsection" else 30)
                     elif meta_ch is not None and abs(meta_ch - intent.chapter) == 1:
                         score += 12  # boundary shift in graph metadata
                     elif meta_ch is not None:
@@ -1005,8 +1060,37 @@ class HybridGraphRetriever:
                 _qnums = props.get("question_numbers") or []
                 if intent.problem_no and intent.problem_no in _qnums:
                     score += 90
-                if intent.section and str(props.get("subsection_id") or "") == intent.section:
-                    score += 60
+                _sid = str(props.get("subsection_id") or "")
+                if intent.section and _sid == intent.section:
+                    score += 140  # exact v6 subsection_id coordinate
+                elif intent.section and _sid.startswith(intent.section + "."):
+                    score += 80
+                if getattr(intent, "part", None):
+                    if _sid in (f"পাঠ-{intent.part}", f"path-{intent.part}",
+                                f"পাঠ {intent.part}"):
+                        score += 140  # exact v6 পাঠ-N subsection_id
+                    elif re.match(r"(?:পাঠ|path)-\d+$", _sid):
+                        score -= 60  # a different পাঠ of the chapter
+                if intent.kind == "subsection":
+                    if props.get("subsection_title"):
+                        score += 15
+                    if _sid in ("chapter-main", "front-matter") or _sid.startswith("chapter-main"):
+                        score -= 60  # unheaded fallback, not the asked heading
+                    if props.get("exercise_kind") in ("mcq", "creative"):
+                        score -= 40
+                    if props.get("content_type") == "exercise_question":
+                        score -= 30
+                _ek = str(props.get("exercise_kind") or "")
+                _want_ek = getattr(intent, "exercise_kind", None)
+                if intent.kind == "exercise" and _want_ek:
+                    if _ek == _want_ek or {_ek, _want_ek} <= {"onushiloni", "exercise"}:
+                        score += 90
+                    elif _ek:
+                        score -= 45  # same numbers, wrong exercise kind
+                elif intent.kind == "exercise" and _ek == "onushiloni":
+                    score += 25  # default exercise = অনুশীলনী
+                elif intent.kind == "exercise" and _ek in ("mcq", "creative"):
+                    score -= 15  # unasked MCQ/creative sets repeat numbers
                 if intent.kind == "chapter" and props.get("is_chapter_opener"):
                     score += 60
                 if props.get("content_type") == "exercise_question":
@@ -1039,6 +1123,21 @@ class HybridGraphRetriever:
         for node, score in scored:
             if score < best - 70 or len(chosen) >= 8:
                 continue
+            if intent.kind == "subsection" and (intent.section or intent.part):
+                _sid = str(node.properties.get("subsection_id") or "")
+                _sub_ok = bool(
+                    (intent.section and _sid == intent.section)
+                    or (intent.part and _sid in (f"পাঠ-{intent.part}",
+                                                 f"path-{intent.part}",
+                                                 f"পাঠ {intent.part}"))
+                    or (intent.part and re.search(
+                        rf"(?:পাঠ|path|part|অংশ)\s*[-–]?\s*(?:{_bn(intent.part)}|{intent.part})\b",
+                        str(node.properties.get("text", "")), re.I))
+                    or (intent.section and re.search(
+                        rf"(?:^|[\n\s]){re.escape(intent.section)}\s+\S",
+                        str(node.properties.get("text", "")))))
+                if not _sub_ok:
+                    continue
             if intent.kind == "exercise" and intent.problem_no and not (
                     intent.problem_no in (node.properties.get("question_numbers") or [])
                     or (intent.section and str(node.properties.get("exercise_id") or "") == intent.section)
@@ -1053,7 +1152,9 @@ class HybridGraphRetriever:
             # requested problem number is absent, fall through to
             # lexical search (honest not-found) instead of presenting
             # another question as the requested one.
-            if intent.kind == "exercise" and intent.problem_no:
+            if (intent.kind == "exercise" and intent.problem_no) or (
+                    intent.kind == "subsection"
+                    and (intent.section or intent.part)):
                 return []
             chosen[scored[0][0].id] = scored[0]
         by_book_page = {}
@@ -1105,9 +1206,31 @@ class HybridGraphRetriever:
                     or (intent.problem_no and intent.problem_no in (node.properties.get("question_numbers") or [])
                         and node.properties.get("exercise_kind")
                         and (not intent.chapter or _ch is None or abs(_ch - intent.chapter) <= 1)))
+                _ek = str(node.properties.get("exercise_kind") or "")
+                _want_ek = getattr(intent, "exercise_kind", None)
+                if _want_ek and (_ek == _want_ek
+                                 or {_ek, _want_ek} <= {"onushiloni", "exercise"}) \
+                        and intent.problem_no \
+                        and intent.problem_no in (node.properties.get("question_numbers") or []) \
+                        and (not intent.chapter or _ch is None
+                             or abs(_ch - intent.chapter) <= 1):
+                    _v6_exact = True
                 exact = _v6_exact or bool((_pm or _letter) and _ctx
                              and (not intent.chapter or _ch is None
                                   or abs(_ch - intent.chapter) <= 1))
+                if _want_ek and _ek and _ek != _want_ek \
+                        and not {_ek, _want_ek} <= {"onushiloni", "exercise"}:
+                    exact = False  # wrong kind must not chip as exact
+            elif intent.kind == "subsection" and not is_neighbour:
+                _sid = str(node.properties.get("subsection_id") or "")
+                _ch = effective_chapter(node.properties)
+                exact = bool(
+                    ((intent.section and _sid == intent.section)
+                     or (intent.part and _sid in (f"পাঠ-{intent.part}",
+                                                  f"path-{intent.part}",
+                                                  f"পাঠ {intent.part}")))
+                    and (not intent.chapter or _ch is None
+                         or abs(_ch - intent.chapter) <= 1))
             elif intent.kind == "chapter" and not is_neighbour:
                 exact = bool(intent.chapter is not None
                              and effective_chapter(node.properties) == intent.chapter)
@@ -1166,7 +1289,7 @@ class HybridGraphRetriever:
             # Exact exercise/page not found: lexical context may still
             # help the answer, but must not produce citation chips
             # presenting a different question/page as the requested one.
-            structured_miss = intent.kind in ("exercise", "page")
+            structured_miss = intent.kind in ("exercise", "page", "subsection")
         seeds = self._seed_scores(query, class_level, subject, book_name, chapter_number)
         if not seeds and subject and detect_subject_with_strength(query)[1] == "topic":
             # Topic hint guessed wrong book -> empty pool. Relax subject,
