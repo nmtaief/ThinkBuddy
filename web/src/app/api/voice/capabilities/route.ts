@@ -47,7 +47,10 @@ export async function GET() {
       {
         cloud_voice_available: Boolean(data.cloud_voice_available),
         stt_available: Boolean(data.stt_available),
+        browser_stt: data.browser_stt !== false,
         tts_available: Boolean(data.tts_available),
+        piper_tts_available: Boolean(data.piper_tts_available),
+        piper_voices: data.piper_voices || null,
         fallback_tts: data.fallback_tts || "browser_tts",
         primary_transcribe_model: data.primary_transcribe_model || null,
         primary_tts_model: data.primary_tts_model || null,

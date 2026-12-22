@@ -54,16 +54,19 @@ class CoreServiceClient:
         params: dict[str, Any] | None = None,
         json_data: Any | None = None,
         headers: dict[str, str] | None = None,
+        content: bytes | None = None,
+        timeout: float = 10.0,
     ) -> httpx.Response:
         """Forward an internal request to Core."""
         url = f"{self.base_url}/{path.lstrip('/')}"
         merged_headers = self._get_headers(headers)
-        async with httpx.AsyncClient(transport=self.transport, timeout=10.0) as client:
+        async with httpx.AsyncClient(transport=self.transport, timeout=timeout) as client:
             return await client.request(
                 method=method,
                 url=url,
                 params=params,
                 json=json_data,
+                content=content,
                 headers=merged_headers,
             )
 

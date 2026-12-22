@@ -163,9 +163,25 @@ class VoiceService:
         language: str = "bn",
     ) -> tuple[bytes, str]:
         """Synthesize Buddy mascot speech via gemini-3.8-flash-lite-tts."""
-        speak_text = prepare_text_for_speech(text)
+        speak_text = prepare_text_for_speech(text, max_chars=900)
         if not speak_text:
             raise VoiceTTSUnavailableError("Empty text after speech preparation.")
+
+        # Primary: free Piper neural voice (bn_BD / en_US, mixed-language aware).
+        # No API key, no per-request cost; runs in a worker thread so Core's
+        # event loop (chat/health) never blocks on synthesis.
+        try:
+            import asyncio
+
+            from core.voice.piper_tts import piper_tts
+
+            wav = await asyncio.wait_for(
+                asyncio.to_thread(piper_tts.synthesize, speak_text, language),
+                timeout=25.0,
+            )
+            return wav, "audio/wav"
+        except Exception as exc:
+            logger.warning("Piper TTS unavailable, trying Gemini fallback: %s", exc)
 
         try:
             from google.genai import types

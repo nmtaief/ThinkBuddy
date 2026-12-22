@@ -167,6 +167,44 @@ def _get_client_rate_key(request: Request, prefix: str) -> str:
 
 
 # -------------------------------------------------------------------------
+# Voice (Piper TTS + capabilities; STT is browser Web Speech by default)
+# -------------------------------------------------------------------------
+@router.get("/voice/capabilities", tags=["Voice"])
+async def voice_capabilities_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.post("/voice/speak", tags=["Voice"])
+async def voice_speak_gateway(request: Request) -> Response:
+    # Piper first-load + synthesis can take a few seconds; allow 30s.
+    headers = {k: v for k, v in request.headers.items() if k.lower() not in {"host", "content-length", "x-internal-service-token"}}
+    body = await request.body()
+    core_res = await core_client.request(
+        method="POST", path=request.url.path, content=body, headers=headers, timeout=30.0
+    )
+    return Response(
+        content=core_res.content,
+        status_code=core_res.status_code,
+        media_type=core_res.headers.get("content-type", "audio/wav"),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.post("/voice/transcribe", tags=["Voice"])
+async def voice_transcribe_gateway(request: Request) -> Response:
+    headers = {k: v for k, v in request.headers.items() if k.lower() not in {"host", "content-length", "x-internal-service-token"}}
+    body = await request.body()
+    core_res = await core_client.request(
+        method="POST", path=request.url.path, content=body, headers=headers, timeout=60.0
+    )
+    return Response(
+        content=core_res.content,
+        status_code=core_res.status_code,
+        media_type=core_res.headers.get("content-type", "application/json"),
+    )
+
+
+# -------------------------------------------------------------------------
 # Client & Config
 # -------------------------------------------------------------------------
 @router.get("/client/config", tags=["Client & Config"])

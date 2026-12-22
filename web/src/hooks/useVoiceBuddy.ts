@@ -68,6 +68,7 @@ export function useVoiceBuddy({
   const [mouthLevel, setMouthLevel] = useState(0);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [cloudVoiceAvailable, setCloudVoiceAvailable] = useState<boolean>(false);
+  const [ttsAvailable, setTtsAvailable] = useState<boolean>(false);
   const [speechRecognitionSupported, setSpeechRecognitionSupported] = useState<boolean>(true);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -104,10 +105,11 @@ export function useVoiceBuddy({
       .then((data) => {
         if (isMounted && data) {
           setCloudVoiceAvailable(Boolean(data.cloud_voice_available));
+          setTtsAvailable(Boolean(data.tts_available || data.piper_tts_available));
         }
       })
       .catch(() => {
-        if (isMounted) setCloudVoiceAvailable(false);
+        if (isMounted) { setCloudVoiceAvailable(false); setTtsAvailable(false); }
       });
 
     return () => {
@@ -303,6 +305,17 @@ export function useVoiceBuddy({
           livePreviewRef.current = combined.trim();
           onTranscriptUpdate(livePreviewRef.current);
         };
+        rec.onerror = (ev: any) => {
+          if (ev?.error === "not-allowed" || ev?.error === "service-not-allowed") {
+            setVoiceError("mic_denied");
+          }
+        };
+        rec.onend = () => {
+          // Chrome ends recognition after silence; restart while still recording.
+          if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording" && !cancelledRef.current) {
+            try { rec.start(); } catch { /* already running */ }
+          }
+        };
         try {
           rec.start();
           recognitionRef.current = rec;
@@ -371,8 +384,9 @@ export function useVoiceBuddy({
         return;
       }
 
-      // If cloud voice is available (GEMINI_API_KEY set & VOICE_CLOUD_ENABLED=true), call backend
-      if (cloudVoiceAvailable) {
+      // Piper neural TTS on backend (free) or Gemini cloud: call backend.
+      // Browser speechSynthesis below is only the last-resort fallback.
+      if (ttsAvailable || cloudVoiceAvailable) {
         try {
           const res = await fetch("/api/voice/speak", {
             method: "POST",
@@ -504,7 +518,7 @@ export function useVoiceBuddy({
         setIsSpeaking(false);
       }
     },
-    [cloudVoiceAvailable, getAudioContext, startRecording, stopAudioMeter, stopSpeaking]
+    [cloudVoiceAvailable, ttsAvailable, getAudioContext, startRecording, stopAudioMeter, stopSpeaking]
   );
 
   const replayLastText = useCallback(() => {
@@ -555,6 +569,7 @@ export function useVoiceBuddy({
     audioLevel: isRecording ? micLevel : mouthLevel,
     voiceError,
     cloudVoiceAvailable,
+    ttsAvailable,
     speechRecognitionSupported,
     startRecording,
     stopRecording,

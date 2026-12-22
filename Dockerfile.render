@@ -6,6 +6,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 COPY requirements-render.txt ./
 RUN pip install --no-cache-dir -r requirements-render.txt
+# Free Piper neural voices (Bangla + English), baked in so first speak is fast
+# and no runtime download can fail. ~140MB image, lazy-loaded one at a time.
+RUN mkdir -p /app/voices && cd /app/voices \
+ && curl -fsSL -o bn_BD-google-medium.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/bn/bn_BD/google/medium/bn_BD-google-medium.onnx \
+ && curl -fsSL -o bn_BD-google-medium.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/bn/bn_BD/google/medium/bn_BD-google-medium.onnx.json \
+ && curl -fsSL -o en_US-lessac-medium.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx \
+ && curl -fsSL -o en_US-lessac-medium.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json \
+ && ls -lh /app/voices
 COPY pyproject.toml README.md ./
 COPY core/ ./core/
 COPY gateway/ ./gateway/

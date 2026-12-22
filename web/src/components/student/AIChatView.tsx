@@ -128,6 +128,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
   const [buddyVoiceEnabled, setBuddyVoiceEnabled] = useState<boolean>(true);
   const [autoSendVoice, setAutoSendVoice] = useState<boolean>(false);
   const [conversationMode, setConversationMode] = useState<boolean>(false);
+  const [voiceLang, setVoiceLang] = useState<"bn" | "en">(lang === "en" ? "en" : "bn");
   const [justCompleted, setJustCompleted] = useState<boolean>(false);
 
   const voice = useVoiceBuddy({
@@ -135,7 +136,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
     onAutoSend: (txt) => handleSend(txt),
     autoSend: autoSendVoice,
     conversationMode: conversationMode,
-    lang: lang as "bn" | "en",
+    lang: voiceLang,
   });
   const welcomeMessage = (): ChatMessage => ({
     id: "m_welcome",
@@ -1438,6 +1439,25 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
         }}
       >
         {/* Voice Mic Control */}
+        <button
+          type="button"
+          onClick={() => setVoiceLang((v) => (v === "bn" ? "en" : "bn"))}
+          aria-label="Toggle voice language Bangla English"
+          title={voiceLang === "bn" ? "Voice language: বাংলা (tap for English)" : "Voice language: English (tap for বাংলা)"}
+          style={{
+            padding: "7px 10px",
+            borderRadius: "var(--radius-full)",
+            border: "1px solid var(--color-border)",
+            backgroundColor: "var(--color-surface-hover)",
+            color: "var(--color-text-secondary)",
+            cursor: "pointer",
+            fontWeight: 700,
+            fontSize: "11px",
+            flexShrink: 0,
+          }}
+        >
+          {voiceLang === "bn" ? "বাংলা" : "EN"}
+        </button>
         {voice.isRecording ? (
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <span style={{ fontSize: "var(--text-xs)", color: "#EF4444", fontWeight: 600 }}>
