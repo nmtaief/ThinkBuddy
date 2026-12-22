@@ -41,6 +41,30 @@ interface AIChatViewProps {
 
 type AnswerLength = "auto" | "brief" | "detailed";
 
+// Citation chip chapter label: never a bare "অধ্যায়"/"Chapter".
+// Backend now sends the number in the label, but cached/older
+// citations may carry chapter_title="অধ্যায়" with the number only
+// in chapter_number (which the chip previously dropped). Insert
+// the known number; omit the segment when it is truly unknown.
+function citationChapterLabel(cite: ChatCitation): string {
+  const title = (cite.chapter_title || "").trim();
+  const n = cite.chapter_number;
+  const bare = /^(অধ্যায়|অধ্যায়|chapter)$/i.test(title);
+  if (!n || n <= 0) return bare ? "" : title;
+  if (/(অধ্যায়|অধ্যায়)\s*[-–:]?\s*[০-৯0-9]/.test(title)) return title;
+  if (/\b(chapter|unit|lesson)\s*[-–:]?\s*\d/i.test(title)) return title;
+  if (/^(অধ্যায়|অধ্যায়)$/.test(title)) return `অধ্যায় ${toBengaliDigits(n)}`;
+  if (/^chapter$/i.test(title)) return `Chapter ${n}`;
+  if (/^(অধ্যায়|অধ্যায়)/.test(title))
+    return title.replace(/^(অধ্যায়|অধ্যায়)/, `অধ্যায় ${toBengaliDigits(n)}`);
+  if (/^chapter/i.test(title)) return title.replace(/^chapter/i, `Chapter ${n}`);
+  if (!title) return `অধ্যায় ${toBengaliDigits(n)}`;
+  return /[\u0980-\u09ff]/.test(title)
+    ? `অধ্যায় ${toBengaliDigits(n)}, ${title}`
+    : `Chapter ${n}, ${title}`;
+}
+
+
 // Subject selector values are bilingual on purpose: the chat backend detects
 // the subject from the message text (there is no verified subject_override
 // field in the /api/chat/stream payload -- unknown fields are dropped by the
@@ -416,6 +440,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                 const citation: ChatCitation = {
                   book_title: data.book_title,
                   chapter_title: data.chapter_title,
+                  chapter_number: data.chapter_number ?? null,
                   printed_page: data.printed_page,
                   snippet: data.snippet,
                 };
@@ -1132,7 +1157,10 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                       >
                         <BookOpen size={12} />
                         <span>
-                          {cite.book_title} • {cite.chapter_title} • {t.chat.page}{" "}
+                          {[cite.book_title, citationChapterLabel(cite)]
+                            .filter(Boolean)
+                            .join(" • ")}{" "}
+                          • {t.chat.page}{" "}
                           {lang === "bn" ? toBengaliDigits(cite.printed_page) : cite.printed_page}
                         </span>
                       </div>
