@@ -85,8 +85,9 @@ class QuizBuilderService:
         rng = random.Random(seed)
         if mode == "practice":
             try:
-                from core.quiz.seed_bank import ensure_drive_qbank
+                from core.quiz.seed_bank import ensure_class6_10_qbank, ensure_drive_qbank
                 await ensure_drive_qbank(self.db)
+                await ensure_class6_10_qbank(self.db)
             except Exception:
                 logger.exception("drive qbank seed failed")
 
