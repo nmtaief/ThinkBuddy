@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { TodayPayload, StudyTask } from "@/lib/types";
 import { Language, translations, toBengaliDigits, L, fmtNum, localizeText } from "@/lib/i18n";
-import { CheckCircle2, Circle, RotateCcw, Flame, Target } from "lucide-react";
+import { CheckCircle2, Circle, RotateCcw, Flame, Target, X } from "lucide-react";
+import { AskAiButton } from "@/components/student/AskAiButton";
+import { buildDeepQuestionExplanation } from "@/lib/deep-explanation-engine";
 import { StudySessionRoomView } from "@/components/student/StudySessionRoomView";
 import { ThinkBuddyMascot, MascotState } from "@/components/student/ThinkBuddyMascot";
 import { enqueueCompletedStudySession } from "@/lib/revision-queue-engine";
@@ -46,6 +48,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
   });
 
   const [selectedStudyTask, setSelectedStudyTask] = useState<StudyTask | null>(null);
+  // Daily routine quiz opens a direct-start sheet for that exact topic
+  // (never the generic Quiz practice panel).
+  const [quizTask, setQuizTask] = useState<StudyTask | null>(null);
   // Buddy's shown node lags the real current node by one beat, so when a
   // session is completed inside (or elsewhere) and home is revisited, Buddy
   // glides from the previous node to the new current node instead of jumping.
@@ -319,7 +324,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const startItem = (item: any) => {
     if (useRoutine) {
       if (onNavigateTab && item.task_type === "revision") onNavigateTab("revision");
-      else if (onNavigateTab && item.task_type === "quiz") onNavigateTab("quiz");
+      else if (item.task_type === "quiz") setQuizTask(item);
       else setSelectedStudyTask(item);
     } else {
       setSelectedStudyTask({
@@ -454,6 +459,319 @@ export const TodayView: React.FC<TodayViewProps> = ({
         )}
       </section>
 
+      {quizTask && (
+        <DailyQuizSheet
+          studentId={studentId}
+          task={quizTask}
+          lang={lang}
+          onClose={(completed, score, seconds) => {
+            const doneTask = quizTask;
+            setQuizTask(null);
+            if (completed && doneTask) {
+              handleStudySessionComplete(doneTask.id, Math.max(60, seconds), "", score);
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
+
+interface DailyQuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+  subject?: string;
+  chapter?: string;
+  level?: string;
+}
+
+/**
+ * Daily routine quiz: tapping a quiz node on the home path opens this
+ * sheet with the topic already selected. Level is always mixed
+ * (easy + medium + hard) -- the topic-questions endpoint takes no level
+ * filter, so the bank set is naturally mixed. The generic Quiz panel
+ * stays for free practice only. Explanations are the pre-added generic
+ * ones (zero tokens); Ask AI is opt-in per question. Submitting
+ * propagates the score to the study-loop topic (70/30) and, on close,
+ * marks the routine task complete so Buddy glides to the next node.
+ */
+const DailyQuizSheet: React.FC<{
+  studentId?: string;
+  task: StudyTask;
+  lang: Language;
+  onClose: (completed: boolean, score: number, seconds: number) => void;
+}> = ({ studentId, task, lang, onClose }) => {
+  const bn = lang === "bn";
+  const [phase, setPhase] = useState<"intro" | "quiz" | "result">("intro");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [questions, setQuestions] = useState<DailyQuizQuestion[]>([]);
+  const [scope, setScope] = useState("");
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [score, setScore] = useState(0);
+  const [validation, setValidation] = useState<string | null>(null);
+  const startedAtRef = useRef<number>(Date.now());
+  const submittedRef = useRef(false);
+
+  const chapterTitle = task.chapter_title
+    || (task.title.includes("—") ? task.title.split("—").slice(1).join("—").trim() : task.title);
+  const topicLabel = localizeText(lang, task.title);
+  const subjectLabel = localizeText(lang, task.subject);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const { apiClient } = await import("@/lib/api-client");
+      const { storedClassLevel } = await import("@/lib/qbank-subjects");
+      const r = await apiClient.getTopicQuestions({
+        subject: task.subject,
+        chapter: chapterTitle,
+        classLevel: storedClassLevel(),
+        language: bn ? "bn" : "en",
+        limit: 20,
+      });
+      const items = Array.isArray(r?.items) ? r.items : [];
+      setScope(r?.matched_scope || "");
+      setQuestions(items.map((q: any) => ({
+        id: String(q.id),
+        question: q.question,
+        options: q.options || [],
+        correctIndex: q.correct_index,
+        explanation: q.explanation || "",
+        subject: q.subject || task.subject,
+        chapter: q.chapter || chapterTitle,
+        level: q.level,
+      })));
+      if (items.length === 0) {
+        setLoadError(bn
+          ? "এই টপিকের জন্য এখনো প্রশ্ন ব্যাংকে নেই। পরে আবার চেষ্টা করো।"
+          : "No questions for this topic in the bank yet. Please try again later.");
+      }
+    } catch (e: any) {
+      setLoadError(e?.message || (bn ? "প্রশ্ন লোড হয়নি। আবার চেষ্টা করো।" : "Questions did not load. Please retry."));
+    } finally {
+      setLoading(false);
+    }
+  }, [task, chapterTitle, bn]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const close = useCallback(() => {
+    onClose(submittedRef.current, score, Math.round((Date.now() - startedAtRef.current) / 1000));
+  }, [onClose, score]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [close]);
+
+  const answeredCount = questions.filter((q) => answers[q.id] !== undefined).length;
+  const levelCounts = questions.reduce<Record<string, number>>((acc, q) => {
+    if (q.level) acc[q.level] = (acc[q.level] || 0) + 1;
+    return acc;
+  }, {});
+  const exactChapter = scope.startsWith("chapter");
+
+  const propagateScore = async (finalScore: number) => {
+    try {
+      localStorage.setItem("tb_last_quiz_result", JSON.stringify({
+        score: finalScore, total: questions.length,
+        percentage: Math.round((finalScore / Math.max(1, questions.length)) * 100),
+        subject: task.subject, chapter: task.title, timestamp: new Date().toISOString(),
+      }));
+      window.dispatchEvent(new Event("tb_performance_updated"));
+      if (!studentId) return;
+      const topics = JSON.parse(localStorage.getItem("tb_study_loop_topics") || "[]");
+      const loopId = task.id.startsWith("loop_") ? task.id.slice(5).replace(/^(study|revision|quiz)_/, "").replace(/_\d+$/, "") : "";
+      const norm = (x: any) => String(x || "").toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]+/g, " ").trim();
+      const topic = topics.find((t: any) => t.id === loopId)
+        || topics.find((t: any) => norm(task.title).includes(norm(t.title)) && norm(t.title).length > 2)
+        || topics.find((t: any) => norm(t.subject) === norm(task.subject));
+      if (!topic) return;
+      const { csrfHeaders } = await import("@/lib/api-client");
+      const res = await fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
+        body: JSON.stringify({
+          topic_id: topic.id, kind: "quiz",
+          attempt_id: `daily-${task.id}-${new Date().toISOString().slice(0, 10)}`,
+          questions: questions.map((q) => ({ correct: answers[q.id] === q.correctIndex })),
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        if (json?.topics) {
+          localStorage.setItem("tb_study_loop_scores", JSON.stringify(json.topics));
+          const { storeLoopPayload } = await import("@/lib/routine-sync");
+          storeLoopPayload(json);
+        }
+        window.dispatchEvent(new Event("tb_study_loop_updated"));
+        window.dispatchEvent(new Event("tb_performance_updated"));
+      }
+    } catch {}
+  };
+
+  const submit = () => {
+    if (answeredCount === 0) {
+      setValidation(bn ? "ফলাফল দেখতে অন্তত ১টি প্রশ্নের উত্তর দাও!" : "Answer at least 1 question to see your result!");
+      return;
+    }
+    const finalScore = questions.filter((q) => answers[q.id] === q.correctIndex).length;
+    setScore(finalScore);
+    submittedRef.current = true;
+    setPhase("result");
+    propagateScore(finalScore);
+  };
+
+  return (
+    <div className="tb-quizsheet-backdrop" role="dialog" aria-modal="true" aria-label={topicLabel} onClick={close}>
+      <div className="tb-quizsheet" onClick={(e) => e.stopPropagation()}>
+        <div className="tb-quizsheet-head">
+          <div>
+            <div className="tb-quizsheet-eyebrow">{bn ? "আজকের কুইজ" : "Daily quiz"} · {subjectLabel}</div>
+            <h2>{topicLabel}</h2>
+          </div>
+          <button type="button" className="tb-quizsheet-x" onClick={close} aria-label={bn ? "বন্ধ করো" : "Close"}>
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
+
+        {phase === "intro" && (
+          <div className="tb-quizsheet-intro">
+            <div className="tb-quizsheet-chips">
+              <span>{loading ? "…" : fmtNum(lang, questions.length)} MCQ</span>
+              <span>{bn ? "সব লেভেল মিশ্রিত" : "Mixed levels"}{!loading && questions.length > 0
+                ? ` · ${bn ? "সহজ" : "easy"} ${fmtNum(lang, levelCounts.easy || 0)} · ${bn ? "মাঝারি" : "medium"} ${fmtNum(lang, levelCounts.medium || 0)} · ${bn ? "কঠিন" : "hard"} ${fmtNum(lang, levelCounts.hard || 0)}`
+                : ` · ${bn ? "সহজ + মাঝারি + কঠিন" : "easy + medium + hard"}`}</span>
+              {task.estimated_minutes ? <span>{fmtNum(lang, task.estimated_minutes)} {bn ? "মিনিট" : "min"}</span> : null}
+            </div>
+            {!loading && questions.length > 0 && !exactChapter && (
+              <p className="tb-quizsheet-note">
+                {bn
+                  ? `এই অধ্যায়ের আলাদা প্রশ্নসেট এখনো ব্যাংকে নেই, তাই তোমার ক্লাসের ${subjectLabel} থেকে মিশ্র প্রশ্ন দেওয়া হচ্ছে।`
+                  : `No exact chapter set in the bank yet, so this is a mixed ${subjectLabel} set for your class.`}
+              </p>
+            )}
+            {!loading && questions.length > 0 && questions.length < 20 && (
+              <p className="tb-quizsheet-note">
+                {bn
+                  ? `এই মুহূর্তে ${fmtNum(lang, questions.length)}টি প্রশ্ন পাওয়া গেছে।`
+                  : `${questions.length} questions available right now.`}
+              </p>
+            )}
+            {loadError && <p className="tb-quizsheet-error" role="alert">{loadError}</p>}
+            <div className="tb-quizsheet-actions">
+              {loadError && questions.length === 0 ? (
+                <button type="button" className="tb-quizsheet-start" onClick={load} disabled={loading}>
+                  {loading ? (bn ? "লোড হচ্ছে…" : "Loading…") : (bn ? "আবার চেষ্টা করো" : "Retry")}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="tb-quizsheet-start"
+                  disabled={loading || questions.length === 0}
+                  onClick={() => { startedAtRef.current = Date.now(); setPhase("quiz"); }}
+                >
+                  {loading ? (bn ? "প্রশ্ন লোড হচ্ছে…" : "Loading questions…") : (bn ? "কুইজ শুরু করো" : "Start quiz")}
+                </button>
+              )}
+              <button type="button" className="tb-quizsheet-ghost" onClick={close}>{bn ? "পরে করবো" : "Later"}</button>
+            </div>
+          </div>
+        )}
+
+        {phase !== "intro" && (
+          <div className="tb-quizsheet-body">
+            {phase === "result" && (
+              <div className="tb-quizsheet-result">
+                <strong>{fmtNum(lang, score)}/{fmtNum(lang, questions.length)}</strong>
+                <span>{bn ? "আজকের কুইজ শেষ! ব্যাখ্যাগুলো দেখে নাও।" : "Daily quiz done! Review the explanations below."}</span>
+              </div>
+            )}
+            {questions.map((q, qi) => {
+              const selected = answers[q.id];
+              const isCorrect = selected === q.correctIndex;
+              const deep = phase === "result" ? buildDeepQuestionExplanation({
+                questionText: q.question, options: q.options, selectedIndex: selected,
+                correctIndex: q.correctIndex, baseExplanation: q.explanation,
+                subject: q.subject || task.subject, lang: bn ? "bn" : "en",
+              }) : null;
+              return (
+                <div key={q.id} className="tb-quizsheet-q">
+                  <div className="tb-quizsheet-qmeta">
+                    {bn ? "প্রশ্ন" : "Question"} {fmtNum(lang, qi + 1)}/{fmtNum(lang, questions.length)}
+                    {q.level ? ` · ${localizeText(lang, q.level)}` : ""}
+                  </div>
+                  <p className="tb-quizsheet-qtext">{q.question}</p>
+                  <div className="tb-quizsheet-opts">
+                    {q.options.map((opt, oi) => {
+                      const state = phase === "result"
+                        ? oi === q.correctIndex ? " is-correct" : oi === selected ? " is-wrong" : ""
+                        : oi === selected ? " is-picked" : "";
+                      return (
+                        <button
+                          key={oi} type="button" disabled={phase === "result"}
+                          className={`tb-quizsheet-opt${state}`}
+                          aria-pressed={oi === selected}
+                          onClick={() => { setValidation(null); setAnswers((prev) => ({ ...prev, [q.id]: oi })); }}
+                        >
+                          <span className="tb-quizsheet-optnum">{fmtNum(lang, oi + 1)}</span>
+                          <span>{opt}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {phase === "result" && deep && (
+                    <div className={`tb-quizsheet-explain${isCorrect ? " is-correct" : " is-wrong"}`}>
+                      <strong>
+                        {isCorrect
+                          ? (bn ? "সঠিক উত্তর!" : "Correct!")
+                          : selected === undefined
+                            ? (bn ? "উত্তর দাওনি" : "Skipped")
+                            : (bn ? "ঠিক হয়নি" : "Not quite")}
+                        {" — "}{q.options[q.correctIndex]}
+                      </strong>
+                      {deep.whyWrongText && <p>{deep.whyWrongText}</p>}
+                      <ul>{deep.stepByStepPoints.map((pt, i) => <li key={i}>{pt}</li>)}</ul>
+                      <p className="tb-quizsheet-tip">{deep.memoryTip}</p>
+                      <AskAiButton ctx={{
+                        question: q.question, options: q.options,
+                        studentAnswer: selected !== undefined ? q.options[selected] : null,
+                        correctAnswer: q.options[q.correctIndex],
+                        explanation: q.explanation,
+                        subject: q.subject || task.subject,
+                        chapter: q.chapter || chapterTitle,
+                        isCorrect, lang: bn ? "bn" : "en",
+                      }} />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {validation && <p className="tb-quizsheet-error" role="alert">{validation}</p>}
+            <div className="tb-quizsheet-foot">
+              {phase === "quiz" ? (
+                <>
+                  <span>{fmtNum(lang, answeredCount)}/{fmtNum(lang, questions.length)} {bn ? "উত্তর দেওয়া হয়েছে" : "answered"}</span>
+                  <button type="button" className="tb-quizsheet-start" onClick={submit}>
+                    {bn ? "ফলাফল দেখো" : "See result"}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="tb-quizsheet-start" onClick={close}>
+                  {bn ? "শেষ — হোমে ফিরো" : "Done — back home"}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
