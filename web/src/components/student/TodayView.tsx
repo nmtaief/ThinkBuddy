@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { TodayPayload, StudyTask } from "@/lib/types";
 import { Language, translations, toBengaliDigits, L, fmtNum, localizeText } from "@/lib/i18n";
-import { CheckCircle2, Circle, RotateCcw } from "lucide-react";
+import { CheckCircle2, Circle, RotateCcw, Flame, Target } from "lucide-react";
 import { StudySessionRoomView } from "@/components/student/StudySessionRoomView";
 import { ThinkBuddyMascot, MascotState } from "@/components/student/ThinkBuddyMascot";
 import { enqueueCompletedStudySession } from "@/lib/revision-queue-engine";
@@ -137,6 +137,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     } catch { return []; }
   });
 
+  const [openMini, setOpenMini] = useState<"streak" | "target" | null>(null);
   const [userChoice, setUserChoice] = useState<"raise_hours" | "prioritize" | "skim_only" | undefined>();
   const [examPlan, setExamPlan] = useState<DayGapPlan | null>(null);
 
@@ -294,6 +295,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
     : (_hour < 12 ? "Good morning" : _hour < 17 ? "Good afternoon" : "Good evening");
   const firstName = (studentName || "").trim().split(/\s+/)[0] || studentName;
   const totalHours = Math.round((_totalMins / 60) * 10) / 10;
+  const examDaysLeft = examPlan?.hours_to_next_exam !== undefined
+    ? Math.max(0, Math.ceil(examPlan.hours_to_next_exam / 24)) : null;
+  const targetLabel = examPlan?.next_exam
+    ? localizeText(lang, lang === "bn" ? examPlan.next_exam.subject_name_bn : (examPlan.next_exam.subject_name_en || examPlan.next_exam.subject_name_bn))
+    : L(lang, "টার্গেট পরীক্ষা", "Target Exam");
 
   // Curved routine path (approved demo): nodes rise, curve, go left, then
   // right again; Buddy stands on (covers) the current node.
@@ -340,9 +346,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
   return (
     <div className="tb-today tb-editorial-home">
       {/* Style A · Editorial: calm landing-like home, same data/handlers */}
-      <section className="tb-home-panel">
-      <header className="tb-editorial-hero">
-        <div className="tb-editorial-hero-copy">
+      <header className="tb-home-head">
+        <div className="tb-home-head-copy">
           <p className="tb-editorial-eyebrow">{inlineBadgeLabel}</p>
           <h1 className="tb-editorial-title">
             {greeting}{firstName ? `, ${firstName}` : ""}.<br />
@@ -360,28 +365,31 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <span>{lang === "bn" ? "পরিকল্পনা আবার বানাও" : "Replan"}</span>
           </button>
         </div>
-      </header>
-
-      <div className="tb-home-summary" aria-label={L(lang, "আজকের সারসংক্ষেপ", "Today at a glance")}>
-        <div className="tb-summary-stat">
-          <span className="tb-summary-label"><i className="tb-dot tb-dot--green" />{L(lang, "স্ট্রিক", "Streak")}</span>
-          <strong>{isExamMode ? L(lang, "চাপ নেই", "No pressure") : `${fmtNum(lang, streakDays)} ${L(lang, "দিন", "days")}`}</strong>
-          <small>{isExamMode ? L(lang, "প্রশান্ত মনে রিভিশন করো", "Revise calmly in exam week") : L(lang, "প্রতিদিন একটু করে এগিয়ে যাও", "A little every day adds up")}</small>
+        <div className="tb-home-minis">
+          <div className="tb-home-mini-row" role="group" aria-label={L(lang, "স্ট্রিক ও টার্গেট পরীক্ষা", "Streak and target exam")}>
+            <button type="button" className={`tb-home-mini tb-home-mini--streak${openMini === "streak" ? " is-open" : ""}`} aria-expanded={openMini === "streak"} aria-label={`${L(lang, "দিনের স্ট্রিক", "Day streak")}: ${fmtNum(lang, streakDays)}`} title={L(lang, "দিনের স্ট্রিক", "Day streak")} onClick={() => setOpenMini(openMini === "streak" ? null : "streak")}>
+              <Flame size={18} aria-hidden="true" />
+              <span>{fmtNum(lang, streakDays)}</span>
+            </button>
+            <button type="button" className={`tb-home-mini tb-home-mini--target${openMini === "target" ? " is-open" : ""}`} aria-expanded={openMini === "target"} aria-label={examDaysLeft !== null ? `${targetLabel}: ${fmtNum(lang, examDaysLeft)} ${L(lang, "দিন বাকি", "days left")}` : targetLabel} title={targetLabel} onClick={() => setOpenMini(openMini === "target" ? null : "target")}>
+              <Target size={18} aria-hidden="true" />
+              <span>{examDaysLeft !== null ? `${fmtNum(lang, examDaysLeft)}${L(lang, "দিন", "d")}` : L(lang, "টার্গেট", "Target")}</span>
+            </button>
+          </div>
+          {openMini === "streak" && (
+            <p className="tb-home-mini-detail">
+              <strong>{isExamMode ? L(lang, "চাপ নেই", "No pressure") : `${fmtNum(lang, streakDays)} ${L(lang, "দিনের স্ট্রিক", "day streak")}`}</strong>
+              <span>{isExamMode ? L(lang, "প্রশান্ত মনে রিভিশন করো", "Revise calmly in exam week") : L(lang, "প্রতিদিন একটু করে এগিয়ে যাও", "A little every day adds up")}</span>
+            </p>
+          )}
+          {openMini === "target" && (
+            <p className="tb-home-mini-detail">
+              <strong>{targetLabel}{examDaysLeft !== null ? ` · ${fmtNum(lang, examDaysLeft)} ${L(lang, "দিন বাকি", "days left")}` : ""}</strong>
+              <span>{fmtNum(lang, totalHours)} {L(lang, "ঘণ্টা", totalHours === 1 ? "hour" : "hours")} · {fmtNum(lang, totalBlocksCount)} {L(lang, "সেশন আজ", "sessions today")}</span>
+            </p>
+          )}
         </div>
-        {examPlan && (
-          <>
-            <div className="tb-summary-stat">
-              <span className="tb-summary-label"><i className="tb-dot tb-dot--blue" />{examPlan.next_exam ? localizeText(lang, lang === "bn" ? examPlan.next_exam.subject_name_bn : (examPlan.next_exam.subject_name_en || examPlan.next_exam.subject_name_bn)) : L(lang, "টার্গেট পরীক্ষা", "Target Exam")}</span>
-              <strong>{lang === "bn" ? examPlan.gap_summary_line_bn : examPlan.gap_summary_line_en}</strong>
-            </div>
-            <div className="tb-summary-stat tb-summary-stat--quiet">
-              <span className="tb-summary-label">{L(lang, "বিশ্রাম", "Rest")}</span>
-              <strong>{lang === "bn" ? `ঘুম ${toBengaliNumber(examPlan.sleep_hours)} ঘণ্টা` : `Sleep ${examPlan.sleep_hours}h`}</strong>
-              <small>{lang === "bn" ? `বাফার ${toBengaliNumber(examPlan.buffer_hours)} ঘণ্টা` : `Buffer ${examPlan.buffer_hours}h`}</small>
-            </div>
-          </>
-        )}
-      </div>
+      </header>
 
       {examPlan?.feasibility_warning && (
         <div className="tb-home-path">
@@ -405,7 +413,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <div className="tb-editorial-bar"><i style={{ width: `${dailyProgressPct}%` }} /></div>
         <p>{fmtNum(lang, completedBlocksCount)} {L(lang, "এর মধ্যে", "of")} {fmtNum(lang, totalBlocksCount)} {L(lang, "সম্পন্ন", "done")} · {fmtNum(lang, dailyProgressPct)}%</p>
       </div>
-      </section>
 
       <section className="tb-editorial-routine">
         <h2 className="tb-editorial-heading">
