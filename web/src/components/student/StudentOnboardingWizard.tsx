@@ -1648,6 +1648,15 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                           </li>
                         ))}
                       </ul>
+                      {(loopData?.nightly?.recommendation || loopData?.nightly?.weak_subjects?.length > 0 || loopData?.nightly?.focus_subjects?.length > 0) && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {lang === "bn" ? "রাতের আপডেট" : "Nightly update"}
+                          {loopData.nightly.last_run_date ? ` · ${loopData.nightly.last_run_date}` : ""}
+                          {loopData.nightly.recommendation ? `: ${loopData.nightly.recommendation}` : ""}
+                          {loopData.nightly.weak_subjects?.length > 0 ? ` · ${lang === "bn" ? "দুর্বল" : "Weak"}: ${loopData.nightly.weak_subjects.join(", ")}` : ""}
+                          {loopData.nightly.focus_subjects?.length > 0 ? ` · ${lang === "bn" ? "ফোকাস" : "Focus"}: ${loopData.nightly.focus_subjects.join(", ")}` : ""}
+                        </p>
+                      )}
                       <p className="text-[11px] text-slate-400">
                         Revision after studying: 1, 3, 7, 16 days · missed work spreads over later days · daily ≈ 50% weak/new, 30% revision, 20% quiz.
                       </p>

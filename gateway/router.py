@@ -797,6 +797,11 @@ async def study_loop_studied(student_id: uuid.UUID, request: Request) -> Respons
     return await forward_to_core(request)
 
 
+@router.post("/students/{student_id}/study-loop/nightly/run", tags=["Study Loop"])
+async def study_loop_nightly_run(student_id: uuid.UUID, request: Request) -> Response:
+    return await forward_to_core(request)
+
+
 @router.get(
     "/students/{student_id}/plan",
     response_model=PlanResponse,

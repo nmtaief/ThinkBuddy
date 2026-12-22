@@ -45,6 +45,7 @@ from core.auth.dependencies import require_admin, require_role
 from core.auth.models import User
 from core.chat.models import ChatMessage, ChatSession
 from core.common.database import get_db_session
+from core.planner.models import StudentStudySettings
 from core.progress.service import ProgressService
 
 logger = logging.getLogger(__name__)
@@ -124,6 +125,103 @@ async def admin_requests(_admin: Annotated[User | None, Depends(require_admin)],
     return await _recent_requests(db, limit, offset, role)
 
 
+async def _nightly_ai_aggregate(db: AsyncSession, days: int) -> dict[str, Any]:
+    """Nightly AI cost aggregate from study-loop state (no extra table).
+
+    History lives in StudentStudySettings.ai_adjustments["study_loop_v1"]
+    under "nightly" (dict with a "history" list, or the latest run itself)
+    or "nightly_history"/"nightly_runs" (list). Field-name variants are
+    accepted so the nightly writer can evolve without breaking admin.
+    Same `days` window as the chat token usage above; undated entries are
+    kept (they cannot be proven stale). Never raises: a scan failure must
+    not break the existing token-usage response.
+    """
+    from datetime import UTC, date, datetime, timedelta
+
+    agg: dict[str, Any] = {"runs": 0, "students": 0, "tokens_in": 0,
+                           "tokens_out": 0, "total_tokens": 0,
+                           "cost_usd": 0.0, "cost_bdt": 0.0, "last_run": None}
+    cutoff = (datetime.now(UTC) - timedelta(days=days)).date()
+
+    def num(entry: dict, *keys: str) -> float:
+        for src in (entry, entry.get("usage") or {}, entry.get("cost") or {}):
+            if isinstance(src, dict):
+                for k in keys:
+                    try:
+                        if src.get(k) is not None:
+                            return float(src[k])
+                    except (TypeError, ValueError):
+                        pass
+        return 0.0
+
+    def run_date(entry: dict) -> date | None:
+        for k in ("date", "run_date", "last_run_date", "last_run", "at",
+                  "created_at", "ran_at", "timestamp"):
+            v = entry.get(k)
+            if v:
+                try:
+                    return date.fromisoformat(str(v)[:10])
+                except ValueError:
+                    continue
+        return None
+
+    try:
+        rows = (await db.execute(select(
+            StudentStudySettings.student_id,
+            StudentStudySettings.ai_adjustments))).all()
+    except Exception:
+        logger.exception("nightly_ai aggregate scan failed")
+        return agg
+    students: set[Any] = set()
+    for student_id, adjustments in rows:
+        state = (adjustments or {}).get("study_loop_v1") or {}
+        if not isinstance(state, dict):
+            continue
+        nightly = state.get("nightly")
+        if isinstance(nightly, list):  # nightly itself is the history
+            nightly = {"history": nightly}
+        history: list = []
+        for cand in (state.get("nightly_history"), state.get("nightly_runs"),
+                     nightly.get("history") if isinstance(nightly, dict) else None,
+                     nightly.get("runs") if isinstance(nightly, dict) else None):
+            if isinstance(cand, list) and cand:
+                history = cand
+                break
+            if isinstance(cand, dict) and cand:  # keyed by run date
+                history = [{**v, "date": v.get("date") or k}
+                           for k, v in cand.items() if isinstance(v, dict)]
+                break
+        if not history and isinstance(nightly, dict) and (
+                run_date(nightly) or num(nightly, "tokens_in", "input_tokens",
+                                         "prompt_tokens", "cost_bdt", "cost_usd")):
+            history = [nightly]  # only the latest run is stored
+        for entry in history:
+            if not isinstance(entry, dict):
+                continue
+            d = run_date(entry)
+            if d is not None and d < cutoff:
+                continue
+            agg["runs"] += 1
+            students.add(student_id)
+            agg["tokens_in"] += int(num(entry, "tokens_in", "input_tokens", "prompt_tokens"))
+            agg["tokens_out"] += int(num(entry, "tokens_out", "output_tokens", "completion_tokens"))
+            usd = num(entry, "cost_usd", "estimated_cost_usd", "usd")
+            bdt = num(entry, "cost_bdt", "estimated_cost_bdt", "bdt")
+            if usd and not bdt:
+                bdt = usd * 122.0  # same rate as admin analytics
+            elif bdt and not usd:
+                usd = bdt / 122.0
+            agg["cost_usd"] += usd
+            agg["cost_bdt"] += bdt
+            if d is not None and (agg["last_run"] is None or d.isoformat() > agg["last_run"]):
+                agg["last_run"] = d.isoformat()
+    agg["students"] = len(students)
+    agg["total_tokens"] = agg["tokens_in"] + agg["tokens_out"]
+    agg["cost_usd"] = round(agg["cost_usd"], 6)
+    agg["cost_bdt"] = round(agg["cost_bdt"], 2)
+    return agg
+
+
 @router.get("/token-usage", tags=["Admin"])
 async def admin_token_usage(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)],
                             days: int = Query(30, ge=1, le=90)):
@@ -138,6 +236,7 @@ async def admin_token_usage(_admin: Annotated[User | None, Depends(require_admin
         agg["estimated_cost_usd"] = round(agg["estimated_cost_usd"] + float(stats.get("estimated_cost_usd", 0) or 0), 6)
         agg["estimated_cost_bdt"] = round(agg["estimated_cost_bdt"] + float(stats.get("estimated_cost_bdt", 0) or 0), 2)
     data["by_provider"] = by_provider
+    data["nightly_ai"] = await _nightly_ai_aggregate(db, days)
     data["days"] = days
     data["note"] = None if data.get("total_messages") else "No token usage recorded yet in this period."
     return data

@@ -20,7 +20,7 @@ import {
 import { Language, toBengaliDigits } from "@/lib/i18n";
 import { TodayPayload } from "@/lib/types";
 import { DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
-import { loadStoredRoutine, routineToSchedule } from "@/lib/routine-sync";
+import { loadStoredNightly, loadStoredRoutine, routineToSchedule, type LoopNightly } from "@/lib/routine-sync";
 import {
   ExamTimetableEntry,
   ExamSeriesType,
@@ -230,6 +230,7 @@ export default function PlanTimelineView({
 }: PlanTimelineViewProps) {
   const [schedule, setSchedule] = useState<DayPlan[]>([]); // no invented default routine
   const [activeDayIndex, setActiveDayIndex] = useState<number>(0); // routine[0] is today
+  const [nightly, setNightly] = useState<LoopNightly | null>(null);
   const [viewMode, setViewMode] = useState<"timetable" | "subjects" | "exam_day" | "syllabus">("timetable");
 
   // Exam Timetable & Syllabus State
@@ -274,6 +275,7 @@ export default function PlanTimelineView({
       try {
         // Same backend routine Today + wizard Step 5 render.
         const fromRoutine = routineToSchedule(loadStoredRoutine());
+        setNightly(loadStoredNightly());
         if (fromRoutine.length > 0) { setSchedule(fromRoutine); }
         const examDate = localStorage.getItem("tb_exam_date");
         if (examDate) setTimetable([{
@@ -663,6 +665,16 @@ export default function PlanTimelineView({
                     • {lang === "bn" ? `পড়া ${currentDayPlan.daily_study_minutes ?? 0} মি + রিভিশন ${currentDayPlan.daily_revision_minutes ?? 0} মি + কুইজ ${currentDayPlan.daily_quiz_minutes ?? Math.max(0, currentDayPlan.daily_total_minutes - (currentDayPlan.daily_study_minutes||0) - (currentDayPlan.daily_revision_minutes||0))} মি` : `Study ${currentDayPlan.daily_study_minutes ?? 0}m + Revision ${currentDayPlan.daily_revision_minutes ?? 0}m + Quiz ${currentDayPlan.daily_quiz_minutes ?? Math.max(0, currentDayPlan.daily_total_minutes - (currentDayPlan.daily_study_minutes||0) - (currentDayPlan.daily_revision_minutes||0))}m`}
                   </div>
                 </div>
+
+                {(nightly?.recommendation || (nightly?.weak_subjects?.length ?? 0) > 0 || (nightly?.focus_subjects?.length ?? 0) > 0) && (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {lang === "bn" ? "রাতের আপডেট" : "Nightly update"}
+                    {nightly?.last_run_date ? ` · ${nightly.last_run_date}` : ""}
+                    {nightly?.recommendation ? `: ${nightly.recommendation}` : ""}
+                    {(nightly?.weak_subjects?.length ?? 0) > 0 ? ` · ${lang === "bn" ? "দুর্বল" : "Weak"}: ${nightly?.weak_subjects?.join(", ")}` : ""}
+                    {(nightly?.focus_subjects?.length ?? 0) > 0 ? ` · ${lang === "bn" ? "ফোকাস" : "Focus"}: ${nightly?.focus_subjects?.join(", ")}` : ""}
+                  </p>
+                )}
 
                 {/* Subject Study Blocks */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

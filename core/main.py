@@ -73,8 +73,27 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as ex:
         app.state.graph_error = str(ex)
         logger.critical("GraphRAG KB load failed: %s", ex, exc_info=True)
-    yield
-    await close_redis()
+    # Nightly AI planner: 12:00 Asia/Dhaka asyncio cron (env
+    # NIGHTLY_AI_ENABLED, default true). Started here, cancelled below.
+    nightly_task = None
+    try:
+        from core.planner.nightly import start_nightly_scheduler
+
+        nightly_task = start_nightly_scheduler()
+    except Exception:
+        logger.exception("Nightly AI planner scheduler failed to start")
+    app.state.nightly_task = nightly_task
+    try:
+        yield
+    finally:
+        if nightly_task is not None:
+            nightly_task.cancel()
+            try:
+                await nightly_task
+            except BaseException:  # CancelledError on shutdown is expected
+                if not nightly_task.cancelled():
+                    raise
+        await close_redis()
 
 
 is_local = settings.is_local
