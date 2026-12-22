@@ -201,6 +201,7 @@ export function computeClientAllocation(params: {
         revision_minutes: rev,
       };
     });
+    if (specRev > 0) items.push({ subject_slug: "__revision__", subject_name_bn: "স্পেসড রিভিশন", subject_name_en: "Spaced revision", is_weak: false, is_focus: false, total_minutes: specRev, study_minutes: 0, revision_minutes: specRev });
     return {
       day_id: d.id,
       day_label_bn: d.bn,

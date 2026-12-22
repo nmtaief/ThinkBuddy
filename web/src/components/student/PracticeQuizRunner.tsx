@@ -25,6 +25,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
   const [feedback, setFeedback] = useState<{ isCorrect: boolean } | null>(null);
   const [review, setReview] = useState<QuizReviewItem[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [quizError, setQuizError] = useState("");
   const [speakingPos, setSpeakingPos] = useState<number | null>(null);
 
   const voice = useVoiceBuddy({
@@ -71,7 +72,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
   const [selectedTopicId, setSelectedTopicId] = useState<string>("");
 
   const startQuiz = async () => {
-    setLoading(true);
+    setLoading(true); setQuizError("");
     try {
       const topic = quizTopics.find((t) => t.id === selectedTopicId);
       const att = await apiClient.startPracticeQuiz(studentId || "", {
@@ -84,7 +85,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
       setFeedback(null);
       setSelectedOption(null);
       setReview(null);
-    } finally {
+    } catch (e:any) { setQuizError(e?.message || "Quiz start failed. Try again."); } finally {
       setLoading(false);
     }
   };
@@ -136,7 +137,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                 (t.chapter_id && r.chapter_id === t.chapter_id)));
             if (studentId && topic) {
               const csrf = document.cookie.match(/(?:^|;\s*)tb_csrf=([^;]*)/)?.[1];
-              fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
+              await fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", ...(csrf ? { "x-csrf-token": decodeURIComponent(csrf) } : {}) },
                 body: JSON.stringify({
@@ -552,6 +553,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
               >
                 {t.student.practiceQuizNotice}
               </p>
+              {quizError && <p style={{color:"#dc2626",fontSize:"var(--text-sm)",marginBottom:12}}>{quizError}</p>}
               <button onClick={startQuiz} disabled={loading} className="btn-primary touch-target">
                 {loading ? "শুরু হচ্ছে..." : "অনুশীলন শুরু করুন"}
               </button>

@@ -100,6 +100,14 @@ class QuizBuilderService:
         res = await self.db.execute(stmt)
         candidates = list(res.scalars().all())
 
+        if not candidates and mode == "practice":
+            # Practice must start for demo+real: topic slug may not be a bank
+            # concept and bank language may differ. Relax topic, then language.
+            for extra in ({"language": language}, {}):
+                stmt2 = select(Question).where(Question.review_status == "approved", Question.type.in_(["mcq", "short"]), Question.pool.in_(allowed_pools))
+                if extra.get("language"): stmt2 = stmt2.where(Question.language == extra["language"])
+                candidates = list((await self.db.execute(stmt2)).scalars().all())
+                if candidates: break
         if not candidates and not chapter_ids and not concept_ids and not language:
             # Fallback to any approved questions in allowed pool only if no specific chapters requested
             fallback_res = await self.db.execute(

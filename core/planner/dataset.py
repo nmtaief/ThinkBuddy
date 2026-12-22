@@ -292,6 +292,7 @@ def calculate_study_and_revision_dataset(
         else:
             _a.daily_total_minutes = int(round(total_daily_mins * _a.daily_total_minutes / _raw_total))
             _assigned += _a.daily_total_minutes
+        _a.session_duration_minutes = _a.daily_total_minutes
         _a.daily_study_minutes = int(round(_a.daily_total_minutes * 0.50))
         _a.daily_revision_minutes = int(round(_a.daily_total_minutes * 0.30))
         _a.daily_weakness_minutes = max(
@@ -397,6 +398,8 @@ def calculate_study_and_revision_dataset(
                 }
             )
 
+        if spec_rev > 0:
+            day_items.append({"subject_slug": "__revision__", "subject_name_bn": "স্পেসড রিভিশন", "subject_name_en": "Spaced revision", "is_weak": False, "is_focus": False, "total_minutes": spec_rev, "study_minutes": 0, "revision_minutes": spec_rev})
         weekly_schedule.append(
             {
                 "day_id": d["day_id"],
@@ -436,7 +439,7 @@ def calculate_study_and_revision_dataset(
             "quiz_minutes": budget_quiz,
         },
         subjects=allocated_list,
-        total_allocated_minutes=total_assigned_study + total_assigned_rev + total_assigned_weak,
+        total_allocated_minutes=sum(a.daily_total_minutes for a in allocated_list),
         final_revision_window_days=final_rev_days,
         buffer_catchup_days=buffer_days,
         routine_strategy=routine_strategy,

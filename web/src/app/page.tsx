@@ -27,6 +27,16 @@ import { apiClient } from "@/lib/api-client";
 import { enrichStudyTaskWithCurriculumData } from "@/lib/curriculum-study-engine";
 import { SessionUser, ClientConfig, TodayPayload, ChildSummary, StudyTask } from "@/lib/types";
 
+
+function syncedExamCountdown(fallbackDays=60){
+  if(typeof window!=="undefined"){
+    const examDate=localStorage.getItem("tb_exam_date")||"";
+    if(examDate) return {exam_name:localStorage.getItem("tb_exam_name")||"টার্গেট পরীক্ষা",days_left:Math.max(0,Math.round((new Date(`${examDate}T00:00:00`).getTime()-new Date().setHours(0,0,0,0))/86400000)),exam_date:examDate};
+  }
+  const d=new Date(); d.setDate(d.getDate()+fallbackDays);
+  return {exam_name:"টার্গেট পরীক্ষা",days_left:fallbackDays,exam_date:d.toISOString().split("T")[0]};
+}
+
 /** Local starter plan so Today is never blank (judge/demo first-run). */
 function buildFallbackToday(studentId: string): TodayPayload {
   const seed: Array<Pick<StudyTask, "subject" | "title" | "task_type" | "estimated_minutes" | "guidelines">> = [
@@ -74,7 +84,7 @@ function buildFallbackToday(studentId: string): TodayPayload {
     tasks_completed_count: 0,
     tasks_total_count: tasks.length,
     remaining_minutes: tasks.reduce((s, t) => s + (t.estimated_minutes || 0), 0),
-    exam_countdown: { exam_name: "টার্গেট পরীক্ষা", days_left: 60, exam_date: "2026-11-20" },
+    exam_countdown: syncedExamCountdown(60),
     tasks,
   };
 }
@@ -130,15 +140,20 @@ function normalizeTodayPayload(raw: any, studentId: string): TodayPayload {
     tasks_completed_count: completed,
     tasks_total_count: merged.length,
     remaining_minutes: merged.reduce((s, t) => s + (t.estimated_minutes || 0), 0),
-    exam_countdown: {
-      exam_name: "টার্গেট পরীক্ষা",
-      days_left: Number.isFinite(countdownDays) ? countdownDays : 60,
-      exam_date: "2026-11-20",
-    },
+    exam_countdown: syncedExamCountdown(Number.isFinite(countdownDays) ? countdownDays : 60),
     tasks: merged,
   };
 }
 
+async function withStudyLoopTasks(td:any, sid:string){
+  try{
+    const res=await fetch(`/api/proxy/students/${sid}/study-loop`,{credentials:"same-origin"});
+    if(!res.ok) return td; const json=await res.json(); const day=json?.routine?.[0];
+    if(!day?.tasks?.length) return td;
+    const tasks=day.tasks.map((t:any,i:number)=>enrichStudyTaskWithCurriculumData({id:`loop_${t.topic_id}_${i}`,subject:t.subject,title:`${t.subject} — ${t.title}`,task_type:t.kind==="revision"?"revision":t.kind==="quiz"?"quiz":"study",estimated_minutes:t.minutes,status:"pending",guidelines:t.reason} as StudyTask));
+    return {...td,tasks,tasks_total_count:tasks.length,tasks_completed_count:0,remaining_minutes:tasks.reduce((a:number,t:any)=>a+(t.estimated_minutes||0),0),exam_countdown:syncedExamCountdown(td?.exam_countdown?.days_left??60)};
+  }catch{return td;}
+}
 export default function Home() {
   const [lang, setLang] = useState<Language>("bn");
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -219,6 +234,11 @@ export default function Home() {
   }, []);
 
 
+  useEffect(() => {
+    const syncExam = () => setTodayData((td:any)=> td ? {...td, exam_countdown: syncedExamCountdown(td.exam_countdown?.days_left ?? 60)} : td);
+    window.addEventListener("tb_study_loop_updated", syncExam);
+    return () => window.removeEventListener("tb_study_loop_updated", syncExam);
+  }, []);
   // Load tab data
   useEffect(() => {
     if (!user) return;
@@ -279,18 +299,14 @@ export default function Home() {
                 tasks_completed_count: 0,
                 tasks_total_count: customTasks.length,
                 remaining_minutes: customTasks.reduce((acc, t) => acc + (t.estimated_minutes || 0), 0),
-                exam_countdown: td?.exam_countdown || {
-                  exam_name: "টার্গেট পরীক্ষা",
-                  days_left: 60,
-                  exam_date: "2026-11-20",
-                },
+                exam_countdown: syncedExamCountdown(td?.exam_countdown?.days_left ?? 60),
                 tasks: customTasks,
               };
             }
           }
         } catch {}
 
-        if (td) setTodayData(td);
+        if (td) setTodayData(await withStudyLoopTasks(td, sid));
       } else if (user?.role === "parent") {
         const kids = await apiClient.getChildren();
         setChildrenList(kids);
@@ -491,7 +507,7 @@ export default function Home() {
           {/* STUDENT VIEWS */}
           {user?.role === "student" && (
             <>
-              {currentTab === "onboarding" && (
+              {currentTab === "onboarding" && (<>
                 <StudentOnboardingWizard
                   lang={lang}
                   studentId={user.student_id || user.id}
@@ -564,10 +580,8 @@ export default function Home() {
                     } catch {}
                   }}
                 />
-              )}
-              {currentTab === "today" && (
                 <StudyLoopView studentId={user.student_id || user.id} lang={lang} />
-              )}
+              </>)}
               {currentTab === "today" && todayData && (
                 <TodayView
                   todayData={todayData}

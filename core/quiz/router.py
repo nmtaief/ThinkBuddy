@@ -19,6 +19,7 @@ from core.auth.dependencies import get_current_user, require_role
 from core.auth.models import User
 from core.common.database import get_db_session
 from core.common.service_token import require_internal_service_token
+from core.common.policy import can_access_student
 from core.quiz.models import OPEN_ATTEMPT_STATES, QuizAttempt
 from core.quiz.schemas import (
     AllowAttemptRequest,
@@ -67,18 +68,18 @@ async def create_student_quiz(
 ) -> dict[str, Any]:
     """Create a quiz session for a student."""
     # Ownership: self or linked parent or admin
-    if current_user.role != "admin" and current_user.id != student_id:
+    if not await can_access_student(current_user, student_id, db):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "FORBIDDEN", "message": "Cannot create quiz for another student."},
         )
 
     service = QuizService(db)
-    chapter_ids = (
-        [uuid.UUID(c) for c in payload.get("chapter_ids", [])]
-        if payload.get("chapter_ids")
-        else None
-    )
+    chapter_ids = []
+    for c in payload.get("chapter_ids") or []:
+        try: chapter_ids.append(uuid.UUID(str(c)))
+        except (ValueError, AttributeError): pass
+    chapter_ids = chapter_ids or None
     quiz = await service.builder.build_quiz(
         student_id=student_id,
         chapter_ids=chapter_ids,

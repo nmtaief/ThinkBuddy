@@ -1,14 +1,25 @@
 import { ClientConfig, TodayPayload, QuizAttempt, QuizReviewItem } from "./types";
 
-function readCsrfCookie(): string | null {
+export function readCsrfCookie(): string | null {
   if (typeof document === "undefined") return null;
   const match = document.cookie.match(/(?:^|;\s*)tb_csrf=([^;]*)/);
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+export async function csrfHeaders(): Promise<Record<string,string>> {
+  let csrf = readCsrfCookie();
+  if (!csrf) {
+    // Demo/real sessions both set tb_csrf, but if it was cleared the
+    // authenticated /api/auth response returns the same session token.
+    const status = await fetch("/api/auth", { credentials: "same-origin", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    csrf = status?.csrfToken || null;
+  }
+  return csrf ? { "x-csrf-token": csrf } : {};
+}
 async function proxyFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method || "GET").toUpperCase();
-  const csrf = method !== "GET" ? readCsrfCookie() : null;
+  const csrf = method !== "GET" ? (await csrfHeaders())["x-csrf-token"] : null;
   const res = await fetch(`/api/proxy${path}`, {
     ...init,
     credentials: "same-origin",
@@ -138,6 +149,9 @@ export const apiClient = {
         chapter_ids: opts?.chapterIds,
       }),
     });
+    if (!started.current_item || !started.total_items) {
+      throw new Error("No practice questions available yet. Try another topic/language.");
+    }
     const item = started.current_item;
     const stemText =
       item?.question?.stem?.text || item?.question?.stem?.question || "";

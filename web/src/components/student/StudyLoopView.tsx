@@ -1,5 +1,6 @@
 "use client";
 import React, { useCallback, useEffect, useState } from "react";
+import { csrfHeaders } from "@/lib/api-client";
 
 /** Study Loop v1: set up -> study -> measure -> score -> rebuild routine.
  * Scores/routine come from fixed backend formulas; AI only teaches in Buddy. */
@@ -42,8 +43,8 @@ export const StudyLoopView: React.FC<{ studentId: string; lang?: string }> = ({ 
   const base = `/api/proxy/students/${studentId}/study-loop`;
 
   const call = useCallback(async (path: string, method: string, body?: any) => {
-    const res = await fetch(path, { method,
-      headers: { "Content-Type": "application/json" },
+    const res = await fetch(path, { method, credentials: "same-origin",
+      headers: { "Content-Type": "application/json", ...(method !== "GET" ? await csrfHeaders() : {}) },
       body: body ? JSON.stringify(body) : undefined });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json?.error?.message || "Study loop request failed");
@@ -54,6 +55,7 @@ export const StudyLoopView: React.FC<{ studentId: string; lang?: string }> = ({ 
       if (json.setup.exam_date) setExamDate(json.setup.exam_date);
       if (json.setup.daily_hours) setDailyHours(json.setup.daily_hours);
       if (json.setup.focus_subjects?.length) setFocus(json.setup.focus_subjects.join(", "));
+      if (json.topics?.length) setTopicsText(json.topics.map((t:any)=>`${t.subject} | ${t.title} | ${t.mark}`).join("\n"));
       try {
         localStorage.setItem("tb_exam_date", json.setup.exam_date || "");
         localStorage.setItem("tb_daily_hours", String(json.setup.daily_hours || ""));
@@ -87,6 +89,8 @@ export const StudyLoopView: React.FC<{ studentId: string; lang?: string }> = ({ 
         seen.add(key);
         return true;
       });
+    // Sync exam locally first so Today/Progress agree even while saving.
+    try { localStorage.setItem("tb_exam_date", examDate); localStorage.setItem("tb_daily_hours", String(dailyHours)); localStorage.setItem("tb_class_level", String(classLevel)); window.dispatchEvent(new Event("tb_study_loop_updated")); } catch {}
     try {
       await call(`${base}/setup`, "PUT", {
         class_level: classLevel, exam_date: examDate, daily_hours: dailyHours,
