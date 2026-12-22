@@ -38,6 +38,7 @@ export interface ExamTimetableEntry {
 export interface SyllabusChapterInput {
   number: number;
   title_bn: string;
+  title_en?: string;
   status: "done" | "partly" | "left" | "covered";
   estimated_hours?: number;
   mastery_score?: number;
@@ -57,11 +58,15 @@ export interface ScheduledStudyBlock {
   id: string;
   subject_slug: string;
   subject_name_bn: string;
+  subject_name_en?: string;
   chapter_title_bn: string;
+  chapter_title_en?: string;
   chapter_number?: number;
   task_type: StudyBlockTaskType;
   duration_minutes: number;
   type_chip_bn?: string;
+  type_chip_en?: string;
+  why_sheet_reason_en?: string;
   start_time?: string;
   end_time?: string;
   why_sheet_reason?: string;
@@ -73,7 +78,9 @@ export interface ScheduledStudyBlock {
 export interface FeasibilityOption {
   id: "raise_hours" | "prioritize" | "skim_only";
   title_bn: string;
+  title_en: string;
   description_bn: string;
+  description_en: string;
 }
 
 export interface SyllabusFeasibility {
@@ -90,6 +97,7 @@ export interface DayGapPlan {
   gap_tier: "same_day" | "short" | "medium" | "long";
   spillover_subject?: string;
   gap_summary_line_bn: string;
+  gap_summary_line_en: string;
   sleep_hours: number;
   buffer_hours: number;
   net_study_hours: number;
@@ -97,6 +105,7 @@ export interface DayGapPlan {
   feasibility?: SyllabusFeasibility;
   feasibility_warning?: {
     message_bn: string;
+    message_en: string;
     options: FeasibilityOption[];
   };
   phase?: string;
@@ -145,7 +154,9 @@ export interface PlannerPhaseResult {
   is_exam_mode: boolean;
   days_to_first_exam: number;
   badge_label_bn: string;
+  badge_label_en: string;
   explanation_bn: string;
+  explanation_en: string;
   next_exam?: ExamTimetableEntry;
 }
 
@@ -170,7 +181,9 @@ export function detectPlannerPhase(
       is_exam_mode: true,
       days_to_first_exam: 0,
       badge_label_bn: "পরীক্ষা সপ্তাহ",
+      badge_label_en: "Exam Week",
       explanation_bn: "পরীক্ষা চলছে — প্রতিদিনের পরীক্ষার আগে হালকা রিভিশন ও প্রয়োজনীয় প্রস্তুতি নাও।",
+      explanation_en: "Exams are on — light revision and essential preparation before each day's exam.",
       next_exam: ongoing,
     };
   }
@@ -187,7 +200,9 @@ export function detectPlannerPhase(
       is_exam_mode: true,
       days_to_first_exam: daysToFirst,
       badge_label_bn: "এসএসসি টেস্ট পরবর্তী পূর্ণাঙ্গ রিভিশন",
+      badge_label_en: "Full Revision After SSC Test",
       explanation_bn: "টেস্ট পরীক্ষা শেষ — বোর্ড পরীক্ষার আগে পুরো সিলেবাস পূর্ণাঙ্গ রিভিশন করো।",
+      explanation_en: "Test exam done — revise the full syllabus before the board exam.",
       next_exam: upcomingSscBoard,
     };
   }
@@ -200,7 +215,9 @@ export function detectPlannerPhase(
         is_exam_mode: true,
         days_to_first_exam: daysToFirst,
         badge_label_bn: "শুধু রিভিশন",
+        badge_label_en: "Revision Only",
         explanation_bn: "পরীক্ষা এক সপ্তাহের মধ্যে — নতুন অধ্যায় না ধরে শুধু রিভিশন ও অনুশীলন করো।",
+        explanation_en: "Exam within a week — no new chapters, only revision and practice.",
         next_exam: upcoming,
       };
     }
@@ -209,7 +226,9 @@ export function detectPlannerPhase(
       is_exam_mode: false,
       days_to_first_exam: daysToFirst,
       badge_label_bn: "নিয়মিত অধ্যয়ন",
+      badge_label_en: "Regular Study",
       explanation_bn: "পরীক্ষা এখনো দূরে — ধীরে ধীরে বাকি সিলেবাস শেষ করে আয়ত্ত বাড়াও।",
+      explanation_en: "The exam is still far — finish the remaining syllabus steadily and build mastery.",
       next_exam: upcoming,
     };
   }
@@ -219,7 +238,9 @@ export function detectPlannerPhase(
     is_exam_mode: false,
     days_to_first_exam: 99,
     badge_label_bn: "নিয়মিত অধ্যায়ন",
+    badge_label_en: "Regular Study",
     explanation_bn: "নিয়মিত রুটিন অনুযায়ী পড়াশোনা চলছে।",
+    explanation_en: "Studying to the regular routine.",
   };
 }
 
@@ -276,17 +297,23 @@ const FEASIBILITY_OPTIONS: FeasibilityOption[] = [
   {
     id: "raise_hours",
     title_bn: "পড়ার সময় বাড়াও",
+    title_en: "Increase study time",
     description_bn: "প্রতিদিনের পড়ার সময় বাড়িয়ে বাকি সিলেবাস শেষ করার চেষ্টা করো (সর্বোচ্চ নিরাপদ সীমার মধ্যে)।",
+    description_en: "Study more each day to finish the remaining syllabus (within the safe daily limit).",
   },
   {
     id: "prioritize",
     title_bn: "গুরুত্বপূর্ণ অধ্যায় আগে ধরো",
+    title_en: "High-mark chapters first",
     description_bn: "সবচেয়ে বেশি নম্বর আসে এমন অধ্যায়গুলো আগে শেষ করো, বাকিগুলো পরে।",
+    description_en: "Finish the chapters that carry the most marks first, the rest later.",
   },
   {
     id: "skim_only",
     title_bn: "সংক্ষেপে ঝালাই করো",
+    title_en: "Skim and revise",
     description_bn: "বাকি অধ্যায়গুলোর মূল ধারণা ও সূত্র সংক্ষেপে পড়ে হালকা প্রস্তুতি নাও।",
+    description_en: "Read the core ideas and formulas of the remaining chapters for a light preparation.",
   },
 ];
 
@@ -425,6 +452,8 @@ export function generateExamModeDayPlan(params: {
   const bySlug = new Map(sorted.map((e) => [e.subject_slug, e]));
   const subjectNameBn = (slug: string) =>
     bySlug.get(slug)?.subject_name_bn || slug;
+  const subjectNameEn = (slug: string) =>
+    bySlug.get(slug)?.subject_name_en || slug;
 
   const netMinutes = net.netHours * 60;
   const blockMinutes = EXAM_MODE_CONFIG_V1.study_block_duration_minutes;
@@ -447,33 +476,47 @@ export function generateExamModeDayPlan(params: {
   ): ScheduledStudyBlock => {
     let task_type: StudyBlockTaskType;
     let type_chip_bn: string;
+    let type_chip_en: string;
     let why_sheet_reason: string;
+    let why_sheet_reason_en: string;
     if (ch.status === "left") {
       task_type = "remaining_syllabus";
       type_chip_bn = "বাকি সিলেবাস";
+      type_chip_en = "Remaining syllabus";
       why_sheet_reason = "বাকি সিলেবাস শেষ করতে এই অধ্যায়টি আগে ধরো।";
+      why_sheet_reason_en = "Start with this chapter to finish the remaining syllabus.";
     } else if (ch.status === "partly" || (ch.mastery_score ?? 0.8) < 0.5) {
       const isMath = sub.subject_slug.includes("math");
       task_type = isMath ? "formula_pass" : "needs_practice";
       type_chip_bn = isMath ? "সূত্র ঝালাই" : "অনুশীলন";
+      type_chip_en = isMath ? "Formula practice" : "Practice";
       why_sheet_reason = isMath
         ? "সূত্রগুলো নিজে হাতে লিখে অনুশীলন করো, তাহলে মনে থাকবে।"
         : "মূল ধারণাগুলো আবার অনুশীলন করে আয়ত্ত করো।";
+      why_sheet_reason_en = isMath
+        ? "Write the formulas by hand and practise them so they stick."
+        : "Practise the core ideas again until they are mastered.";
     } else {
       task_type = "light_review";
       type_chip_bn = "রিভিশন";
+      type_chip_en = "Revision";
       why_sheet_reason = "দ্রুত রিভিশন দিয়ে পড়া ঝালাই করো।";
+      why_sheet_reason_en = "A quick revision to refresh what you studied.";
     }
     return {
       id: `blk_${sub.subject_slug}_${ch.number}`,
       subject_slug: sub.subject_slug,
       subject_name_bn: subjectNameBn(sub.subject_slug),
+      subject_name_en: subjectNameEn(sub.subject_slug),
       chapter_title_bn: ch.title_bn,
+      chapter_title_en: ch.title_en || ch.title_bn,
       chapter_number: ch.number,
       task_type,
       duration_minutes: duration,
       type_chip_bn,
+      type_chip_en,
       why_sheet_reason: ch.why_sheet_reason || why_sheet_reason,
+      why_sheet_reason_en,
       math_exercise_label: sub.subject_slug.includes("math")
         ? `অনুশীলনী (অধ্যায় ${ch.number})`
         : undefined,
@@ -505,6 +548,9 @@ export function generateExamModeDayPlan(params: {
     }
   }
 
+  const gapSummaryEn = nextExam
+    ? `Today's plan for the ${nextExam.subject_name_en || nextExam.subject_name_bn} exam — ${net.netHours} hours of study in total (sleep ${net.sleepHours} hours, preparation buffer ${net.bufferHours} hours)`
+    : "Daily study plan";
   const gapSummary = nextExam
     ? `${nextExam.subject_name_bn} পরীক্ষার জন্য আজকের পরিকল্পনা — মোট ${toBengaliNumber(net.netHours)} ঘণ্টা পড়া (ঘুম ${toBengaliNumber(net.sleepHours)} ঘণ্টা, প্রস্তুতির বিরতি ${toBengaliNumber(net.bufferHours)} ঘণ্টা)`
     : "দৈনিক অধ্যয়ন পরিকল্পনা";
@@ -515,6 +561,7 @@ export function generateExamModeDayPlan(params: {
     gap_tier,
     spillover_subject: spilloverSubject,
     gap_summary_line_bn: gapSummary,
+    gap_summary_line_en: gapSummaryEn,
     sleep_hours: net.sleepHours,
     buffer_hours: net.bufferHours,
     net_study_hours: net.netHours,
@@ -524,6 +571,7 @@ export function generateExamModeDayPlan(params: {
       ? undefined
       : {
           message_bn: `বাকি প্রায় ${toBengaliNumber(feasibility.required_hours)} ঘণ্টার সিলেবাস আছে, কিন্তু পরীক্ষার আগে হাতে প্রায় ${toBengaliNumber(feasibility.available_hours)} ঘণ্টা। একটি পথ বেছে নাও:`,
+          message_en: `About ${feasibility.required_hours} hours of syllabus remain, but only about ${feasibility.available_hours} hours are left before the exam. Choose a path:`,
           options: feasibility.options,
         },
     phase,

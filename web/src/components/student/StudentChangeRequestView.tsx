@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Language, translations, toBengaliDigits } from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import { GitPullRequest, CheckCircle2 } from "lucide-react";
 
@@ -51,9 +51,9 @@ export const StudentChangeRequestView: React.FC<StudentChangeRequestViewProps> =
           <GitPullRequest size={22} />
         </div>
         <div>
-          <h2 style={{ fontSize: "var(--text-lg)", fontWeight: 700 }}>পড়ার সময় পরিবর্তনের অনুরোধ</h2>
+          <h2 style={{ fontSize: "var(--text-lg)", fontWeight: 700 }}>{L(lang, "পড়ার সময় পরিবর্তনের অনুরোধ", "Study Time Change Request")}</h2>
           <p style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-            অভিভাবকের অনুমোদনের জন্য আপনার প্রস্তাবিত রুটিন পরিবর্তন পাঠান
+            {L(lang, "অভিভাবকের অনুমোদনের জন্য আপনার প্রস্তাবিত রুটিন পরিবর্তন পাঠান", "Send your proposed routine change for parent approval")}
           </p>
         </div>
       </div>
@@ -71,13 +71,13 @@ export const StudentChangeRequestView: React.FC<StudentChangeRequestViewProps> =
           }}
         >
           <CheckCircle2 size={20} />
-          <span>অনুরোধটি সফলভাবে অভিভাবকের কাছে পাঠানো হয়েছে।</span>
+          <span>{L(lang, "অনুরোধটি সফলভাবে অভিভাবকের কাছে পাঠানো হয়েছে।", "Request sent to your parent successfully.")}</span>
         </div>
       ) : (
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
           <div>
             <label style={{ fontSize: "var(--text-sm)", fontWeight: 600, display: "block", marginBottom: 6 }}>
-              প্রস্তাবিত দৈনিক পড়ার সময় (মিনিট): {lang === "bn" ? toBengaliDigits(minutes) : minutes}
+              প্রস্তাবিত দৈনিক পড়ার সময় (মিনিট): {lang === "bn" ? fmtNum(lang, minutes) : minutes}
             </label>
             <input
               type="range"
@@ -92,14 +92,14 @@ export const StudentChangeRequestView: React.FC<StudentChangeRequestViewProps> =
 
           <div>
             <label style={{ fontSize: "var(--text-sm)", fontWeight: 600, display: "block", marginBottom: 6 }}>
-              পরিবর্তনের কারণ
+              {L(lang, "পরিবর্তনের কারণ", "Reason for change")}
             </label>
             <textarea
               required
               rows={3}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="উদাহরণ: আগামী সপ্তাহে স্কুলের ক্রীড়া প্রতিযোগিতা অনুশীলনের জন্য..."
+              placeholder={L(lang, "উদাহরণ: আগামী সপ্তাহে স্কুলের ক্রীড়া প্রতিযোগিতা অনুশীলনের জন্য...", "Example: school sports practice next week...")}
               style={{
                 width: "100%",
                 padding: "var(--space-3)",
@@ -112,7 +112,7 @@ export const StudentChangeRequestView: React.FC<StudentChangeRequestViewProps> =
           </div>
 
           <button type="submit" disabled={loading} className="btn-primary touch-target">
-            {loading ? "জমা হচ্ছে..." : "অনুরোধ পাঠান"}
+            {loading ? L(lang, "জমা হচ্ছে...", "Submitting...") : L(lang, "অনুরোধ পাঠান", "Send Request")}
           </button>
         </form>
       )}

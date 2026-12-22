@@ -198,3 +198,140 @@ export const translations = {
     },
   },
 };
+
+/** Pick a UI string for the active language. */
+export function L(lang: Language, bn: string, en: string): string {
+  return lang === "bn" ? bn : en;
+}
+
+/** Numbers follow the UI language (Bangla digits only in Bangla mode). */
+export function fmtNum(lang: Language, input: string | number): string {
+  return lang === "bn" ? toBengaliDigits(input) : String(input);
+}
+
+const BN_TO_EN_EXACT: Record<string, string> = {
+  "টার্গেট পরীক্ষা": "Target Exam",
+  "অর্ধবার্ষিক পরীক্ষা": "Half-Yearly Exam",
+  "বার্ষিক পরীক্ষা": "Annual Exam",
+  "প্রাক-নির্বাচনী পরীক্ষা": "Pre-Test Exam",
+  "সাধারণ গণিত": "General Math",
+  "উচ্চতর গণিত": "Higher Math",
+  "সাধারণ বিজ্ঞান": "General Science",
+  "বিজ্ঞান": "Science",
+  "গণিত": "Math",
+  "বাংলা": "Bangla",
+  "ইংরেজি": "English",
+  "পদার্থবিজ্ঞান": "Physics",
+  "রসায়ন": "Chemistry",
+  "জীববিজ্ঞান": "Biology",
+  "তথ্য ও যোগাযোগ প্রযুক্তি": "ICT",
+  "বাংলাদেশ ও বিশ্বপরিচয়": "Bangladesh & Global Studies",
+  "বাংলাদেশ ও বিশ্বপরিচয়": "Bangladesh & Global Studies",
+  "হিসাববিজ্ঞান": "Accounting",
+  "ফিন্যান্স ও ব্যাংকিং": "Finance & Banking",
+  "ব্যবসায় উদ্যোগ": "Business Entrepreneurship",
+  "ভূগোল ও পরিবেশ": "Geography & Environment",
+  "বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা": "History",
+  "ইতিহাস": "History",
+  "ধর্ম ও নৈতিক শিক্ষা": "Religion & Moral Education",
+  "কৃষি শিক্ষা": "Agriculture",
+  "গার্হস্থ্য বিজ্ঞান": "Home Science",
+  "সাধারণ পাঠ": "General Study",
+  "মেগা স্পেসড রিভিশন": "Mega Spaced Revision",
+  "স্পেসড রিভিশন": "Spaced Revision",
+  "নতুন পড়া": "New Study",
+  "নতুন পড়া": "New Study",
+  "রিভিশন": "Revision",
+  "কুইজ অনুশীলন": "Quiz Practice",
+  "কুইজ": "Quiz",
+  "বাড়ির কাজ": "Homework",
+  "বাড়ির কাজ": "Homework",
+  "পড়া": "Study",
+  "পড়া": "Study",
+  "শনিবার": "Saturday",
+  "রবিবার": "Sunday",
+  "সোমবার": "Monday",
+  "মঙ্গলবার": "Tuesday",
+  "বুধবার": "Wednesday",
+  "বৃহস্পতিবার": "Thursday",
+  "শুক্রবার": "Friday",
+  "স্কুল দিন": "School Day",
+  "স্কুল ডে": "School Day",
+  "স্কুল বন্ধ (ছুটির দিন)": "School Closed (Holiday)",
+  "নিয়মিত অধ্যয়ন": "Regular Study",
+  "নিয়মিত অধ্যয়ন": "Regular Study",
+  "তাহমিদ আলিম": "Tahmid Alim",
+  "সাপ্তাহিক লাইটনার বক্স রিভিশন ও প্র্যাকটিস টেস্ট": "Weekly Leitner Box Revision & Practice Test",
+  "সারা সপ্তাহের সব অধ্যায়ের রিভিশন ও কুইজ সম্পন্ন করো।": "Complete revision and quizzes for all chapters covered this week.",
+  "অধ্যায় ১: বাস্তব সংখ্যা — মূল ধারণা ও অনুশীলনী": "Chapter 1: Real Numbers — Core Concepts & Exercise",
+  "মূলদ ও অমূলদ সংখ্যার সংজ্ঞা পড়ো, তারপর অনুশীলনীর অঙ্কগুলো নিজে সমাধান করো।": "Read the definitions of rational and irrational numbers, then solve the exercise problems yourself.",
+  "খাদ্য ও পুষ্টি — সুষম খাদ্যের উপাদান রিভিশন": "Food & Nutrition — Balanced Diet Revision",
+  "ছয়টি খাদ্য উপাদান ও ভিটামিনের অভাবে হওয়া রোগগুলো ঝালাই করো।": "Revise the six food components and diseases caused by vitamin deficiency.",
+  "সাহিত্য পাঠ — গদ্যাংশের মূলভাব লেখা": "Literature — Write the Main Idea of the Prose",
+  "গদ্যাংশটি দুবার পড়ে মূলভাব নিজের ভাষায় ৫ বাক্যে লেখো।": "Read the prose twice and write its main idea in 5 sentences in your own words.",
+  "সংখ্যা পদ্ধতি — বাইনারি রূপান্তর অনুশীলন": "Number System — Binary Conversion Practice",
+  "দশমিক থেকে বাইনারি ও বাইনারি থেকে দশমিকে রূপান্তরের ১০টি অঙ্ক করো।": "Solve 10 decimal-to-binary and binary-to-decimal conversion problems.",
+};
+
+const BN_TO_EN_PHRASES: Array<[string, string]> = [
+  ["সকল কাজ", "All tasks"],
+  ["জ্ঞানমূলক", "Knowledge"],
+  ["অনুধাবনমূলক", "Comprehension"],
+  ["অনুধাবন", "Comprehension"],
+  ["প্রয়োগমূলক", "Application"],
+  ["প্রয়োগমূলক", "Application"],
+  ["প্রয়োগ", "Application"],
+  ["উচ্চতর দক্ষতা", "Higher-order skill"],
+  ["পূর্ণমান", "Full marks"],
+  ["বাকি সিলেবাস", "Remaining syllabus"],
+  ["সূত্র ঝালাই", "Formula practice"],
+  ["অনুশীলন", "Practice"],
+  ["সম্পন্ন", "Done"],
+  ["আংশিক", "Partly"],
+  ["বাকি আছে", "Remaining"],
+  ["দুর্বল", "Weak"],
+  ["ফোকাস", "Focus"],
+  ["নতুন পড়া ও স্পেসড রিভিশন", "New Study & Spaced Revision"],
+  ["নতুন পড়া ও স্পেসড রিভিশন", "New Study & Spaced Revision"],
+  ["বোর্ড-স্টাইল", "Board-style"],
+  ["সৃজনশীল প্রশ্ন ব্যাংক", "Creative Question Bank"],
+  ["সৃজনশীল", "Creative"],
+  ["অধ্যায়", "Chapter"],
+  ["অধ্যায়", "Chapter"],
+  ["শ্রেণি", "Class"],
+  ["বিষয়", "Subject"],
+  ["বিষয়", "Subject"],
+  ["পৃষ্ঠা", "Page"],
+  ["নম্বর", "marks"],
+  ["মিনিট", "minutes"],
+  ["ঘণ্টা", "hours"],
+  ["ঘন্টা", "hours"],
+  ["দিন", "days"],
+  [" মি ", " min "],
+  [" মি•", " min •"],
+  ["মি)", "min)"],
+];
+
+/**
+ * Localize data-driven labels (subjects, exam names, routine reasons,
+ * fallback tasks) that arrive in Bangla regardless of the UI language.
+ * Textbook chapter/question content itself is left as-is.
+ */
+export function localizeText(lang: Language, text: string | null | undefined): string {
+  if (!text) return "";
+  if (lang === "bn") return text;
+  const trimmed = text.trim();
+  if (BN_TO_EN_EXACT[trimmed]) return BN_TO_EN_EXACT[trimmed];
+  // "অর্ধবার্ষিক পরীক্ষা (Half-Yearly Exam)" -> "Half-Yearly Exam"
+  const paren = trimmed.match(/^[\u0980-\u09FF\s/–-]+?\(([A-Za-z][^)]*)\)$/);
+  if (paren) return paren[1].trim();
+  let out = text;
+  for (const [bn, en] of Object.entries(BN_TO_EN_EXACT).sort((a, b) => b[0].length - a[0].length)) {
+    out = out.split(bn).join(en);
+  }
+  for (const [bn, en] of BN_TO_EN_PHRASES) {
+    out = out.split(bn).join(en);
+  }
+  out = out.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
+  return out.replace(/\s{2,}/g, " ").trim();
+}

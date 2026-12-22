@@ -18,7 +18,7 @@ import {
   getActiveRevisionQueue,
 } from "@/lib/revision-queue-engine";
 import RevisionSessionView from "./RevisionSessionView";
-import { toBengaliDigits, Language } from "@/lib/i18n";
+import { toBengaliDigits, Language, fmtNum, L, localizeText } from "@/lib/i18n";
 
 interface RevisionQueueViewProps {
   lang?: Language;
@@ -135,7 +135,7 @@ export default function RevisionQueueView({
           <RotateCcw className="w-4 h-4 animate-spin-reverse" />
           <span>
             {lang === "bn"
-              ? `আজকের রিভিশন শুরু করো (${toBengaliDigits(dueItems.length)}টি বাকি)`
+              ? `আজকের রিভিশন শুরু করো (${fmtNum(lang, dueItems.length)}টি বাকি)`
               : `Start Today's Revision (${dueItems.length} Due)`}
           </span>
         </button>
@@ -149,7 +149,7 @@ export default function RevisionQueueView({
             {lang === "bn" ? "লাইটনার ৪-বক্স মেমোরি পাইপলাইন" : "Leitner 4-Box Memory Pipeline"}
           </h3>
           <span className="text-xs text-slate-500 font-medium">
-            {lang === "bn" ? `মোট অধ্যায় কিউ: ${toBengaliDigits(queue.length)}টি` : `Total Queued: ${queue.length} topics`}
+            {lang === "bn" ? `মোট অধ্যায় কিউ: ${fmtNum(lang, queue.length)}টি` : `Total Queued: ${queue.length} topics`}
           </span>
         </div>
 
@@ -168,7 +168,7 @@ export default function RevisionQueueView({
               <span>{lang === "bn" ? "১ দিন" : "1 Day"}</span>
             </div>
             <div className="text-2xl font-extrabold text-rose-900 dark:text-rose-100 mt-2">
-              {lang === "bn" ? toBengaliDigits(boxCounts[1]) : boxCounts[1]}
+              {lang === "bn" ? fmtNum(lang, boxCounts[1]) : boxCounts[1]}
             </div>
             <p className="text-[11px] text-rose-600 dark:text-rose-300 mt-1">
               {lang === "bn" ? "প্রতিদিনের রিভিশন" : "Daily Review"}
@@ -189,7 +189,7 @@ export default function RevisionQueueView({
               <span>{lang === "bn" ? "৩ দিন" : "3 Days"}</span>
             </div>
             <div className="text-2xl font-extrabold text-amber-900 dark:text-amber-100 mt-2">
-              {lang === "bn" ? toBengaliDigits(boxCounts[2]) : boxCounts[2]}
+              {lang === "bn" ? fmtNum(lang, boxCounts[2]) : boxCounts[2]}
             </div>
             <p className="text-[11px] text-amber-600 dark:text-amber-300 mt-1">
               {lang === "bn" ? "প্রাথমিক ধারণ" : "Initial Retention"}
@@ -210,7 +210,7 @@ export default function RevisionQueueView({
               <span>{lang === "bn" ? "৭ দিন" : "7 Days"}</span>
             </div>
             <div className="text-2xl font-extrabold text-blue-900 dark:text-blue-100 mt-2">
-              {lang === "bn" ? toBengaliDigits(boxCounts[3]) : boxCounts[3]}
+              {lang === "bn" ? fmtNum(lang, boxCounts[3]) : boxCounts[3]}
             </div>
             <p className="text-[11px] text-blue-600 dark:text-blue-300 mt-1">
               {lang === "bn" ? "মাঝারি ধারণ" : "Intermediate"}
@@ -231,7 +231,7 @@ export default function RevisionQueueView({
               <span>{lang === "bn" ? "১৬ দিন" : "16 Days"}</span>
             </div>
             <div className="text-2xl font-extrabold text-purple-900 dark:text-purple-100 mt-2">
-              {lang === "bn" ? toBengaliDigits(boxCounts[4]) : boxCounts[4]}
+              {lang === "bn" ? fmtNum(lang, boxCounts[4]) : boxCounts[4]}
             </div>
             <p className="text-[11px] text-purple-600 dark:text-purple-300 mt-1">
               {lang === "bn" ? "মজবুত স্মৃতি" : "Strong Memory"}
@@ -251,7 +251,7 @@ export default function RevisionQueueView({
               : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
           }`}
         >
-          {lang === "bn" ? `সকল অধ্যায় (${toBengaliDigits(queue.length)})` : `All Topics (${queue.length})`}
+          {lang === "bn" ? `সকল অধ্যায় (${fmtNum(lang, queue.length)})` : `All Topics (${queue.length})`}
         </button>
 
         <button
@@ -263,7 +263,7 @@ export default function RevisionQueueView({
           }`}
         >
           <Clock className="w-3.5 h-3.5" />
-          {lang === "bn" ? `আজকের বাকি (${toBengaliDigits(dueItems.length)})` : `Due Today (${dueItems.length})`}
+          {lang === "bn" ? `আজকের বাকি (${fmtNum(lang, dueItems.length)})` : `Due Today (${dueItems.length})`}
         </button>
 
         {[1, 2, 3, 4].map((b) => (
@@ -276,7 +276,7 @@ export default function RevisionQueueView({
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
             }`}
           >
-            Box {b} ({lang === "bn" ? toBengaliDigits(boxCounts[b as keyof typeof boxCounts]) : boxCounts[b as keyof typeof boxCounts]})
+            Box {b} ({lang === "bn" ? fmtNum(lang, boxCounts[b as keyof typeof boxCounts]) : boxCounts[b as keyof typeof boxCounts]})
           </button>
         ))}
       </div>
@@ -300,7 +300,7 @@ export default function RevisionQueueView({
                     {item.subject}
                   </span>
                   <span className={`text-[11px] font-bold px-2 py-0.5 rounded border ${boxBadge}`}>
-                    Box {item.box} • {lang === "bn" ? `${toBengaliDigits(item.interval_days)} দিন ব্যবধান` : `${item.interval_days}d interval`}
+                    Box {item.box} • {lang === "bn" ? `${fmtNum(lang, item.interval_days)} দিন ব্যবধান` : `${item.interval_days}d interval`}
                   </span>
                   {item.is_due ? (
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200">
@@ -325,7 +325,7 @@ export default function RevisionQueueView({
                     {item.book_title}
                   </span>
                   <span className="text-indigo-600 dark:text-indigo-400 font-semibold">
-                     এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? toBengaliDigits(item.printed_page_start) : item.printed_page_start}–{lang === "bn" ? toBengaliDigits(item.printed_page_end) : item.printed_page_end}
+                     এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? fmtNum(lang, item.printed_page_start) : item.printed_page_start}–{lang === "bn" ? fmtNum(lang, item.printed_page_end) : item.printed_page_end}
                   </span>
                 </div>
               </div>

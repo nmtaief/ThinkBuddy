@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { StudyTask, PageStudyBreakdown, HomeworkTask } from "@/lib/types";
-import { Language, translations, toBengaliDigits } from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import {
   enrichStudyTaskWithCurriculumData,
   getStudyBreakdownForTask,
@@ -93,7 +93,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
     const mins = Math.floor(totalSeconds / 60);
     const secs = totalSeconds % 60;
     const formatted = `${String(mins).padStart(2, "0")} : ${String(secs).padStart(2, "0")}`;
-    return lang === "bn" ? toBengaliDigits(formatted) : formatted;
+    return lang === "bn" ? fmtNum(lang, formatted) : formatted;
   };
 
   // Dynamically resolve authentic NCTB curriculum pages & board homework tasks
@@ -559,19 +559,19 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
       ? (lang === "bn" ? "সব উত্তর দেওয়া শেষ! ফলাফল দেখো! " : "All answered! Click to view score! ")
       : answeredCount > 0
         ? (lang === "bn"
-            ? `${toBengaliDigits(answeredCount)}/${toBengaliDigits(quizQuestions.length)} উত্তর দিয়েছো, দারুণ! `
+            ? `${fmtNum(lang, answeredCount)}/${fmtNum(lang, quizQuestions.length)} উত্তর দিয়েছো, দারুণ! `
             : `${answeredCount}/${quizQuestions.length} answered, keep going! `)
         : (lang === "bn" ? "প্রশ্নগুলো পড়ে সঠিক উত্তর বাছাই করো! " : "Pick your answers below! ")
     : quizPct >= 80
       ? (lang === "bn"
-          ? `অসাধারণ! ${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)} (${toBengaliDigits(quizPct)}%)! `
+          ? `অসাধারণ! ${fmtNum(lang, quizScore)}/${fmtNum(lang, quizQuestions.length)} (${fmtNum(lang, quizPct)}%)! `
           : `Awesome! ${quizScore}/${quizQuestions.length} (${quizPct}%)! `)
       : quizPct >= 50
         ? (lang === "bn"
-            ? `ভালো করেছো! স্কোর ${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)} `
+            ? `ভালো করেছো! স্কোর ${fmtNum(lang, quizScore)}/${fmtNum(lang, quizQuestions.length)} `
             : `Good job! Scored ${quizScore}/${quizQuestions.length} `)
         : (lang === "bn"
-            ? `চিন্তা নেই (${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)})! ব্যাখ্যাগুলো পড়ি `
+            ? `চিন্তা নেই (${fmtNum(lang, quizScore)}/${fmtNum(lang, quizQuestions.length)})! ব্যাখ্যাগুলো পড়ি `
             : `Keep practicing (${quizScore}/${quizQuestions.length})! Let's review `);
 
   const totalChecklistItems = defaultPagesBreakdown.length + homeworkList.length + 1;
@@ -588,11 +588,11 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
       ? (lang === "bn" ? "সেশন ১০০% সম্পন্ন! চমৎকার! " : "100% session complete! Amazing! ")
       : quizSubmitted
         ? (lang === "bn"
-            ? `কুইজ স্কোর ${toBengaliDigits(quizScore)}/${toBengaliDigits(quizQuestions.length)}! সেশন শেষ করতে পারো `
+            ? `কুইজ স্কোর ${fmtNum(lang, quizScore)}/${fmtNum(lang, quizQuestions.length)}! সেশন শেষ করতে পারো `
             : `Quiz score ${quizScore}/${quizQuestions.length}! Ready to finish `)
         : doneChecklistItems > 0
           ? (lang === "bn"
-              ? `দারুণ! অগ্রগতি ${toBengaliDigits(sessionProgressPct)}% সম্পন্ন হয়েছে `
+              ? `দারুণ! অগ্রগতি ${fmtNum(lang, sessionProgressPct)}% সম্পন্ন হয়েছে `
               : `Great pace! ${sessionProgressPct}% progress done `)
           : (lang === "bn"
               ? "পৃষ্ঠা পড়ে টিক দাও, আমি সাথে আছি! "
@@ -695,7 +695,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
               <Layers size={13} />
               <span>
                 {lang === "bn"
-                  ? `অধ্যায় বিভাজন: অংশ ${toBengaliDigits(chapterPart)} / ${toBengaliDigits(chapterTotalParts)}`
+                  ? `অধ্যায় বিভাজন: অংশ ${fmtNum(lang, chapterPart)} / ${fmtNum(lang, chapterTotalParts)}`
                   : `Chapter Chunk: Part ${chapterPart} of ${chapterTotalParts}`}
               </span>
             </span>
@@ -731,7 +731,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
               {task.book_title || "সাধারণ বিজ্ঞান (NCTB)"} — {t.student.printedPage}:{" "}
               <strong style={{ color: "var(--color-primary)" }}>
                 {lang === "bn"
-                  ? `${toBengaliDigits(task.printed_page_start || 42)} – ${toBengaliDigits(task.printed_page_end || 44)}`
+                  ? `${fmtNum(lang, task.printed_page_start || 42)} – ${fmtNum(lang, task.printed_page_end || 44)}`
                   : `${task.printed_page_start || 42} – ${task.printed_page_end || 44}`}
               </strong>
             </span>
@@ -812,7 +812,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
 
           <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)", fontWeight: 600 }}>
             {lang === "bn"
-              ? `সম্পন্ন: ${toBengaliDigits(completedPagesCount)} / ${toBengaliDigits(defaultPagesBreakdown.length)} পৃষ্ঠা`
+              ? `সম্পন্ন: ${fmtNum(lang, completedPagesCount)} / ${fmtNum(lang, defaultPagesBreakdown.length)} পৃষ্ঠা`
               : `Completed: ${completedPagesCount} / ${defaultPagesBreakdown.length} Pages`}
           </span>
         </div>
@@ -869,7 +869,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                             fontWeight: 700,
                           }}
                         >
-                          {lang === "bn" ? `পৃষ্ঠা ${toBengaliDigits(pageItem.page)}` : `Page ${pageItem.page}`}
+                          {lang === "bn" ? `পৃষ্ঠা ${fmtNum(lang, pageItem.page)}` : `Page ${pageItem.page}`}
                         </span>
                         <h3 style={{ fontSize: "var(--text-base)", fontWeight: 700, margin: 0 }}>
                           {pageItem.title}
@@ -900,7 +900,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                         className="btn-secondary touch-target"
                         style={{ padding: "4px 12px", fontSize: "var(--text-xs)", fontWeight: 600 }}
                       >
-                        {lang === "bn" ? `পৃষ্ঠা ${toBengaliDigits(pageItem.page)} পড়া শেষ` : `Mark Read`}
+                        {lang === "bn" ? `পৃষ্ঠা ${fmtNum(lang, pageItem.page)} পড়া শেষ` : `Mark Read`}
                       </button>
                     )}
                   </div>
@@ -920,7 +920,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                       <FileText size={15} style={{ color: "var(--color-primary)" }} />
                       <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--color-primary)" }}>
                         {lang === "bn"
-                          ? `পৃষ্ঠা ${toBengaliDigits(pageItem.page)} এর মূল সারসংক্ষেপ ও টেকঅ্যাওয়ে:`
+                          ? `পৃষ্ঠা ${fmtNum(lang, pageItem.page)} এর মূল সারসংক্ষেপ ও টেকঅ্যাওয়ে:`
                           : `Page ${pageItem.page} Key Takeaways & Summary:`}
                       </span>
                     </div>
@@ -950,7 +950,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
             <div>
               <h2 style={{ fontSize: "var(--text-lg)", fontWeight: 700, margin: 0 }}>
                 {lang === "bn"
-                  ? `পৃষ্ঠা ${toBengaliDigits(startPage)}–${toBengaliDigits(endPage)} এর উপর বাড়ির কাজ (Homework / HW)`
+                  ? `পৃষ্ঠা ${fmtNum(lang, startPage)}–${fmtNum(lang, endPage)} এর উপর বাড়ির কাজ (Homework / HW)`
                   : `Homework Tasks on Pages ${startPage}–${endPage}`}
               </h2>
               <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
@@ -971,7 +971,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
             }}
           >
             {lang === "bn"
-              ? `HW সম্পন্ন: ${toBengaliDigits(completedHwCount)} / ${toBengaliDigits(homeworkList.length)}`
+              ? `HW সম্পন্ন: ${fmtNum(lang, completedHwCount)} / ${fmtNum(lang, homeworkList.length)}`
               : `Done: ${completedHwCount} / ${homeworkList.length}`}
           </span>
         </div>
@@ -1006,7 +1006,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                   }}
                 >
                   <strong style={{ color: "var(--color-primary)" }}>
-                    {lang === "bn" ? `বাড়ির কাজ ${toBengaliDigits(idx + 1)}: ` : `HW ${idx + 1}: `}
+                    {lang === "bn" ? `বাড়ির কাজ ${fmtNum(lang, idx + 1)}: ` : `HW ${idx + 1}: `}
                   </strong>
                   {hw.title_bn}
                 </span>
@@ -1088,14 +1088,14 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
               <span>{lang === "bn" ? "মূল তত্ত্ব ও ফর্মুলা সামারি" : "Core Concepts & Formula Summary"}</span>
             </div>
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: "var(--text-xs)", lineHeight: 1.7, color: "var(--color-text-secondary)" }}>
-              <li><strong>পাঠ্যবইয়ের পরিধি:</strong> {enrichedTask.chapter_title} (পৃষ্ঠা {toBengaliDigits(startPage)}–{toBengaliDigits(endPage)})</li>
+              <li><strong>{L(lang, "পাঠ্যবইয়ের পরিধি:", "Textbook scope:")}</strong> {enrichedTask.chapter_title} ({L(lang, "পৃষ্ঠা", "Page")} {fmtNum(lang, startPage)}–{fmtNum(lang, endPage)})</li>
               {curriculumData.notes?.core_concepts?.slice(0, 3).map((concept, idx) => (
-                <li key={idx}><strong>মূল পয়েন্ট {toBengaliDigits(idx + 1)}:</strong> {concept}</li>
+                <li key={idx}><strong>{L(lang, "মূল পয়েন্ট", "Key point")} {fmtNum(lang, idx + 1)}:</strong> {concept}</li>
               ))}
               {curriculumData.notes?.key_formulas_or_reactions?.slice(0, 2).map((formula, idx) => (
                 <li key={`f-${idx}`} style={{ color: "var(--color-primary)", fontWeight: 600 }}>{formula}</li>
               ))}
-              <li><strong>স্ব-মূল্যায়ন:</strong> উপরের {toBengaliDigits(homeworkList.length)}টি বাড়ির কাজ খাতায় সমাধান করে টিক দাও।</li>
+              <li><strong>{L(lang, "স্ব-মূল্যায়ন:", "Self-check:")}</strong> {lang === "bn" ? `উপরের ${fmtNum(lang, homeworkList.length)}টি বাড়ির কাজ খাতায় সমাধান করে টিক দাও।` : `Solve the ${homeworkList.length} homework tasks above in your notebook and tick them off.`}</li>
             </ul>
           </div>
 
@@ -1129,10 +1129,10 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
               <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
                 {bankScope
                   ? (lang === "bn"
-                    ? `প্রশ্ন ব্যাংক থেকে এই ${bankScope.startsWith("chapter") ? "অধ্যায়ের" : "বিষয়ের"} ${toBengaliDigits(quizQuestions.length)}টি বহুনির্বাচনি — স্কোরে তোমার অগ্রগতি মাপা হবে`
+                    ? `প্রশ্ন ব্যাংক থেকে এই ${bankScope.startsWith("chapter") ? "অধ্যায়ের" : "বিষয়ের"} ${fmtNum(lang, quizQuestions.length)}টি বহুনির্বাচনি — স্কোরে তোমার অগ্রগতি মাপা হবে`
                     : `${quizQuestions.length} bank MCQs for this ${bankScope.startsWith("chapter") ? "chapter" : "subject"} — score updates your progress`)
                   : (lang === "bn"
-                    ? `পৃষ্ঠা ${toBengaliDigits(startPage)}–${toBengaliDigits(endPage)} এর ধারণার ওপর ${toBengaliDigits(quizQuestions.length)}টি দ্রুত বহুনির্বাচনি প্রশ্ন`
+                    ? `পৃষ্ঠা ${fmtNum(lang, startPage)}–${fmtNum(lang, endPage)} এর ধারণার ওপর ${fmtNum(lang, quizQuestions.length)}টি দ্রুত বহুনির্বাচনি প্রশ্ন`
                     : `${quizQuestions.length} quick MCQs on pages ${startPage}–${endPage}`)}
               </span>
             </div>
@@ -1176,7 +1176,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
               </button>
             ) : (
               <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--color-primary)" }}>
-                {lang === "bn" ? `${toBengaliDigits(quizQuestions.length)}টি প্রশ্ন • মান ১ করে` : `${quizQuestions.length} Questions • 1 mark each`}
+                {lang === "bn" ? `${fmtNum(lang, quizQuestions.length)}টি প্রশ্ন • মান ১ করে` : `${quizQuestions.length} Questions • 1 mark each`}
               </span>
             )}
           </div>
@@ -1211,7 +1211,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                         borderRadius: "var(--radius-full)",
                       }}
                     >
-                      {lang === "bn" ? `প্রশ্ন ${toBengaliDigits(qIndex + 1)}` : `Q${qIndex + 1}`}
+                      {lang === "bn" ? `প্রশ্ন ${fmtNum(lang, qIndex + 1)}` : `Q${qIndex + 1}`}
                     </span>
                     <h3 style={{ fontSize: "var(--text-base)", fontWeight: 700, margin: 0 }}>
                       {lang === "bn" ? q.question_bn : (q.question_en || q.question_bn)}
@@ -1275,7 +1275,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                               color: isSelected ? "#ffffff" : "var(--color-text-muted)",
                             }}
                           >
-                            {lang === "bn" ? toBengaliDigits(optIdx + 1) : optIdx + 1}
+                            {lang === "bn" ? fmtNum(lang, optIdx + 1) : optIdx + 1}
                           </span>
                           <span>{optText}</span>
                         </button>
@@ -1328,7 +1328,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
                               <div style={{ fontSize: "var(--text-xs)", fontWeight: 800, color: "var(--color-success)" }}>
                                 {lang === "bn"
-                                  ? `✅ সঠিক উত্তর (${toBengaliDigits(q.correctIndex + 1)}): ${correctText}`
+                                  ? `✅ সঠিক উত্তর (${fmtNum(lang, q.correctIndex + 1)}): ${correctText}`
                                   : `✅ Correct Answer (${q.correctIndex + 1}): ${correctText}`}
                               </div>
                               <button
@@ -1471,7 +1471,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                           >
                             <div style={{ fontWeight: 800, marginBottom: 6 }}>
                               {lang === "bn"
-                                ? `✅ সঠিক উত্তর (${toBengaliDigits(q.correctIndex + 1)}): ${correctText}`
+                                ? `✅ সঠিক উত্তর (${fmtNum(lang, q.correctIndex + 1)}): ${correctText}`
                                 : `✅ Correct Answer (${q.correctIndex + 1}): ${correctText}`}
                             </div>
                             <div style={{ fontWeight: 700, marginBottom: 4 }}>
@@ -1541,7 +1541,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                       <div style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--color-text)" }}>
                         {lang === "bn"
-                          ? `উত্তর দেওয়া হয়েছে: ${toBengaliDigits(answeredCount)} / ${toBengaliDigits(quizQuestions.length)}টি প্রশ্ন`
+                          ? `উত্তর দেওয়া হয়েছে: ${fmtNum(lang, answeredCount)} / ${fmtNum(lang, quizQuestions.length)}টি প্রশ্ন`
                           : `Answered: ${answeredCount} / ${quizQuestions.length} questions`}
                       </div>
                       {unansweredItems.length > 0 && (
@@ -1564,13 +1564,13 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                                 fontSize: "11px",
                                 cursor: "pointer",
                               }}
-                              title={lang === "bn" ? `প্রশ্ন ${toBengaliDigits(item.number)}-এ যান` : `Jump to Q${item.number}`}
+                              title={lang === "bn" ? `প্রশ্ন ${fmtNum(lang, item.number)}-এ যান` : `Jump to Q${item.number}`}
                             >
-                              {lang === "bn" ? toBengaliDigits(item.number) : item.number}
+                              {lang === "bn" ? fmtNum(lang, item.number) : item.number}
                             </button>
                           ))}
                           {unansweredItems.length > 6 && (
-                            <span>+{lang === "bn" ? toBengaliDigits(unansweredItems.length - 6) : unansweredItems.length - 6}</span>
+                            <span>+{lang === "bn" ? fmtNum(lang, unansweredItems.length - 6) : unansweredItems.length - 6}</span>
                           )}
                         </div>
                       )}
@@ -1639,7 +1639,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                         {lang === "bn" ? "তোমার অর্জিত স্কোর: " : "Your Score: "}
                         <strong style={{ color: quizPct >= 50 ? "var(--color-success)" : "var(--color-warning)", fontSize: "var(--text-base)" }}>
                           {lang === "bn"
-                            ? `${toBengaliDigits(quizScore)} / ${toBengaliDigits(quizQuestions.length)} (${toBengaliDigits(quizPct)}%)`
+                            ? `${fmtNum(lang, quizScore)} / ${fmtNum(lang, quizQuestions.length)} (${fmtNum(lang, quizPct)}%)`
                             : `${quizScore} / ${quizQuestions.length} (${quizPct}%)`}
                         </strong>
                       </div>
@@ -1695,7 +1695,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
             </div>
             <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
               {lang === "bn"
-                ? `মোট অধ্যয়নকৃত সময়: ${formatTimer(secondsElapsed)} • পৃষ্ঠা ${toBengaliDigits(completedPagesCount)}/${toBengaliDigits(defaultPagesBreakdown.length)} • অগ্রগতি ${toBengaliDigits(sessionProgressPct)}%`
+                ? `মোট অধ্যয়নকৃত সময়: ${formatTimer(secondsElapsed)} • পৃষ্ঠা ${fmtNum(lang, completedPagesCount)}/${fmtNum(lang, defaultPagesBreakdown.length)} • অগ্রগতি ${fmtNum(lang, sessionProgressPct)}%`
                 : `Total Time Spent: ${formatTimer(secondsElapsed)} • Pages ${completedPagesCount}/${defaultPagesBreakdown.length} • Progress ${sessionProgressPct}%`}
             </div>
           </div>

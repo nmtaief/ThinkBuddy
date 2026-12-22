@@ -18,7 +18,7 @@ import {
   getActiveRevisionQueue,
   recordRevisionReviewOutcome,
 } from "@/lib/revision-queue-engine";
-import { toBengaliDigits } from "@/lib/i18n";
+import { toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
 import { useVoiceBuddy } from "@/hooks/useVoiceBuddy";
 import { buildDeepQuestionExplanation } from "@/lib/deep-explanation-engine";
@@ -138,11 +138,11 @@ export default function RevisionSessionView({
     const revBubble =
       revPct >= 80
         ? (lang === "bn"
-            ? `চমৎকার রিভিশন! ${toBengaliDigits(score)}/${toBengaliDigits(items.length)} সঠিক! `
+            ? `চমৎকার রিভিশন! ${fmtNum(lang, score)}/${fmtNum(lang, items.length)} সঠিক! `
             : `Awesome revision! ${score}/${items.length} correct! `)
         : revPct >= 50
           ? (lang === "bn"
-              ? `ভালো হয়েছে! ${toBengaliDigits(score)}/${toBengaliDigits(items.length)} সঠিক `
+              ? `ভালো হয়েছে! ${fmtNum(lang, score)}/${fmtNum(lang, items.length)} সঠিক `
               : `Nice work! ${score}/${items.length} correct `)
           : (lang === "bn"
               ? `ভুলগুলো বক্স ১-এ রাখা হয়েছে — আরেকবার চর্চা করো! `
@@ -165,7 +165,7 @@ export default function RevisionSessionView({
           </h2>
           <p className="text-sm text-slate-500 mt-1">
             {lang === "bn"
-              ? `তুমি ${toBengaliDigits(items.length)}টি প্রশ্নের মধ্যে ${toBengaliDigits(score)}টি সঠিক উত্তর দিয়েছ।`
+              ? `তুমি ${fmtNum(lang, items.length)}টি প্রশ্নের মধ্যে ${fmtNum(lang, score)}টি সঠিক উত্তর দিয়েছ।`
               : `You scored ${score} out of ${items.length} revision questions.`}
           </p>
         </div>
@@ -197,7 +197,7 @@ export default function RevisionSessionView({
                         {it?.subject}
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {it?.chapter_title} (পৃষ্ঠা {lang === "bn" ? toBengaliDigits(it?.question.textbook_page || 1) : it?.question.textbook_page})
+                        {it?.chapter_title} (পৃষ্ঠা {lang === "bn" ? fmtNum(lang, it?.question.textbook_page || 1) : it?.question.textbook_page})
                       </div>
                     </div>
                   </div>
@@ -246,10 +246,10 @@ export default function RevisionSessionView({
 
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-            {lang === "bn" ? "প্রশ্ন " : "Question "} {lang === "bn" ? toBengaliDigits(currentIndex + 1) : currentIndex + 1} / {lang === "bn" ? toBengaliDigits(items.length) : items.length}
+            {lang === "bn" ? "প্রশ্ন " : "Question "} {lang === "bn" ? fmtNum(lang, currentIndex + 1) : currentIndex + 1} / {lang === "bn" ? fmtNum(lang, items.length) : items.length}
           </span>
           <span className="text-xs font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 flex items-center gap-1">
-            <RotateCcw className="w-3 h-3" /> Box {currentItem.box} ({lang === "bn" ? `${toBengaliDigits(currentItem.interval_days)} দিন ব্যবধান` : `${currentItem.interval_days}d interval`})
+            <RotateCcw className="w-3 h-3" /> Box {currentItem.box} ({lang === "bn" ? `${fmtNum(lang, currentItem.interval_days)} দিন ব্যবধান` : `${currentItem.interval_days}d interval`})
           </span>
         </div>
       </div>
@@ -270,7 +270,7 @@ export default function RevisionSessionView({
             {currentItem.subject} • {currentItem.chapter_title}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-             {currentItem.book_title} (পৃষ্ঠা {lang === "bn" ? toBengaliDigits(currentItem.printed_page_start) : currentItem.printed_page_start}–{lang === "bn" ? toBengaliDigits(currentItem.printed_page_end) : currentItem.printed_page_end})
+             {currentItem.book_title} (পৃষ্ঠা {lang === "bn" ? fmtNum(lang, currentItem.printed_page_start) : currentItem.printed_page_start}–{lang === "bn" ? fmtNum(lang, currentItem.printed_page_end) : currentItem.printed_page_end})
           </div>
           <h3 className="text-base font-bold text-slate-900 dark:text-white leading-relaxed">
             {currentItem.question.question_bn}
@@ -393,7 +393,7 @@ export default function RevisionSessionView({
                 </div>
 
                 <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold flex items-center gap-1">
-                   এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? toBengaliDigits(currentItem.question.textbook_page) : currentItem.question.textbook_page}
+                   এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? fmtNum(lang, currentItem.question.textbook_page) : currentItem.question.textbook_page}
                 </div>
               </div>
             </div>

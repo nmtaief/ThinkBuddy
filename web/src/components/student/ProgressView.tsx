@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Language, translations, toBengaliDigits } from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { ThinkBuddyMascot, MascotState } from "@/components/student/ThinkBuddyMascot";
 import {
   CheckCircle2,
@@ -227,16 +227,16 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
   const performanceInsightsBn: string[] = [
     lastQuizResult
       ? lastQuizResult.percentage >= 75
-        ? `সর্বশেষ কুইজে ${toBengaliDigits(lastQuizResult.score)}/${toBengaliDigits(lastQuizResult.total)} (${toBengaliDigits(lastQuizResult.percentage)}%) পেয়েছো — চমৎকার! `
-        : `সর্বশেষ কুইজে ${toBengaliDigits(lastQuizResult.score)}/${toBengaliDigits(lastQuizResult.total)} হয়েছে — একটু অনুশীলনেই ১০০% হবে! `
+        ? `সর্বশেষ কুইজে ${fmtNum(lang, lastQuizResult.score)}/${fmtNum(lang, lastQuizResult.total)} (${fmtNum(lang, lastQuizResult.percentage)}%) পেয়েছো — চমৎকার! `
+        : `সর্বশেষ কুইজে ${fmtNum(lang, lastQuizResult.score)}/${fmtNum(lang, lastQuizResult.total)} হয়েছে — একটু অনুশীলনেই ১০০% হবে! `
       : overallMastery >= 75
-        ? `তোমার সামগ্রিক দক্ষতা ${toBengaliDigits(overallMastery)}% — দারুণ এগোচ্ছো! `
-        : `সামগ্রিক দক্ষতা ${toBengaliDigits(overallMastery)}% — আজই রিভিশন দিয়ে আরও এগিয়ে যাও! `,
+        ? `তোমার সামগ্রিক দক্ষতা ${fmtNum(lang, overallMastery)}% — দারুণ এগোচ্ছো! `
+        : `সামগ্রিক দক্ষতা ${fmtNum(lang, overallMastery)}% — আজই রিভিশন দিয়ে আরও এগিয়ে যাও! `,
     weakTopics.length > 0
       ? `${weakTopics[0].subject}-এর "${weakTopics[0].chapter}"-এ একটু বেশি মনোযোগ দাও! `
       : "সব অধ্যায়েই দারুণ ভারসাম্য রয়েছে — চালিয়ে যাও! ",
     streakDays > 0
-      ? `${toBengaliDigits(streakDays)} দিনের ধারাবাহিকতা বজায় আছে — প্রতিদিন ৩০ মিনিট পড়ো! `
+      ? `${fmtNum(lang, streakDays)} দিনের ধারাবাহিকতা বজায় আছে — প্রতিদিন ৩০ মিনিট পড়ো! `
       : "আজ থেকে তোমার পড়াশোনার স্ট্রিক শুরু করো! ✨",
   ];
 
@@ -280,7 +280,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
           className="flex items-center gap-2 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-md hover:shadow-lg transition-all self-start sm:self-auto cursor-pointer"
         >
           <RotateCcw className="w-4 h-4" />
-          {lang === "bn" ? `আজকের রিভিশন শুরু করো (${toBengaliDigits(dueRevisionCount)}টি বাকি)` : `Start Daily Revision (${dueRevisionCount} Due)`}
+          {lang === "bn" ? `আজকের রিভিশন শুরু করো (${fmtNum(lang, dueRevisionCount)}টি বাকি)` : `Start Daily Revision (${dueRevisionCount} Due)`}
         </button>
       </div>
 
@@ -302,10 +302,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
             <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
               {lastQuizResult
                 ? lang === "bn"
-                  ? `সর্বশেষ ফলাফল: ${lastQuizResult.subject} (${toBengaliDigits(lastQuizResult.score)}/${toBengaliDigits(lastQuizResult.total)})`
+                  ? `সর্বশেষ ফলাফল: ${lastQuizResult.subject} (${fmtNum(lang, lastQuizResult.score)}/${fmtNum(lang, lastQuizResult.total)})`
                   : `Latest Result: ${lastQuizResult.subject} (${lastQuizResult.score}/${lastQuizResult.total})`
                 : lang === "bn"
-                  ? `সামগ্রিক দক্ষতা: ${toBengaliDigits(overallMastery)}% • ${toBengaliDigits(masteredTopics.length)}টি অধ্যায় আয়ত্তে`
+                  ? `সামগ্রিক দক্ষতা: ${fmtNum(lang, overallMastery)}% • ${fmtNum(lang, masteredTopics.length)}টি অধ্যায় আয়ত্তে`
                   : `Overall Mastery: ${overallMastery}% • ${masteredTopics.length} Chapters Mastered`}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 max-w-xl">
@@ -338,7 +338,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
             <Flame className="w-5 h-5 text-amber-500 fill-amber-500 animate-pulse" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-amber-700 dark:text-amber-300 mt-2">
-            {lang === "bn" ? toBengaliDigits(streakDays) : streakDays} {lang === "bn" ? "দিন" : "Days"}
+            {lang === "bn" ? fmtNum(lang, streakDays) : streakDays} {lang === "bn" ? "দিন" : "Days"}
           </div>
           <p className="text-xs text-amber-800 dark:text-amber-200/90 mt-1.5 font-medium">
             {lang === "bn" ? "দারুণ ধারাবাহিকতা! প্রতিদিন পড়লে স্মৃতিশক্তি বাড়ে।" : "Keep it up! Daily study strengthens long-term memory."}
@@ -354,7 +354,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
             <Clock className="w-4 h-4 text-indigo-500" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2">
-            {lang === "bn" ? toBengaliDigits(studyMinutesToday) : studyMinutesToday} {lang === "bn" ? "মিনিট" : "min"}
+            {lang === "bn" ? fmtNum(lang, studyMinutesToday) : studyMinutesToday} {lang === "bn" ? "মিনিট" : "min"}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 font-medium">
             {lang === "bn" ? "দৈনিক লক্ষ্য: ৬০ মিনিট" : "Daily goal: 60 min"}
@@ -370,10 +370,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2">
-            {lang === "bn" ? toBengaliDigits(tasksCompleted) : tasksCompleted} / {lang === "bn" ? toBengaliDigits(totalTasks) : totalTasks}
+            {lang === "bn" ? fmtNum(lang, tasksCompleted) : tasksCompleted} / {lang === "bn" ? fmtNum(lang, totalTasks) : totalTasks}
           </div>
           <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1.5 font-bold">
-            {lang === "bn" ? `${toBengaliDigits(taskCompletionPct)}% কাজ শেষ হয়েছে` : `${taskCompletionPct}% completed`}
+            {lang === "bn" ? `${fmtNum(lang, taskCompletionPct)}% কাজ শেষ হয়েছে` : `${taskCompletionPct}% completed`}
           </p>
         </div>
 
@@ -386,12 +386,12 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
             <Brain className="w-4 h-4 text-indigo-500" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-2">
-            {lang === "bn" ? toBengaliDigits(overallMastery) : overallMastery}%
+            {lang === "bn" ? fmtNum(lang, overallMastery) : overallMastery}%
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 font-medium">
             {masteredTopics.length} {lang === "bn" ? "টি অধ্যায় আয়ত্তে" : "chapters mastered"}
             {totalAnswered > 0 && (lang === "bn"
-              ? ` • কুইজে ${toBengaliDigits(totalCorrect)}/${toBengaliDigits(totalAnswered)} সঠিক`
+              ? ` • কুইজে ${fmtNum(lang, totalCorrect)}/${fmtNum(lang, totalAnswered)} সঠিক`
               : ` • quiz ${totalCorrect}/${totalAnswered} correct`)}
           </p>
         </div>
@@ -423,7 +423,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
                   <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     {lang === "bn" ? "বর্তমান স্কোর: " : "Current score: "}
                     <strong className="text-slate-700 dark:text-slate-200">
-                      {lang === "bn" ? toBengaliDigits(topic.score) : topic.score}%
+                      {lang === "bn" ? fmtNum(lang, topic.score) : topic.score}%
                     </strong> • Box {topic.box}
                   </div>
                 </div>
@@ -477,14 +477,14 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
                     <span>
                       {lang === "bn" ? "লাইটনার বাক্স: " : "Leitner Box: "}
                       <strong className="text-slate-800 dark:text-slate-200">
-                        {lang === "bn" ? toBengaliDigits(item.box) : item.box} / {lang === "bn" ? "৪" : "4"}
+                        {lang === "bn" ? fmtNum(lang, item.box) : item.box} / {lang === "bn" ? "৪" : "4"}
                       </strong>
                     </span>
                     {item.confidence >= 0.35 && (
                       <span>
                         {lang === "bn" ? "দক্ষতা: " : "Mastery: "}
                         <strong className="text-slate-800 dark:text-slate-200">
-                          {lang === "bn" ? toBengaliDigits(item.score) : item.score}%
+                          {lang === "bn" ? fmtNum(lang, item.score) : item.score}%
                         </strong>
                       </span>
                     )}

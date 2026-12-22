@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Language, translations, toBengaliDigits } from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { MathRenderer } from "@/components/MathRenderer";
 import { apiClient } from "@/lib/api-client";
 import { QBANK_SUBJECTS } from "@/lib/qbank-subjects";
@@ -182,7 +182,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
           <select value={wClass} onChange={(e) => setWClass(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
             <option value="">{lang === "bn" ? "সব শ্রেণি" : "All classes"}</option>
             {[6, 7, 8, 9, 10].map((c) => (
-              <option key={c} value={c}>{lang === "bn" ? `${toBengaliDigits(c)}ম শ্রেণি` : `Class ${c}`}</option>
+              <option key={c} value={c}>{lang === "bn" ? `${fmtNum(lang, c)}ম শ্রেণি` : `Class ${c}`}</option>
             ))}
           </select>
           <select value={wSubject} onChange={(e) => setWSubject(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
@@ -213,9 +213,9 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
         </div>
         {wItems.map((q: any, i: number) => (
           <div key={q.id} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 10 }}>
-            <div style={{ fontSize: "11px", fontWeight: 700, opacity: 0.8 }}>{q.subject} • {q.chapter} • {q.level}{q.class_level ? ` • শ্রেণি ${q.class_level}` : ""}{q.format ? ` • ${q.format}` : ""}{q.board ? " • বোর্ড-স্টাইল" : ""}{q.attribution ? ` • ${q.attribution}` : ""}</div>
+            <div style={{ fontSize: "var(--text-sm)", fontWeight: 700, opacity: 0.8 }}>{q.subject} • {q.chapter} • {q.level}{q.class_level ? ` • শ্রেণি ${q.class_level}` : ""}{q.format ? ` • ${q.format}` : ""}{q.board ? " • বোর্ড-স্টাইল" : ""}{q.attribution ? ` • ${q.attribution}` : ""}</div>
             <div style={{ fontWeight: 600, whiteSpace: "pre-wrap" }}>{i + 1}. {q.question}</div>
-            <button onClick={() => setWShow((p) => ({ ...p, [q.id]: !p[q.id] }))} className="btn-secondary touch-target" style={{ fontSize: "11px", padding: "4px 10px", marginTop: 6 }}>
+            <button onClick={() => setWShow((p) => ({ ...p, [q.id]: !p[q.id] }))} className="btn-secondary touch-target" style={{ fontSize: "var(--text-sm)", padding: "4px 10px", marginTop: 6 }}>
               {wShow[q.id] ? (lang === "bn" ? "উত্তর লুকান" : "Hide answer") : (lang === "bn" ? "মডেল উত্তর দেখুন" : "Show model answer")}
             </button>
             {wShow[q.id] && <div style={{ whiteSpace: "pre-wrap", fontSize: "var(--text-sm)", marginTop: 6 }}>{q.model_answer}</div>}
@@ -229,7 +229,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
             <span className="badge badge-success" style={{ fontWeight: 700 }}>
               {lang === "bn" ? "খাতায় লিখিত বাড়ির কাজ ও খাতা মূল্যায়ন" : "Handwritten Exercise Book & CQ Evaluation"}
             </span>
-            <span style={{ fontSize: "11px", color: "var(--color-text-muted)" }}>
+            <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
               {lang === "bn" ? "কলম ও খাতায় সমাধান ⟶ খাতার ছবি আপলোড" : "Pen & Paper ⟶ Photo Submission"}
             </span>
           </div>
@@ -269,7 +269,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
           >
             {BROAD_QUESTIONS_BANK.map((set) => (
               <option key={set.id} value={set.id}>
-                {set.subject} • অধ্যায় {toBengaliDigits(set.chapter_number)}: {set.chapter_title}
+                {set.subject} • {L(lang, "অধ্যায়", "Chapter")} {fmtNum(lang, set.chapter_number)}: {set.chapter_title}
               </option>
             ))}
           </select>
@@ -334,19 +334,19 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
               <div>
                 <h3 style={{ fontSize: "var(--text-base)", fontWeight: 700, margin: 0, color: "var(--color-text)" }}>
-                  {currentSet.subject} — অধ্যায় {toBengaliDigits(currentSet.chapter_number)}: {currentSet.chapter_title}
+                  {currentSet.subject} — {L(lang, "অধ্যায়", "Chapter")} {fmtNum(lang, currentSet.chapter_number)}: {currentSet.chapter_title}
                 </h3>
-                <span style={{ fontSize: "11px", color: "var(--color-text-muted)" }}>
-                  বোর্ড ও বিদ্যালয় নির্দেশিকা অনুযায়ী পূর্ণাঙ্গ ১০ নম্বরের CQ বাড়ির কাজ (ক, খ, গ, ঘ)
+                <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
+                  {L(lang, "বোর্ড ও বিদ্যালয় নির্দেশিকা অনুযায়ী পূর্ণাঙ্গ ১০ নম্বরের CQ বাড়ির কাজ (ক, খ, গ, ঘ)", "Full 10-mark CQ homework (ক, খ, গ, ঘ) per board & school guidelines")}
                 </span>
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--color-primary)", backgroundColor: "var(--color-primary-surface)", padding: "4px 10px", borderRadius: "var(--radius-full)" }}>
-                  নম্বর অর্জন: {toBengaliDigits(currentSet.homework_tasks.filter((h) => completedHwIds[h.id]).reduce((s, h) => s + h.marks, 0))} / {toBengaliDigits(currentSet.homework_tasks.reduce((s, h) => s + h.marks, 0))} নম্বর
+                  {L(lang, "নম্বর অর্জন:", "Marks earned:")} {fmtNum(lang, currentSet.homework_tasks.filter((h) => completedHwIds[h.id]).reduce((s, h) => s + h.marks, 0))} / {fmtNum(lang, currentSet.homework_tasks.reduce((s, h) => s + h.marks, 0))} {L(lang, "নম্বর", "marks")}
                 </span>
                 <span style={{ fontSize: "12px", color: "var(--color-text-muted)" }}>
-                  ({toBengaliDigits(currentSet.homework_tasks.filter((h) => completedHwIds[h.id]).length)}/৪ কাজ জমা)
+                  ({fmtNum(lang, currentSet.homework_tasks.filter((h) => completedHwIds[h.id]).length)}/৪ {L(lang, "কাজ জমা", "tasks submitted")})
                 </span>
               </div>
             </div>
@@ -383,7 +383,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                       transition: "all 0.15s ease",
                     }}
                   >
-                    <span>{tab.label_bn}</span>
+                    <span>{localizeText(lang, tab.label_bn)}</span>
                   </button>
                 );
               })}
@@ -397,12 +397,12 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
 
                 const typeBadgeColors =
                   hw.type === "ka_knowledge"
-                    ? { bg: "var(--tb-highlight-wash)", text: "var(--tb-highlight)", border: "var(--tb-line-strong)", short: "ক • জ্ঞানমূলক (সংক্ষিপ্ত)" }
+                    ? { bg: "var(--tb-highlight-wash)", text: "var(--tb-highlight)", border: "var(--tb-line-strong)", short: L(lang, "ক • জ্ঞানমূলক (সংক্ষিপ্ত)", "ক • Knowledge (short)") }
                     : hw.type === "kha_comprehension"
-                    ? { bg: "var(--tb-highlight-wash)", text: "var(--tb-highlight)", border: "var(--tb-line-strong)", short: "খ • অনুধাবনমূলক" }
+                    ? { bg: "var(--tb-highlight-wash)", text: "var(--tb-highlight)", border: "var(--tb-line-strong)", short: L(lang, "খ • অনুধাবনমূলক", "খ • Comprehension") }
                     : hw.type === "ga_application"
-                    ? { bg: "var(--tb-pop-wash)", text: "var(--tb-pop)", border: "var(--tb-line-strong)", short: "গ • প্রয়োগমূলক CQ" }
-                    : { bg: "var(--tb-accent-wash)", text: "var(--tb-accent)", border: "var(--tb-line-strong)", short: "ঘ • উচ্চতর দক্ষতা CQ" };
+                    ? { bg: "var(--tb-pop-wash)", text: "var(--tb-pop)", border: "var(--tb-line-strong)", short: L(lang, "গ • প্রয়োগমূলক CQ", "গ • Application CQ") }
+                    : { bg: "var(--tb-accent-wash)", text: "var(--tb-accent)", border: "var(--tb-line-strong)", short: L(lang, "ঘ • উচ্চতর দক্ষতা CQ", "ঘ • Higher-order CQ") };
 
                 return (
                   <button
@@ -438,7 +438,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                           flexShrink: 0,
                         }}
                       >
-                        {isDone ? <Check size={16} /> : toBengaliDigits(hw.hw_number)}
+                        {isDone ? <Check size={16} /> : fmtNum(lang, hw.hw_number)}
                       </div>
 
                       <div style={{ flex: 1, minWidth: 0 }}>
@@ -456,15 +456,15 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                           >
                             {typeBadgeColors.short}
                           </span>
-                          <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--color-primary)" }}>
-                            পূর্ণমান: {toBengaliDigits(hw.marks)} নম্বর
+                          <span style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--color-primary)" }}>
+                            {L(lang, "পূর্ণমান:", "Full marks:")} {fmtNum(lang, hw.marks)} {L(lang, "নম্বর", "marks")}
                           </span>
                         </div>
                         <div style={{ fontSize: "13px", fontWeight: isSelected ? 700 : 600, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {hw.title_bn}
                         </div>
-                        <div style={{ fontSize: "11px", color: "var(--color-text-muted)", marginTop: 2 }}>
-                          পাঠ্যবই পৃষ্ঠা: {hw.printed_pages}
+                        <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>
+                          {L(lang, "পাঠ্যবই পৃষ্ঠা:", "Textbook page:")} {hw.printed_pages}
                         </div>
                       </div>
                     </div>
@@ -472,7 +472,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                       <span
                         style={{
-                          fontSize: "11px",
+                          fontSize: "var(--text-sm)",
                           padding: "3px 10px",
                           borderRadius: 4,
                           fontWeight: 600,
@@ -480,7 +480,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                           color: isDone ? "var(--tb-accent)" : "var(--tb-pop)",
                         }}
                       >
-                        {isDone ? "✓ জমা দেওয়া হয়েছে" : "খাতায় বাকি"}
+                        {isDone ? L(lang, "✓ জমা দেওয়া হয়েছে", "✓ Submitted") : L(lang, "খাতায় বাকি", "Pending in notebook")}
                       </span>
                     </div>
                   </button>
@@ -527,13 +527,13 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                     }`,
                   }}
                 >
-                  {currentHw.type_label_bn}
+                  {localizeText(lang, currentHw.type_label_bn)}
                 </span>
-                <span style={{ fontSize: "11px", color: "var(--color-text-muted)" }}>
-                  পাঠ্যবই পৃষ্ঠা: {currentHw.printed_pages}
+                <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
+                  {L(lang, "পাঠ্যবই পৃষ্ঠা:", "Textbook page:")} {currentHw.printed_pages}
                 </span>
                 <span className="badge badge-success" style={{ fontWeight: 700 }}>
-                  পূর্ণমান: {toBengaliDigits(currentHw.marks)} নম্বর
+                  {L(lang, "পূর্ণমান:", "Full marks:")} {fmtNum(lang, currentHw.marks)} {L(lang, "নম্বর", "marks")}
                 </span>
               </div>
 
@@ -552,14 +552,14 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                   lineHeight: 1.6,
                 }}
               >
-                <strong>খাতায় সমাধানের নির্দেশিকা:</strong> {currentHw.instruction_bn}
+                <strong>{L(lang, "খাতায় সমাধানের নির্দেশিকা:", "Notebook solving guide:")}</strong> {currentHw.instruction_bn}
               </div>
             </div>
 
             {/* Exercise Book Photo Upload Area */}
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--color-text)" }}>
-                ধাপ ১: খাতার পাতার ছবি তুলুন বা আপলোড করুন (Upload Handwritten Photo)
+                {L(lang, "ধাপ ১: খাতার পাতার ছবি তুলুন বা আপলোড করুন", "Step 1: Take or upload a photo of your notebook page")}
               </div>
 
               <div
@@ -579,10 +579,10 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                 <Upload size={36} color="var(--color-primary)" />
                 <div>
                   <p style={{ fontWeight: 700, fontSize: "var(--text-sm)", margin: 0 }}>
-                    মোবাইল ক্যামেরা দিয়ে খাতার পাতার ছবি তুলুন অথবা গ্যালারি থেকে নির্বাচন করুন
+                    {L(lang, "মোবাইল ক্যামেরা দিয়ে খাতার পাতার ছবি তুলুন অথবা গ্যালারি থেকে নির্বাচন করুন", "Take a photo with your mobile camera or choose from gallery")}
                   </p>
-                  <p style={{ fontSize: "11px", color: "var(--color-text-muted)", margin: "4px 0 0" }}>
-                    JPG, PNG বা PDF ফরম্যাট সমর্থিত (হাতে লেখা চিত্র ও সমীকরণ স্পষ্ট হওয়া বাঞ্ছনীয়)
+                  <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", margin: "4px 0 0" }}>
+                    {L(lang, "JPG, PNG বা PDF ফরম্যাট সমর্থিত (হাতে লেখা চিত্র ও সমীকরণ স্পষ্ট হওয়া বাঞ্ছনীয়)", "JPG, PNG or PDF supported (handwriting, diagrams and equations should be clear)")}
                   </p>
                 </div>
 
@@ -614,7 +614,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                       left: 8,
                       backgroundColor: "rgba(22, 101, 52, 0.9)",
                       color: "#fff",
-                      fontSize: "11px",
+                      fontSize: "var(--text-sm)",
                       fontWeight: 700,
                       padding: "2px 8px",
                       borderRadius: 4,
@@ -624,7 +624,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                     }}
                   >
                     <Check size={13} />
-                    <span>খাতার পৃষ্ঠা সংযুক্ত হয়েছে</span>
+                    <span>{L(lang, "খাতার পৃষ্ঠা সংযুক্ত হয়েছে", "Notebook page attached")}</span>
                   </div>
 
                   <img
@@ -664,8 +664,8 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
 
               {/* Optional Quick Notes / Formula textarea */}
               <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4 }}>
-                <label style={{ fontSize: "11px", fontWeight: 600, color: "var(--color-text-muted)" }}>
-                  ধাপ ২ (ঐচ্ছিক): খাতায় লেখার মূল সূত্র বা সারসংক্ষেপ যোগ করতে পারেন:
+                <label style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--color-text-muted)" }}>
+                  {L(lang, "ধাপ ২ (ঐচ্ছিক): খাতায় লেখার মূল সূত্র বা সারসংক্ষেপ যোগ করতে পারেন:", "Step 2 (optional): add the main formula or summary from your notebook:")}
                 </label>
                 <textarea
                   rows={2}
@@ -676,7 +676,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                       [currentHw.id]: e.target.value,
                     }))
                   }
-                  placeholder="যেমন: সমীকরণে সূর্যালোক ও ক্লোরোফিলের প্রভাবক উল্লেখ করেছি..."
+                  placeholder={L(lang, "যেমন: সমীকরণে সূর্যালোক ও ক্লোরোফিলের প্রভাবক উল্লেখ করেছি...", "Example: I mentioned sunlight and chlorophyll as catalysts...")}
                   style={{
                     width: "100%",
                     padding: "8px 12px",
@@ -698,7 +698,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                   style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: "13px", padding: "10px 20px" }}
                 >
                   <Sparkles size={16} />
-                  <span>{isSubmittingHw ? "খাতা পর্যালোচনা হচ্ছে..." : "খাতার বাড়ির কাজ জমা দিন ও এআই মূল্যায়ন নিন"}</span>
+                  <span>{isSubmittingHw ? L(lang, "খাতা পর্যালোচনা হচ্ছে...", "Reviewing notebook...") : L(lang, "খাতার বাড়ির কাজ জমা দিন ও এআই মূল্যায়ন নিন", "Submit Homework & Get AI Evaluation")}</span>
                 </button>
               </div>
             </div>
@@ -730,19 +730,19 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                         borderRadius: "var(--radius-md)",
                       }}
                     >
-                      {toBengaliDigits(currentHwEval.score)} / {toBengaliDigits(currentHwEval.max_marks)}
+                      {fmtNum(lang, currentHwEval.score)} / {fmtNum(lang, currentHwEval.max_marks)}
                     </div>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: "var(--text-sm)", color: "var(--color-text)" }}>
-                        গ্রেড: {currentHwEval.overall_grade} ({toBengaliDigits(currentHwEval.percentage)}%)
+                        {L(lang, "গ্রেড:", "Grade:")} {currentHwEval.overall_grade} ({fmtNum(lang, currentHwEval.percentage)}%)
                       </div>
-                      <div style={{ fontSize: "11px", color: "var(--color-success)", fontWeight: 600 }}>
-                        ✓ বাড়ির কাজ যাচাই সম্পন্ন ও সংরক্ষিত
+                      <div style={{ fontSize: "var(--text-sm)", color: "var(--color-success)", fontWeight: 600 }}>
+                        {L(lang, "✓ বাড়ির কাজ যাচাই সম্পন্ন ও সংরক্ষিত", "✓ Homework checked & saved")}
                       </div>
                     </div>
                   </div>
 
-                  <span className="badge badge-success">শিক্ষক রিভিউ সক্রিয়</span>
+                  <span className="badge badge-success">{L(lang, "শিক্ষক রিভিউ সক্রিয়", "Teacher review active")}</span>
                 </div>
 
                 {/* Qualitative Feedback */}
@@ -751,9 +751,9 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                 </div>
 
                 {/* Verified Rubric Points */}
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: "11px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: "var(--text-sm)" }}>
                   <span style={{ fontWeight: 700, color: "var(--color-text-secondary)" }}>
-                    খাতায় যাচাইকৃত মূল বিষয়সমূহ (Rubric Checklist):
+                    {L(lang, "খাতায় যাচাইকৃত মূল বিষয়সমূহ (Rubric Checklist):", "Checked key points (Rubric Checklist):")}
                   </span>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     {currentHw.key_rubric_points.map((pt, i) => (
@@ -765,9 +765,9 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                 </div>
 
                 {/* Model Solution Box */}
-                <div style={{ backgroundColor: "var(--color-surface)", padding: 12, borderRadius: 8, border: "1px solid var(--color-border)", fontSize: "11px", lineHeight: 1.7 }}>
+                <div style={{ backgroundColor: "var(--color-surface)", padding: 12, borderRadius: 8, border: "1px solid var(--color-border)", fontSize: "var(--text-sm)", lineHeight: 1.7 }}>
                   <strong style={{ color: "var(--color-primary)" }}>
-                    পাঠ্যবইয়ের আদর্শ সমাধান (NCTB বই পৃষ্ঠা {currentHw.printed_pages}):
+                    {L(lang, "পাঠ্যবইয়ের আদর্শ সমাধান (NCTB বই পৃষ্ঠা", "Textbook model solution (NCTB book page")} {currentHw.printed_pages}):
                   </strong>
                   <div style={{ marginTop: 6, color: "var(--color-text)" }}>
                     <MathRenderer content={currentHw.model_solution_bn} />
@@ -790,7 +790,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <UserCheck size={18} color="var(--color-primary)" />
-                    <span style={{ fontSize: "11px", fontWeight: 600, color: "var(--color-text)" }}>
+                    <span style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--color-text)" }}>
                       জনাব রফিকুল ইসলাম (M.Sc, বিএড) • ThinkBuddy সিনিয়র একাডেমিক মেন্টর রিভিউ
                     </span>
                   </div>
@@ -828,20 +828,20 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                     backgroundColor: "var(--color-primary-surface)",
                     color: "var(--color-primary)",
                     fontWeight: 700,
-                    fontSize: "11px",
+                    fontSize: "var(--text-sm)",
                     padding: "3px 10px",
                     borderRadius: "var(--radius-full)",
                   }}
                 >
-                  সৃজনশীল উদ্দীপক (Stimulus)
+                  {L(lang, "সৃজনশীল উদ্দীপক (Stimulus)", "Creative Stimulus")}
                 </span>
                 <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--color-text)" }}>
-                  {currentSet.subject} ⟶ অধ্যায় {toBengaliDigits(currentSet.chapter_number)}: {currentSet.chapter_title}
+                  {currentSet.subject} ⟶ {L(lang, "অধ্যায়", "Chapter")} {fmtNum(lang, currentSet.chapter_number)}: {currentSet.chapter_title}
                 </span>
               </div>
 
-              <span style={{ fontSize: "11px", color: "var(--color-text-muted)" }}>
-                পাঠ্যবই পৃষ্ঠা: {toBengaliDigits(currentSet.printed_page)}
+              <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
+                {L(lang, "পাঠ্যবই পৃষ্ঠা:", "Textbook page:")} {fmtNum(lang, currentSet.printed_page)}
               </span>
             </div>
 
@@ -885,7 +885,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                     cursor: "pointer",
                   }}
                 >
-                  <span>{sub.part_label_bn}</span>
+                  <span>{localizeText(lang, sub.part_label_bn)}</span>
                   <span
                     style={{
                       fontSize: "10px",
@@ -894,7 +894,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                       backgroundColor: isActive ? "var(--color-primary-surface)" : "var(--color-surface-hover)",
                     }}
                   >
-                    {toBengaliDigits(sub.marks)} নম্বর
+                    {fmtNum(lang, sub.marks)} {L(lang, "নম্বর", "marks")}
                   </span>
                   {isDone && <Check size={14} color="var(--color-success)" />}
                 </button>
@@ -905,8 +905,8 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
           {/* Active Sub-Question Card */}
           <div className="card" style={{ padding: "var(--space-5)", display: "flex", flexDirection: "column", gap: 14 }}>
             <div>
-              <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--color-primary)", textTransform: "uppercase" }}>
-                {currentSubQuestion.part_label_bn} • পূর্ণমান {toBengaliDigits(currentSubQuestion.marks)} নম্বর
+              <span style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--color-primary)", textTransform: "uppercase" }}>
+                {localizeText(lang, currentSubQuestion.part_label_bn)} • {L(lang, "পূর্ণমান", "Full marks")} {fmtNum(lang, currentSubQuestion.marks)} {L(lang, "নম্বর", "marks")}
               </span>
               <h3 style={{ fontSize: "var(--text-base)", fontWeight: 700, color: "var(--color-text)", marginTop: 4 }}>
                 <MathRenderer content={currentSubQuestion.question_bn} />
@@ -932,7 +932,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                 }}
               >
                 <Camera size={16} />
-                <span>খাতার পাতার ছবি আপলোড (প্রস্তাবিত)</span>
+                <span>{L(lang, "খাতার পাতার ছবি আপলোড (প্রস্তাবিত)", "Upload notebook photo (recommended)")}</span>
               </button>
 
               <button
@@ -952,7 +952,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                 }}
               >
                 <FileText size={16} />
-                <span>টাইপ করে উত্তর</span>
+                <span>{L(lang, "টাইপ করে উত্তর", "Type your answer")}</span>
               </button>
             </div>
 
@@ -975,10 +975,10 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                   <Upload size={32} style={{ color: "var(--color-primary)" }} />
                   <div>
                     <p style={{ fontWeight: 700, fontSize: "var(--text-sm)", margin: 0 }}>
-                      খাতায় লিখিত উত্তরের পরিষ্কার ছবি তুলুন অথবা আপলোড করুন
+                      {L(lang, "খাতায় লিখিত উত্তরের পরিষ্কার ছবি তুলুন অথবা আপলোড করুন", "Take or upload a clear photo of your written answer")}
                     </p>
-                    <p style={{ fontSize: "11px", color: "var(--color-text-muted)", margin: "4px 0 0" }}>
-                      পেন্সিল দিয়ে আঁকা চিত্র ও সমতাকৃত সমীকরণ সহ খাতার পাতার ছবি
+                    <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", margin: "4px 0 0" }}>
+                      {L(lang, "পেন্সিল দিয়ে আঁকা চিত্র ও সমতাকৃত সমীকরণ সহ খাতার পাতার ছবি", "Notebook page photo with pencil diagrams and aligned equations")}
                     </p>
                   </div>
 
@@ -1049,7 +1049,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                       [currentSubQuestion.id]: e.target.value,
                     }))
                   }
-                  placeholder="খাতায় যেভাবে অনুচ্ছেদ ও সমীকরণ লেখো, সেভাবে সংক্ষেপে তোমার উত্তরটি এখানে লিখুন..."
+                  placeholder={L(lang, "খাতায় যেভাবে অনুচ্ছেদ ও সমীকরণ লেখো, সেভাবে সংক্ষেপে তোমার উত্তরটি এখানে লিখুন...", "Write your answer here briefly, as in your notebook...")}
                   style={{
                     width: "100%",
                     padding: "var(--space-3)",
@@ -1074,7 +1074,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                 style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "12px", padding: "8px 18px" }}
               >
                 <Sparkles size={16} />
-                <span>{isEvaluatingExam ? "মূল্যায়ন প্রস্তুত হচ্ছে..." : "এআই মূল্যায়ন ও নম্বর বিশ্লেষণ"}</span>
+                <span>{isEvaluatingExam ? L(lang, "মূল্যায়ন প্রস্তুত হচ্ছে...", "Preparing evaluation...") : L(lang, "এআই মূল্যায়ন ও নম্বর বিশ্লেষণ", "AI Evaluation & Mark Analysis")}</span>
               </button>
             </div>
 
@@ -1103,15 +1103,15 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                         borderRadius: 4,
                       }}
                     >
-                      {toBengaliDigits(currentExamEval.score)} / {toBengaliDigits(currentExamEval.max_marks)}
+                      {fmtNum(lang, currentExamEval.score)} / {fmtNum(lang, currentExamEval.max_marks)}
                     </div>
                     <span style={{ fontWeight: 700, fontSize: "13px" }}>
-                      গ্রেড: {currentExamEval.overall_grade} ({toBengaliDigits(currentExamEval.percentage)}%)
+                      {L(lang, "গ্রেড:", "Grade:")} {currentExamEval.overall_grade} ({fmtNum(lang, currentExamEval.percentage)}%)
                     </span>
                   </div>
 
-                  <span style={{ fontSize: "11px", color: "var(--color-text-muted)" }}>
-                    পাঠ্যবই পৃষ্ঠা {toBengaliDigits(currentExamEval.textbook_page)}
+                  <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
+                    {L(lang, "পাঠ্যবই পৃষ্ঠা", "Textbook page")} {fmtNum(lang, currentExamEval.textbook_page)}
                   </span>
                 </div>
 
@@ -1133,7 +1133,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                       display: "inline-flex",
                       alignItems: "center",
                       gap: 6,
-                      fontSize: "11px",
+                      fontSize: "var(--text-sm)",
                       fontWeight: 700,
                       color: "var(--color-primary)",
                       backgroundColor: "transparent",
@@ -1144,8 +1144,8 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                     <BookOpen size={14} />
                     <span>
                       {showExamModelAnswer[currentSubQuestion.id]
-                        ? "আদর্শ উত্তর লুকান"
-                        : "বোর্ড ও পাঠ্যবই অনুমোদিত আদর্শ উত্তর দেখুন (Model Answer)"}
+                        ? L(lang, "আদর্শ উত্তর লুকান", "Hide model answer")
+                        : L(lang, "বোর্ড ও পাঠ্যবই অনুমোদিত আদর্শ উত্তর দেখুন (Model Answer)", "Show board & textbook model answer")}
                     </span>
                     {showExamModelAnswer[currentSubQuestion.id] ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                   </button>
