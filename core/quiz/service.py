@@ -230,6 +230,8 @@ class QuizService:
         subject: str | None = None,
         level: str | None = None,
         board: bool | None = None,
+        class_level: int | None = None,
+        chapter: str | None = None,
     ) -> StartAttemptResponse:
         """Start a new attempt or activate a created attempt, binding nonce to attempt_id."""
         # 1. Fetch quiz definition
@@ -497,6 +499,8 @@ class QuizService:
             subject=subject,
             level=level,
             board=board,
+            class_level=class_level,
+            chapter=chapter,
         )
         items = await self.builder.initialize_attempt_items(attempt, questions)
         try:

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { Language, translations, toBengaliDigits } from "@/lib/i18n";
 import { MathRenderer } from "@/components/MathRenderer";
 import { apiClient } from "@/lib/api-client";
+import { QBANK_SUBJECTS } from "@/lib/qbank-subjects";
 import {
   BROAD_QUESTIONS_BANK,
   BroadQuestionSet,
@@ -40,11 +41,12 @@ interface BroadAnswerViewProps {
 export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
   const t = translations[lang];
   const [wSubject, setWSubject] = useState(""); const [wLevel, setWLevel] = useState("");
+  const [wClass, setWClass] = useState(""); const [wFormat, setWFormat] = useState("");
   const [wBoard, setWBoard] = useState(false); const [wItems, setWItems] = useState<any[]>([]);
   const [wTotal, setWTotal] = useState<number | null>(null); const [wLoading, setWLoading] = useState(false);
   const [wShow, setWShow] = useState<Record<string, boolean>>({});
   const loadWritten = async () => { setWLoading(true); try {
-    const r = await apiClient.getWrittenQuestions({ subject: wSubject || undefined, level: wLevel || undefined, board: wBoard || undefined, limit: 10 });
+    const r = await apiClient.getWrittenQuestions({ subject: wSubject || undefined, level: wLevel || undefined, board: wBoard || undefined, classLevel: wClass ? parseInt(wClass, 10) : undefined, format: wFormat || undefined, limit: 10 });
     setWItems(r.items || []); setWTotal(r.total ?? null);
   } catch { setWItems([]); setWTotal(0); } finally { setWLoading(false); } };
 
@@ -175,13 +177,26 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)", maxWidth: 960, margin: "0 auto", paddingBottom: 40 }}>
       <div className="card" style={{ padding: "var(--space-5)", display: "flex", flexDirection: "column", gap: 12 }}>
-        <h3 style={{ margin: 0, fontSize: "var(--text-lg)", fontWeight: 700 }}>{lang === "bn" ? "লিখিত প্রশ্ন ব্যাংক (৯-১০ বিজ্ঞান)" : "Written Question Bank (Class 9-10 Science)"}</h3>
+        <h3 style={{ margin: 0, fontSize: "var(--text-lg)", fontWeight: 700 }}>{lang === "bn" ? "লিখিত প্রশ্ন ব্যাংক (৬-১০ সব বিষয়)" : "Written Question Bank (Class 6-10, all subjects)"}</h3>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <select value={wClass} onChange={(e) => setWClass(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
+            <option value="">{lang === "bn" ? "সব শ্রেণি" : "All classes"}</option>
+            {[6, 7, 8, 9, 10].map((c) => (
+              <option key={c} value={c}>{lang === "bn" ? `${toBengaliDigits(c)}ম শ্রেণি` : `Class ${c}`}</option>
+            ))}
+          </select>
           <select value={wSubject} onChange={(e) => setWSubject(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
             <option value="">{lang === "bn" ? "সব বিষয়" : "All subjects"}</option>
-            <option value="physics">পদার্থবিজ্ঞান</option><option value="chemistry">রসায়ন</option>
-            <option value="biology">জীববিজ্ঞান</option><option value="general_math">সাধারণ গণিত</option>
-            <option value="higher_math">উচ্চতর গণিত</option>
+            {QBANK_SUBJECTS.map((sub) => (
+              <option key={sub.slug} value={sub.slug}>{lang === "bn" ? sub.bn : sub.en}</option>
+            ))}
+          </select>
+          <select value={wFormat} onChange={(e) => setWFormat(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
+            <option value="">{lang === "bn" ? "সব ধরন" : "All types"}</option>
+            <option value="short">{lang === "bn" ? "সংক্ষিপ্ত" : "Short"}</option>
+            <option value="broad">{lang === "bn" ? "বড় প্রশ্ন" : "Broad"}</option>
+            <option value="creative_part">{lang === "bn" ? "সৃজনশীল" : "Creative (CQ)"}</option>
+            <option value="homework">{lang === "bn" ? "বাড়ির কাজ" : "Homework"}</option>
           </select>
           <select value={wLevel} onChange={(e) => setWLevel(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
             <option value="">{lang === "bn" ? "সব লেভেল" : "All levels"}</option>
@@ -198,7 +213,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
         </div>
         {wItems.map((q: any, i: number) => (
           <div key={q.id} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 10 }}>
-            <div style={{ fontSize: "11px", fontWeight: 700, opacity: 0.8 }}>{q.subject} • {q.chapter} • {q.level}{q.board ? " • বোর্ড-স্টাইল" : ""}</div>
+            <div style={{ fontSize: "11px", fontWeight: 700, opacity: 0.8 }}>{q.subject} • {q.chapter} • {q.level}{q.class_level ? ` • শ্রেণি ${q.class_level}` : ""}{q.format ? ` • ${q.format}` : ""}{q.board ? " • বোর্ড-স্টাইল" : ""}{q.attribution ? ` • ${q.attribution}` : ""}</div>
             <div style={{ fontWeight: 600, whiteSpace: "pre-wrap" }}>{i + 1}. {q.question}</div>
             <button onClick={() => setWShow((p) => ({ ...p, [q.id]: !p[q.id] }))} className="btn-secondary touch-target" style={{ fontSize: "11px", padding: "4px 10px", marginTop: 6 }}>
               {wShow[q.id] ? (lang === "bn" ? "উত্তর লুকান" : "Hide answer") : (lang === "bn" ? "মডেল উত্তর দেখুন" : "Show model answer")}

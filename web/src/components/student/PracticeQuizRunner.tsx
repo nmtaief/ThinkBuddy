@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { QuizAttempt, QuizReviewItem, ClientConfig } from "@/lib/types";
 import { Language, translations, toBengaliDigits } from "@/lib/i18n";
 import { apiClient, csrfHeaders } from "@/lib/api-client";
+import { QBANK_SUBJECTS, storedClassLevel } from "@/lib/qbank-subjects";
 import { MathRenderer } from "@/components/MathRenderer";
 import { getCQQuestions, evaluateCQAnswer, CQQuestionItem, CQEvaluationResult } from "@/lib/cq-topic-mapping";
 import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
@@ -73,6 +74,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
   const [qSubject, setQSubject] = useState<string>("");
   const [qLevel, setQLevel] = useState<string>("");
   const [qBoard, setQBoard] = useState<boolean>(false);
+  const [qClass, setQClass] = useState<string>("");
 
   const startQuiz = async () => {
     setLoading(true); setQuizError("");
@@ -80,10 +82,12 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
       const topic = quizTopics.find((t) => t.id === selectedTopicId);
       const att = await apiClient.startPracticeQuiz(studentId || "", {
         language: lang === "en" ? "en" : "bn",
-        topicId: topic?.concept_id || topic?.id,
-        conceptIds: topic?.concept_id ? [topic.concept_id] : undefined,
-        chapterIds: topic?.chapter_id ? [topic.chapter_id] : undefined,
-        subject: qSubject || undefined, level: qLevel || undefined, board: qBoard || undefined,
+        // Topic judges that chapter: bank matching is subject+chapter+
+        // class (topic id is not a bank concept, so never send it as one).
+        subject: qSubject || topic?.subject_slug || topic?.subject || undefined,
+        chapter: topic?.title || undefined,
+        classLevel: qClass ? parseInt(qClass, 10) : storedClassLevel(),
+        level: qLevel || undefined, board: qBoard || undefined,
       });
       setAttempt(att);
       setFeedback(null);
@@ -535,13 +539,17 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                   <option key={t.id} value={t.id}>{t.subject} — {t.title}</option>
                 ))}
               </select>
+              <select value={qClass} onChange={(e) => setQClass(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
+                <option value="">{lang === "bn" ? "আমার শ্রেণি" : "My class"}</option>
+                {[6, 7, 8, 9, 10].map((c) => (
+                  <option key={c} value={c}>{lang === "bn" ? `${toBengaliDigits(c)}ম শ্রেণি` : `Class ${c}`}</option>
+                ))}
+              </select>
               <select value={qSubject} onChange={(e) => setQSubject(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
-                <option value="">{lang === "bn" ? "সব বিষয় (৯-১০)" : "All subjects (9-10)"}</option>
-                <option value="physics">{lang === "bn" ? "পদার্থবিজ্ঞান" : "Physics"}</option>
-                <option value="chemistry">{lang === "bn" ? "রসায়ন" : "Chemistry"}</option>
-                <option value="biology">{lang === "bn" ? "জীববিজ্ঞান" : "Biology"}</option>
-                <option value="general_math">{lang === "bn" ? "সাধারণ গণিত" : "General Math"}</option>
-                <option value="higher_math">{lang === "bn" ? "উচ্চতর গণিত" : "Higher Math"}</option>
+                <option value="">{lang === "bn" ? "সব বিষয় (৬-১০)" : "All subjects (6-10)"}</option>
+                {QBANK_SUBJECTS.map((sub) => (
+                  <option key={sub.slug} value={sub.slug}>{lang === "bn" ? sub.bn : sub.en}</option>
+                ))}
               </select>
               <select value={qLevel} onChange={(e) => setQLevel(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
                 <option value="">{lang === "bn" ? "সব লেভেল" : "All levels"}</option>
