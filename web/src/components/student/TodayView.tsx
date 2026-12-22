@@ -1,23 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { TodayPayload, StudyTask } from "@/lib/types";
 import { Language, translations, toBengaliDigits, L, fmtNum, localizeText } from "@/lib/i18n";
-import { MathRenderer } from "@/components/MathRenderer";
-import {
-  CheckCircle2,
-  Circle,
-  Flame,
-  Calendar,
-  Clock,
-  BookOpen,
-  Play,
-  Sparkles,
-  RotateCcw,
-  AlertTriangle,
-  Tag,
-  HelpCircle,
-  ShieldCheck,
-  Check,
-} from "lucide-react";
+import { CheckCircle2, Circle, RotateCcw } from "lucide-react";
 import { StudySessionRoomView } from "@/components/student/StudySessionRoomView";
 import { ThinkBuddyMascot, MascotState } from "@/components/student/ThinkBuddyMascot";
 import { enqueueCompletedStudySession } from "@/lib/revision-queue-engine";
@@ -289,403 +273,107 @@ export const TodayView: React.FC<TodayViewProps> = ({
           ? (lang === "bn" ? "শান্ত মনে শুরু করো, আমি সাথে আছি! " : "Start calm, I'm with you! ")
           : (lang === "bn" ? "আজকের প্রথম সেশন শুরু করো! " : "Let's start today's first session! ");
 
-  return (
-    <div className="tb-today" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      {/* 1. Daily Overview Header with Exam Mode Badge */}
-      <div
-        className="card tb-today-hero"
-        style={{
-          background: isExamMode
-            ? "var(--tb-highlight-wash)"
-            : "var(--tb-surface)",
-          border: isExamMode ? "1px solid var(--tb-highlight)" : "1px solid var(--color-border)",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "var(--space-3)",
-          padding: "var(--space-4) var(--space-6)",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-4)" }}>
-          <ThinkBuddyMascot
-            state={todayMascotState}
-            performanceTone={dailyProgressPct >= 75 ? "excellent" : undefined}
-            size={68}
-            customBubble={todayMascotBubble}
-          />
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <Sparkles size={16} style={{ color: isExamMode ? "var(--tb-highlight)" : "var(--color-primary)" }} />
-              <span
-                style={{
-                  fontSize: "var(--text-sm)",
-                  fontWeight: 800,
-                  color: isExamMode ? "var(--tb-highlight)" : "var(--color-primary)",
-                  padding: "2px 8px",
-                  borderRadius: "12px",
-                  backgroundColor: isExamMode ? "var(--tb-highlight-wash)" : "var(--color-primary-surface)",
-                }}
-              >
-                {inlineBadgeLabel}
-              </span>
-            </div>
-            <div style={{ fontSize: "var(--text-lg)", fontWeight: 800, marginTop: 4 }}>
-              {lang === "bn" ? "আজকের পড়াশোনার পরিকল্পনা ও অগ্রগতি" : "Today's Study Plan & Progress"}
-            </div>
-          </div>
-        </div>
+  const _hour = new Date().getHours();
+  const greeting = lang === "bn"
+    ? (_hour < 12 ? "সুপ্রভাত" : _hour < 17 ? "শুভ দুপুর" : "শুভ সন্ধ্যা")
+    : (_hour < 12 ? "Good morning" : _hour < 17 ? "Good afternoon" : "Good evening");
+  const firstName = (studentName || "").trim().split(/\s+/)[0] || studentName;
+  const totalHours = Math.round((_totalMins / 60) * 10) / 10;
 
-        {/* Replan Trigger Button */}
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+  return (
+    <div className="tb-today tb-editorial-home">
+      {/* Style A · Editorial: calm landing-like home, same data/handlers */}
+      <header className="tb-editorial-hero">
+        <div className="tb-editorial-hero-copy">
+          <p className="tb-editorial-eyebrow">{inlineBadgeLabel}</p>
+          <h1 className="tb-editorial-title">
+            {greeting}{firstName ? `, ${firstName}` : ""}.<br />
+            {lang === "bn" ? "আজকের দিনটা সহজ।" : "Today is simple."}
+          </h1>
+          <p className="tb-editorial-meta">
+            {fmtNum(lang, totalHours)} {L(lang, "ঘণ্টা", totalHours === 1 ? "hour" : "hours")} · {fmtNum(lang, totalBlocksCount)} {L(lang, "সেশন", "sessions")} · {completedBlocksCount === 0 ? L(lang, "এখনো কিছু শুরু হয়নি", "nothing done yet") : `${fmtNum(lang, completedBlocksCount)} ${L(lang, "শেষ", "done")}`}
+          </p>
           <button
             onClick={handleReplan}
-            className="btn-secondary touch-target"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              fontSize: "var(--text-base)",
-              fontWeight: 700,
-              padding: "6px 14px",
-              borderRadius: "10px",
-              cursor: "pointer",
-            }}
+            className="tb-editorial-textlink"
             title={L(lang, "সম্পন্ন কাজ অপরিবর্তিত রেখে নতুন করে শিডিউল তৈরি করুন", "Rebuild the schedule keeping completed work unchanged")}
           >
             <RotateCcw size={14} />
             <span>{lang === "bn" ? "পরিকল্পনা আবার বানাও" : "Replan"}</span>
           </button>
         </div>
+        <div className="tb-editorial-mascot">
+          <ThinkBuddyMascot
+            state={todayMascotState}
+            performanceTone={dailyProgressPct >= 75 ? "excellent" : undefined}
+            size={112}
+            customBubble={todayMascotBubble}
+          />
+        </div>
+      </header>
+
+      <div className="tb-editorial-progress" aria-label={L(lang, "আজকের রুটিন", "Today's routine")}>
+        <div className="tb-editorial-bar"><i style={{ width: `${dailyProgressPct}%` }} /></div>
+        <p>{fmtNum(lang, completedBlocksCount)} {L(lang, "এর মধ্যে", "of")} {fmtNum(lang, totalBlocksCount)} {L(lang, "সম্পন্ন", "done")} · {fmtNum(lang, dailyProgressPct)}%</p>
       </div>
 
-      {/* Routine progress, demo/landing app-card style, synced to today's tasks */}
-      <div className="tb-score" style={{ margin: 0 }}>
-        <div className="tb-score-row">
-          <strong>{L(lang, "আজকের রুটিন", "Today's routine")}</strong>
-          <span>{fmtNum(lang, completedBlocksCount)}/{fmtNum(lang, totalBlocksCount)} {L(lang, "সম্পন্ন", "done")} · {fmtNum(lang, dailyProgressPct)}%</span>
-        </div>
-        <div className="tb-bar"><i style={{ width: `${dailyProgressPct}%` }} /></div>
-      </div>
-
-      {/* 2. Top Banner: Suspended Streak Pressure & Next-Exam Countdown */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-          gap: "var(--space-4)",
-        }}
-      >
-        {/* Streak card (Empathetic / Suspended during Exam Week) */}
-        <div
-          className="card"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-4)",
-            borderLeft: isExamMode ? "4px solid var(--tb-highlight)" : "4px solid var(--color-warning)",
-          }}
-        >
-          <div
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: "var(--radius-full)",
-              backgroundColor: isExamMode ? "var(--tb-highlight-wash)" : "var(--color-warning-surface)",
-              color: isExamMode ? "var(--tb-highlight)" : "var(--color-warning)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <ShieldCheck size={28} />
-          </div>
-          <div>
-            <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", fontWeight: 600 }}>
-              {isExamMode ? L(lang, "পরীক্ষার মানসিক স্বস্তি (No Streak Guilt)", "Exam calm (No Streak Guilt)") : t.growthMindset.streakBadge}
-            </div>
-            <div style={{ fontSize: "var(--text-base)", fontWeight: 800, marginTop: 2 }}>
-              {isExamMode
-                ? L(lang, "পরীক্ষা সপ্তাহে স্ট্রিকের চাপ নেই • প্রশান্ত মনে রিভিশন করো", "No streak pressure in exam week • revise calmly")
-                : lang === "bn" ? `${toBengaliDigits(streakDays)} দিন সক্রিয়` : `${streakDays} days active`}
-            </div>
-          </div>
-        </div>
-
-        {/* Next-Exam Countdown & Explicit Gap Summary Line */}
-        {examPlan && (
-          <div
-            className="card"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "var(--space-4)",
-              borderLeft: "4px solid var(--color-day-exam)",
-            }}
-          >
-            <div
-              style={{
-                width: 52,
-                height: 52,
-                borderRadius: "var(--radius-full)",
-                backgroundColor: "var(--color-primary-surface)",
-                color: "var(--color-day-exam)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Calendar size={28} />
-            </div>
-            <div>
-              <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", fontWeight: 600 }}>
-                {examPlan.next_exam ? localizeText(lang, lang === "bn" ? examPlan.next_exam.subject_name_bn : (examPlan.next_exam.subject_name_en || examPlan.next_exam.subject_name_bn)) : L(lang, "টার্গেট পরীক্ষা", "Target Exam")}
-              </div>
-              <div style={{ fontSize: "var(--text-lg)", fontWeight: 800, color: "var(--color-text)" }}>
-                {lang === "bn" ? examPlan.gap_summary_line_bn : examPlan.gap_summary_line_en}
-              </div>
-              <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>
-                {lang === "bn" ? `ঘুম: ${toBengaliNumber(examPlan.sleep_hours)} ঘণ্টা • বাফার: ${toBengaliNumber(examPlan.buffer_hours)} ঘণ্টা • ৫০মি পড়া + ১০মি বিরতি` : `Sleep: ${examPlan.sleep_hours} hours • Buffer: ${examPlan.buffer_hours} hours • 50 min study + 10 min break`}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* 3. Feasibility Warning Alert & 3 Explicit Choices */}
-      {examPlan?.feasibility_warning && (
-        <div
-          className="card"
-          style={{
-            borderLeft: "4px solid var(--tb-highlight)",
-            backgroundColor: "var(--tb-surface)",
-            padding: "var(--space-4)",
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--space-3)",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <AlertTriangle size={18} style={{ color: "var(--tb-highlight)" }} />
-            <span style={{ fontSize: "var(--text-sm)", fontWeight: 800, color: "var(--tb-highlight)" }}>
-              {lang === "bn" ? examPlan.feasibility_warning.message_bn : examPlan.feasibility_warning.message_en}
-            </span>
-          </div>
-
-          <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-secondary)" }}>
-            {L(lang, "পরীক্ষার আগে সম্পূর্ণ সিলেবাস শেষ করার জন্য নিচের যেকোনো একটি কৌশল নির্বাচন করুন:", "Choose one strategy to finish the syllabus before the exam:")}
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8 }}>
-            {examPlan.feasibility_warning.options.map((opt) => (
-              <button
-                key={opt.id}
-                onClick={() => setUserChoice(opt.id)}
-                className="touch-target"
-                style={{
-                  padding: "10px 14px",
-                  borderRadius: "8px",
-                  border: userChoice === opt.id ? "2px solid var(--tb-highlight)" : "1px solid var(--color-border)",
-                  backgroundColor: userChoice === opt.id ? "var(--tb-highlight-wash)" : "var(--color-surface)",
-                  textAlign: "left",
-                  cursor: "pointer",
-                }}
-              >
-                <div style={{ fontSize: "var(--text-base)", fontWeight: 800, color: "var(--tb-accent)" }}>{lang === "bn" ? opt.title_bn : opt.title_en}</div>
-                <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>
-                  {lang === "bn" ? opt.description_bn : opt.description_en}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 4. Blocks List Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div>
-          <h2 style={{ fontSize: "var(--text-xl)", fontWeight: 700 }}>
-            {isExamMode ? L(lang, "আজকের গ্যাপ মাইক্রো-প্ল্যান ব্লকসমূহ", "Today's Gap Micro-Plan Blocks") : t.student.todayHeader}
-          </h2>
-          <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
-            {lang === "bn"
-              ? `সম্পন্ন: ${toBengaliDigits(completedBlocksCount)}/${toBengaliDigits(totalBlocksCount)}টি সেশন • নিট পড়ার সময়: ${toBengaliNumber(useRoutine ? Math.round(routineTasks.reduce((a, t) => a + (t.estimated_minutes || 0), 0) / 6) / 10 : examPlan?.net_study_hours || 0)} ঘণ্টা`
-              : `Completed: ${completedBlocksCount}/${totalBlocksCount} sessions • Net study time: ${useRoutine ? Math.round(routineTasks.reduce((a, t) => a + (t.estimated_minutes || 0), 0) / 6) / 10 : examPlan?.net_study_hours || 0} hours`}
-          </p>
-        </div>
-      </div>
-
-      {/* 5. Scheduled Study Blocks with Type Chips & Why-Sheet Explanations */}
-      <div className="tb-today-list">
-                {useRoutine ? (
-          routineTasks.map((task) => {
-            const isCompleted = completedTaskIds.has(task.id);
-            return (
-              <div key={task.id} className="tb-today-task" style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", opacity: isCompleted ? 0.85 : 1 }}>
-                <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-3)" }}>
-                  <button onClick={() => handleToggle(task)} className="touch-target" style={{ padding: 0, color: isCompleted ? "var(--color-success)" : "var(--color-text-muted)" }} aria-label={L(lang, "সম্পন্ন হিসেবে চিহ্নিত করুন", "Mark as completed")}>
-                    {isCompleted ? <CheckCircle2 size={24} /> : <Circle size={24} />}
+      <section className="tb-editorial-routine">
+        <h2 className="tb-editorial-heading">
+          {isExamMode ? L(lang, "আজকের গ্যাপ মাইক্রো-প্ল্যান", "Today's gap micro-plan") : L(lang, "আজকের রুটিন", "Today's routine")}
+        </h2>
+        <div className="tb-editorial-list">
+          {useRoutine ? (
+            routineTasks.map((task) => {
+              const isCompleted = completedTaskIds.has(task.id);
+              return (
+                <div key={task.id} className={`tb-editorial-row${isCompleted ? " is-done" : ""}`}>
+                  <button onClick={() => handleToggle(task)} className="tb-editorial-check" aria-label={L(lang, "সম্পন্ন হিসেবে চিহ্নিত করুন", "Mark as completed")}>
+                    {isCompleted ? <CheckCircle2 size={22} /> : <Circle size={22} />}
                   </button>
-                  <div>
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                      <span style={{ backgroundColor: "var(--color-primary-surface)", color: "var(--color-primary)", fontSize: "var(--text-sm)", fontWeight: 700, padding: "2px 8px", borderRadius: "6px" }}>{localizeText(lang, task.subject)}</span>
-                      <span style={{ fontSize: "var(--text-sm)", fontWeight: 800, padding: "2px 8px", borderRadius: "6px", backgroundColor: "var(--tb-highlight-wash)", color: "var(--tb-highlight)" }}>{localizeText(lang, task.task_type)}</span>
-                      <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>{fmtNum(lang, task.estimated_minutes || 0)} {L(lang, "মি", "min")}</span>
+                  <div className="tb-editorial-row-main">
+                    <div className="tb-editorial-row-title" style={{ textDecoration: isCompleted ? "line-through" : "none" }}>{localizeText(lang, task.title)}</div>
+                    <div className="tb-editorial-row-sub">
+                      {localizeText(lang, task.subject)} · {fmtNum(lang, task.estimated_minutes || 0)} {L(lang, "মি", "min")} · {localizeText(lang, task.task_type)}
                     </div>
-                    <h3 style={{ fontSize: "var(--text-base)", fontWeight: 700, marginTop: "var(--space-1)", textDecoration: isCompleted ? "line-through" : "none" }}>{localizeText(lang, task.title)}</h3>
-                    {task.guidelines && <p style={{ fontSize: "var(--text-base)", color: "var(--color-text-secondary)", marginTop: 4 }}>{localizeText(lang, task.guidelines)}</p>}
+                    {task.guidelines && <p className="tb-editorial-row-note">{localizeText(lang, task.guidelines)}</p>}
                   </div>
-                </div>
-                <div>
-                  <button type="button" onClick={() => { if (onNavigateTab && task.task_type === "revision") onNavigateTab("revision"); else if (onNavigateTab && task.task_type === "quiz") onNavigateTab("quiz"); else setSelectedStudyTask(task); }} className="btn-primary touch-target" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--text-sm)", padding: "8px 16px", borderRadius: "var(--radius-md)", fontWeight: 700 }}>
-                    <Play size={14} /><span>{isCompleted ? L(lang, "সেশন পর্যালোচনা", "Review session") : L(lang, "পড়া ও অনুশীলন শুরু করুন", "Start study & practice")}</span>
-                  </button>
-                </div>
-              </div>
-            );
-          })
-        ) : examPlan && examPlan.blocks.length > 0 ? (
-          examPlan.blocks.map((block) => {
-            const isCompleted = completedTaskIds.has(block.id);
-
-            // Chip styling
-            let chipBg = "var(--tb-highlight-wash)";
-            let chipColor = "var(--tb-highlight)";
-            if (block.task_type === "remaining_syllabus") {
-              chipBg = "var(--tb-wrong-wash)";
-              chipColor = "var(--tb-wrong)"; // Crimson for "বাকি সিলেবাস"
-            } else if (block.task_type === "needs_practice") {
-              chipBg = "var(--tb-pop-wash)";
-              chipColor = "var(--tb-pop)"; // Amber for "আরও অনুশীলন"
-            } else if (block.task_type === "formula_pass") {
-              chipBg = "var(--tb-accent-wash)";
-              chipColor = "var(--tb-accent)"; // Emerald for "ফর্মুলা"
-            } else if (block.task_type === "light_review") {
-              chipBg = "var(--tb-highlight-wash)";
-              chipColor = "var(--tb-highlight)"; // Purple for "হালকা রিভিশন"
-            }
-
-            return (
-              <div
-                key={block.id}
-                className="tb-today-task"
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "var(--space-3)",
-                  opacity: isCompleted ? 0.85 : 1,
-                  backgroundColor: isCompleted ? "var(--color-surface-hover)" : "var(--color-surface)",
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                  <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-3)" }}>
-                    <button
-                      onClick={() => handleToggleBlock(block.id)}
-                      className="touch-target"
-                      style={{ padding: 0, color: isCompleted ? "var(--color-success)" : "var(--color-text-muted)" }}
-                      aria-label={L(lang, "সম্পন্ন হিসেবে চিহ্নিত করুন", "Mark as completed")}
-                    >
-                      {isCompleted ? <CheckCircle2 size={24} /> : <Circle size={24} />}
-                    </button>
-
-                    <div>
-                      {/* Meta Line: Subject, Time, and Type Chip */}
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <span
-                          style={{
-                            backgroundColor: "var(--color-primary-surface)",
-                            color: "var(--color-primary)",
-                            fontSize: "var(--text-sm)",
-                            fontWeight: 700,
-                            padding: "2px 8px",
-                            borderRadius: "6px",
-                          }}
-                        >
-                          {lang === "bn" ? block.subject_name_bn : localizeText(lang, block.subject_name_en || block.subject_name_bn)}
-                        </span>
-
-                        {/* Block Type Chip */}
-                        <span
-                          style={{
-                            backgroundColor: chipBg,
-                            color: chipColor,
-                            fontSize: "var(--text-sm)",
-                            fontWeight: 800,
-                            padding: "2px 8px",
-                            borderRadius: "6px",
-                          }}
-                        >
-                          {lang === "bn" ? block.type_chip_bn : (block.type_chip_en || block.type_chip_bn)}
-                        </span>
-
-                        <span
-                          style={{
-                            fontSize: "var(--text-sm)",
-                            color: "var(--color-text-muted)",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 4,
-                            fontFamily: "monospace",
-                          }}
-                        >
-                          <Clock size={12} />
-                          {block.start_time} - {block.end_time} ({fmtNum(lang, block.duration_minutes)} {L(lang, "মি", "min")})
-                        </span>
-                      </div>
-
-                      <h3
-                        style={{
-                          fontSize: "var(--text-base)",
-                          fontWeight: 700,
-                          marginTop: "var(--space-1)",
-                          textDecoration: isCompleted ? "line-through" : "none",
-                        }}
-                      >
-                        {lang === "bn" ? block.chapter_title_bn : localizeText(lang, block.chapter_title_en || block.chapter_title_bn)}
-                      </h3>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Why-Sheet Pedagogic Reason (Rule 6: Explainability) */}
-                {block.why_sheet_reason && (
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "var(--space-2)",
-                      fontSize: "var(--text-base)",
-                      color: "var(--color-text-secondary)",
-                      backgroundColor: "var(--color-surface-hover)",
-                      padding: "var(--space-2) var(--space-3)",
-                      borderRadius: "var(--radius-sm)",
-                      borderLeft: "3px solid var(--tb-highlight)",
-                    }}
+                  <button
+                    type="button"
+                    onClick={() => { if (onNavigateTab && task.task_type === "revision") onNavigateTab("revision"); else if (onNavigateTab && task.task_type === "quiz") onNavigateTab("quiz"); else setSelectedStudyTask(task); }}
+                    className="tb-editorial-start"
                   >
-                    <HelpCircle size={14} style={{ color: "var(--tb-highlight)", flexShrink: 0 }} />
-                    <span>{lang === "bn" ? block.why_sheet_reason : (block.why_sheet_reason_en || localizeText(lang, block.why_sheet_reason))}</span>
+                    {isCompleted ? L(lang, "আবার দেখো", "Review") : L(lang, "শুরু করো", "Start")}
+                  </button>
+                </div>
+              );
+            })
+          ) : examPlan && examPlan.blocks.length > 0 ? (
+            examPlan.blocks.map((block) => {
+              const isCompleted = completedTaskIds.has(block.id);
+              return (
+                <div key={block.id} className={`tb-editorial-row${isCompleted ? " is-done" : ""}`}>
+                  <button onClick={() => handleToggleBlock(block.id)} className="tb-editorial-check" aria-label={L(lang, "সম্পন্ন হিসেবে চিহ্নিত করুন", "Mark as completed")}>
+                    {isCompleted ? <CheckCircle2 size={22} /> : <Circle size={22} />}
+                  </button>
+                  <div className="tb-editorial-row-main">
+                    <div className="tb-editorial-row-title" style={{ textDecoration: isCompleted ? "line-through" : "none" }}>
+                      {lang === "bn" ? block.chapter_title_bn : localizeText(lang, block.chapter_title_en || block.chapter_title_bn)}
+                    </div>
+                    <div className="tb-editorial-row-sub">
+                      {lang === "bn" ? block.subject_name_bn : localizeText(lang, block.subject_name_en || block.subject_name_bn)} · {block.start_time}–{block.end_time} ({fmtNum(lang, block.duration_minutes)} {L(lang, "মি", "min")}) · {lang === "bn" ? block.type_chip_bn : (block.type_chip_en || block.type_chip_bn)}
+                    </div>
+                    {block.why_sheet_reason && (
+                      <p className="tb-editorial-row-note">{lang === "bn" ? block.why_sheet_reason : (block.why_sheet_reason_en || localizeText(lang, block.why_sheet_reason))}</p>
+                    )}
+                    {block.math_exercise_label && (
+                      <p className="tb-editorial-row-note">
+                        {L(lang, "পাঠ্যবইয়ের অনুশীলন:", "Textbook exercise:")} {localizeText(lang, block.math_exercise_label)} {L(lang, "(নমুনা ৩–৫টি বহুনির্বাচনি ও সৃজনশীল প্রশ্ন)", "(sample 3–5 MCQ & creative questions)")}
+                      </p>
+                    )}
+                    <p className="tb-editorial-row-note">
+                      {isCompleted ? L(lang, "আলহামদুলিল্লাহ, এই ব্লক সম্পন্ন হয়েছে!", "This block is complete!") : L(lang, "৫০ মিনিট মনোযোগ + ১০ মিনিট বিরতি", "50 minutes focus + 10 minutes break")}
+                    </p>
                   </div>
-                )}
-
-                {/* Math Exercise Reference if applicable */}
-                {block.math_exercise_label && (
-                  <div style={{ fontSize: "var(--text-base)", color: "var(--color-primary)", fontWeight: 600 }}>
-                     {L(lang, "পাঠ্যবইয়ের অনুশীলন:", "Textbook exercise:")} {localizeText(lang, block.math_exercise_label)} {L(lang, "(নমুনা ৩-৫টি বহুনির্বাচনি ও সৃজনশীল প্রশ্ন)", "(sample 3–5 MCQ & creative questions)")}
-                  </div>
-                )}
-
-                {/* Action Bar */}
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    paddingTop: "var(--space-2)",
-                    borderTop: "1px solid var(--color-border)",
-                    flexWrap: "wrap",
-                    gap: "var(--space-2)",
-                  }}
-                >
                   <button
                     type="button"
                     onClick={() => {
@@ -704,36 +392,54 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       };
                       setSelectedStudyTask(studyTaskAdapter);
                     }}
-                    className="btn-primary touch-target"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "var(--space-2)",
-                      fontSize: "var(--text-sm)",
-                      padding: "8px 16px",
-                      borderRadius: "var(--radius-md)",
-                      fontWeight: 700,
-                    }}
+                    className="tb-editorial-start"
                   >
-                    <Play size={14} />
-                    <span>
-                      {isCompleted ? L(lang, "সেশন পর্যালোচনা", "Review session") : L(lang, "পড়া ও অনুশীলন শুরু করুন", "Start study & practice")}
-                    </span>
+                    {isCompleted ? L(lang, "আবার দেখো", "Review") : L(lang, "শুরু করো", "Start")}
                   </button>
-
-                  <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
-                    {isCompleted ? L(lang, "আলহামদুলিল্লাহ, এই ব্লক সম্পন্ন হয়েছে!", "This block is complete!") : L(lang, "৫০ মিনিট মনোযোগ + ১০ মিনিট বিরতি", "50 minutes focus + 10 minutes break")}
-                  </span>
                 </div>
-              </div>
-            );
-          })
-        ) : (
-          <div className="card" style={{ textAlign: "center", padding: "var(--space-8)" }}>
-            <p style={{ color: "var(--color-text-muted)" }}>{t.student.noTasksToday}</p>
-          </div>
+              );
+            })
+          ) : (
+            <p className="tb-editorial-empty">{t.student.noTasksToday}</p>
+          )}
+        </div>
+      </section>
+
+      <p className="tb-editorial-note">
+        {isExamMode
+          ? L(lang, "পরীক্ষা সপ্তাহে স্ট্রিকের চাপ নেই — প্রশান্ত মনে রিভিশন করো", "No streak pressure in exam week — revise calmly")
+          : <>{L(lang, "স্ট্রিক", "Streak")} <strong>{fmtNum(lang, streakDays)} {L(lang, "দিন", "days")}</strong></>}
+        {examPlan && (
+          <>
+            {"  ·  "}
+            {examPlan.next_exam ? localizeText(lang, lang === "bn" ? examPlan.next_exam.subject_name_bn : (examPlan.next_exam.subject_name_en || examPlan.next_exam.subject_name_bn)) : L(lang, "টার্গেট পরীক্ষা", "Target Exam")}
+            {": "}{lang === "bn" ? examPlan.gap_summary_line_bn : examPlan.gap_summary_line_en}
+            {"  ·  "}
+            {lang === "bn" ? `ঘুম ${toBengaliNumber(examPlan.sleep_hours)} ঘণ্টা · বাফার ${toBengaliNumber(examPlan.buffer_hours)} ঘণ্টা` : `Sleep ${examPlan.sleep_hours}h · buffer ${examPlan.buffer_hours}h`}
+          </>
         )}
-      </div>
+      </p>
+
+      {examPlan?.feasibility_warning && (
+        <p className="tb-editorial-warning">
+          {lang === "bn" ? examPlan.feasibility_warning.message_bn : examPlan.feasibility_warning.message_en}
+          {" — "}{L(lang, "একটি পথ বেছে নাও:", "pick a path:")}{" "}
+          {examPlan.feasibility_warning.options.map((opt, i) => (
+            <React.Fragment key={opt.id}>
+              {i > 0 && <span aria-hidden="true"> · </span>}
+              <button
+                type="button"
+                onClick={() => setUserChoice(opt.id)}
+                className={`tb-editorial-choice${userChoice === opt.id ? " is-chosen" : ""}`}
+                title={lang === "bn" ? opt.description_bn : opt.description_en}
+                aria-pressed={userChoice === opt.id}
+              >
+                {lang === "bn" ? opt.title_bn : opt.title_en}
+              </button>
+            </React.Fragment>
+          ))}
+        </p>
+      )}
     </div>
   );
 };
