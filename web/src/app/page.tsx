@@ -265,7 +265,7 @@ export default function Home() {
                     task_type: "study",
                     estimated_minutes: it.total_minutes,
                     status: "pending",
-                    guidelines: `📖 নতুন পড়া: ${it.study_minutes} মি (৭৫%) • 🔄 স্পেসড রিভিশন: ${it.revision_minutes} মি (২৫%)`,
+                    guidelines: `📖 পড়া: ${it.study_minutes} মি • 🔄 রিভিশন: ${it.revision_minutes} মি`,
                   })
                 );
               });
@@ -494,6 +494,7 @@ export default function Home() {
               {currentTab === "onboarding" && (
                 <StudentOnboardingWizard
                   lang={lang}
+                  studentId={user.student_id || user.id}
                   onComplete={() => {
                     if (typeof window !== "undefined") {
                       window.history.replaceState({}, '', window.location.pathname);
@@ -531,7 +532,7 @@ export default function Home() {
                                 task_type: "study",
                                 estimated_minutes: it.total_minutes,
                                 status: "pending",
-                                guidelines: `📖 নতুন পড়া: ${it.study_minutes} মি (৭৫%) • 🔄 স্পেসড রিভিশন: ${it.revision_minutes} মি (২৫%)`,
+                                guidelines: `📖 পড়া: ${it.study_minutes} মি • 🔄 রিভিশন: ${it.revision_minutes} মি`,
                               })
                             );
                           });
@@ -545,11 +546,17 @@ export default function Home() {
                             tasks_completed_count: 0,
                             tasks_total_count: customTasks.length,
                             remaining_minutes: customTasks.reduce((acc: number, t: any) => acc + (t.estimated_minutes || 0), 0),
-                            exam_countdown: {
-                              exam_name: "টার্গেট পরীক্ষা",
-                              days_left: 60,
-                              exam_date: "2026-11-20",
-                            },
+                            exam_countdown: (() => {
+                              const examDate = localStorage.getItem("tb_exam_date") || "";
+                              const daysLeft = examDate
+                                ? Math.max(0, Math.round((new Date(`${examDate}T00:00:00`).getTime() - new Date().setHours(0,0,0,0)) / 86400000))
+                                : 0;
+                              return {
+                                exam_name: localStorage.getItem("tb_exam_name") || "টার্গেট পরীক্ষা",
+                                days_left: daysLeft,
+                                exam_date: examDate,
+                              };
+                            })(),
                             tasks: customTasks,
                           });
                         }
@@ -559,7 +566,7 @@ export default function Home() {
                 />
               )}
               {currentTab === "today" && (
-                <StudyLoopView studentId={user.student_id || user.id} />
+                <StudyLoopView studentId={user.student_id || user.id} lang={lang} />
               )}
               {currentTab === "today" && todayData && (
                 <TodayView
@@ -576,12 +583,12 @@ export default function Home() {
                   onNavigateTab={setCurrentTab}
                 />
               )}
-              {currentTab === "quiz" && <PracticeQuizRunner lang={lang} config={config} />}
+              {currentTab === "quiz" && <PracticeQuizRunner lang={lang} config={config} studentId={user.student_id || user.id} />}
               {currentTab === "broad-answer" && <BroadAnswerView lang={lang} />}
               {currentTab === "chat" && (
                 <AIChatView lang={lang} initialClass={user.class_level} />
               )}
-              {currentTab === "progress" && <ProgressView lang={lang} />}
+              {currentTab === "progress" && <ProgressView lang={lang} studentId={user.student_id || user.id} />}
               {currentTab === "revision" && (
                 <RevisionQueueView
                   lang={lang}

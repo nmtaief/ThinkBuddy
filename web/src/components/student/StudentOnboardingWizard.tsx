@@ -94,11 +94,13 @@ interface AIReviewData {
 
 interface StudentOnboardingWizardProps {
   lang: Language;
+  studentId?: string;
   onComplete: () => void;
 }
 
 export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = ({
   lang,
+  studentId,
   onComplete,
 }) => {
   const t = translations[lang];
@@ -241,7 +243,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
           class_level: selectedClass,
           medium: selectedMedium,
           group: selectedClass >= 9 ? selectedGroup : "general",
-          daily_study_hours: Math.max(3.0, dailyHours),
+          daily_study_hours: dailyHours,
           routine_strategy: routineStrategy,
           exam_name: examName,
           exam_date: examDate,
@@ -311,7 +313,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         focus_subject_slugs: focusSubjects,
         subject_priorities: subjectPriorities,
         chapter_statuses: chapterStatuses,
-        daily_study_hours: Math.max(3.0, h),
+        daily_study_hours: h,
         routine_strategy: routineStrategy,
         exam_name: examName,
         exam_date: examDate,
@@ -350,7 +352,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
           focus_subjects: focusSubjects,
           subject_priorities: subjectPriorities,
           chapter_statuses: chapterStatuses,
-          daily_study_hours: Math.max(3.0, dailyHours),
+          daily_study_hours: dailyHours,
           routine_strategy: routineStrategy,
           exam_name: examName,
           exam_date: examDate,
@@ -383,7 +385,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         focus_subject_slugs: focusSubjects,
         subject_priorities: subjectPriorities,
         chapter_statuses: chapterStatuses,
-        daily_study_hours: Math.max(3.0, dailyHours),
+        daily_study_hours: dailyHours,
         routine_strategy: routineStrategy,
         exam_name: examName,
         exam_date: examDate,
@@ -436,11 +438,11 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     const secSubs = allocation.subjects.filter((s) => !s.is_weak && !s.is_focus && !s.is_stem);
     const effectiveCore = coreSubs.length > 0 ? coreSubs : allocation.subjects.slice(0, 2);
     const effectiveSecondary = secSubs.length > 0 ? secSubs : allocation.subjects.slice(2);
-    const weekdayTargetMins = Math.max(180, Math.round((allocation.daily_study_hours || 3.5) * 60));
+    const weekdayTargetMins = allocation.daily_total_minutes || Math.round((allocation.daily_study_hours || 2) * 60);
 
     return daysMeta.map((d, dIdx) => {
       const isWk = d.is_weekend;
-      const specRev = isWk ? 120 : 0; // 2 hours (120 mins) revision on Friday & Saturday
+      const specRev = isWk ? Math.min(120, Math.round(weekdayTargetMins * 0.3)) : 0; // weekend revision inside daily budget
 
       let daySubs: SubjectAllocation[] = [];
       if (isWk) {
@@ -471,19 +473,17 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         }
       }
 
-      const availMins = isWk ? Math.max(90, weekdayTargetMins - specRev) : weekdayTargetMins;
-      const baseMins = Math.max(30, Math.floor(availMins / Math.max(1, daySubs.length)));
+      const availMins = Math.max(0, weekdayTargetMins - specRev);
+      const baseMins = daySubs.length ? Math.floor(availMins / daySubs.length) : 0;
+      const remainderMins = availMins - baseMins * daySubs.length;
 
       let dayStudyTotal = 0;
       let dayRevTotal = specRev;
 
-      const dayItems: DayScheduleItem[] = daySubs.map((sub) => {
-        let subTotal = baseMins + (sub.is_weak ? 15 : 0);
-        subTotal = Math.max(30, subTotal);
-
-        // Exactly 25% of time for revision, 75% for new study
-        const revM = Math.max(8, Math.round(subTotal * 0.25));
-        const studyM = Math.max(22, subTotal - revM);
+      const dayItems: DayScheduleItem[] = daySubs.map((sub, subIdx) => {
+        const subTotal = baseMins + (subIdx < remainderMins ? 1 : 0);
+        const revM = Math.round(subTotal * 0.3);
+        const studyM = subTotal - revM;
 
         dayStudyTotal += studyM;
         dayRevTotal += revM;
@@ -607,6 +607,53 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
       if (activeSchedule && activeSchedule.length > 0) {
         localStorage.setItem("tb_active_schedule", JSON.stringify(activeSchedule));
       }
+      // Sync setup everywhere: exam date / hours / class / focus are the
+      // single source Study Loop, Today countdown and Progress read.
+      localStorage.setItem("tb_exam_date", examDate);
+      localStorage.setItem("tb_exam_name", examName);
+      localStorage.setItem("tb_daily_hours", String(dailyHours));
+      localStorage.setItem("tb_class_level", String(selectedClass));
+      localStorage.setItem("tb_focus_subjects", JSON.stringify(focusSubjects.slice(0, 2)));
+      const loopTopics: any[] = [];
+      const seenTopic = new Set<string>();
+      catalogSubjects
+        .filter((sub) => selectedSubjects.includes(sub.slug))
+        .forEach((sub) => {
+          (sub.chapters || []).forEach((ch) => {
+            const key = `${sub.slug}-${ch.number}`;
+            if (seenTopic.has(key)) return;
+            seenTopic.add(key);
+            const st = chapterStatuses[sub.slug]?.[ch.number];
+            loopTopics.push({
+              id: key,
+              subject: sub.name_en || sub.name_bn || sub.slug,
+              title: ch.title_en || ch.title_bn || `Chapter ${ch.number}`,
+              mark: st === "completed" ? "done" : weakSubjects.includes(sub.slug) || st === "weak" ? "shaky" : "not_started",
+              exam_importance: focusSubjects.includes(sub.slug) ? 1.5 : 1.0,
+            });
+          });
+        });
+      localStorage.setItem("tb_study_loop_topics", JSON.stringify(loopTopics));
+      if (studentId && examDate && loopTopics.length > 0) {
+        try {
+          const csrf = document.cookie.match(/(?:^|;\s*)tb_csrf=([^;]*)/)?.[1];
+          await fetch(`/api/proxy/students/${studentId}/study-loop/setup`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", ...(csrf ? { "x-csrf-token": decodeURIComponent(csrf) } : {}) },
+            body: JSON.stringify({
+              class_level: selectedClass,
+              exam_date: examDate,
+              daily_hours: dailyHours,
+              focus_subjects: focusSubjects.slice(0, 2).map((slug) => {
+                const sub = catalogSubjects.find((x) => x.slug === slug);
+                return sub?.name_en || sub?.name_bn || slug;
+              }),
+              topics: loopTopics.slice(0, 300),
+            }),
+          });
+          window.dispatchEvent(new Event("tb_study_loop_updated"));
+        } catch {}
+      }
       localStorage.setItem("tb_student_onboarding_done", "true");
       // Reset streak and today stats for the newly activated routine
       localStorage.setItem("tb_streak_days", "0");
@@ -635,7 +682,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
               🎉 অভিনন্দন! তোমার ব্যক্তিগত স্টাডি প্ল্যান সফলভাবে চালু হয়েছে!
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-lg mx-auto">
-              তোমার নির্বাচিত বিষয়সমূহ, দুর্বল বিষয়ের অতিরিক্ত মনোযোগ, প্রতিদিনের ২৫% স্পেসড রিভিশন এবং শুক্র-শনিবারের ২ ঘণ্টা মেগা রিভিশন ড্যাশবোর্ডে সেট করা হয়েছে।
+              তোমার নির্বাচিত বিষয়সমূহ, দুর্বল বিষয়ের অতিরিক্ত মনোযোগ, প্রতিদিন ৫০% পড়া, ৩০% রিভিশন ও ২০% কুইজ ড্যাশবোর্ডে সেট করা হয়েছে।
             </p>
           </div>
 
@@ -1442,13 +1489,13 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                   {/* Breakdown Pills */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
                     <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900">
-                      <div className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold">নতুন পড়া (৭৫%)</div>
+                      <div className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold">দুর্বল/নতুন পড়া (৫০%)</div>
                       <div className="text-base font-black text-blue-700 dark:text-blue-300">
                         {allocation.breakdown_shares?.new_study_minutes ?? allocation.breakdown_shares?.new_study ?? allocation.breakdown_shares?.study ?? 0} মি
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900">
-                      <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">দৈনিক রিভিশন (২৫%)</div>
+                      <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">দৈনিক রিভিশন (৩০%)</div>
                       <div className="text-base font-black text-emerald-700 dark:text-emerald-300">
                         {allocation.breakdown_shares?.spaced_revision_minutes ?? allocation.breakdown_shares?.spaced_revision ?? allocation.breakdown_shares?.revision ?? 0} মি
                       </div>
@@ -1460,9 +1507,9 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900">
-                      <div className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold">দুর্বল বিষয়ে জোর</div>
+                      <div className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold">কুইজ (২০%)</div>
                       <div className="text-base font-black text-rose-700 dark:text-rose-300">
-                        {allocation.breakdown_shares?.weakness_practice_minutes ?? allocation.breakdown_shares?.weakness_practice ?? allocation.breakdown_shares?.weakness ?? 0} মি
+                        {allocation.breakdown_shares?.quiz_minutes ?? allocation.breakdown_shares?.quizzes ?? allocation.breakdown_shares?.quiz ?? 0} মি
                       </div>
                     </div>
                   </div>
@@ -1495,7 +1542,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                     </div>
                     <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
-                      <span>প্রতিদিন ২৫% রিভিশন • শুক্র ও শনিবার স্কুল বন্ধ (২ ঘণ্টা মেগা রিভিশন)</span>
+                      <span>প্রতিদিন ৫০% পড়া • ৩০% রিভিশন • ২০% কুইজ</span>
                     </div>
                   </div>
 

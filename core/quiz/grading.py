@@ -141,6 +141,29 @@ class QuizGradingService:
         for it in items:
             recycled_mult = 0.7 if getattr(it, "is_recycled", False) else 1.0
 
+            # Correct signal (score must propagate to Progress, not only
+            # mistakes): practice/assessed source names mastery understands.
+            if it.is_correct is True:
+                q_res = await self.db.execute(select(Question).where(Question.id == it.question_id))
+                q = q_res.scalar_one_or_none()
+                if q:
+                    source = "practice_correct" if attempt.mode == "practice" else "quiz_correct"
+                    stmt_ok = (
+                        pg_insert(LearningSignal)
+                        .values(
+                            id=uuid.uuid4(),
+                            student_id=attempt.student_id,
+                            source=source,
+                            chapter_id=q.chapter_id,
+                            concept_id=q.concept_id,
+                            weight=round(1.0 * device_mult * recycled_mult, 2),
+                            ref_id=str(it.id),
+                            at=datetime.now(UTC),
+                        )
+                        .on_conflict_do_nothing(index_elements=["student_id", "source", "ref_id"])
+                    )
+                    await self.db.execute(stmt_ok)
+
             # Mistake signal
             if it.is_correct is False:
                 q_res = await self.db.execute(select(Question).where(Question.id == it.question_id))
@@ -152,7 +175,7 @@ class QuizGradingService:
                         .values(
                             id=uuid.uuid4(),
                             student_id=attempt.student_id,
-                            source="quiz_wrong",
+                            source="practice_wrong" if attempt.mode == "practice" else "quiz_wrong",
                             chapter_id=q.chapter_id,
                             concept_id=q.concept_id,
                             weight=weight_wrong,
@@ -186,4 +209,76 @@ class QuizGradingService:
                     await self.db.execute(stmt_slow)
 
         await self.db.flush()
+        await self._propagate_to_study_loop(attempt, items)
+        try:
+            from core.progress.service import ProgressService
+
+            await ProgressService(self.db).recompute_student_mastery(attempt.student_id)
+        except Exception:  # mastery recompute must not fail grading
+            logger.exception("mastery recompute after quiz failed")
         return final_score
+
+    async def _propagate_to_study_loop(self, attempt: QuizAttempt, items: list) -> None:
+        """Quiz -> Study Loop topic score (70/30) -> rebuilt routine.
+        Matches topics by concept_id, chapter_id, or normalized title;
+        idempotent per attempt so re-submit never double-counts."""
+        try:
+            from datetime import date as _date
+
+            from core.planner import study_loop as loop
+            from core.planner.models import StudentStudySettings
+            from core.planner.study_loop_router import STATE_KEY
+
+            row = (await self.db.execute(
+                select(StudentStudySettings).where(
+                    StudentStudySettings.student_id == attempt.student_id)
+            )).scalar_one_or_none()
+            if row is None:
+                return
+            state = dict((row.ai_adjustments or {}).get(STATE_KEY) or {})
+            topics = list(state.get("topics") or [])
+            if not topics:
+                return
+            processed = list(state.get("processed_quiz_attempts") or [])
+            if str(attempt.id) in processed:
+                return
+            by_topic: dict[str, list[dict[str, Any]]] = {}
+            for it in items:
+                q = (await self.db.execute(
+                    select(Question).where(Question.id == it.question_id)
+                )).scalar_one_or_none()
+                if q is None:
+                    continue
+                match = None
+                for t in topics:
+                    if q.concept_id and t.get("concept_id") == q.concept_id:
+                        match = t; break
+                    if q.chapter_id and str(t.get("chapter_id") or "") == str(q.chapter_id):
+                        match = t; break
+                    if q.concept_id and str(t.get("id", "")).lower() == str(q.concept_id).lower():
+                        match = t; break
+                if match is None:
+                    continue
+                diff = "hard" if (q.difficulty or 0.5) >= 0.75 else "easy" if (q.difficulty or 0.5) <= 0.35 else "medium"
+                by_topic.setdefault(str(match["id"]), []).append({
+                    "correct": bool(it.is_correct),
+                    "difficulty": diff,
+                    "seconds": (it.time_spent_ms or 0) / 1000.0,
+                    "expected_seconds": 60,
+                })
+            if not by_topic:
+                return
+            today = _date.today()
+            state["topics"] = [
+                loop.apply_attempt(t, by_topic[str(t["id"])], "quiz", today)
+                if str(t["id"]) in by_topic else t
+                for t in topics
+            ]
+            processed.append(str(attempt.id))
+            state["processed_quiz_attempts"] = processed[-50:]
+            adjustments = dict(row.ai_adjustments or {})
+            adjustments[STATE_KEY] = state
+            row.ai_adjustments = adjustments
+            await self.db.flush()
+        except Exception:
+            logger.exception("study loop propagation after quiz failed")

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -34,6 +35,8 @@ class TopicIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     mark: Literal["not_started", "done", "shaky"] = "not_started"
     exam_importance: float = Field(default=1.0, ge=0.1, le=3.0)
+    chapter_id: str | None = None
+    concept_id: str | None = None
 
 
 class SetupIn(BaseModel):
@@ -100,7 +103,7 @@ async def _save(db: AsyncSession, row: StudentStudySettings,
 
 
 def _payload(state: dict[str, Any]) -> dict[str, Any]:
-    today = datetime.now(UTC).date()
+    today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
     topics = []
     for t in state.get("topics") or []:
         item = dict(t)
@@ -134,9 +137,20 @@ async def put_setup(student_id: uuid.UUID, payload: SetupIn,
     row = await _settings(db, student_id, create=True)
     assert row is not None
     old = {t["id"]: t for t in (_state(row) or {}).get("topics") or []}
+    # Also match by normalized subject+title so re-setup with regenerated
+    # ids preserves scores instead of duplicating topics.
+    def _key(subject: str, title: str) -> str:
+        return " ".join(f"{subject} {title}".lower().split())
+    old_by_key = {_key(str(t.get("subject", "")), str(t.get("title", ""))): t
+                  for t in (_state(row) or {}).get("topics") or []}
     topics = []
+    seen: set[str] = set()
     for t in payload.topics:
-        prev = old.get(t.id, {})
+        k = _key(t.subject, t.title)
+        if t.id in seen or k in seen:
+            continue  # duplicate topic line: one topic, one score
+        seen.add(t.id); seen.add(k)
+        prev = old.get(t.id) or old_by_key.get(k, {})
         topics.append({
             **t.model_dump(),
             "score": prev.get("score", loop.SEED_SCORE[t.mark]),
@@ -145,12 +159,14 @@ async def put_setup(student_id: uuid.UUID, payload: SetupIn,
             "revision_due": prev.get("revision_due"),
             "revision_step": prev.get("revision_step", 0),
             "last_studied": prev.get("last_studied"),
+            "chapter_id": t.chapter_id or prev.get("chapter_id"),
+            "concept_id": t.concept_id or prev.get("concept_id"),
         })
     state = {
         "class_level": payload.class_level,
         "exam_date": payload.exam_date.isoformat(),
         "daily_hours": payload.daily_hours,
-        "focus_subjects": payload.focus_subjects[:2],
+        "focus_subjects": list(dict.fromkeys(payload.focus_subjects))[:2],
         "topics": topics,
         # Shaky subjects get a 5-question check before trusting the guess.
         "pending_checks": sorted({t.subject for t in payload.topics if t.mark == "shaky"}),
@@ -184,7 +200,7 @@ async def post_attempt(student_id: uuid.UUID, payload: AttemptIn,
     if not state or row is None:
         raise HTTPException(status_code=404, detail={
             "code": "STUDY_LOOP_NOT_SETUP", "message": "Do setup first."})
-    today = datetime.now(UTC).date()
+    today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
     found = False
     questions = []
     for q in payload.questions:
@@ -223,7 +239,7 @@ async def post_studied(student_id: uuid.UUID, payload: StudiedIn,
     if not state or row is None:
         raise HTTPException(status_code=404, detail={
             "code": "STUDY_LOOP_NOT_SETUP", "message": "Do setup first."})
-    today = datetime.now(UTC).date()
+    today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
     topics, found = [], False
     for t in state.get("topics") or []:
         if t["id"] == payload.topic_id:

@@ -225,8 +225,19 @@ export function getCQQuestions(filters?: {
   subject?: string;
   chapterNumber?: number;
   type?: "ka_knowledge" | "kha_comprehension";
+  language?: "bn" | "en";
 }): CQQuestionItem[] {
+  const seen = new Set<string>();
   return CQ_BANK.filter((q) => {
+    // Dedupe duplicate bank rows by normalized question + topic.
+    const key = `${q.subject}|${q.chapter_number}|${q.subtopic_tag}|${q.question_bn}`
+      .toLowerCase().replace(/\s+/g, " ").trim();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    // English UI: only English-medium items are presented as English;
+    // Bangla CQ items stay Bangla-labelled rather than silently mixed.
+    if (filters?.language === "en" && q.subject !== "ইংরেজি") return false;
+    if (filters?.language === "bn" && q.subject === "ইংরেজি") return false;
     if (filters?.subject) {
       const wanted = filters.subject.trim();
       if (q.subject !== wanted && !q.subject.includes(wanted) && !wanted.includes(q.subject)) {

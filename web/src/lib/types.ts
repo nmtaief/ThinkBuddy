@@ -153,10 +153,15 @@ export interface QuizItem {
   item_nonce: string;
   question_text: string;
   options: QuizOption[];
+  concept_id?: string;
+  chapter_id?: string;
+  language?: string;
 }
 
 export interface QuizAttempt {
   attempt_id: string;
+  attempt_token?: string;
+  total_items?: number;
   current_item: QuizItem;
 }
 
@@ -165,4 +170,7 @@ export interface QuizReviewItem {
   question_text: string;
   is_correct: boolean;
   explanation?: string;
+  concept_id?: string;
+  chapter_id?: string;
+  language?: string;
 }

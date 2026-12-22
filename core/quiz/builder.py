@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import logging
 import random
+import re
 import secrets
+import unicodedata
 import uuid
 from datetime import datetime
 
@@ -74,6 +76,7 @@ class QuizBuilderService:
         concept_ids: list[str] | None = None,
         difficulty_target: float = 0.5,
         seed: int | None = None,
+        language: str | None = None,
     ) -> list[Question]:
         """Query question bank, filter by pool, prefer unseen variants, mark recycled questions, and randomize order."""
         rng = random.Random(seed)
@@ -89,11 +92,15 @@ class QuizBuilderService:
             stmt = stmt.where(Question.chapter_id.in_(chapter_ids))
         if concept_ids:
             stmt = stmt.where(Question.concept_id.in_(concept_ids))
+        if language:
+            # Language is strict: Bangla UI gets Bangla questions, English
+            # UI gets English questions (never a silent mix).
+            stmt = stmt.where(Question.language == language)
 
         res = await self.db.execute(stmt)
         candidates = list(res.scalars().all())
 
-        if not candidates and not chapter_ids:
+        if not candidates and not chapter_ids and not concept_ids and not language:
             # Fallback to any approved questions in allowed pool only if no specific chapters requested
             fallback_res = await self.db.execute(
                 select(Question)
@@ -117,6 +124,24 @@ class QuizBuilderService:
                 chapter_ids,
                 concept_ids,
             )
+
+        # Dedupe duplicate bank rows: same normalized stem (or same
+        # concept+stem) may appear once per quiz, variant group or not.
+        def _stem_key(q: Question) -> str:
+            stem = q.stem or {}
+            text = stem.get("text") or stem.get("question") or str(stem)
+            norm = unicodedata.normalize("NFC", str(text)).lower()
+            norm = re.sub(r"[^0-9a-z\u0980-\u09ff]+", " ", norm).strip()
+            return norm or str(q.id)
+        _seen_stems: set[str] = set()
+        _deduped: list[Question] = []
+        for q in candidates:
+            k = _stem_key(q)
+            if k in _seen_stems:
+                continue
+            _seen_stems.add(k)
+            _deduped.append(q)
+        candidates = _deduped
 
         # 2. Exclude seen questions and prefer unseen variants
         if student_id and mode == "assessed":

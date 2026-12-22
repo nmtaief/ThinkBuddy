@@ -204,6 +204,22 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             + _pick(revision, budget["revision"], "revision", day, focus, used, per_task=15)
             + _pick(quiz_pool, budget["quiz"], "quiz", day, focus, used, per_task=15)
         )
+        # Totals must equal the student's daily budget: unused revision/quiz
+        # minutes (e.g. nothing due today) move to study/quiz, never vanish,
+        # and no kind may push the day over budget.
+        leftover = daily_minutes - sum(t["minutes"] for t in tasks)
+        if leftover > 0 and topics:
+            for kind, pool, per in (("study", weak_new or topics, 25),
+                                    ("quiz", quiz_pool or topics, 15),
+                                    ("revision", topics, 15)):
+                if leftover <= 0:
+                    break
+                extra = _pick(pool, leftover, kind, day, focus, used, per_task=per)
+                tasks += extra
+                leftover -= sum(t["minutes"] for t in extra)
+            if leftover > 0 and tasks:  # few topics: lengthen top task
+                tasks[0]["minutes"] += leftover
+                leftover = 0
         # Balance: strong subjects keep a small weekly slot (once in 7 days).
         if offset == 6 or (days < 7 and offset == days - 1):
             for t in topics:
@@ -211,13 +227,20 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                 if (topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)) == "strong"
                         and subj not in strong_given_week_slot):
                     strong_given_week_slot.add(subj)
+                    # Weekly strong slot lives INSIDE the daily budget:
+                    # take its minutes from the longest task, never add on top.
+                    donor = max(tasks, key=lambda x: x["minutes"], default=None)
+                    slot = 10 if donor and donor["minutes"] > 10 else 0
+                    if donor and slot:
+                        donor["minutes"] -= slot
                     tasks.append({
                         "topic_id": t.get("id"), "subject": t.get("subject"),
-                        "title": t.get("title"), "kind": "revision", "minutes": 10,
+                        "title": t.get("title"), "kind": "revision", "minutes": slot,
                         "priority": priority(t, day, focus), "score": t.get("score"),
                         "status": "strong",
                         "reason": f"{t.get('title')}: strong — small weekly slot to stay sharp",
                     })
+        tasks = [t for t in tasks if t["minutes"] > 0]
         routine.append({
             "date": day.isoformat(),
             "exam_fortnight": fortnight,

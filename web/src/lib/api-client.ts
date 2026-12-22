@@ -111,22 +111,102 @@ export const apiClient = {
     }),
   getToday: (studentId: string) =>
     proxyFetch<TodayPayload>(`/v1/students/${encodeURIComponent(studentId)}/today`),
-  startPracticeQuiz: (quizId: string) =>
-    proxyFetch<QuizAttempt>("/v1/quizzes/practice/start", {
+  // Real secure-quiz flow (practice mode): create -> start -> answer ->
+  // submit -> review. Topic/language selection travels with start so the
+  // builder filters by concept/chapter and strict language, deduped.
+  startPracticeQuiz: async (
+    studentId: string,
+    opts?: { language?: string; topicId?: string; conceptIds?: string[]; chapterIds?: string[] }
+  ): Promise<QuizAttempt> => {
+    const quiz = await proxyFetch<any>(`/v1/students/${encodeURIComponent(studentId)}/quizzes`, {
       method: "POST",
-      body: JSON.stringify({ quiz_id: quizId }),
-    }),
-  answerQuizItem: (attemptId: string, position: number, itemNonce: string, selectedOptionId: string) =>
-    proxyFetch<{ is_correct: boolean; has_more: boolean }>(`/v1/quizzes/${attemptId}/answer`, {
+      body: JSON.stringify({
+        title: "Practice Quiz",
+        kind: "practice",
+        mode: "practice",
+        question_count: 5,
+        concept_ids: opts?.conceptIds,
+        chapter_ids: opts?.chapterIds,
+      }),
+    });
+    const started = await proxyFetch<any>(`/v1/quizzes/${quiz.id}/attempts`, {
       method: "POST",
-      body: JSON.stringify({ position, item_nonce: itemNonce, selected_option_id: selectedOptionId }),
-    }),
-  submitQuizAttempt: (attemptId: string) =>
-    proxyFetch<{ status: string }>(`/v1/quizzes/${attemptId}/submit`, {
+      body: JSON.stringify({
+        language: opts?.language,
+        topic_id: opts?.topicId,
+        concept_ids: opts?.conceptIds,
+        chapter_ids: opts?.chapterIds,
+      }),
+    });
+    const item = started.current_item;
+    const stemText =
+      item?.question?.stem?.text || item?.question?.stem?.question || "";
+    return {
+      attempt_id: started.attempt_id,
+      attempt_token: started.attempt_token,
+      total_items: started.total_items,
+      current_item: item
+        ? {
+            position: item.position,
+            item_nonce: item.nonce,
+            question_text: stemText,
+            options: item.question?.options || [],
+            concept_id: item.question?.concept_id,
+            chapter_id: item.question?.chapter_id,
+            language: item.question?.language,
+          }
+        : (undefined as any),
+    } as QuizAttempt;
+  },
+  answerQuizItem: (
+    attemptId: string,
+    position: number,
+    itemNonce: string,
+    selectedOptionId: string,
+    attemptToken?: string
+  ) =>
+    proxyFetch<any>(`/v1/attempts/${attemptId}/items/${position}/answer`, {
       method: "POST",
+      headers: attemptToken ? { "x-attempt-token": attemptToken } : {},
+      body: JSON.stringify({
+        nonce: itemNonce,
+        response: { selected_option_id: selectedOptionId },
+        time_spent_ms: 0,
+      }),
+    }).then((res: any) => ({
+      is_correct: !!res.is_correct,
+      has_more: !!res.has_more,
+      next_item: res.next_item
+        ? {
+            position: res.next_item.position,
+            item_nonce: res.next_item.nonce,
+            question_text:
+              res.next_item.question?.stem?.text || res.next_item.question?.stem?.question || "",
+            options: res.next_item.question?.options || [],
+            concept_id: res.next_item.question?.concept_id,
+            chapter_id: res.next_item.question?.chapter_id,
+            language: res.next_item.question?.language,
+          }
+        : null,
+    })),
+  submitQuizAttempt: (attemptId: string, attemptToken?: string) =>
+    proxyFetch<any>(`/v1/attempts/${attemptId}/submit`, {
+      method: "POST",
+      headers: attemptToken ? { "x-attempt-token": attemptToken } : {},
     }),
   getQuizReview: (attemptId: string) =>
-    proxyFetch<QuizReviewItem[]>(`/v1/quizzes/${attemptId}/review`),
+    proxyFetch<any>(`/v1/attempts/${attemptId}/review`).then((res: any) =>
+      (res.items || []).map((it: any) => ({
+        position: it.position,
+        question_text: it.question?.stem?.text || it.question?.stem?.question || "",
+        is_correct: !!it.is_correct,
+        explanation:
+          it.explanation?.text || it.explanation?.explanation || "",
+        concept_id: it.question?.concept_id,
+        chapter_id: it.question?.chapter_id,
+        language: it.question?.language,
+      }))
+    ),
   submitChangeRequest: (..._args: unknown[]) =>
     proxyFetch<{ status: string }>("/v1/students/change-request", {
       method: "POST",

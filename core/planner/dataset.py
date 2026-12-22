@@ -82,8 +82,9 @@ def calculate_study_and_revision_dataset(
     """Calculate mathematically grounded time allocation and revision schedule with chapter status."""
     today = now_date or date.today()
 
-    # Rule: Minimum 3.0 hours daily study
-    effective_daily_hours = max(3.0, float(daily_study_hours or 3.0))
+    # Respect the student's chosen daily hours exactly (no silent minimum):
+    # routine totals must match what setup promised.
+    effective_daily_hours = min(12.0, max(0.25, float(daily_study_hours or 2.0)))
 
     # Parse exam date
     if isinstance(exam_date_val, str):
@@ -110,12 +111,13 @@ def calculate_study_and_revision_dataset(
         active_subjects = all_catalog_subjects
 
     total_daily_mins = int(round(effective_daily_hours * 60))
-    # Daily budget breakdown:
-    # 55% New study, 20% Spaced revision, 15% Weak-point practice, 10% Quiz/homework
-    budget_study = int(round(total_daily_mins * 0.55))
-    budget_revision = int(round(total_daily_mins * 0.20))
-    budget_weakness = int(round(total_daily_mins * 0.15))
-    budget_quiz = max(0, total_daily_mins - (budget_study + budget_revision + budget_weakness))
+    # Daily budget breakdown (Study Loop spec): 50% weak/new study,
+    # 30% revision, 20% quiz. Weak-subject boost lives inside study time,
+    # so the parts sum to the daily total exactly (no double counting).
+    budget_study = int(round(total_daily_mins * 0.50))
+    budget_revision = int(round(total_daily_mins * 0.30))
+    budget_quiz = max(0, total_daily_mins - (budget_study + budget_revision))
+    budget_weakness = 0
 
     p_multipliers = {
         "normal": 1.0,
@@ -241,9 +243,9 @@ def calculate_study_and_revision_dataset(
         grand_completed_chapters += completed_count
 
         daily_sub_total = int(round((session_duration * sessions_per_week) / 7.0))
-        sub_study_min = max(15, int(round(daily_sub_total * 0.65)))
-        sub_rev_min = max(10, int(round(daily_sub_total * 0.25)))
-        sub_weak_min = max(10, int(round(daily_sub_total * 0.10))) if is_weak else 0
+        sub_study_min = int(round(daily_sub_total * 0.50))
+        sub_rev_min = int(round(daily_sub_total * 0.30))
+        sub_weak_min = max(0, daily_sub_total - sub_study_min - sub_rev_min)
 
         # Spaced repetition Leitner box intervals
         box_intervals = [1, 2, 5, 10, 21] if is_weak else [1, 3, 7, 14, 30]
@@ -281,6 +283,25 @@ def calculate_study_and_revision_dataset(
         total_assigned_rev += sub_rev_min
         total_assigned_weak += sub_weak_min
 
+    # Normalize: subject daily totals must sum to the daily budget exactly.
+    _raw_total = sum(a.daily_total_minutes for a in allocated_list) or 1
+    _assigned = 0
+    for _i, _a in enumerate(allocated_list):
+        if _i == len(allocated_list) - 1:
+            _a.daily_total_minutes = max(0, total_daily_mins - _assigned)
+        else:
+            _a.daily_total_minutes = int(round(total_daily_mins * _a.daily_total_minutes / _raw_total))
+            _assigned += _a.daily_total_minutes
+        _a.daily_study_minutes = int(round(_a.daily_total_minutes * 0.50))
+        _a.daily_revision_minutes = int(round(_a.daily_total_minutes * 0.30))
+        _a.daily_weakness_minutes = max(
+            0, _a.daily_total_minutes - _a.daily_study_minutes - _a.daily_revision_minutes)
+        _a.total_estimated_hours_to_exam = round(
+            (_a.daily_total_minutes * days_remaining) / 60.0, 1)
+    total_assigned_study = sum(a.daily_study_minutes for a in allocated_list)
+    total_assigned_rev = sum(a.daily_revision_minutes for a in allocated_list)
+    total_assigned_weak = sum(a.daily_weakness_minutes for a in allocated_list)
+
     # Final revision window (last 15% of days, minimum 3 days)
     final_rev_days = max(3, int(round(days_remaining * 0.15)))
     # Weekly catch-up buffer days (1 every 7 days)
@@ -307,11 +328,11 @@ def calculate_study_and_revision_dataset(
         sec_subs = allocated_list[2:]
 
     weekly_schedule: list[dict[str, Any]] = []
-    weekday_target_mins = max(180, total_daily_mins)
+    weekday_target_mins = total_daily_mins
 
     for d_idx, d in enumerate(days_meta):
         is_wk = d["is_weekend"]
-        spec_rev = 120 if is_wk else 0
+        spec_rev = min(120, int(round(total_daily_mins * 0.30))) if is_wk else 0
 
         if is_wk:
             # Weekend (Sat & Fri): 2 subjects + 2 hr revision
@@ -344,20 +365,21 @@ def calculate_study_and_revision_dataset(
                     seen.add(sub.slug)
                     day_subs.append(sub)
 
-        avail_mins = max(90, weekday_target_mins - spec_rev) if is_wk else weekday_target_mins
-        base_mins = max(30, avail_mins // max(1, len(day_subs)))
+        # Weekend mega-revision is part of the daily budget, not on top.
+        avail_mins = max(0, weekday_target_mins - spec_rev)
+        base_mins = avail_mins // max(1, len(day_subs)) if day_subs else 0
+        remainder_mins = avail_mins - base_mins * len(day_subs)
 
         day_study_total = 0
         day_rev_total = spec_rev
         day_items: list[dict[str, Any]] = []
 
-        for sub in day_subs:
-            sub_total = base_mins + (15 if sub.is_weak else 0)
-            sub_total = max(30, sub_total)
-
-            # Strictly 25% of time for revision
-            rev_m = max(8, int(round(sub_total * 0.25)))
-            study_m = max(22, sub_total - rev_m)
+        for _idx, sub in enumerate(day_subs):
+            # Exact split; weak subjects are picked first/more often rather
+            # than adding minutes beyond the daily total.
+            sub_total = base_mins + (1 if _idx < remainder_mins else 0)
+            rev_m = int(round(sub_total * 0.30))
+            study_m = sub_total - rev_m
 
             day_study_total += study_m
             day_rev_total += rev_m

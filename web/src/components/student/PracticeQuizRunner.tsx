@@ -13,9 +13,10 @@ import { AlertCircle, CheckCircle, XCircle, ArrowRight, Smartphone, BookOpen, Sp
 interface PracticeQuizRunnerProps {
   lang: Language;
   config?: ClientConfig;
+  studentId?: string;
 }
 
-export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, config }) => {
+export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, config, studentId }) => {
   const t = translations[lang];
 
   const [activeTab, setActiveTab] = useState<"practice" | "cq_exam" | "assessed_notice">("practice");
@@ -54,10 +55,31 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
   const [cqEvaluations, setCqEvaluations] = useState<Record<string, CQEvaluationResult>>({});
   const [evaluatingCqId, setEvaluatingCqId] = useState<string | null>(null);
 
+  const [quizTopics] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = JSON.parse(localStorage.getItem("tb_study_loop_topics") || "[]");
+      const seen = new Set<string>();
+      return (Array.isArray(saved) ? saved : []).filter((t: any) => {
+        const key = `${t.subject}|${t.title}`.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    } catch { return []; }
+  });
+  const [selectedTopicId, setSelectedTopicId] = useState<string>("");
+
   const startQuiz = async () => {
     setLoading(true);
     try {
-      const att = await apiClient.startPracticeQuiz("quiz_practice_demo");
+      const topic = quizTopics.find((t) => t.id === selectedTopicId);
+      const att = await apiClient.startPracticeQuiz(studentId || "", {
+        language: lang === "en" ? "en" : "bn",
+        topicId: topic?.concept_id || topic?.id,
+        conceptIds: topic?.concept_id ? [topic.concept_id] : undefined,
+        chapterIds: topic?.chapter_id ? [topic.chapter_id] : undefined,
+      });
       setAttempt(att);
       setFeedback(null);
       setSelectedOption(null);
@@ -75,14 +97,19 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
         attempt.attempt_id,
         attempt.current_item.position,
         attempt.current_item.item_nonce,
-        selectedOption
+        selectedOption,
+        attempt.attempt_token
       );
 
       setFeedback({ isCorrect: !!res.is_correct });
+      if (res.has_more && res.next_item) {
+        setAttempt({ ...attempt, current_item: res.next_item });
+        setSelectedOption(null);
+      }
 
       if (!res.has_more) {
         // Finalize attempt
-        await apiClient.submitQuizAttempt(attempt.attempt_id);
+        await apiClient.submitQuizAttempt(attempt.attempt_id, attempt.attempt_token);
         const reviewItems = await apiClient.getQuizReview(attempt.attempt_id);
         setReview(reviewItems);
         setAttempt(null);
@@ -102,6 +129,29 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
               })
             );
             window.dispatchEvent(new Event("tb_performance_updated"));
+            // Propagate score to Study Loop topic -> Progress/routine.
+            const topic = quizTopics.find((t) => t.id === selectedTopicId) ||
+              quizTopics.find((t) => reviewItems.some((r: any) =>
+                (t.concept_id && r.concept_id === t.concept_id) ||
+                (t.chapter_id && r.chapter_id === t.chapter_id)));
+            if (studentId && topic) {
+              const csrf = document.cookie.match(/(?:^|;\s*)tb_csrf=([^;]*)/)?.[1];
+              fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", ...(csrf ? { "x-csrf-token": decodeURIComponent(csrf) } : {}) },
+                body: JSON.stringify({
+                  topic_id: topic.id,
+                  kind: "quiz",
+                  questions: reviewItems.map((r) => ({ correct: !!r.is_correct })),
+                }),
+              }).then((r) => (r.ok ? r.json() : null)).then((json) => {
+                if (json?.topics) {
+                  localStorage.setItem("tb_study_loop_scores", JSON.stringify(json.topics));
+                  window.dispatchEvent(new Event("tb_study_loop_updated"));
+                  window.dispatchEvent(new Event("tb_performance_updated"));
+                }
+              }).catch(() => {});
+            }
           } catch {}
         }
       }
@@ -117,6 +167,26 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
     setTimeout(() => {
       const res = evaluateCQAnswer(question, studentAnswer);
       setCqEvaluations((prev) => ({ ...prev, [question.id]: res }));
+      // CQ score propagates to the matching study-loop topic once.
+      if (studentId && !cqEvaluations[question.id]) {
+        const topic = quizTopics.find((t) =>
+          String(t.title || "").toLowerCase().includes(question.subtopic_tag.toLowerCase()) ||
+          String(t.subject || "").toLowerCase().includes(question.subject.toLowerCase()));
+        if (topic) {
+          const csrf = document.cookie.match(/(?:^|;\s*)tb_csrf=([^;]*)/)?.[1];
+          fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...(csrf ? { "x-csrf-token": decodeURIComponent(csrf) } : {}) },
+            body: JSON.stringify({ topic_id: topic.id, kind: "quiz",
+              questions: [{ correct: res.is_full_marks }] }),
+          }).then((r) => (r.ok ? r.json() : null)).then((json) => {
+            if (json?.topics) {
+              localStorage.setItem("tb_study_loop_scores", JSON.stringify(json.topics));
+              window.dispatchEvent(new Event("tb_study_loop_updated"));
+            }
+          }).catch(() => {});
+        }
+      }
       setEvaluatingCqId(null);
     }, 400);
   };
@@ -186,12 +256,10 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                     fontWeight: 600,
                   }}
                 >
-                  <option value="all">{lang === "bn" ? "সকল বিষয় (All Subjects)" : "All Subjects"}</option>
-                  <option value="সাধারণ বিজ্ঞান">সাধারণ বিজ্ঞান (Science)</option>
-                  <option value="সাধারণ গণিত">সাধারণ গণিত (Math)</option>
-                  <option value="তথ্য ও যোগাযোগ প্রযুক্তি">তথ্য ও যোগাযোগ প্রযুক্তি (ICT)</option>
-                  <option value="বাংলা">বাংলা (Bangla)</option>
-                  <option value="বাংলাদেশ ও বিশ্বপরিচয়">বাংলাদেশ ও বিশ্বপরিচয় (BGS)</option>
+                  <option value="all">{lang === "bn" ? "সকল বিষয়" : "All Subjects"}</option>
+                  {Array.from(new Set(getCQQuestions().map((q) => q.subject))).map((sub) => (
+                    <option key={sub} value={sub}>{sub}</option>
+                  ))}
                 </select>
 
                 <select
@@ -219,6 +287,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
             const questions = getCQQuestions({
               subject: cqSubjectFilter !== "all" ? cqSubjectFilter : undefined,
               type: cqTypeFilter !== "all" ? (cqTypeFilter as any) : undefined,
+              language: lang === "en" ? "en" : "bn",
             });
 
             if (questions.length === 0) {
@@ -253,15 +322,15 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                         {q.type_label_bn} • {lang === "bn" ? toBengaliDigits(q.marks) : q.marks} {lang === "bn" ? "নম্বর" : "mark"}
                       </span>
                       <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--color-primary)" }}>
-                        {q.subject} ⟶ অধ্যায় {toBengaliDigits(q.chapter_number)}
+                        {q.subject} ⟶ {lang === "bn" ? "অধ্যায়" : "Chapter"} {lang === "bn" ? toBengaliDigits(q.chapter_number) : q.chapter_number}
                       </span>
                       <span style={{ fontSize: "11px", color: "var(--color-text-secondary)", backgroundColor: "var(--color-surface-hover)", padding: "2px 8px", borderRadius: 4 }}>
-                        টপিক: {q.subtopic_tag}
+                        {lang === "bn" ? "টপিক:" : "Topic:"} {q.subtopic_tag}
                       </span>
                     </div>
 
                     <span style={{ fontSize: "11px", color: "var(--color-text-muted)" }}>
-                      পাঠ্যবই পৃষ্ঠা: {lang === "bn" ? toBengaliDigits(q.printed_page) : q.printed_page}
+                      {lang === "bn" ? "পাঠ্যবই পৃষ্ঠা:" : "Textbook page:"} {lang === "bn" ? toBengaliDigits(q.printed_page) : q.printed_page}
                     </span>
                   </div>
 
@@ -444,6 +513,23 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
       {/* Practice Quiz Flow */}
       {activeTab === "practice" && (
         <div>
+          {!attempt && !review && quizTopics.length > 0 && (
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <label style={{ fontSize: "var(--text-xs)", fontWeight: 600 }}>
+                {lang === "bn" ? "টপিক:" : "Topic:"}
+              </label>
+              <select value={selectedTopicId} onChange={(e) => setSelectedTopicId(e.target.value)}
+                style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
+                <option value="">{lang === "bn" ? "সব টপিক" : "All topics"}</option>
+                {quizTopics.map((t) => (
+                  <option key={t.id} value={t.id}>{t.subject} — {t.title}</option>
+                ))}
+              </select>
+              <span style={{ fontSize: "var(--text-xs)", opacity: 0.7 }}>
+                {lang === "bn" ? "ভাষা: বাংলা" : "Language: English"}
+              </span>
+            </div>
+          )}
           {!attempt && !review && (
             <div className="card" style={{ textAlign: "center", padding: "var(--space-8)" }}>
               <div style={{ display: "flex", justifyContent: "center", marginBottom: "var(--space-4)" }}>
