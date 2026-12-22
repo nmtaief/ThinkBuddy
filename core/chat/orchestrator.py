@@ -173,6 +173,28 @@ def _length_instruction(content: str) -> str:
     return "Concise by default (~180-250 words unless solve/proof/detail asked)."
 
 
+_BN_DIGIT_MAP = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+
+
+def _corrected_chapter(answer: str) -> int | None:
+    """Chapter the answer says the topic really belongs to, if it
+    corrects the student ("actually Chapter 1", "আসলে অধ্যায় ১").
+    Citation chips must follow the correction, not the wrong
+    chapter the student named (audit: wrong-chapter chips)."""
+    t = (answer or "").translate(_BN_DIGIT_MAP)
+    pats = (
+        r"(?:actually|in fact|rather|instead)[^।.\n]{0,60}?(?:chapter|অধ্যায়|অধ্যায়|oddhay)\s*[-–:]?\s*(\d{1,2})",
+        r"(?:not|নয়|নয়)[^।.\n]{0,40}?(?:chapter|অধ্যায়|অধ্যায়)\s*\d{1,2}[^।.\n]{0,40}?(?:chapter|অধ্যায়|অধ্যায়)\s*[-–:]?\s*(\d{1,2})",
+        r"(?:belongs to|is in|comes from|আসলে|মূলত|প্রকৃতপক্ষে)[^।.\n]{0,40}?(?:chapter|অধ্যায়|অধ্যায়|oddhay)\s*[-–:]?\s*(\d{1,2})",
+        r"(?:chapter|অধ্যায়|অধ্যায়)\s*[-–:]?\s*(\d{1,2})[^।.\n]{0,30}?(?:-এ আছে|-এ রয়েছে|-এ রয়েছে|তে আছে|is where|contains this)",
+    )
+    for pat in pats:
+        m = re.search(pat, t, re.I)
+        if m:
+            return int(m.group(1))
+    return None
+
+
 def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "", query: str = "", expected_class: int | None = None):
     """Unique citations; suppress weak/refused/irrelevant retrieval.
 
@@ -183,8 +205,17 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
     """
     if confidence < 0.55 or not chunks:
         return []
+    _corrected = _corrected_chapter(answer)
     if any(getattr(c, "structured_miss", False) for c in chunks):
-        return []
+        # Structured miss normally means no chips. Sole exception:
+        # the answer corrected the chapter and a retrieved chunk is
+        # from that corrected chapter -- chip that (replace), never
+        # the wrong chapter the student named.
+        if _corrected is None:
+            return []
+        chunks = [c for c in chunks if getattr(c, "chapter_number", None) == _corrected]
+        if not chunks:
+            return []
     low = (answer or "").lower()
     if any(k in low for k in ("not found", "খুঁজে পাওয়া যায়নি", "খুঁজে পাওয়া যায়নি",
                               "পাওয়া যাচ্ছে না", "পাওয়া যাচ্ছে না", "irrelevant",
@@ -195,6 +226,10 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
                               "page is not available", "not available in")) and any(
             k in low for k in ("not", "নয়", "নয়", "নেই", "যায়নি", "যায়নি", "jayni", "pelam na")):
         return []
+    if _corrected is None and re.search(
+            r"(?:not|isn'?t|no)[^।.\n]{0,30}?(?:in\s+)?(?:chapter|অধ্যায়|অধ্যায়)\s*\d|(?:chapter|অধ্যায়|অধ্যায়)\s*\d{1,2}[^।.\n]{0,20}?(?:নয়|নয়|নেই)",
+            (answer or "").translate(_BN_DIGIT_MAP), re.I):
+        return []  # answer rejects the named chapter; no chip may claim it
     # Exact structured hits only: neighbours/context chunks must not
     # become extra citation chips (audit: citation extras).
     # Verify chips against what the student actually asked: wrong
@@ -215,10 +250,16 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
                         return False  # wrong-class chip never shown
                 if _subj and _strength == "explicit" and getattr(c, "subject", "") and c.subject != _subj:
                     return False
-                if _intent is not None and _intent.chapter is not None and c.chapter_number is not None:
-                    if _intent.kind in ("chapter", "subsection") and c.chapter_number != _intent.chapter:
+                _target_ch = _corrected if _corrected is not None else (
+                    _intent.chapter if _intent is not None else None)
+                if _target_ch is not None and c.chapter_number is not None:
+                    if _corrected is not None and c.chapter_number != _corrected:
+                        return False  # replace wrong-chapter chip, never show it
+                    if _intent is not None and _intent.kind in ("chapter", "subsection") \
+                            and c.chapter_number != _target_ch:
                         return False
-                    if _intent.kind == "exercise" and abs(c.chapter_number - _intent.chapter) > 1:
+                    if _intent is not None and _intent.kind == "exercise" \
+                            and _corrected is None and abs(c.chapter_number - _target_ch) > 1:
                         return False
                 if _intent is not None and _intent.kind == "subsection":
                     _sid = str(getattr(c, "subsection_id", "") or "")
@@ -249,7 +290,19 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
             if not chunks:
                 return []
     exact = [c for c in chunks if getattr(c, "exact_match", False)]
-    if _intent is not None:
+    if _corrected is not None:
+        # Chips were already filtered to the corrected chapter; a
+        # neighbour chunk from that chapter is a valid replacement
+        # even when retrieval marked only wrong-chapter hits exact.
+        exact = exact or list(chunks)
+    elif _intent is not None and _intent.kind in ("chapter", "subsection") \
+            and _intent.chapter is not None:
+        # Same replacement within the asked chapter: correct-chapter
+        # chunks chip even if exact flag sat on a wrong-chapter hit.
+        _in_ch = [c for c in chunks if getattr(c, "chapter_number", None) == _intent.chapter]
+        if _in_ch:
+            exact = [c for c in exact if c in _in_ch] or _in_ch
+    if _intent is not None or _corrected is not None:
         # Citation exact-only for structured asks (page / exercise /
         # chapter / subsection): a near chunk must not chip as the
         # requested coordinate. No exact hit -> no chips, the answer
@@ -320,6 +373,21 @@ def _mirror_language(content: str, fallback: str = "bn") -> str:
         return "banglish"
     if re.search(r"banglay bolo|bangla te bolo|বাংলায় বলো|বাংলাতে বলো", low):
         return "bn"
+    # Strip the UI answer-length instruction as a whole clause, not
+    # single words: the Bangla brief suffix ("উত্তরটি সংক্ষেপে দাও,
+    # সর্বোচ্চ ৪টি পয়েন্টে") otherwise out-votes a short English
+    # chapter question and the brief chapter answer comes in Bangla
+    # (and vice versa for an English suffix on a Bangla question).
+    # Marker-onward only: never swallow the student's own clause
+    # when the suffix follows it without a full stop.
+    text = re.sub(
+        r"(?:উত্তরটি|উত্তর|অনুগ্রহ করে)?\s*(?:সংক্ষেপে|সংক্ষিপ্তভাবে|সংক্ষিপ্ত উত্তর|"
+        r"ছোট করে|অল্প কথায়|বিস্তারিতভাবে|বিস্তারিত উত্তর|"
+        r"সর্বোচ্চ\s*[০-৯0-9]+\s*টি\s*পয়েন্টে?)[^।.\n]*", " ", text)
+    text = re.sub(
+        r"(?:answer briefly|brief answer|in short|short answer|"
+        r"answer in detail|detailed answer|at most \d+ points?|max \d+ points?)"
+        r"[^.\n]*", " ", text, flags=re.I)
     text = re.sub(r"সংক্ষেপে|সংক্ষিপ্ত|বিস্তারিতভাবে|briefly|in short", "", text, flags=re.I)
     bn_letters = sum(1 for ch in text if "\u0980" <= ch <= "\u09ff")
     latin_letters = sum(1 for ch in text if ch.isascii() and ch.isalpha())
@@ -1342,6 +1410,7 @@ class ChatOrchestrator:
                     "Context (Textbook Data - Reference Only):\n<context>\n"
                     + "\n---\n".join(f"[{c.book_title} | chapter {c.chapter_number} {c.chapter_title} | printed page {c.printed_page}]\n" + sanitize_chunk_text(c.text[:1400]) for c in chunks[:6])
                     + f"\n</context>\n\nQuestion: {sanitize_chunk_text(payload.content)}"
+                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}"
                 ),
             },
         ]
@@ -1873,6 +1942,7 @@ class ChatOrchestrator:
                     "Context (Textbook Data - Reference Only):\n<context>\n"
                     + "\n---\n".join(f"[{c.book_title} | chapter {c.chapter_number} {c.chapter_title} | printed page {c.printed_page}]\n" + sanitize_chunk_text(c.text[:1400]) for c in chunks[:6])
                     + f"\n</context>\n\nQuestion: {payload.content}"
+                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}"
                 ),
             },
         ]

@@ -372,8 +372,9 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
                                 section=section, subject=subject,
                                 class_level=cls, part=part, unit=unit,
                                 lesson=lesson)
-    if chapter is not None and (subject or _SUMMARY_RE.search(q)
-                                 or re.search(r"\b(?:summary|overview|bujh|explain)\b|বুঝ|সারসংক্ষেপ", q)):
+    if chapter is not None and (subject or cls is not None or _SUMMARY_RE.search(q)
+                                 or re.search(r"\b(?:summary|overview|bujh|explain|brief|briefly|short)\b|বুঝ|সারসংক্ষেপ|সংক্ষেপ", q)
+                                 or not has_exercise_word):
         # "BGS chapter 2 bujhiye dao" / "chapter 5 summary dao": overview.
         # an exercise ranked end-of-chapter questions over the chapter
         # opening (audit: chapter-name/overview misses).
@@ -1315,7 +1316,7 @@ class HybridGraphRetriever:
             # Exact exercise/page not found: lexical context may still
             # help the answer, but must not produce citation chips
             # presenting a different question/page as the requested one.
-            structured_miss = intent.kind in ("exercise", "page", "subsection")
+            structured_miss = intent.kind in ("exercise", "page", "subsection", "chapter")
         seeds = self._seed_scores(query, class_level, subject, book_name, chapter_number)
         if not seeds and subject and detect_subject_with_strength(query)[1] == "topic":
             # Topic hint guessed wrong book -> empty pool. Relax subject,
