@@ -682,13 +682,44 @@ const DailyQuizSheet: React.FC<{
     propagateScore(finalScore);
   };
 
+  const scorePct = questions.length ? Math.round((score / questions.length) * 100) : 0;
+  const buddyState: MascotState = phase === "result"
+    ? scorePct >= 60 ? "happy" : scorePct >= 40 ? "idle" : "sad"
+    : "thinking";
+  const buddyBubble = phase === "result"
+    ? scorePct >= 60
+      ? (bn ? "দারুণ! সাবাশ! 🌟" : "Great job! 🌟")
+      : scorePct >= 40
+        ? (bn ? "ভালো চেষ্টা! ব্যাখ্যাগুলো দেখো" : "Good try! Check the explanations")
+        : (bn ? "মন খারাপ কোরো না, ব্যাখ্যা দেখে শিখে নাও" : "Don't feel bad — learn from the explanations")
+    : answeredCount === 0
+      ? (bn ? "ভাবো, তুমি পারবে!" : "Think — you've got this!")
+      : (bn ? `${fmtNum(lang, answeredCount)}টা হয়েছে, এগিয়ে যাও!` : `${answeredCount} done, keep going!`);
+
   return (
-    <div className="tb-quizsheet-backdrop" role="dialog" aria-modal="true" aria-label={topicLabel} onClick={close}>
-      <div className="tb-quizsheet" onClick={(e) => e.stopPropagation()}>
+    <div className={`tb-quizsheet-backdrop${phase !== "intro" ? " is-fullscreen" : ""}`} role="dialog" aria-modal="true" aria-label={topicLabel} onClick={phase === "intro" ? close : undefined}>
+      <div className={`tb-quizsheet${phase !== "intro" ? " is-fullscreen" : ""}`} onClick={(e) => e.stopPropagation()}>
         <div className="tb-quizsheet-head">
-          <div>
+          {phase !== "intro" && (
+            <div className="tb-quizsheet-buddy" aria-hidden="true">
+              <ThinkBuddyMascot
+                key={`${phase}-${score}`}
+                state={buddyState}
+                performanceTone={phase === "result" && scorePct >= 75 ? "excellent" : undefined}
+                size={64}
+                lang={bn ? "bn" : "en"}
+                customBubble={buddyBubble}
+              />
+            </div>
+          )}
+          <div className="tb-quizsheet-headcopy">
             <div className="tb-quizsheet-eyebrow">{bn ? "আজকের কুইজ" : "Daily quiz"} · {subjectLabel}</div>
             <h2>{topicLabel}</h2>
+            {phase !== "intro" && questions.length > 0 && (
+              <div className="tb-quizsheet-progress" role="progressbar" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={phase === "result" ? questions.length : answeredCount} aria-label={bn ? "কুইজের অগ্রগতি" : "Quiz progress"}>
+                <i style={{ width: `${Math.round(((phase === "result" ? questions.length : answeredCount) / questions.length) * 100)}%` }} />
+              </div>
+            )}
           </div>
           <button type="button" className="tb-quizsheet-x" onClick={close} aria-label={bn ? "বন্ধ করো" : "Close"}>
             <X size={20} aria-hidden="true" />
@@ -782,6 +813,18 @@ const DailyQuizSheet: React.FC<{
                   </div>
                   {phase === "result" && deep && (
                     <div className={`tb-quizsheet-explain${isCorrect ? " is-correct" : " is-wrong"}`}>
+                      <div className="tb-quizsheet-react" aria-hidden="true">
+                        <ThinkBuddyMascot
+                          state={isCorrect ? "happy" : "sad"}
+                          size={isCorrect ? 48 : 60}
+                          lang={bn ? "bn" : "en"}
+                          customBubble={isCorrect
+                            ? (bn ? "সাবাশ! সঠিক!" : "Great! Correct!")
+                            : selected === undefined
+                              ? (bn ? "এটা ছেড়ে দিলে!" : "You skipped this one!")
+                              : (bn ? "ইস! ভুল হয়ে গেছে" : "Oops! Missed it")}
+                        />
+                      </div>
                       <strong>
                         {isCorrect
                           ? (bn ? "সঠিক উত্তর!" : "Correct!")

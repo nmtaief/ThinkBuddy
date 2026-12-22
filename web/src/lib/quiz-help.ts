@@ -1,6 +1,6 @@
 // Pre-added (zero-token) quiz help: a generic explanation template used
 // whenever the bank explanation is empty/weak, plus the opt-in
-// "Ask AI (DeepSeek)" handoff to Buddy chat. Asking costs tokens only
+// "Ask AI Buddy" handoff to Buddy chat. Asking costs tokens only
 // when the student taps the button AND then presses send in chat --
 // nothing here calls any AI endpoint.
 
@@ -50,7 +50,7 @@ export function genericExplanation(ctx: QuizHelpContext): string {
           ? "You picked it correctly — remember the rule behind it, not just the option."
           : "Re-read the key words in the question and match them to the rule in your textbook.",
       where ? `Revise this from ${where} in your textbook, then try a similar question.` : "Revise the related textbook section, then try a similar question.",
-      "Still stuck? Tap “Ask AI (DeepSeek)” below for a step-by-step explanation.",
+      "Still stuck? Tap “Ask AI Buddy” below for a step-by-step explanation.",
     ].join(" ");
   }
   return [
@@ -61,7 +61,7 @@ export function genericExplanation(ctx: QuizHelpContext): string {
         ? "তুমি ঠিকই বেছেছো — শুধু অপশন নয়, এর পেছনের নিয়মটাও মনে রাখো।"
         : "প্রশ্নের মূল শব্দগুলো আবার পড়ে পাঠ্যবইয়ের নিয়মের সাথে মিলিয়ে নাও।",
     where ? `পাঠ্যবইয়ের ${where} অংশটি একবার ঝালিয়ে নিয়ে একই ধরনের আরেকটি প্রশ্ন অনুশীলন করো।` : "পাঠ্যবইয়ের সংশ্লিষ্ট অংশটি ঝালিয়ে নিয়ে একই ধরনের আরেকটি প্রশ্ন অনুশীলন করো।",
-    "তবুও আটকে গেলে নিচের “Ask AI (DeepSeek)” বোতামে ধাপে ধাপে ব্যাখ্যা চাইতে পারো।",
+    "তবুও আটকে গেলে নিচের “Ask AI Buddy” বোতামে ধাপে ধাপে ব্যাখ্যা চাইতে পারো।",
   ].join(" ");
 }
 
