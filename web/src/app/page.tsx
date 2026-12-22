@@ -22,7 +22,7 @@ import { FirebaseSignInModal } from "@/components/auth/FirebaseSignInModal";
 import { AuthView } from "@/components/auth/AuthView";
 import { Logo } from "@/components/Logo";
 import { Language, translations } from "@/lib/i18n";
-import { apiClient } from "@/lib/api-client";
+import { apiClient, csrfHeaders } from "@/lib/api-client";
 import { enrichStudyTaskWithCurriculumData } from "@/lib/curriculum-study-engine";
 import { SessionUser, ClientConfig, TodayPayload, ChildSummary, StudyTask } from "@/lib/types";
 
@@ -407,6 +407,25 @@ export default function Home() {
   };
 
   const handleToggleTask = async (taskId: string, newStatus: "completed" | "pending") => {
+    // Routine tasks from topic scores: completing one records "studied",
+    // which advances the 1/3/7/16 revision ladder and rebuilds the routine.
+    if (taskId.startsWith("loop_") && newStatus === "completed" && user) {
+      const topicId = taskId.slice(5).replace(/_\d+$/, "");
+      try {
+        const res = await fetch(`/api/proxy/students/${user.student_id || user.id}/study-loop/studied`, {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
+          body: JSON.stringify({ topic_id: topicId }),
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => ({}));
+          try { localStorage.setItem("tb_study_loop_scores", JSON.stringify(json.topics || [])); } catch {}
+          window.dispatchEvent(new Event("tb_study_loop_updated"));
+          window.dispatchEvent(new Event("tb_performance_updated"));
+        }
+      } catch {}
+      return;
+    }
     await apiClient.updateTaskStatus(taskId, newStatus);
   };
 
