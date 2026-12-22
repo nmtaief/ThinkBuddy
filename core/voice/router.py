@@ -182,7 +182,7 @@ async def transcribe_voice(
 
 @router.post(
     "/speak",
-    summary="Synthesize Buddy mascot speech via Gemini TTS",
+    summary="Synthesize Buddy speech via Piper neural TTS (Gemini/browser fallback)",
     dependencies=[Depends(_require_internal_token), Depends(_enforce_voice_rate_limit)],
 )
 async def speak_voice(payload: SpeakRequest) -> Response:
@@ -229,11 +229,18 @@ async def get_voice_capabilities() -> dict[str, object]:
     cloud_ok = bool(
         settings.VOICE_CLOUD_ENABLED and settings.GEMINI_API_KEY and settings.GEMINI_API_KEY.strip()
     )
+    from core.voice.piper_tts import VOICE_FILES, piper_available
+
+    piper_ok = piper_available()
     return {
         "cloud_voice_available": cloud_ok,
+        # STT is browser Web Speech (bn-BD/en-US) unless Gemini cloud is on.
         "stt_available": cloud_ok,
-        "tts_available": cloud_ok,
+        "browser_stt": True,
+        "tts_available": piper_ok or cloud_ok,
+        "piper_tts_available": piper_ok,
+        "piper_voices": VOICE_FILES if piper_ok else None,
         "fallback_tts": "browser_tts",
         "primary_transcribe_model": settings.GEMINI_TRANSCRIBE_MODEL if cloud_ok else None,
-        "primary_tts_model": settings.GEMINI_TTS_MODEL if cloud_ok else None,
+        "primary_tts_model": "piper" if piper_ok else (settings.GEMINI_TTS_MODEL if cloud_ok else None),
     }
