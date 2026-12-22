@@ -790,6 +790,13 @@ async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
                 )
         except Exception as ex:
             logger.debug("Could not load AITutorConfig for LLMGateway: %s", ex)
+            # Un-poison: a failed config query otherwise makes the
+            # next DB op (save_turn) raise PendingRollbackError and
+            # the whole chat 503s as DATABASE_UNAVAILABLE.
+            try:
+                await db.rollback()
+            except Exception:
+                pass
 
     deepseek_key = os.getenv("DEEPSEEK_API_KEY")
     if deepseek_key:

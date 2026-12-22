@@ -227,15 +227,22 @@ async def send_chat_message(
             }
     except Exception as exc:
         logger.warning("Error fetching student profile for chat turn: %s", exc)
+        # Un-poison the transaction or the next query 503s with
+        # PendingRollbackError.
+        await db.rollback()
 
     if wants_sse:
         # Pre-stream checks were reads: end the transaction so the
         # pooled Neon connection is not pinned while this request
         # waits in the chat queue (pool starvation under bursts).
+        # Commit, not rollback: rollback expires every loaded ORM
+        # object (current_user included) and any later attribute
+        # access raises MissingGreenlet/SQLAlchemyError -> 503.
+        # expire_on_commit=False keeps loaded objects usable.
         try:
-            await db.rollback()
+            await db.commit()
         except Exception:
-            pass
+            await db.rollback()
         generator = orchestrator.stream_chat_turn(
             student_id=current_user.id,
             session_id=session_id,

@@ -155,19 +155,27 @@ class ChatService:
                 await self.db.execute(select(User.is_demo).where(User.id == student_id))
             ).scalar_one_or_none()
         except Exception:  # noqa: BLE001 - quota must not crash chat
+            # A failed query poisons the transaction: without rollback
+            # every later query raises PendingRollbackError (503).
+            await self.db.rollback()
             is_demo = False
         if is_demo:
             max_quota = DEMO_DAILY_QUOTA
             today = datetime.now(UTC).date()
-            counter = (
+            # Sum, not scalar_one_or_none: duplicate counter rows for
+            # the shared demo user (accumulated before the unique
+            # constraint existed in prod) raised MultipleResultsFound
+            # and 503'd every demo chat at the quota pre-check.
+            from sqlalchemy import func as _func
+
+            current = (
                 await self.db.execute(
-                    select(UsageCounter).where(
+                    select(_func.coalesce(_func.sum(UsageCounter.chat_messages), 0)).where(
                         UsageCounter.student_id == student_id, UsageCounter.date == today
                     )
                 )
-            ).scalar_one_or_none()
-            current = counter.chat_messages if counter else 0
-            return current < max_quota, current, max_quota
+            ).scalar_one()
+            return current < max_quota, int(current), max_quota
         # Determine plan tier via family entitlement
         max_quota = DEFAULT_FREE_DAILY_QUOTA
         family_stmt = (
@@ -184,13 +192,16 @@ class ChatService:
                 max_quota = DEFAULT_PREMIUM_DAILY_QUOTA
 
         today = datetime.now(UTC).date()
-        counter_stmt = select(UsageCounter).where(
+        from sqlalchemy import func as _func
+
+        counter_stmt = select(
+            _func.coalesce(_func.sum(UsageCounter.chat_messages), 0)
+        ).where(
             UsageCounter.student_id == student_id,
             UsageCounter.date == today,
         )
         counter_res = await self.db.execute(counter_stmt)
-        counter = counter_res.scalar_one_or_none()
-        current_count = counter.chat_messages if counter else 0
+        current_count = int(counter_res.scalar_one())
 
         is_allowed = current_count < max_quota
         return is_allowed, current_count, max_quota
@@ -214,7 +225,12 @@ class ChatService:
                 },
             )
         )
-        await self.db.execute(stmt)
+        try:
+            await self.db.execute(stmt)
+            await self.db.commit()
+        except Exception:  # noqa: BLE001 - usage accounting must not 503 a delivered answer
+            logger.exception("record_usage failed; continuing without counter update")
+            await self.db.rollback()
 
     async def get_message_by_id(self, message_id: uuid.UUID) -> ChatMessage | None:
         """Fetch a specific chat message by its primary key ID."""
