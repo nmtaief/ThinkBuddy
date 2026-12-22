@@ -6,8 +6,6 @@ import { normalizeUpstreamResponse, gatewayUnavailableResponse } from "@/lib/ups
 // Admin data must never be cached: without this, Next's fetch Data Cache
 // serves the first dashboard/users/requests/... response forever and the
 // panel Refresh button appears to do nothing.
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
 const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 function noStore(res: NextResponse): NextResponse {
   res.headers.set("Cache-Control", NO_STORE["Cache-Control"]);

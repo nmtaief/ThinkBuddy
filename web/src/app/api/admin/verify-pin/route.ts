@@ -3,8 +3,6 @@ import { cookies } from "next/headers";
 import { ADMIN_COOKIE_NAME, ADMIN_COOKIE_OPTIONS, isAdminCookieValid, makeAdminCookie, pinConfigured, verifyPin } from "@/lib/admin-auth";
 import { getSession } from "@/lib/session";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
 const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 
 export async function GET() {
