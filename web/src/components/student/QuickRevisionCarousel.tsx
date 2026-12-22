@@ -12,6 +12,7 @@ import {
   normalizeCards,
   normalizeDailyNotes,
   DailyNotes,
+  DailyNoteStyle,
 } from "@/lib/revision-cards";
 import { DecodeText } from "@/components/fx/DecodeText";
 import { CheckmarkDraw } from "@/components/fx/CheckmarkDraw";
@@ -329,9 +330,9 @@ export function QuickRevisionRail({
 
 /**
  * Today's notes — very bottom of the homepage, after the circular path.
- * Deterministic markdown: 0 AI tokens, $0/student/day, ~1-3 KB stored.
- * On/off toggle stored per student (PUT /v1/daily-notes/settings);
- * default ON because cost is zero. Rendered as plain text.
+ * Base note deterministic (0 tokens) + capped DeepSeek personal layer
+ * (weakness focus / extra practice / skip strong, style preference).
+ * On/off + style stored per student (PUT /v1/daily-notes/settings).
  */
 export function DailyNotesCard({
   lang,
@@ -352,7 +353,26 @@ export function DailyNotesCard({
     catch { return true; }
   });
   const [saving, setSaving] = useState(false);
+  const [style, setStyle] = useState<DailyNoteStyle>(() => {
+    try {
+      const v = localStorage.getItem("tb_daily_note_style");
+      return v === "short" || v === "example" || v === "simple_bn" ? v : "bullet";
+    } catch { return "bullet"; }
+  });
   const notes = remote ?? local;
+  const personal = notes.personal;
+
+  const chooseStyle = async (next: DailyNoteStyle) => {
+    setStyle(next);
+    try { localStorage.setItem("tb_daily_note_style", next); } catch {}
+    setSaving(true);
+    try {
+      await apiClient.setDailyNoteStyle(next);
+      const raw = await apiClient.getDailyNotes();
+      setRemote(normalizeDailyNotes(raw));
+    } catch { /* local style still applies */ }
+    setSaving(false);
+  };
 
   const toggle = async () => {
     const next = !enabled;
@@ -378,6 +398,7 @@ export function DailyNotesCard({
         const n = normalizeDailyNotes(raw);
         setRemote(n);
         if (n && n.enabled === false) setEnabled(false);
+        if (n?.style) setStyle(n.style);
       })
       .catch(() => {
         /* API absent yet — local routine note stays. */
@@ -388,7 +409,10 @@ export function DailyNotesCard({
   }, []);
 
   const download = () => {
-    const blob = new Blob([notes.markdown], { type: "text/markdown;charset=utf-8" });
+    const full = personal?.markdown
+      ? `${notes.markdown}\n\n---\n\n${personal.markdown}\n`
+      : notes.markdown;
+    const blob = new Blob([full], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -429,9 +453,45 @@ export function DailyNotesCard({
         </span>
       </div>
       <p className="tb-dailynotes-cost">
-        {L(lang, "খরচ: ০ AI টোকেন · ফ্রি", "Cost: 0 AI tokens · free")}
+        {personal?.markdown
+          ? personal.isDemoSample
+            ? L(lang, "বেস নোট ফ্রি · ব্যক্তিগত স্তর: ডেমো নমুনা (০ টোকেন)",
+                    "Base note free · personal layer: demo sample (0 tokens)")
+            : personal.cached
+              ? L(lang, "বেস নোট ফ্রি · ব্যক্তিগত স্তর ক্যাশ থেকে (০ টোকেন)",
+                      "Base note free · personal layer cached (0 tokens)")
+              : L(lang,
+                  `বেস নোট ফ্রি · ব্যক্তিগত স্তর ${fmtNum(lang, personal.tokensIn + personal.tokensOut)} টোকেন · ৳${personal.costBdt.toFixed(2)}`,
+                  `Base note free · personal layer ${personal.tokensIn + personal.tokensOut} tokens · ৳${personal.costBdt.toFixed(2)}`)
+          : L(lang, "খরচ: ০ AI টোকেন · ফ্রি", "Cost: 0 AI tokens · free")}
         {notes.isDemoSample ? L(lang, " · ডেমো নমুনা", " · demo sample") : ""}
       </p>
+      {enabled && (
+        <div className="tb-note-styles" role="group"
+             aria-label={L(lang, "নোটের স্টাইল", "Note style")}>
+          {([
+            ["short", "ছোট", "Short"],
+            ["bullet", "বুলেট", "Bullet"],
+            ["example", "উদাহরণ", "Examples"],
+            ["simple_bn", "সহজ বাংলা", "Simple Bangla"],
+          ] as Array<[DailyNoteStyle, string, string]>).map(([value, bn, en]) => (
+            <button key={value} type="button" disabled={saving}
+                    aria-pressed={style === value}
+                    className={`tb-note-style${style === value ? " is-active" : ""}`}
+                    onClick={() => chooseStyle(value)}>
+              {L(lang, bn, en)}
+            </button>
+          ))}
+        </div>
+      )}
+      {enabled && personal?.markdown && (
+        <div className="tb-note-personal">
+          <p className="tb-note-personal-title">
+            {L(lang, "তোমার জন্য ব্যক্তিগত স্তর", "Personal layer for you")}
+          </p>
+          <pre className="tb-dailynotes-body">{personal.markdown}</pre>
+        </div>
+      )}
       {enabled ? (
         <details className="tb-dailynotes-details">
           <summary>{L(lang, "নোট দেখো", "View notes")}</summary>

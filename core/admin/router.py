@@ -289,6 +289,60 @@ async def _notes_polish_aggregate(db: AsyncSession, days: int) -> dict[str, Any]
     return agg
 
 
+async def _daily_note_personal_aggregate(db: AsyncSession, days: int) -> dict[str, Any]:
+    """Per-student DeepSeek daily-note personal layer (paid calls only).
+
+    History: ai_adjustments["daily_note_personal_v1"]["history"].
+    Cached layers are free and unrecorded. Never raises.
+    """
+    from datetime import UTC, date, datetime, timedelta
+
+    agg: dict[str, Any] = {"generations": 0, "students": 0,
+                           "tokens_in": 0, "tokens_out": 0,
+                           "total_tokens": 0, "cost_usd": 0.0,
+                           "cost_bdt": 0.0, "last_run": None,
+                           "by_style": {}}
+    cutoff = (datetime.now(UTC) - timedelta(days=days)).date()
+    try:
+        rows = (await db.execute(select(
+            StudentStudySettings.student_id,
+            StudentStudySettings.ai_adjustments))).all()
+    except Exception:
+        logger.exception("daily_note_personal aggregate scan failed")
+        return agg
+    students: set[Any] = set()
+    for student_id, adjustments in rows:
+        state = (adjustments or {}).get("daily_note_personal_v1") or {}
+        if not isinstance(state, dict):
+            continue
+        for entry in state.get("history") or []:
+            if not isinstance(entry, dict):
+                continue
+            raw_date = entry.get("date")
+            try:
+                d = date.fromisoformat(str(raw_date)[:10]) if raw_date else None
+            except ValueError:
+                d = None
+            if d is not None and d < cutoff:
+                continue
+            agg["generations"] += 1
+            students.add(student_id)
+            agg["tokens_in"] += int(entry.get("tokens_in") or 0)
+            agg["tokens_out"] += int(entry.get("tokens_out") or 0)
+            agg["cost_usd"] += float(entry.get("cost_usd") or 0)
+            agg["cost_bdt"] += float(entry.get("cost_bdt") or 0)
+            style = str(entry.get("style") or "bullet")
+            agg["by_style"][style] = agg["by_style"].get(style, 0) + 1
+            if d is not None and (agg["last_run"] is None
+                                  or d.isoformat() > agg["last_run"]):
+                agg["last_run"] = d.isoformat()
+    agg["students"] = len(students)
+    agg["total_tokens"] = agg["tokens_in"] + agg["tokens_out"]
+    agg["cost_usd"] = round(agg["cost_usd"], 6)
+    agg["cost_bdt"] = round(agg["cost_bdt"], 2)
+    return agg
+
+
 @router.get("/token-usage", tags=["Admin"])
 async def admin_token_usage(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)],
                             days: int = Query(30, ge=1, le=90)):
@@ -305,6 +359,7 @@ async def admin_token_usage(_admin: Annotated[User | None, Depends(require_admin
     data["by_provider"] = by_provider
     data["nightly_ai"] = await _nightly_ai_aggregate(db, days)
     data["notes_polish"] = await _notes_polish_aggregate(db, days)
+    data["daily_note_personal"] = await _daily_note_personal_aggregate(db, days)
     data["days"] = days
     data["note"] = None if data.get("total_messages") else "No token usage recorded yet in this period."
     return data
