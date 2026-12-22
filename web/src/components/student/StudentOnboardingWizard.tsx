@@ -6,7 +6,6 @@ import { getSubjectsForClassAndGroup, SubjectItem, ChapterItem } from "@/lib/cur
 import { computeClientAllocation, RoutineStrategy, DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
 import { csrfHeaders } from "@/lib/api-client";
 import { routineToSchedule, storeLoopPayload } from "@/lib/routine-sync";
-import { getCQQuestions, CQQuestionItem } from "@/lib/cq-topic-mapping";
 import {
   BookOpen,
   Calendar,
@@ -169,12 +168,6 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   const [subjectPriorities, setSubjectPriorities] = useState<Record<string, string>>({});
   const [chapterStatuses, setChapterStatuses] = useState<Record<string, Record<number, string>>>({});
   const [expandedSubject, setExpandedSubject] = useState<string | null>(null);
-  const [selectedCqChapter, setSelectedCqChapter] = useState<{
-    subject: string;
-    subjectSlug: string;
-    chapterNumber: number;
-    chapterTitle: string;
-  } | null>(null);
 
   const hydratedRef = React.useRef(false);
   const prevClassGroupRef = React.useRef<string>("");
@@ -330,16 +323,6 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
       topics,
     });
   };
-  const loopCheck = async (topic_id: string, correct: number) => {
-    try {
-      // 5Q works before first activation too: sync selection first so the
-      // topic exists, then record the check (score + rebuilt routine).
-      if (!(loopData?.topics || []).some((t: any) => t.id === topic_id)) await syncLoopSetup();
-      await loopCall("/attempts", "POST", { topic_id, kind: "check",
-        questions: Array.from({ length: 5 }, (_, i) => ({ correct: i < correct })) });
-    } catch (e: any) { setErrorMsg(e.message); }
-  };
-
   // Handle Freeform AI Study Plan Generation
   const handleGenerateAIPlan = async () => {
     if (!freeformPrompt.trim()) return;
@@ -1063,7 +1046,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                 <p className="text-xs text-slate-500 mt-1">
                   {lang === "bn"
                     ? "প্রতিটি বিষয়ের অধ্যায় খুলে চিহ্নিত করো কোনগুলো পড়া শেষ (যা রিভিশন সেশনে যাবে) এবং কোনগুলো বাকি আছে (যা নতুন পড়ার জন্য বরাদ্দ পাবে)।"
-                    : "Mark each chapter done, shaky or not started. Topic scores (70% old + 30% latest, under 5 questions: not enough data) and the 5-question check live on each chapter row."}
+                    : "Mark each chapter done, shaky or not started. Topic scores update from your quizzes and revision."}
                 </p>
               </div>
 
@@ -1248,24 +1231,6 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
 
                                   {/* Right: Status Actions */}
                                   <div className="flex flex-wrap items-center gap-1.5 w-full min-w-0">
-                                    {/* Topic-Mapped CQ Questions Button */}
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setSelectedCqChapter({
-                                          subject: sub.name_bn,
-                                          subjectSlug: sub.slug,
-                                          chapterNumber: ch.number,
-                                          chapterTitle: ch.title_bn,
-                                        })
-                                      }
-                                      className="px-2 py-1 rounded-lg text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 flex items-center gap-1 transition-all cursor-pointer"
-                                      title={L(lang, "জ্ঞানমূলক (ক) ও অনুধাবন (খ) প্রশ্নসমূহ দেখুন", "View knowledge (ক) & comprehension (খ) questions")}
-                                    >
-                                      <BookOpen className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
-                                      <span>{L(lang, "ক ও খ প্রশ্ন", "ক & খ Questions")}</span>
-                                    </button>
-
                                     {isIncluded ? (
                                       <>
                                         <button
@@ -1290,15 +1255,6 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                         >
                                           ⚠ {lang === "bn" ? "দুর্বল" : "Shaky"}
                                         </button>
-                                        {(
-                                          <span className="flex flex-wrap items-center gap-0.5" title="5-question check: how many correct?">
-                                            <span className="text-xs text-slate-400">5Q:</span>
-                                            {[0, 1, 2, 3, 4, 5].map((n) => (
-                                              <button key={n} type="button" onClick={() => loopCheck(`${sub.slug}-${ch.number}`, n)}
-                                                className="border border-slate-300 dark:border-slate-600 rounded px-1 text-xs cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700">{n}</button>
-                                            ))}
-                                          </span>
-                                        )}
                                         <button
                                           type="button"
                                           onClick={() => setChapterStatus(sub.slug, ch.number, "new")}
@@ -2041,119 +1997,6 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         </div>
       )}
 
-      {/* Topic-Mapped CQ (ক ও খ) Questions Drawer / Modal */}
-      {selectedCqChapter && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-            {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                    {selectedCqChapter.subject} • অধ্যায় {fmtNum(lang, selectedCqChapter.chapterNumber)}
-                  </span>
-                  <span className="text-xs text-slate-500 font-medium">
-                    {L(lang, "সৃজনশীল প্রশ্ন ব্যাংক", "Creative Question Bank")}
-                  </span>
-                </div>
-                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-1">
-                  {selectedCqChapter.chapterTitle}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedCqChapter(null)}
-                className="w-8 h-8 rounded-full bg-slate-200/60 dark:bg-slate-700/60 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center font-bold text-sm cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
-              {(() => {
-                const questions = getCQQuestions({
-                  subject: selectedCqChapter.subject,
-                  chapterNumber: selectedCqChapter.chapterNumber,
-                });
-
-                if (questions.length === 0) {
-                  return (
-                    <div className="text-center py-8 text-slate-500 text-xs">
-                      {L(lang, "এই অধ্যায়ের জন্য সৃজনশীল প্রশ্ন শীঘ্রই যুক্ত করা হবে।", "Creative questions for this chapter are coming soon.")}
-                    </div>
-                  );
-                }
-
-                return questions.map((q) => (
-                  <div
-                    key={q.id}
-                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850 space-y-2.5"
-                  >
-                    {/* Tagging */}
-                    <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span
-                          className={`px-2 py-0.5 rounded-full font-bold ${
-                            q.type === "ka_knowledge"
-                              ? "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300"
-                              : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
-                          }`}
-                        >
-                          {q.type === "ka_knowledge" ? "জ্ঞানমূলক (ক) • ১ নম্বর" : "অনুধাবনমূলক (খ) • ২ নম্বর"}
-                        </span>
-                        <span className="text-slate-600 dark:text-slate-300 font-semibold">
-                          টপিক: {q.subtopic_tag}
-                        </span>
-                      </div>
-                      <span className="text-xs text-slate-400 font-medium">
-                        পাঠ্যবই পৃষ্ঠা: {fmtNum(lang, q.printed_page)}
-                      </span>
-                    </div>
-
-                    {/* Question text */}
-                    <div className="text-sm font-bold text-slate-900 dark:text-white leading-relaxed">
-                      {q.question_bn}
-                    </div>
-
-                    {/* Model Answer & Rubric */}
-                    <div className="text-xs p-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
-                      <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                        আদর্শ উত্তর (Model Answer):
-                      </div>
-                      <div className="text-slate-700 dark:text-slate-300 leading-relaxed font-normal">
-                        {q.model_answer_bn}
-                      </div>
-                      <div className="pt-1.5 border-t border-slate-100 dark:border-slate-700/50 flex items-center gap-2 flex-wrap text-xs text-slate-500">
-                        <span className="font-bold">মূল কি-ওয়ার্ড/রুব্রিক:</span>
-                        {q.key_rubric_points.map((pt, idx) => (
-                          <span
-                            key={idx}
-                            className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                          >
-                            • {pt}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ));
-              })()}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedCqChapter(null)}
-                className="px-4 py-2 text-xs font-bold rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 cursor-pointer"
-              >
-                {L(lang, "বন্ধ করুন", "Close")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
