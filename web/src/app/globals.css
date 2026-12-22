@@ -986,3 +986,15 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -0.01em; }
 @keyframes tb-shimmer{to{transform:translateX(100%)}}
 @media(max-width:700px){.tb-editorial-hero,.tb-editorial-progress,.tb-editorial-routine,.tb-editorial-note,.tb-editorial-warning,.tb-skeleton-box{padding:20px}.tb-skeleton-home{padding:24px 2px}}
 @media(prefers-reduced-motion:reduce){.tb-skeleton-line::after,.tb-skeleton-circle::after{animation:none}}
+
+/* home top boxes: streak/exam + feasibility first, calm colour coding */
+.tb-topbox{border-left:4px solid var(--tb-line-strong)}
+.tb-topbox--streak{background:var(--tb-accent-wash);border-left-color:var(--tb-accent)}
+.tb-topbox--warn{background:var(--tb-highlight-wash);border-left-color:var(--tb-highlight);color:var(--tb-ink)}
+.tb-topbox-label{font-weight:600}
+.tb-topbox-label--green{color:var(--tb-accent)}
+.tb-topbox-label--blue{color:var(--tb-highlight)}
+.tb-topbox--streak strong{color:var(--tb-accent)}
+.tb-topbox--warn .tb-editorial-choice{background:var(--tb-surface);border:1px solid var(--tb-highlight);border-radius:999px;padding:6px 14px;margin:2px 2px}
+.tb-topbox--warn .tb-editorial-choice:hover{text-decoration:none;background:var(--tb-highlight-wash)}
+.tb-topbox--warn .tb-editorial-choice.is-chosen{background:var(--tb-highlight);color:#fff;text-decoration:none}

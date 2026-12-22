@@ -283,6 +283,42 @@ export const TodayView: React.FC<TodayViewProps> = ({
   return (
     <div className="tb-today tb-editorial-home">
       {/* Style A · Editorial: calm landing-like home, same data/handlers */}
+      <p className="tb-editorial-note tb-topbox tb-topbox--streak">
+        {isExamMode
+          ? L(lang, "পরীক্ষা সপ্তাহে স্ট্রিকের চাপ নেই — প্রশান্ত মনে রিভিশন করো", "No streak pressure in exam week — revise calmly")
+          : <><span className="tb-topbox-label tb-topbox-label--green">{L(lang, "স্ট্রিক", "Streak")}</span> <strong>{fmtNum(lang, streakDays)} {L(lang, "দিন", "days")}</strong></>}
+        {examPlan && (
+          <>
+            {"  ·  "}
+            <span className="tb-topbox-label tb-topbox-label--blue">{examPlan.next_exam ? localizeText(lang, lang === "bn" ? examPlan.next_exam.subject_name_bn : (examPlan.next_exam.subject_name_en || examPlan.next_exam.subject_name_bn)) : L(lang, "টার্গেট পরীক্ষা", "Target Exam")}</span>
+            {": "}{lang === "bn" ? examPlan.gap_summary_line_bn : examPlan.gap_summary_line_en}
+            {"  ·  "}
+            {lang === "bn" ? `ঘুম ${toBengaliNumber(examPlan.sleep_hours)} ঘণ্টা · বাফার ${toBengaliNumber(examPlan.buffer_hours)} ঘণ্টা` : `Sleep ${examPlan.sleep_hours}h · buffer ${examPlan.buffer_hours}h`}
+          </>
+        )}
+      </p>
+
+      {examPlan?.feasibility_warning && (
+        <p className="tb-editorial-warning tb-topbox tb-topbox--warn">
+          {lang === "bn" ? examPlan.feasibility_warning.message_bn : examPlan.feasibility_warning.message_en}
+          {" — "}{L(lang, "একটি পথ বেছে নাও:", "pick a path:")}{" "}
+          {examPlan.feasibility_warning.options.map((opt, i) => (
+            <React.Fragment key={opt.id}>
+              {i > 0 && <span aria-hidden="true"> · </span>}
+              <button
+                type="button"
+                onClick={() => setUserChoice(opt.id)}
+                className={`tb-editorial-choice${userChoice === opt.id ? " is-chosen" : ""}`}
+                title={lang === "bn" ? opt.description_bn : opt.description_en}
+                aria-pressed={userChoice === opt.id}
+              >
+                {lang === "bn" ? opt.title_bn : opt.title_en}
+              </button>
+            </React.Fragment>
+          ))}
+        </p>
+      )}
+
       <header className="tb-editorial-hero">
         <div className="tb-editorial-hero-copy">
           <p className="tb-editorial-eyebrow">{inlineBadgeLabel}</p>
@@ -405,41 +441,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       </section>
 
-      <p className="tb-editorial-note">
-        {isExamMode
-          ? L(lang, "পরীক্ষা সপ্তাহে স্ট্রিকের চাপ নেই — প্রশান্ত মনে রিভিশন করো", "No streak pressure in exam week — revise calmly")
-          : <>{L(lang, "স্ট্রিক", "Streak")} <strong>{fmtNum(lang, streakDays)} {L(lang, "দিন", "days")}</strong></>}
-        {examPlan && (
-          <>
-            {"  ·  "}
-            {examPlan.next_exam ? localizeText(lang, lang === "bn" ? examPlan.next_exam.subject_name_bn : (examPlan.next_exam.subject_name_en || examPlan.next_exam.subject_name_bn)) : L(lang, "টার্গেট পরীক্ষা", "Target Exam")}
-            {": "}{lang === "bn" ? examPlan.gap_summary_line_bn : examPlan.gap_summary_line_en}
-            {"  ·  "}
-            {lang === "bn" ? `ঘুম ${toBengaliNumber(examPlan.sleep_hours)} ঘণ্টা · বাফার ${toBengaliNumber(examPlan.buffer_hours)} ঘণ্টা` : `Sleep ${examPlan.sleep_hours}h · buffer ${examPlan.buffer_hours}h`}
-          </>
-        )}
-      </p>
-
-      {examPlan?.feasibility_warning && (
-        <p className="tb-editorial-warning">
-          {lang === "bn" ? examPlan.feasibility_warning.message_bn : examPlan.feasibility_warning.message_en}
-          {" — "}{L(lang, "একটি পথ বেছে নাও:", "pick a path:")}{" "}
-          {examPlan.feasibility_warning.options.map((opt, i) => (
-            <React.Fragment key={opt.id}>
-              {i > 0 && <span aria-hidden="true"> · </span>}
-              <button
-                type="button"
-                onClick={() => setUserChoice(opt.id)}
-                className={`tb-editorial-choice${userChoice === opt.id ? " is-chosen" : ""}`}
-                title={lang === "bn" ? opt.description_bn : opt.description_en}
-                aria-pressed={userChoice === opt.id}
-              >
-                {lang === "bn" ? opt.title_bn : opt.title_en}
-              </button>
-            </React.Fragment>
-          ))}
-        </p>
-      )}
     </div>
   );
 };
