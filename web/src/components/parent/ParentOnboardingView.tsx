@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Language, translations, localizeText, fmtNum } from "@/lib/i18n";
+import { Language, translations, localizeText, fmtNum, L } from "@/lib/i18n";
 import { UserPlus, QrCode, CheckCircle2, Copy } from "lucide-react";
 
 import { apiClient } from "@/lib/api-client";

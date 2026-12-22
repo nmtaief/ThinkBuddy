@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { AISuggestion, AutoAdjustment, StudentChangeRequest } from "@/lib/types";
-import { Language, translations, localizeText, fmtNum } from "@/lib/i18n";
+import { Language, translations, localizeText, fmtNum, L } from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import { Sparkles, CheckCircle2, XCircle, RotateCcw, GitPullRequest } from "lucide-react";
 
