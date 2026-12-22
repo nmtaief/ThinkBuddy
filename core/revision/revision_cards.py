@@ -1,0 +1,368 @@
+"""Revision cards API: static dataset, deterministic daily rotation, 0 AI tokens.
+
+Dataset: core/revision/data/revision_cards.json, generated offline by
+scripts/generate_revision_cards.py from the graph v6 export + question
+banks. Loaded once per process (REVISION_CARDS_PATH overrides the path).
+Auth follows written-questions: any signed-in user may browse cards; the
+daily set is seeded by the student's own id, so it is own-data only
+(parent/admin must pass a linked student_id, see core.revision.access).
+"""
+
+from __future__ import annotations
+
+import collections
+import hashlib
+import json
+import logging
+import os
+import uuid
+from datetime import date, datetime
+from pathlib import Path
+from typing import Annotated, Any
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.auth.dependencies import get_current_user
+from core.auth.models import User
+from core.common.database import get_db_session
+from core.revision.access import resolve_student_id
+
+logger = logging.getLogger(__name__)
+router = APIRouter(tags=["Revision Cards"])
+
+_DEFAULT_PATH = Path(__file__).resolve().parent / "data" / "revision_cards.json"
+_CACHE: dict[str, Any] = {}
+
+_SUBJECT_ALIASES = {
+    "maths": "math", "mathematics": "math", "higher-mathematics": "higher_math",
+    "general-science": "science", "bangladesh-and-global-studies": "bgs",
+    "information-and-communication-technology": "ict",
+}
+
+
+def load_cards() -> list[dict[str, Any]]:
+    """Load and cache the card dataset; empty list if the file is missing."""
+    path = Path(os.getenv("REVISION_CARDS_PATH") or _DEFAULT_PATH)
+    cached = _CACHE.get("cards")
+    if cached is not None and _CACHE.get("path") == str(path):
+        return cached
+    cards: list[dict[str, Any]] = []
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        rows = payload.get("cards") if isinstance(payload, dict) else payload
+        for row in rows or []:
+            if isinstance(row, dict) and row.get("id") and row.get("back_points"):
+                cards.append(row)
+    except Exception:
+        logger.exception("revision cards dataset failed to load from %s", path)
+    _CACHE["path"] = str(path)
+    _CACHE["cards"] = cards
+    return cards
+
+
+def _norm_subject(subject: str | None) -> str | None:
+    if not subject:
+        return None
+    slug = "-".join(subject.strip().lower().replace("_", "-").split())
+    return _SUBJECT_ALIASES.get(slug, slug.replace("-", "_"))
+
+
+def _filter(cards: list[dict[str, Any]], class_level: int | None,
+            subject: str | None, chapter: str | None,
+            query: str | None) -> list[dict[str, Any]]:
+    slug = _norm_subject(subject)
+    chapter_norm = " ".join(chapter.lower().split()) if chapter else None
+    query_norm = " ".join(query.lower().split()) if query else None
+    out = []
+    for card in cards:
+        if class_level is not None and card.get("class_level") != class_level:
+            continue
+        if slug and card.get("subject") != slug:
+            continue
+        if chapter_norm and chapter_norm not in str(card.get("chapter", "")).lower():
+            continue
+        if query_norm:
+            haystack = " ".join(str(card.get(k, "")) for k in
+                                ("chapter", "topic", "front")).lower()
+            if query_norm not in haystack:
+                continue
+        out.append(card)
+    return out
+
+
+def daily_cards(student_id: uuid.UUID, class_level: int | None,
+                subject: str | None, limit: int,
+                on: date | None = None) -> list[dict[str, Any]]:
+    """Deterministic per-student daily set: same student+date, same cards.
+
+    Rotation is a stable hash order seeded by student id + Asia/Dhaka date,
+    so no state, no randomness and no AI tokens are involved. Subject
+    round-robin keeps the set mixed instead of one-subject heavy.
+    """
+    day = on or datetime.now(ZoneInfo("Asia/Dhaka")).date()
+    pool = _filter(load_cards(), class_level, subject, None, None)
+    if not pool and class_level is not None:
+        pool = _filter(load_cards(), None, subject, None, None)
+
+    def key(card: dict[str, Any]) -> str:
+        raw = f"{student_id}|{day.isoformat()}|{card['id']}"
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    pool.sort(key=key)
+    if subject:
+        return pool[:limit]
+    by_subject: dict[str, list[dict[str, Any]]] = collections.defaultdict(list)
+    for card in pool:
+        by_subject[str(card.get("subject"))].append(card)
+    picked: list[dict[str, Any]] = []
+    while len(picked) < limit and by_subject:
+        for slug in sorted(by_subject):
+            if by_subject[slug] and len(picked) < limit:
+                picked.append(by_subject[slug].pop(0))
+            if not by_subject[slug]:
+                del by_subject[slug]
+    return picked
+
+
+@router.get("/revision-cards/meta", response_model=dict[str, Any])
+async def revision_cards_meta(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> dict[str, Any]:
+    """Dataset coverage: totals by class and subject (for filter UI)."""
+    cards = load_cards()
+    by_class = collections.Counter(c.get("class_level") for c in cards)
+    by_subject = collections.Counter(c.get("subject") for c in cards)
+    return {
+        "total": len(cards),
+        "by_class": {str(k): by_class[k] for k in sorted(by_class, key=lambda v: v or 0)},
+        "by_subject": dict(sorted(by_subject.items())),
+        "subjects": sorted(by_subject),
+        "classes": sorted(k for k in by_class if k is not None),
+    }
+
+
+@router.get("/revision-cards/daily", response_model=dict[str, Any])
+async def revision_cards_daily(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    student_id: uuid.UUID | None = Query(None),
+    class_level: int | None = Query(None, ge=6, le=10),
+    subject: str | None = None,
+    limit: int = Query(10, ge=1, le=50),
+) -> dict[str, Any]:
+    """Today's deterministic card set for this student (demo-safe).
+
+    Class defaults to the student's own class_level; the shared judges'
+    demo account (is_demo, often no class) falls back to class 9 so the
+    demo always shows a real sample set, flagged is_demo_sample.
+    """
+    target_id = await resolve_student_id(current_user, db, student_id)
+    is_demo_sample = bool(getattr(current_user, "is_demo", False))
+    effective_class = class_level or current_user.class_level
+    if effective_class is None and is_demo_sample:
+        effective_class = 9
+    today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
+    items = daily_cards(target_id, effective_class, subject, limit, today)
+    return {
+        "date": today.isoformat(),
+        "student_id": str(target_id),
+        "class_level": effective_class,
+        "is_demo_sample": is_demo_sample,
+        "total": len(items),
+        "items": items,
+    }
+
+
+@router.get("/revision-cards", response_model=dict[str, Any])
+async def list_revision_cards(
+    current_user: Annotated[User, Depends(get_current_user)],
+    class_level: int | None = Query(None, ge=6, le=10),
+    subject: str | None = None,
+    chapter: str | None = None,
+    q: str | None = None,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+) -> dict[str, Any]:
+    """Browse/filter cards. An unmappable subject honestly returns empty."""
+    cards = _filter(load_cards(), class_level, subject, chapter, q)
+    return {"total": len(cards), "items": cards[offset:offset + limit],
+            "limit": limit, "offset": offset}
+
+
+@router.get("/revision-cards/{card_id}", response_model=dict[str, Any])
+async def get_revision_card(
+    card_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> dict[str, Any]:
+    for card in load_cards():
+        if card.get("id") == card_id:
+            return card
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail={"code": "REVISION_CARD_NOT_FOUND",
+                "message": "Revision card not found."},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Card marks: POST /revision-cards/{id}/action {action: know|shaky}
+# Marks live in StudentStudySettings.ai_adjustments["revision_cards_v1"]
+# (no migration). When the card's chapter/topic unambiguously matches one
+# study-loop topic, its score/revision due is nudged a little; a card mark
+# is self-report, not a quiz, so answered/correct counts are untouched.
+# Demo account: ok sample response, never writes.
+# ---------------------------------------------------------------------------
+from datetime import timedelta  # noqa: E402
+from typing import Literal  # noqa: E402
+
+from pydantic import BaseModel  # noqa: E402
+from sqlalchemy import select  # noqa: E402
+
+MARKS_KEY = "revision_cards_v1"
+STUDY_LOOP_KEY = "study_loop_v1"
+MAX_MARKS = 500
+KNOW_SCORE_NUDGE = 3.0
+SHAKY_SCORE_NUDGE = -5.0
+
+
+class CardActionIn(BaseModel):
+    action: Literal["know", "shaky"]
+    student_id: uuid.UUID | None = None  # parent/admin only; students = me
+
+
+def _norm_text(value: Any) -> str:
+    return " ".join(str(value or "").strip().lower().split())
+
+
+def _subject_compat(card_subject: Any, topic: dict[str, Any]) -> bool:
+    """Card subjects are slugs (english_grammar); topic slug may be the
+    parent subject (english). Equal or one a ``_``-prefix of the other."""
+    card_slug = _norm_subject(str(card_subject or "")) or ""
+    for raw in (topic.get("subject_slug"), topic.get("subject")):
+        slug = _norm_subject(str(raw or "")) or ""
+        if slug and card_slug and (
+            slug == card_slug
+            or card_slug.startswith(slug + "_")
+            or slug.startswith(card_slug + "_")
+        ):
+            return True
+    return False
+
+
+def match_study_topic(state: dict[str, Any] | None,
+                      card: dict[str, Any]) -> dict[str, Any] | None:
+    """The single study-loop topic this card belongs to, else None.
+
+    Guarded: exact normalized chapter/topic title match plus compatible
+    subject, and only when exactly one topic matches (ambiguity = no
+    nudge rather than nudging the wrong topic)."""
+    titles = {_norm_text(card.get("chapter")), _norm_text(card.get("topic"))}
+    titles.discard("")
+    if not titles:
+        return None
+    matches = [
+        t for t in (state or {}).get("topics") or []
+        if _norm_text(t.get("title")) in titles
+        and _subject_compat(card.get("subject"), t)
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def nudge_topic(topic: dict[str, Any], action: str, today: date) -> dict[str, Any]:
+    """Small guarded score/revision-due nudge from a self-reported mark."""
+    from core.planner.study_loop import clamp, next_revision_date
+
+    t = dict(topic)
+    score = float(t.get("score") if t.get("score") is not None else 45.0)
+    if action == "know":
+        t["score"] = round(clamp(score + KNOW_SCORE_NUDGE), 1)
+        due = t.get("revision_due")
+        if due and date.fromisoformat(str(due)) <= today:
+            step = int(t.get("revision_step") or 0) + 1
+            t["revision_step"] = step
+            t["revision_due"] = next_revision_date(today, step).isoformat()
+    else:  # shaky: mark weak, revise again tomorrow (keep earlier overdue)
+        t["score"] = round(clamp(score + SHAKY_SCORE_NUDGE), 1)
+        t["mark"] = "shaky"
+        t["revision_step"] = 0
+        tomorrow = (today + timedelta(days=1)).isoformat()
+        due = str(t.get("revision_due") or "")
+        t["revision_due"] = due if due and due < tomorrow else tomorrow
+    t["last_card_action"] = action
+    t["last_card_action_date"] = today.isoformat()
+    return t
+
+
+@router.post("/revision-cards/{card_id}/action", response_model=dict[str, Any])
+async def revision_card_action(
+    card_id: str,
+    payload: CardActionIn,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
+    """Record know/shaky for one card; nudge the matched topic if any."""
+    card = next((c for c in load_cards() if c.get("id") == card_id), None)
+    if card is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "REVISION_CARD_NOT_FOUND",
+                    "message": "Revision card not found."},
+        )
+    target_id = await resolve_student_id(current_user, db, payload.student_id)
+    today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
+    if getattr(current_user, "is_demo", False):
+        return {"ok": True, "card_id": card_id, "action": payload.action,
+                "stored": False, "is_demo_sample": True,
+                "topic_matched": False, "topic_id": None}
+
+    from core.planner.models import StudentStudySettings
+
+    row = (await db.execute(
+        select(StudentStudySettings).where(
+            StudentStudySettings.student_id == target_id)
+    )).scalar_one_or_none()
+    if row is None:
+        row = StudentStudySettings(student_id=target_id)
+        db.add(row)
+        await db.flush()
+
+    adjustments = dict(row.ai_adjustments or {})
+    marks = dict(adjustments.get(MARKS_KEY) or {})
+    previous = marks.get(card_id) or {}
+    # Same card + same action + same day is a retry/double-tap: keep the
+    # stored mark but do not nudge the topic score twice.
+    repeat = (previous.get("action") == payload.action
+              and previous.get("date") == today.isoformat())
+    marks[card_id] = {
+        "action": payload.action,
+        "date": today.isoformat(),
+        "subject": card.get("subject"),
+        "chapter": card.get("chapter"),
+        "topic": card.get("topic"),
+        "class_level": card.get("class_level"),
+    }
+    if len(marks) > MAX_MARKS:  # prune oldest marks, keep the newest
+        for old_id in sorted(marks, key=lambda k: str(marks[k].get("date")))[:-MAX_MARKS]:
+            del marks[old_id]
+    adjustments[MARKS_KEY] = marks
+
+    topic_id = None
+    if not repeat:
+        state = adjustments.get(STUDY_LOOP_KEY)
+        matched = match_study_topic(state, card)
+        if matched is not None:
+            topic_id = matched.get("id")
+            state = {**state, "topics": [
+                nudge_topic(t, payload.action, today)
+                if t.get("id") == topic_id else t
+                for t in state.get("topics") or []
+            ]}
+            adjustments[STUDY_LOOP_KEY] = state
+
+    row.ai_adjustments = adjustments  # reassign: JSONB change tracked
+    await db.commit()
+    return {"ok": True, "card_id": card_id, "action": payload.action,
+            "stored": True, "is_demo_sample": False,
+            "topic_matched": topic_id is not None, "topic_id": topic_id}

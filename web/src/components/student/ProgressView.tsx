@@ -1,5 +1,7 @@
 "use client";
 
+import { DecodeText } from "@/components/fx/DecodeText";
+
 import React, { useState, useEffect } from "react";
 import { Language, translations, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { ThinkBuddyMascot, MascotState } from "@/components/student/ThinkBuddyMascot";
@@ -265,7 +267,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2">
         <div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            {lang === "bn" ? "শেখার অগ্রগতি ও ধারাবাহিকতা" : "Learning Progress & Streaks"}
+            <DecodeText text={lang === "bn" ? "শেখার অগ্রগতি ও ধারাবাহিকতা" : "Learning Progress & Streaks"} />
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
             {lang === "bn"

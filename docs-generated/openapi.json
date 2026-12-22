@@ -3438,6 +3438,87 @@
           }
         }
       }
+    },
+    "/v1/revision-cards/daily": {
+      "get": {
+        "tags": [
+          "Revision Cards"
+        ],
+        "summary": "Revision Cards Daily Gateway",
+        "description": "",
+        "operationId": "revision_cards_daily_gateway_v1_revision_cards_daily_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/revision-cards/{card_id}/action": {
+      "post": {
+        "tags": [
+          "Revision Cards"
+        ],
+        "summary": "Revision Card Action Gateway",
+        "description": "",
+        "operationId": "revision_card_action_gateway_v1_revision_cards__card_id__action_post",
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Card Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/daily-notes/today": {
+      "get": {
+        "tags": [
+          "Daily Notes"
+        ],
+        "summary": "Daily Note Today Gateway",
+        "description": "",
+        "operationId": "daily_note_today_gateway_v1_daily_notes_today_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
