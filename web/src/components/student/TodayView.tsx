@@ -294,9 +294,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const pathItems: any[] = _blocks;
   const currentIdx = pathItems.findIndex((b) => !completedTaskIds.has(b.id));
   const buddyIdx = currentIdx === -1 ? pathItems.length - 1 : currentIdx;
-  const POS: [number, number][] = [[15,62],[34,38],[53,16],[72,46],[57,176],[37,204],[21,256],[39,322]];
-  const nodePos = (i: number): [number, number] => [POS[i % 8][0], POS[i % 8][1] + Math.floor(i / 8) * 360];
-  const pathHeight = pathItems.length ? nodePos(pathItems.length - 1)[1] + 190 : 0;
+  const POS: [number, number][] = [[13,96],[35,56],[57,24],[79,76],[60,300],[38,340],[16,392],[38,600]];
+  const nodePos = (i: number): [number, number] => [POS[i % 8][0], POS[i % 8][1] + Math.floor(i / 8) * 760];
+  const pathHeight = pathItems.length ? nodePos(pathItems.length - 1)[1] + 200 : 0;
   const smooth = (pts: {x:number;y:number}[]) => {
     if (pts.length < 2) return "";
     let d = `M${pts[0].x} ${pts[0].y}`;
@@ -329,6 +329,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   return (
     <div className="tb-today tb-editorial-home">
       {/* Style A · Editorial: calm landing-like home, same data/handlers */}
+      <section className="tb-home-panel">
       <header className="tb-editorial-hero">
         <div className="tb-editorial-hero-copy">
           <p className="tb-editorial-eyebrow">{inlineBadgeLabel}</p>
@@ -350,7 +351,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       </header>
 
-      <section className="tb-home-summary" aria-label={L(lang, "আজকের সারসংক্ষেপ", "Today at a glance")}>
+      <div className="tb-home-summary" aria-label={L(lang, "আজকের সারসংক্ষেপ", "Today at a glance")}>
         <div className="tb-summary-stat">
           <span className="tb-summary-label"><i className="tb-dot tb-dot--green" />{L(lang, "স্ট্রিক", "Streak")}</span>
           <strong>{isExamMode ? L(lang, "চাপ নেই", "No pressure") : `${fmtNum(lang, streakDays)} ${L(lang, "দিন", "days")}`}</strong>
@@ -369,10 +370,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </div>
           </>
         )}
-      </section>
+      </div>
 
       {examPlan?.feasibility_warning && (
-        <section className="tb-home-path">
+        <div className="tb-home-path">
           <div className="tb-home-path-head">
             <span className="tb-summary-label"><i className="tb-dot tb-dot--blue" />{L(lang, "পরিকল্পনা", "Your plan")}</span>
             <h2>{L(lang, "সময় কম, পথ বেছে নাও", "Time is tight — choose a path")}</h2>
@@ -386,14 +387,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </button>
             ))}
           </div>
-        </section>
+        </div>
       )}
-
 
       <div className="tb-editorial-progress" aria-label={L(lang, "আজকের রুটিন", "Today's routine")}>
         <div className="tb-editorial-bar"><i style={{ width: `${dailyProgressPct}%` }} /></div>
         <p>{fmtNum(lang, completedBlocksCount)} {L(lang, "এর মধ্যে", "of")} {fmtNum(lang, totalBlocksCount)} {L(lang, "সম্পন্ন", "done")} · {fmtNum(lang, dailyProgressPct)}%</p>
       </div>
+      </section>
 
       <section className="tb-editorial-routine">
         <h2 className="tb-editorial-heading">
@@ -426,7 +427,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   <div className="tb-step-text">
                     <div className="tb-step-kind">{kind}</div>
                     <div className="tb-step-title">{title}</div>
-                    {note && <div className="tb-step-desc">{note}</div>}
                     <div className="tb-step-actions">
                       <button type="button" className="tb-step-start" onClick={() => startItem(item)}>
                         {isCompleted ? L(lang, "আবার দেখো", "Review") : L(lang, "শুরু করো", "Start")} →
