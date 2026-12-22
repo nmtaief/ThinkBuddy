@@ -50,10 +50,26 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     try:
         from rag.graph.loader import get_graph_store
 
-        counts = get_graph_store().counts()
+        store = get_graph_store()
+        counts = store.counts()
         app.state.graph_nodes = counts.get("nodes", 0)
         app.state.graph_edges = counts.get("edges", 0)
         logger.info("GraphRAG KB ready: %s", counts)
+        # Prebuild the BM25 index off the request path. Lazily
+        # building it inside the first chat after a restart blocked
+        # core for tens of seconds (server-waking-up message loop).
+        def _prebuild() -> None:
+            try:
+                from rag.graph.retrieval import HybridGraphRetriever
+
+                HybridGraphRetriever(store)._ensure_index()
+                logger.info("GraphRAG index prebuilt")
+            except Exception:
+                logger.exception("GraphRAG index prebuild failed")
+
+        import threading
+
+        threading.Thread(target=_prebuild, daemon=True, name="rag-index").start()
     except Exception as ex:
         app.state.graph_error = str(ex)
         logger.critical("GraphRAG KB load failed: %s", ex, exc_info=True)

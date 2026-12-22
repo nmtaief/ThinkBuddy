@@ -173,7 +173,7 @@ def _length_instruction(content: str) -> str:
     return "Concise by default (~180-250 words unless solve/proof/detail asked)."
 
 
-def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "", query: str = ""):
+def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "", query: str = "", expected_class: int | None = None):
     """Unique citations; suppress weak/refused/irrelevant retrieval.
 
     Chips must never contradict the answer: if the model says not
@@ -205,6 +205,12 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
             _subj, _strength = detect_subject_with_strength(query)
             _intent = parse_structured_intent(query)
             def _verified(c):
+                _cc = getattr(c, "class_level", None)
+                if expected_class and _cc:
+                    _want = 9 if expected_class == 10 else expected_class
+                    _got = 9 if _cc == 10 else _cc
+                    if _got != _want:
+                        return False  # wrong-class chip never shown
                 if _subj and _strength == "explicit" and getattr(c, "subject", "") and c.subject != _subj:
                     return False
                 if _intent is not None and _intent.chapter is not None and c.chapter_number is not None:
@@ -1073,7 +1079,7 @@ class ChatOrchestrator:
                     it = math_res.item
                     cit = {
                         "chunk_id": str(uuid.uuid4()),
-                        "book_title": f"গণিত ({'অষ্টম' if it['class_level'] == 8 else 'নবম-দশম'} শ্রেণি)",
+                        "book_title": f"গণিত ({ {6: 'ষষ্ঠ', 7: 'সপ্তম', 8: 'অষ্টম'}.get(it['class_level'], 'নবম-দশম') } শ্রেণি)",
                         "chapter_title": f"{it['exercise_label']} (প্রশ্ন {it['question_no_display']})",
                         "chapter_number": it["chapter_number"],
                         "printed_page": it["printed_page"],
@@ -1243,6 +1249,7 @@ class ChatOrchestrator:
             current_intent=extracted_intent,
             history_messages=recent_history,
             student_profile=student_profile,
+            class_override=payload.class_override,
         )
         effective_query = await rewrite_conversational_query(
             raw_query=payload.content,
@@ -1392,7 +1399,7 @@ class ChatOrchestrator:
             full_content_parts.append(_snippet)
             yield f"event: token\ndata: {json.dumps({'delta': _snippet}, ensure_ascii=False)}\n\n"
         # Citations: SSE event for each chunk (Rule 8: printed_page strictly sent)
-        for chunk in _dedupe_citations(chunks, confidence, answer="".join(full_content_parts), query=payload.content):
+        for chunk in _dedupe_citations(chunks, confidence, answer="".join(full_content_parts), query=payload.content, expected_class=effective_scope.get("class_level")):
             citation_payload = {
                 "chunk_id": str(chunk.chunk_id),
                 "book_title": chunk.book_title,
@@ -1417,7 +1424,7 @@ class ChatOrchestrator:
             student_id=student_id,
             user_content=payload.content,
             assistant_content=full_assistant_text,
-            citations=_dedupe_citations(chunks, confidence, answer=full_assistant_text, query=payload.content),
+            citations=_dedupe_citations(chunks, confidence, answer=full_assistant_text, query=payload.content, expected_class=effective_scope.get("class_level")),
             retrieval_confidence=confidence,
             tokens_in=tokens_in_count,
             tokens_out=tokens_out_count,
@@ -1649,7 +1656,7 @@ class ChatOrchestrator:
                     it = math_res.item
                     cit = {
                         "chunk_id": str(uuid.uuid4()),
-                        "book_title": f"গণিত ({'অষ্টম' if it['class_level'] == 8 else 'নবম-দশম'} শ্রেণি)",
+                        "book_title": f"গণিত ({ {6: 'ষষ্ঠ', 7: 'সপ্তম', 8: 'অষ্টম'}.get(it['class_level'], 'নবম-দশম') } শ্রেণি)",
                         "chapter_title": f"{it['exercise_label']} (প্রশ্ন {it['question_no_display']})",
                         "chapter_number": it["chapter_number"],
                         "printed_page": it["printed_page"],
@@ -1776,6 +1783,7 @@ class ChatOrchestrator:
             current_intent=extracted_intent,
             history_messages=recent_history,
             student_profile=student_profile,
+            class_override=payload.class_override,
         )
         effective_query = await rewrite_conversational_query(
             raw_query=payload.content,
@@ -1881,7 +1889,7 @@ class ChatOrchestrator:
             student_id=student_id,
             user_content=payload.content,
             assistant_content=final_content,
-            citations=_dedupe_citations(chunks, confidence, answer=final_content, query=payload.content),
+            citations=_dedupe_citations(chunks, confidence, answer=final_content, query=payload.content, expected_class=effective_scope.get("class_level")),
             retrieval_confidence=confidence,
             tokens_in=toks_in,
             tokens_out=toks_out,
@@ -1901,7 +1909,7 @@ class ChatOrchestrator:
                 printed_page=c.printed_page,  # Rule 8: Authoritative printed page number
                 score=c.score,
             )
-            for c in _dedupe_citations(chunks, confidence, answer=final_content, query=payload.content)
+            for c in _dedupe_citations(chunks, confidence, answer=final_content, query=payload.content, expected_class=effective_scope.get("class_level"))
         ]
 
         response_obj = ChatMessageResponse(

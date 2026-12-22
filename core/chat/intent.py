@@ -262,6 +262,7 @@ def resolve_effective_scope(
     current_intent: ExtractedIntent,
     history_messages: list[dict[str, Any]] | None = None,
     student_profile: dict[str, Any] | None = None,
+    class_override: int | None = None,
 ) -> dict[str, Any]:
     """Resolve effective academic scope using strict priority:
 
@@ -299,6 +300,18 @@ def resolve_effective_scope(
                     effective_subpart = hist_intent.subpart
                 if hist_intent.subsection and effective_subsection is None:
                     effective_subsection = hist_intent.subsection
+
+    # 2b. UI class selector (class_override) beats history/profile.
+    # It was never passed in, so the demo profile class 8 silently
+    # overrode the student's selected class (audit: class
+    # substitution for every class except 8).
+    if class_override is not None:
+        try:
+            _co = int(class_override)
+            if 6 <= _co <= 10:
+                effective_class = _co
+        except (TypeError, ValueError):
+            pass
 
     # 3. Explicit current message ALWAYS overrides
     if current_intent.class_level is not None:
