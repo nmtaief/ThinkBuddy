@@ -32,7 +32,7 @@ export default function RevisionQueueView({
   const [queue, setQueue] = useState<AuthenticRevisionItem[]>([]);
   const [inSession, setInSession] = useState(false);
   const [sessionItems, setSessionItems] = useState<AuthenticRevisionItem[]>([]);
-  const [selectedFilter, setSelectedFilter] = useState<"all" | "due" | 1 | 2 | 3 | 4 | 5>("all");
+  const [selectedFilter, setSelectedFilter] = useState<"all" | "due" | 1 | 2 | 3 | 4>("all");
 
   const loadQueue = () => {
     const q = getActiveRevisionQueue();
@@ -41,6 +41,8 @@ export default function RevisionQueueView({
 
   useEffect(() => {
     loadQueue();
+    window.addEventListener("tb_study_loop_updated", loadQueue);
+    return () => window.removeEventListener("tb_study_loop_updated", loadQueue);
   }, []);
 
   const dueItems = queue.filter((i) => i.is_due);
@@ -51,7 +53,6 @@ export default function RevisionQueueView({
     2: queue.filter((i) => i.box === 2).length,
     3: queue.filter((i) => i.box === 3).length,
     4: queue.filter((i) => i.box === 4).length,
-    5: queue.filter((i) => i.box === 5).length,
   };
 
   const handleStartSession = (customItems?: AuthenticRevisionItem[]) => {
@@ -101,7 +102,7 @@ export default function RevisionQueueView({
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
             {lang === "bn"
-              ? "পড়া ভুলে যাওয়া রোধ করতে লাইটনার ৫-বক্স পদ্ধতিতে নির্ধারিত ব্যবধানে অধ্যায়গুলো রিভিশন দাও।"
+              ? "পড়া ভুলে যাওয়া রোধ করতে লাইটনার ৪-বক্স পদ্ধতিতে নির্ধারিত ব্যবধানে অধ্যায়গুলো রিভিশন দাও।"
               : "Retain 90%+ concepts by reviewing curriculum topics on scientifically spaced intervals."}
           </p>
         </div>
@@ -125,7 +126,7 @@ export default function RevisionQueueView({
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
             <Layers className="w-4 h-4 text-indigo-500" />
-            {lang === "bn" ? "লাইটনার ৫-বক্স মেমোরি পাইপলাইন" : "Leitner 5-Box Memory Pipeline"}
+            {lang === "bn" ? "লাইটনার ৪-বক্স মেমোরি পাইপলাইন" : "Leitner 5-Box Memory Pipeline"}
           </h3>
           <span className="text-xs text-slate-500 font-medium">
             {lang === "bn" ? `মোট অধ্যায় কিউ: ${toBengaliDigits(queue.length)}টি` : `Total Queued: ${queue.length} topics`}
@@ -207,7 +208,7 @@ export default function RevisionQueueView({
           >
             <div className="flex items-center justify-between text-xs font-bold text-purple-700 dark:text-purple-300">
               <span>Box 4</span>
-              <span>{lang === "bn" ? "১৪ দিন" : "14 Days"}</span>
+              <span>{lang === "bn" ? "১৬ দিন" : "16 Days"}</span>
             </div>
             <div className="text-2xl font-extrabold text-purple-900 dark:text-purple-100 mt-2">
               {lang === "bn" ? toBengaliDigits(boxCounts[4]) : boxCounts[4]}
@@ -217,26 +218,6 @@ export default function RevisionQueueView({
             </p>
           </div>
 
-          {/* Box 5 */}
-          <div
-            onClick={() => setSelectedFilter(selectedFilter === 5 ? "all" : 5)}
-            className={`col-span-2 sm:col-span-1 p-3.5 rounded-xl border transition-all cursor-pointer ${
-              selectedFilter === 5
-                ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 ring-2 ring-emerald-400"
-                : "border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/20 hover:border-emerald-300"
-            }`}
-          >
-            <div className="flex items-center justify-between text-xs font-bold text-emerald-700 dark:text-emerald-300">
-              <span>Box 5</span>
-              <span>{lang === "bn" ? "৩০ দিন" : "30 Days"}</span>
-            </div>
-            <div className="text-2xl font-extrabold text-emerald-900 dark:text-emerald-100 mt-2">
-              {lang === "bn" ? toBengaliDigits(boxCounts[5]) : boxCounts[5]}
-            </div>
-            <p className="text-[11px] text-emerald-600 dark:text-emerald-300 mt-1">
-              {lang === "bn" ? "সম্পূর্ণ আয়ত্তে" : "Fully Mastered"}
-            </p>
-          </div>
         </div>
       </div>
 
