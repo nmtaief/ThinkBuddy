@@ -1368,6 +1368,44 @@ async def forward_revision_post(path: str, request: Request) -> Response:
 
 
 # -------------------------------------------------------------------------
+# Revision Cards & Daily Notes (deterministic, 0 AI tokens)
+# -------------------------------------------------------------------------
+@router.get("/revision-cards/meta", tags=["Revision Cards"])
+async def revision_cards_meta_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/revision-cards/daily", tags=["Revision Cards"])
+async def revision_cards_daily_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/revision-cards", tags=["Revision Cards"])
+async def revision_cards_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/revision-cards/{card_id}", tags=["Revision Cards"])
+async def revision_card_gateway(card_id: str, request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/daily-notes/today", tags=["Daily Notes"])
+async def daily_note_today_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/daily-notes/history", tags=["Daily Notes"])
+async def daily_note_history_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/daily-notes/{note_date}", tags=["Daily Notes"])
+async def daily_note_gateway(note_date: str, request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+# -------------------------------------------------------------------------
 # Admin Configuration & Governance
 # -------------------------------------------------------------------------
 @router.get("/admin/{path:path}", tags=["Admin"], operation_id="gateway_admin_get")
