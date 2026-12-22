@@ -251,7 +251,8 @@ async def ensure_class6_10_qbank(db: AsyncSession) -> int:
 # explanations longer than 300 chars were truncated (56 items, answer
 # kept intact); 1 duplicate BEnQA stem was dropped at integration.
 _OPEN_BANKS = {
-    "nctbench": ("nctbench_qbank.json", "nctbench-qbank",
+    "nctbench": (("nctbench_qbank_1.json", "nctbench_qbank_2.json",
+                  "nctbench_qbank_3.json", "nctbench_qbank_4.json"), "nctbench-qbank",
                  uuid.UUID("a9110765-3835-4316-abf4-b4e6238dc8c1"), "approved"),
     "benqa": ("benqa_qbank.json", "benqa-qbank",
               uuid.UUID("35017c58-b4f1-4d41-bf85-7c0dc5d0931d"), "approved"),
@@ -265,9 +266,15 @@ _open_cache: dict[str, list[dict]] = {}
 
 def _load_open_bank(key: str) -> list[dict]:
     if key not in _open_cache:
-        path = _os.path.join(_os.path.dirname(__file__), "data", _OPEN_BANKS[key][0])
-        with open(path, encoding="utf-8") as fh:
-            _open_cache[key] = _json.load(fh)
+        # A bank file may be split into part files (NCTBench: 4 parts,
+        # one logical bank) to stay under push/deploy file-size limits.
+        names = _OPEN_BANKS[key][0]
+        rows: list[dict] = []
+        for name in (names if isinstance(names, tuple) else (names,)):
+            path = _os.path.join(_os.path.dirname(__file__), "data", name)
+            with open(path, encoding="utf-8") as fh:
+                rows.extend(_json.load(fh))
+        _open_cache[key] = rows
     return _open_cache[key]
 
 
