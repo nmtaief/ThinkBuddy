@@ -155,7 +155,7 @@ async function withStudyLoopTasks(td:any, sid:string){
   }catch{return td;}
 }
 export default function Home() {
-  const [lang, setLang] = useState<Language>("bn");
+  const [lang, setLang] = useState<Language>(() => (typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "bn"));
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [user, setUser] = useState<SessionUser | null>(null);
   const [isBooting, setIsBooting] = useState(true);

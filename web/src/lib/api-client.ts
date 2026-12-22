@@ -25,6 +25,7 @@ async function proxyFetch<T>(path: string, init?: RequestInit): Promise<T> {
     credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
+      "Accept-Language": (typeof localStorage !== "undefined" && localStorage.getItem("tb_lang") === "en") ? "en" : "bn",
       // The BFF proxy rejects mutating requests from a logged-in session
       // without this header; tb_csrf is the non-httpOnly cookie set by
       // saveSession() alongside the httpOnly session cookie.
@@ -39,13 +40,13 @@ async function proxyFetch<T>(path: string, init?: RequestInit): Promise<T> {
       err.error?.message ||
       err.message ||
       (res.status === 502 || res.status === 503
-        ? "সার্ভার চালু হচ্ছে বা সাময়িকভাবে বন্ধ আছে। অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।"
+        ? ((typeof localStorage !== "undefined" && localStorage.getItem("tb_lang") === "en") ? "Server is starting or temporarily unavailable. Please try again in a few seconds." : "সার্ভার চালু হচ্ছে বা সাময়িকভাবে বন্ধ আছে। অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।")
         : `HTTP ${res.status}`);
     throw new Error(message);
   }
   return res.json().catch(() => {
     throw new Error(
-      "সার্ভার চালু হচ্ছে বা সাময়িকভাবে বন্ধ আছে। অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।"
+      (typeof localStorage !== "undefined" && localStorage.getItem("tb_lang") === "en") ? "Server is starting or temporarily unavailable. Please try again in a few seconds." : "সার্ভার চালু হচ্ছে বা সাময়িকভাবে বন্ধ আছে। অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।"
     );
   });
 }

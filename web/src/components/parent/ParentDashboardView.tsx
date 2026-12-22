@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { ChildSummary, UploadedStudyNote } from "@/lib/types";
-import { Language, translations, toBengaliDigits } from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, fmtNum, L, localizeText} from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import {
   Users,
@@ -76,13 +76,13 @@ export const ParentDashboardView: React.FC<ParentDashboardViewProps> = ({
     );
   }
 
-  const streakDisplay = lang === "bn" ? toBengaliDigits(activeChild.streak_days) : activeChild.streak_days;
+  const streakDisplay = lang === "bn" ? fmtNum(lang, activeChild.streak_days) : activeChild.streak_days;
   const minutesDisplay =
-    lang === "bn" ? toBengaliDigits(activeChild.today_minutes_spent) : activeChild.today_minutes_spent;
+    lang === "bn" ? fmtNum(lang, activeChild.today_minutes_spent) : activeChild.today_minutes_spent;
   const completionDisplay =
-    lang === "bn" ? toBengaliDigits(activeChild.completion_rate) : activeChild.completion_rate;
+    lang === "bn" ? fmtNum(lang, activeChild.completion_rate) : activeChild.completion_rate;
   const masteryDisplay =
-    lang === "bn" ? toBengaliDigits(activeChild.mastery_percentage) : activeChild.mastery_percentage;
+    lang === "bn" ? fmtNum(lang, activeChild.mastery_percentage) : activeChild.mastery_percentage;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
@@ -163,7 +163,7 @@ export const ParentDashboardView: React.FC<ParentDashboardViewProps> = ({
             >
               <Users size={16} style={{ marginRight: 6 }} />
               <span>
-                {child.name} ({lang === "bn" ? `${toBengaliDigits(child.class_level)}ম শ্রেণি` : `Class ${child.class_level}`})
+                {child.name} ({lang === "bn" ? `${fmtNum(lang, child.class_level)}ম শ্রেণি` : `Class ${child.class_level}`})
               </span>
             </button>
           );
@@ -357,7 +357,7 @@ export const ParentDashboardView: React.FC<ParentDashboardViewProps> = ({
 
                   <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)", fontWeight: 600 }}>
                     {lang === "bn"
-                      ? `পাঠ্যবই: ${toBengaliDigits(note.pages_covered)} • অধ্যয়ন সময়: ${toBengaliDigits(Math.floor(note.time_spent_seconds / 60))} মিনিট`
+                      ? `পাঠ্যবই: ${fmtNum(lang, note.pages_covered)} • অধ্যয়ন সময়: ${fmtNum(lang, Math.floor(note.time_spent_seconds / 60))} মিনিট`
                       : `Pages: ${note.pages_covered} • Time: ${Math.floor(note.time_spent_seconds / 60)}m`}
                   </span>
                 </div>

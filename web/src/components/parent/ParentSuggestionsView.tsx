@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { AISuggestion, AutoAdjustment, StudentChangeRequest } from "@/lib/types";
-import { Language, translations } from "@/lib/i18n";
+import { Language, translations, localizeText, fmtNum} from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import { Sparkles, CheckCircle2, XCircle, RotateCcw, GitPullRequest } from "lucide-react";
 
@@ -43,13 +43,13 @@ export const ParentSuggestionsView: React.FC<ParentSuggestionsViewProps> = ({ st
   const handleApproveSuggestion = async (id: string) => {
     await apiClient.approveAISuggestion(id);
     setSuggestions((prev) => prev.filter((s) => s.id !== id));
-    setNotice("এআই পরামর্শ অনুমোদিত হয়েছে এবং ভবিষ্যৎ রুটিন আপডেট করা হয়েছে।");
+    setNotice(L(lang, "এআই পরামর্শ অনুমোদিত হয়েছে এবং ভবিষ্যৎ রুটিন আপডেট করা হয়েছে।", "AI suggestion approved and future routine updated."));
   };
 
   const handleDeclineSuggestion = async (id: string) => {
     await apiClient.declineAISuggestion(id);
     setSuggestions((prev) => prev.filter((s) => s.id !== id));
-    setNotice("এআই পরামর্শ বাতিল করা হয়েছে।");
+    setNotice(L(lang, "এআই পরামর্শ বাতিল করা হয়েছে।", "AI suggestion declined."));
   };
 
   const handleUndoAdjustment = async (id: string) => {
@@ -61,13 +61,13 @@ export const ParentSuggestionsView: React.FC<ParentSuggestionsViewProps> = ({ st
   const handleApproveRequest = async (id: string) => {
     await apiClient.approveChangeRequest(id);
     setChangeRequests((prev) => prev.filter((r) => r.id !== id));
-    setNotice("শিক্ষার্থীর অনুরোধ অনুমোদিত হয়েছে।");
+    setNotice(L(lang, "শিক্ষার্থীর অনুরোধ অনুমোদিত হয়েছে।", "Student request approved."));
   };
 
   const handleDeclineRequest = async (id: string) => {
     await apiClient.declineChangeRequest(id);
     setChangeRequests((prev) => prev.filter((r) => r.id !== id));
-    setNotice("শিক্ষার্থীর অনুরোধ প্রত্যাখ্যাত হয়েছে।");
+    setNotice(L(lang, "শিক্ষার্থীর অনুরোধ প্রত্যাখ্যাত হয়েছে।", "Student request declined."));
   };
 
   return (
@@ -95,7 +95,7 @@ export const ParentSuggestionsView: React.FC<ParentSuggestionsViewProps> = ({ st
 
         {suggestions.length === 0 ? (
           <p style={{ color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>
-            বর্তমানে কোনো বিচারাধীন এআই পরামর্শ নেই।
+            {L(lang, "বর্তমানে কোনো বিচারাধীন এআই পরামর্শ নেই।", "No AI suggestions pending right now.")}
           </p>
         ) : (
           suggestions.map((sug) => (
@@ -146,7 +146,7 @@ export const ParentSuggestionsView: React.FC<ParentSuggestionsViewProps> = ({ st
 
         {adjustments.length === 0 ? (
           <p style={{ color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>
-            কোনো স্বয়ংক্রিয় সমন্বয় ইতিহাস পাওয়া যায়নি।
+            {L(lang, "কোনো স্বয়ংক্রিয় সমন্বয় ইতিহাস পাওয়া যায়নি।", "No auto-adjustment history found.")}
           </p>
         ) : (
           adjustments.map((adj) => (
@@ -186,12 +186,12 @@ export const ParentSuggestionsView: React.FC<ParentSuggestionsViewProps> = ({ st
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
           <GitPullRequest size={22} style={{ color: "var(--color-primary)" }} />
-          <h3 style={{ fontSize: "var(--text-lg)", fontWeight: 700 }}>শিক্ষার্থীর পরিবর্তনের অনুরোধ</h3>
+          <h3 style={{ fontSize: "var(--text-lg)", fontWeight: 700 }}>{L(lang, "শিক্ষার্থীর পরিবর্তনের অনুরোধ", "Student Change Requests")}</h3>
         </div>
 
         {changeRequests.length === 0 ? (
           <p style={{ color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>
-            বর্তমানে কোনো শিক্ষার্থী অনুরোধ বিচারাধীন নেই।
+            {L(lang, "বর্তমানে কোনো শিক্ষার্থী অনুরোধ বিচারাধীন নেই।", "No student requests pending right now.")}
           </p>
         ) : (
           changeRequests.map((req) => (
@@ -207,7 +207,7 @@ export const ParentSuggestionsView: React.FC<ParentSuggestionsViewProps> = ({ st
               }}
             >
               <div style={{ fontWeight: 600 }}>
-                প্রস্তাবিত দৈনিক সময়: {req.requested_school_day_minutes} মিনিট
+                {L(lang, "প্রস্তাবিত দৈনিক সময়:", "Requested daily time:")} {req.requested_school_day_minutes} {L(lang, "মিনিট", "minutes")}
               </div>
               <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-secondary)" }}>
                 {req.reason}

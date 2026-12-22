@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Language, translations } from "@/lib/i18n";
+import { Language, translations, localizeText, fmtNum} from "@/lib/i18n";
 import { UserPlus, QrCode, CheckCircle2, Copy } from "lucide-react";
 
 import { apiClient } from "@/lib/api-client";
@@ -51,7 +51,7 @@ export const ParentOnboardingView: React.FC<ParentOnboardingViewProps> = ({ lang
       <div>
         <h2 style={{ fontSize: "var(--text-xl)", fontWeight: 700 }}>{t.parent.onboardingTitle}</h2>
         <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
-          আপনার পরিবার তৈরি করুন এবং সন্তানের ডিভাইস সংযোগ করতে লিংক কোড তৈরি করুন
+          {L(lang, "আপনার পরিবার তৈরি করুন এবং সন্তানের ডিভাইস সংযোগ করতে লিংক কোড তৈরি করুন", "Create your family and generate a link code to connect your child's device")}
         </p>
       </div>
 
@@ -133,8 +133,8 @@ export const ParentOnboardingView: React.FC<ParentOnboardingViewProps> = ({ lang
                 backgroundColor: "var(--color-surface)",
               }}
             >
-              <option value="bangla">বাংলা মাধ্যম (Bangla)</option>
-              <option value="english">ইংরেজি ভার্সন (English)</option>
+              <option value="bangla">{L(lang, "বাংলা মাধ্যম", "Bangla Medium")}</option>
+              <option value="english">{L(lang, "ইংরেজি ভার্সন", "English Version")}</option>
             </select>
           </div>
         </div>
@@ -155,16 +155,16 @@ export const ParentOnboardingView: React.FC<ParentOnboardingViewProps> = ({ lang
                 backgroundColor: "var(--color-surface)",
               }}
             >
-              <option value="science">বিজ্ঞান (Science)</option>
-              <option value="humanities">মানবিক (Humanities)</option>
-              <option value="business">ব্যবসায় শিক্ষা (Business Studies)</option>
+              <option value="science">{L(lang, "বিজ্ঞান", "Science")}</option>
+              <option value="humanities">{L(lang, "মানবিক", "Humanities")}</option>
+              <option value="business">{L(lang, "ব্যবসায় শিক্ষা", "Business Studies")}</option>
             </select>
           </div>
         )}
 
         <button type="submit" className="btn-primary touch-target" style={{ marginTop: "var(--space-2)" }}>
           <UserPlus size={18} style={{ marginRight: 6 }} />
-          <span>সন্তান প্রোফাইল তৈরি ও লিংক কোড পান</span>
+          <span>{L(lang, "সন্তান প্রোফাইল তৈরি ও লিংক কোড পান", "Create Child Profile & Get Link Code")}</span>
         </button>
       </form>
 

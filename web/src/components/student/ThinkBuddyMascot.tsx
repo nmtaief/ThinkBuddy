@@ -31,6 +31,7 @@ export interface ThinkBuddyMascotProps {
   /** Optional performance mood badge (adds celebratory sparkles on excellent) */
   performanceTone?: "excellent" | "good" | "needs_boost";
   className?: string;
+  lang?: "bn" | "en";
   onClick?: () => void;
 }
 
@@ -43,6 +44,25 @@ const STATE_CAPTIONS: Record<MascotState, { bn: string; bubble?: string }> = {
   sad: { bn: "মন খারাপ কোরো না!", bubble: "ইস! একটু ভুল হয়ে গেছে 😢" },
   confused: { bn: "আবার বলবে?", bubble: "ঠিক বুঝিনি 🤔" },
 };
+
+const STATE_CAPTIONS_EN: Record<MascotState, { bn: string; bubble?: string }> = {
+  idle: { bn: "Ready", bubble: "What do you want to know?" },
+  listening: { bn: "Listening...", bubble: "Go on, I'm listening..." },
+  thinking: { bn: "Thinking...", bubble: "Let me think..." },
+  speaking: { bn: "Explaining...", bubble: "Listen carefully!" },
+  happy: { bn: "Great job!", bubble: "Great!" },
+  sad: { bn: "Don't feel bad!", bubble: "Oops, a small mistake" },
+  confused: { bn: "Say that again?", bubble: "I didn't quite get that" },
+};
+
+const INTERACTIVE_BUBBLES_EN = [
+  "What do you want to know? I'm ready!",
+  "Ask me any hard math problem!",
+  "What new thing will you learn today?",
+  "Tap the mic and talk to me directly!",
+  "You're studying well, keep going!",
+  "Tell me the chapter or page number!",
+];
 
 const INTERACTIVE_BUBBLES = [
   "কী জানতে চাও? আমি প্রস্তুত! 💡",
@@ -83,6 +103,7 @@ export function ThinkBuddyMascot({
   customBubble,
   performanceTone,
   className = "",
+  lang,
   onClick,
 }: ThinkBuddyMascotProps) {
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -172,14 +193,16 @@ export function ThinkBuddyMascot({
   // Click handler: bounce & cycle inspiring study phrases
   const handleMascotClick = useCallback(() => {
     setIsTapped(true);
-    setBubbleIndex((prev) => (prev + 1) % INTERACTIVE_BUBBLES.length);
+    setBubbleIndex((prev) => (prev + 1) % 6);
     setTimeout(() => setIsTapped(false), 450);
     if (onClick) onClick();
   }, [onClick]);
 
   const clampedMouth = Math.max(0, Math.min(1, mouthLevel));
   const clampedMic = Math.max(0, Math.min(1, micLevel));
-  const caption = STATE_CAPTIONS[state];
+  const uiLang = lang ?? (typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "bn");
+  const caption = uiLang === "en" ? STATE_CAPTIONS_EN[state] : STATE_CAPTIONS[state];
+  const bubbles = uiLang === "en" ? INTERACTIVE_BUBBLES_EN : INTERACTIVE_BUBBLES;
   const pauseAnim = reducedMotion || tabHidden;
 
   // Mouth openness: closed 2px -> wide open 14px
@@ -206,13 +229,13 @@ export function ThinkBuddyMascot({
   const currentBubbleText =
     customBubble ||
     (state === "idle"
-      ? INTERACTIVE_BUBBLES[bubbleIndex]
+      ? bubbles[bubbleIndex % bubbles.length]
       : caption.bubble || caption.bn);
 
   return (
     <div
       className={`group relative flex flex-col items-center select-none ${className}`}
-      aria-label={`${MASCOT_NAME} - ${caption.bn}`}
+      aria-label={`${uiLang === "en" ? "Buddy" : MASCOT_NAME} - ${caption.bn}`}
       style={{ minWidth: size }}
     >
       {/* 3D Duolingo-style Floating Speech Bubble */}
@@ -229,9 +252,9 @@ export function ThinkBuddyMascot({
               ? "0 4px 14px -2px rgba(244, 63, 94, 0.16), 0 2px 6px -1px rgba(0, 0, 0, 0.06)"
               : "0 4px 14px -2px rgba(16, 185, 129, 0.18), 0 2px 6px -1px rgba(0, 0, 0, 0.06)",
           }}
-          title="বাডিকে স্পর্শ করো!"
+          title={uiLang === "en" ? "Tap Buddy!" : "বাডিকে স্পর্শ করো!"}
         >
-          <span className={`text-[11px] font-bold tracking-tight leading-tight block ${state === "sad" ? "text-rose-700" : "text-emerald-800"}`}>
+          <span className="text-[13px] font-bold tracking-tight leading-tight block" style={{ color: "var(--tb-ink)" }}>
             {currentBubbleText}
           </span>
           {/* Triangle pointer */}
@@ -263,7 +286,7 @@ export function ThinkBuddyMascot({
             ? undefined
             : `perspective(420px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`,
         }}
-        title="বাডি (Buddy) – মাউস নাড়াও বা ট্যাপ করো!"
+        title={uiLang === "en" ? "Buddy – move your mouse or tap!" : "বাডি (Buddy) – মাউস নাড়াও বা ট্যাপ করো!"}
       >
         {/* Listening Sound-wave Aura Rings */}
         {state === "listening" && !pauseAnim && (
@@ -676,9 +699,9 @@ export function ThinkBuddyMascot({
       {/* Optional Bangla Status Caption & AI-voice Label */}
       {showCaption && (
         <div className="mt-1 flex flex-col items-center text-center">
-          <span className="text-xs font-semibold text-slate-800">{MASCOT_NAME}</span>
+          <span className="text-xs font-semibold text-slate-800">{uiLang === "en" ? "Buddy" : MASCOT_NAME}</span>
           <span className="text-xs font-medium text-emerald-700">{caption.bn}</span>
-          <span className="mt-0.5 text-[10px] text-slate-400">এআই-জেনারেটেড কণ্ঠ</span>
+          <span className="mt-0.5 text-xs text-slate-400">{uiLang === "en" ? "AI-generated voice" : "এআই-জেনারেটেড কণ্ঠ"}</span>
         </div>
       )}
     </div>

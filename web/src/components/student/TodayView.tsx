@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { TodayPayload, StudyTask } from "@/lib/types";
-import { Language, translations, toBengaliDigits } from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, L, fmtNum, localizeText } from "@/lib/i18n";
 import { MathRenderer } from "@/components/MathRenderer";
 import {
   CheckCircle2,
@@ -252,9 +252,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
   }
 
   // Determine badge label
-  let inlineBadgeLabel = currentPhase.badge_label_bn;
+  let inlineBadgeLabel = lang === "bn" ? currentPhase.badge_label_bn : currentPhase.badge_label_en;
   if (examPlan?.hours_to_next_exam !== undefined && examPlan.hours_to_next_exam <= 24 && examPlan.next_exam) {
-    inlineBadgeLabel = `পরীক্ষার আগের দিন: ${examPlan.next_exam.subject_name_bn}`;
+    inlineBadgeLabel = lang === "bn"
+      ? `পরীক্ষার আগের দিন: ${examPlan.next_exam.subject_name_bn}`
+      : `Day before exam: ${localizeText(lang, examPlan.next_exam.subject_name_en || examPlan.next_exam.subject_name_bn)}`;
   }
 
   const routineTasks = todayData.tasks || [];
@@ -317,7 +319,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <Sparkles size={16} style={{ color: isExamMode ? "var(--tb-highlight)" : "var(--color-primary)" }} />
               <span
                 style={{
-                  fontSize: "var(--text-xs)",
+                  fontSize: "var(--text-sm)",
                   fontWeight: 800,
                   color: isExamMode ? "var(--tb-highlight)" : "var(--color-primary)",
                   padding: "2px 8px",
@@ -343,18 +345,27 @@ export const TodayView: React.FC<TodayViewProps> = ({
               display: "flex",
               alignItems: "center",
               gap: 6,
-              fontSize: "12px",
+              fontSize: "var(--text-base)",
               fontWeight: 700,
               padding: "6px 14px",
               borderRadius: "10px",
               cursor: "pointer",
             }}
-            title="সম্পন্ন কাজ অপরিবর্তিত রেখে নতুন করে শিডিউল তৈরি করুন"
+            title={L(lang, "সম্পন্ন কাজ অপরিবর্তিত রেখে নতুন করে শিডিউল তৈরি করুন", "Rebuild the schedule keeping completed work unchanged")}
           >
             <RotateCcw size={14} />
             <span>{lang === "bn" ? "পরিকল্পনা আবার বানাও" : "Replan"}</span>
           </button>
         </div>
+      </div>
+
+      {/* Routine progress, demo/landing app-card style, synced to today's tasks */}
+      <div className="tb-score" style={{ margin: 0 }}>
+        <div className="tb-score-row">
+          <strong>{L(lang, "আজকের রুটিন", "Today's routine")}</strong>
+          <span>{fmtNum(lang, completedBlocksCount)}/{fmtNum(lang, totalBlocksCount)} {L(lang, "সম্পন্ন", "done")} · {fmtNum(lang, dailyProgressPct)}%</span>
+        </div>
+        <div className="tb-bar"><i style={{ width: `${dailyProgressPct}%` }} /></div>
       </div>
 
       {/* 2. Top Banner: Suspended Streak Pressure & Next-Exam Countdown */}
@@ -390,13 +401,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <ShieldCheck size={28} />
           </div>
           <div>
-            <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)", fontWeight: 600 }}>
-              {isExamMode ? "পরীক্ষার মানসিক স্বস্তি (No Streak Guilt)" : t.growthMindset.streakBadge}
+            <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", fontWeight: 600 }}>
+              {isExamMode ? L(lang, "পরীক্ষার মানসিক স্বস্তি (No Streak Guilt)", "Exam calm (No Streak Guilt)") : t.growthMindset.streakBadge}
             </div>
             <div style={{ fontSize: "var(--text-base)", fontWeight: 800, marginTop: 2 }}>
               {isExamMode
-                ? "পরীক্ষা সপ্তাহে স্ট্রিকের চাপ নেই • প্রশান্ত মনে রিভিশন করো"
-                : `${toBengaliDigits(streakDays)} দিন সক্রিয়`}
+                ? L(lang, "পরীক্ষা সপ্তাহে স্ট্রিকের চাপ নেই • প্রশান্ত মনে রিভিশন করো", "No streak pressure in exam week • revise calmly")
+                : lang === "bn" ? `${toBengaliDigits(streakDays)} দিন সক্রিয়` : `${streakDays} days active`}
             </div>
           </div>
         </div>
@@ -427,14 +438,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <Calendar size={28} />
             </div>
             <div>
-              <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)", fontWeight: 600 }}>
-                {examPlan.next_exam ? examPlan.next_exam.subject_name_bn : "টার্গেট পরীক্ষা"}
+              <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", fontWeight: 600 }}>
+                {examPlan.next_exam ? localizeText(lang, lang === "bn" ? examPlan.next_exam.subject_name_bn : (examPlan.next_exam.subject_name_en || examPlan.next_exam.subject_name_bn)) : L(lang, "টার্গেট পরীক্ষা", "Target Exam")}
               </div>
               <div style={{ fontSize: "var(--text-lg)", fontWeight: 800, color: "var(--color-text)" }}>
-                {examPlan.gap_summary_line_bn}
+                {lang === "bn" ? examPlan.gap_summary_line_bn : examPlan.gap_summary_line_en}
               </div>
-              <div style={{ fontSize: "11px", color: "var(--color-text-muted)", marginTop: 2 }}>
-                ঘুম: {toBengaliNumber(examPlan.sleep_hours)} ঘণ্টা • বাফার: {toBengaliNumber(examPlan.buffer_hours)} ঘণ্টা • ৫০মি পড়া + ১০মি বিরতি
+              <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>
+                {lang === "bn" ? `ঘুম: ${toBengaliNumber(examPlan.sleep_hours)} ঘণ্টা • বাফার: ${toBengaliNumber(examPlan.buffer_hours)} ঘণ্টা • ৫০মি পড়া + ১০মি বিরতি` : `Sleep: ${examPlan.sleep_hours} hours • Buffer: ${examPlan.buffer_hours} hours • 50 min study + 10 min break`}
               </div>
             </div>
           </div>
@@ -457,12 +468,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <AlertTriangle size={18} style={{ color: "var(--tb-pop)" }} />
             <span style={{ fontSize: "var(--text-sm)", fontWeight: 800, color: "var(--tb-pop)" }}>
-              {examPlan.feasibility_warning.message_bn}
+              {lang === "bn" ? examPlan.feasibility_warning.message_bn : examPlan.feasibility_warning.message_en}
             </span>
           </div>
 
-          <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-            পরীক্ষার আগে সম্পূর্ণ সিলেবাস শেষ করার জন্য নিচের যেকোনো একটি কৌশল নির্বাচন করুন:
+          <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-secondary)" }}>
+            {L(lang, "পরীক্ষার আগে সম্পূর্ণ সিলেবাস শেষ করার জন্য নিচের যেকোনো একটি কৌশল নির্বাচন করুন:", "Choose one strategy to finish the syllabus before the exam:")}
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8 }}>
@@ -480,9 +491,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   cursor: "pointer",
                 }}
               >
-                <div style={{ fontSize: "12px", fontWeight: 800, color: "var(--tb-pop)" }}>{opt.title_bn}</div>
-                <div style={{ fontSize: "11px", color: "var(--color-text-muted)", marginTop: 2 }}>
-                  {opt.description_bn}
+                <div style={{ fontSize: "var(--text-base)", fontWeight: 800, color: "var(--tb-pop)" }}>{lang === "bn" ? opt.title_bn : opt.title_en}</div>
+                <div style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>
+                  {lang === "bn" ? opt.description_bn : opt.description_en}
                 </div>
               </button>
             ))}
@@ -494,11 +505,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
           <h2 style={{ fontSize: "var(--text-xl)", fontWeight: 700 }}>
-            {isExamMode ? "আজকের গ্যাপ মাইক্রো-প্ল্যান ব্লকসমূহ" : t.student.todayHeader}
+            {isExamMode ? L(lang, "আজকের গ্যাপ মাইক্রো-প্ল্যান ব্লকসমূহ", "Today's Gap Micro-Plan Blocks") : t.student.todayHeader}
           </h2>
           <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
-            সম্পন্ন: {toBengaliDigits(completedBlocksCount)}/{toBengaliDigits(totalBlocksCount)}টি সেশন •
-            নিট পড়ার সময়: {toBengaliNumber(useRoutine ? Math.round(routineTasks.reduce((a, t) => a + (t.estimated_minutes || 0), 0) / 6) / 10 : examPlan?.net_study_hours || 0)} ঘণ্টা
+            {lang === "bn"
+              ? `সম্পন্ন: ${toBengaliDigits(completedBlocksCount)}/${toBengaliDigits(totalBlocksCount)}টি সেশন • নিট পড়ার সময়: ${toBengaliNumber(useRoutine ? Math.round(routineTasks.reduce((a, t) => a + (t.estimated_minutes || 0), 0) / 6) / 10 : examPlan?.net_study_hours || 0)} ঘণ্টা`
+              : `Completed: ${completedBlocksCount}/${totalBlocksCount} sessions • Net study time: ${useRoutine ? Math.round(routineTasks.reduce((a, t) => a + (t.estimated_minutes || 0), 0) / 6) / 10 : examPlan?.net_study_hours || 0} hours`}
           </p>
         </div>
       </div>
@@ -511,22 +523,22 @@ export const TodayView: React.FC<TodayViewProps> = ({
             return (
               <div key={task.id} className="card" style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", opacity: isCompleted ? 0.85 : 1 }}>
                 <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-3)" }}>
-                  <button onClick={() => handleToggle(task)} className="touch-target" style={{ padding: 0, color: isCompleted ? "var(--color-success)" : "var(--color-text-muted)" }} aria-label="সম্পন্ন হিসেবে চিহ্নিত করুন">
+                  <button onClick={() => handleToggle(task)} className="touch-target" style={{ padding: 0, color: isCompleted ? "var(--color-success)" : "var(--color-text-muted)" }} aria-label={L(lang, "সম্পন্ন হিসেবে চিহ্নিত করুন", "Mark as completed")}>
                     {isCompleted ? <CheckCircle2 size={24} /> : <Circle size={24} />}
                   </button>
                   <div>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                      <span style={{ backgroundColor: "var(--color-primary-surface)", color: "var(--color-primary)", fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "6px" }}>{task.subject}</span>
-                      <span style={{ fontSize: "11px", fontWeight: 800, padding: "2px 8px", borderRadius: "6px", backgroundColor: "var(--tb-highlight-wash)", color: "var(--tb-highlight)" }}>{task.task_type}</span>
-                      <span style={{ fontSize: "11px", color: "var(--color-text-muted)" }}>{toBengaliDigits(task.estimated_minutes || 0)} মি</span>
+                      <span style={{ backgroundColor: "var(--color-primary-surface)", color: "var(--color-primary)", fontSize: "var(--text-sm)", fontWeight: 700, padding: "2px 8px", borderRadius: "6px" }}>{localizeText(lang, task.subject)}</span>
+                      <span style={{ fontSize: "var(--text-sm)", fontWeight: 800, padding: "2px 8px", borderRadius: "6px", backgroundColor: "var(--tb-highlight-wash)", color: "var(--tb-highlight)" }}>{localizeText(lang, task.task_type)}</span>
+                      <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>{fmtNum(lang, task.estimated_minutes || 0)} {L(lang, "মি", "min")}</span>
                     </div>
-                    <h3 style={{ fontSize: "var(--text-base)", fontWeight: 700, marginTop: "var(--space-1)", textDecoration: isCompleted ? "line-through" : "none" }}>{task.title}</h3>
-                    {task.guidelines && <p style={{ fontSize: "12px", color: "var(--color-text-secondary)", marginTop: 4 }}>{task.guidelines}</p>}
+                    <h3 style={{ fontSize: "var(--text-base)", fontWeight: 700, marginTop: "var(--space-1)", textDecoration: isCompleted ? "line-through" : "none" }}>{localizeText(lang, task.title)}</h3>
+                    {task.guidelines && <p style={{ fontSize: "var(--text-base)", color: "var(--color-text-secondary)", marginTop: 4 }}>{localizeText(lang, task.guidelines)}</p>}
                   </div>
                 </div>
                 <div>
-                  <button type="button" onClick={() => { if (onNavigateTab && task.task_type === "revision") onNavigateTab("revision"); else if (onNavigateTab && task.task_type === "quiz") onNavigateTab("quiz"); else setSelectedStudyTask(task); }} className="btn-primary touch-target" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--text-xs)", padding: "8px 16px", borderRadius: "var(--radius-md)", fontWeight: 700 }}>
-                    <Play size={14} /><span>{isCompleted ? "সেশন পর্যালোচনা" : "পড়া ও অনুশীলন শুরু করুন"}</span>
+                  <button type="button" onClick={() => { if (onNavigateTab && task.task_type === "revision") onNavigateTab("revision"); else if (onNavigateTab && task.task_type === "quiz") onNavigateTab("quiz"); else setSelectedStudyTask(task); }} className="btn-primary touch-target" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--text-sm)", padding: "8px 16px", borderRadius: "var(--radius-md)", fontWeight: 700 }}>
+                    <Play size={14} /><span>{isCompleted ? L(lang, "সেশন পর্যালোচনা", "Review session") : L(lang, "পড়া ও অনুশীলন শুরু করুন", "Start study & practice")}</span>
                   </button>
                 </div>
               </div>
@@ -571,7 +583,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       onClick={() => handleToggleBlock(block.id)}
                       className="touch-target"
                       style={{ padding: 0, color: isCompleted ? "var(--color-success)" : "var(--color-text-muted)" }}
-                      aria-label="সম্পন্ন হিসেবে চিহ্নিত করুন"
+                      aria-label={L(lang, "সম্পন্ন হিসেবে চিহ্নিত করুন", "Mark as completed")}
                     >
                       {isCompleted ? <CheckCircle2 size={24} /> : <Circle size={24} />}
                     </button>
@@ -583,13 +595,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           style={{
                             backgroundColor: "var(--color-primary-surface)",
                             color: "var(--color-primary)",
-                            fontSize: "11px",
+                            fontSize: "var(--text-sm)",
                             fontWeight: 700,
                             padding: "2px 8px",
                             borderRadius: "6px",
                           }}
                         >
-                          {block.subject_name_bn}
+                          {lang === "bn" ? block.subject_name_bn : localizeText(lang, block.subject_name_en || block.subject_name_bn)}
                         </span>
 
                         {/* Block Type Chip */}
@@ -597,18 +609,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           style={{
                             backgroundColor: chipBg,
                             color: chipColor,
-                            fontSize: "11px",
+                            fontSize: "var(--text-sm)",
                             fontWeight: 800,
                             padding: "2px 8px",
                             borderRadius: "6px",
                           }}
                         >
-                          {block.type_chip_bn}
+                          {lang === "bn" ? block.type_chip_bn : (block.type_chip_en || block.type_chip_bn)}
                         </span>
 
                         <span
                           style={{
-                            fontSize: "11px",
+                            fontSize: "var(--text-sm)",
                             color: "var(--color-text-muted)",
                             display: "flex",
                             alignItems: "center",
@@ -617,7 +629,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           }}
                         >
                           <Clock size={12} />
-                          {block.start_time} - {block.end_time} ({toBengaliDigits(block.duration_minutes)} মি)
+                          {block.start_time} - {block.end_time} ({fmtNum(lang, block.duration_minutes)} {L(lang, "মি", "min")})
                         </span>
                       </div>
 
@@ -629,7 +641,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           textDecoration: isCompleted ? "line-through" : "none",
                         }}
                       >
-                        {block.chapter_title_bn}
+                        {lang === "bn" ? block.chapter_title_bn : localizeText(lang, block.chapter_title_en || block.chapter_title_bn)}
                       </h3>
                     </div>
                   </div>
@@ -642,7 +654,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       display: "flex",
                       alignItems: "center",
                       gap: "var(--space-2)",
-                      fontSize: "12px",
+                      fontSize: "var(--text-base)",
                       color: "var(--color-text-secondary)",
                       backgroundColor: "var(--color-surface-hover)",
                       padding: "var(--space-2) var(--space-3)",
@@ -651,14 +663,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     }}
                   >
                     <HelpCircle size={14} style={{ color: "var(--tb-highlight)", flexShrink: 0 }} />
-                    <span>{block.why_sheet_reason}</span>
+                    <span>{lang === "bn" ? block.why_sheet_reason : (block.why_sheet_reason_en || localizeText(lang, block.why_sheet_reason))}</span>
                   </div>
                 )}
 
                 {/* Math Exercise Reference if applicable */}
                 {block.math_exercise_label && (
-                  <div style={{ fontSize: "12px", color: "var(--color-primary)", fontWeight: 600 }}>
-                     পাঠ্যবইয়ের অনুশীলন: {block.math_exercise_label} (নমুনা ৩-৫টি বহুনির্বাচনি ও সৃজনশীল প্রশ্ন)
+                  <div style={{ fontSize: "var(--text-base)", color: "var(--color-primary)", fontWeight: 600 }}>
+                     {L(lang, "পাঠ্যবইয়ের অনুশীলন:", "Textbook exercise:")} {localizeText(lang, block.math_exercise_label)} {L(lang, "(নমুনা ৩-৫টি বহুনির্বাচনি ও সৃজনশীল প্রশ্ন)", "(sample 3–5 MCQ & creative questions)")}
                   </div>
                 )}
 
@@ -680,13 +692,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       const studyTaskAdapter: StudyTask = {
                         id: block.id,
                         subject: block.subject_name_bn,
-                        title: `${block.subject_name_bn}: ${block.chapter_title_bn}`,
+                        title: `${lang === "bn" ? block.subject_name_bn : localizeText(lang, block.subject_name_en || block.subject_name_bn)}: ${lang === "bn" ? block.chapter_title_bn : localizeText(lang, block.chapter_title_en || block.chapter_title_bn)}`,
                         task_type: block.task_type === "remaining_syllabus" ? "study" : "revision",
                         estimated_minutes: block.duration_minutes,
                         status: isCompleted ? "completed" : "pending",
                         guidelines: block.why_sheet_reason,
                         chapter_title: block.chapter_title_bn,
-                        book_title: `${block.subject_name_bn} (NCTB)`,
+                        book_title: `${lang === "bn" ? block.subject_name_bn : localizeText(lang, block.subject_name_en || block.subject_name_bn)} (NCTB)`,
                         printed_page_start: 1,
                         printed_page_end: 15,
                       };
@@ -697,7 +709,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       display: "flex",
                       alignItems: "center",
                       gap: "var(--space-2)",
-                      fontSize: "var(--text-xs)",
+                      fontSize: "var(--text-sm)",
                       padding: "8px 16px",
                       borderRadius: "var(--radius-md)",
                       fontWeight: 700,
@@ -705,12 +717,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   >
                     <Play size={14} />
                     <span>
-                      {isCompleted ? "সেশন পর্যালোচনা" : "পড়া ও অনুশীলন শুরু করুন"}
+                      {isCompleted ? L(lang, "সেশন পর্যালোচনা", "Review session") : L(lang, "পড়া ও অনুশীলন শুরু করুন", "Start study & practice")}
                     </span>
                   </button>
 
-                  <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                    {isCompleted ? "আলহামদুলিল্লাহ, এই ব্লক সম্পন্ন হয়েছে!" : "৫০ মিনিট মনোযোগ + ১০ মিনিট বিরতি"}
+                  <span style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
+                    {isCompleted ? L(lang, "আলহামদুলিল্লাহ, এই ব্লক সম্পন্ন হয়েছে!", "This block is complete!") : L(lang, "৫০ মিনিট মনোযোগ + ১০ মিনিট বিরতি", "50 minutes focus + 10 minutes break")}
                   </span>
                 </div>
               </div>

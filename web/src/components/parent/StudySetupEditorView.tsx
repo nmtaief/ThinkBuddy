@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { StudySetup, ClientConfig } from "@/lib/types";
-import { Language, translations, toBengaliDigits } from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, fmtNum, L, localizeText} from "@/lib/i18n";
 import { apiClient } from "@/lib/api-client";
 import { Save, AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
 
@@ -50,7 +50,7 @@ export const StudySetupEditorView: React.FC<StudySetupEditorViewProps> = ({
     try {
       const updated = await apiClient.updateStudySetup(studentId, setup);
       setSetup(updated);
-      setSuccessMessage("পড়ার সেটআপ সফলভাবে সংরক্ষিত হয়েছে।");
+      setSuccessMessage(L(lang, "পড়ার সেটআপ সফলভাবে সংরক্ষিত হয়েছে।", "Study setup saved successfully."));
     } catch (err: unknown) {
       const status = (err as { status?: number })?.status;
       if (status === 409) {
@@ -58,7 +58,7 @@ export const StudySetupEditorView: React.FC<StudySetupEditorViewProps> = ({
       } else {
         // Mock save success if offline
         setSetup({ ...setup, version: setup.version + 1 });
-        setSuccessMessage("পড়ার সেটআপ সংরক্ষিত হয়েছে (Local)।");
+        setSuccessMessage(L(lang, "পড়ার সেটআপ সংরক্ষিত হয়েছে (Local)।", "Study setup saved (local)."));
       }
     } finally {
       setLoading(false);
@@ -68,7 +68,7 @@ export const StudySetupEditorView: React.FC<StudySetupEditorViewProps> = ({
   if (!setup) {
     return (
       <div className="card" style={{ padding: "var(--space-8)", textAlign: "center" }}>
-        <p>লোড হচ্ছে...</p>
+        <p>{L(lang, "লোড হচ্ছে...", "Loading...")}</p>
       </div>
     );
   }
@@ -85,7 +85,7 @@ export const StudySetupEditorView: React.FC<StudySetupEditorViewProps> = ({
         <div>
           <h2 style={{ fontSize: "var(--text-xl)", fontWeight: 700 }}>{t.nav.studySetup}</h2>
           <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
-            সিলেবাস, দৈনিক পড়ার সময় ও বিশেষ দিবস বিরতি নির্ধারণ করুন
+            {L(lang, "সিলেবাস, দৈনিক পড়ার সময় ও বিশেষ দিবস বিরতি নির্ধারণ করুন", "Set syllabus, daily study time and special-day breaks")}
           </p>
         </div>
       </div>
@@ -108,7 +108,7 @@ export const StudySetupEditorView: React.FC<StudySetupEditorViewProps> = ({
           </div>
           <button onClick={fetchSetup} className="btn-secondary touch-target" style={{ fontSize: "var(--text-xs)" }}>
             <RefreshCw size={14} style={{ marginRight: 4 }} />
-            রিফ্রেশ
+            {L(lang, "রিফ্রেশ", "Refresh")}
           </button>
         </div>
       )}
@@ -135,7 +135,7 @@ export const StudySetupEditorView: React.FC<StudySetupEditorViewProps> = ({
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "var(--space-4)" }}>
           <div>
             <label style={{ fontSize: "var(--text-sm)", fontWeight: 600, display: "block", marginBottom: 6 }}>
-              {t.parent.schoolDayMinutes}: {lang === "bn" ? toBengaliDigits(setup.school_day_minutes) : setup.school_day_minutes}
+              {t.parent.schoolDayMinutes}: {lang === "bn" ? fmtNum(lang, setup.school_day_minutes) : setup.school_day_minutes}
             </label>
             <input
               type="range"
@@ -150,7 +150,7 @@ export const StudySetupEditorView: React.FC<StudySetupEditorViewProps> = ({
 
           <div>
             <label style={{ fontSize: "var(--text-sm)", fontWeight: 600, display: "block", marginBottom: 6 }}>
-              {t.parent.holidayMinutes}: {lang === "bn" ? toBengaliDigits(setup.holiday_minutes) : setup.holiday_minutes}
+              {t.parent.holidayMinutes}: {lang === "bn" ? fmtNum(lang, setup.holiday_minutes) : setup.holiday_minutes}
             </label>
             <input
               type="range"
@@ -220,9 +220,9 @@ export const StudySetupEditorView: React.FC<StudySetupEditorViewProps> = ({
               backgroundColor: "var(--color-surface)",
             }}
           >
-            <option value={5}>শুক্রবার (Friday)</option>
-            <option value={6}>শনিবার (Saturday)</option>
-            <option value={0}>রবিবার (Sunday)</option>
+            <option value={5}>{L(lang, "শুক্রবার", "Friday")}</option>
+            <option value={6}>{L(lang, "শনিবার", "Saturday")}</option>
+            <option value={0}>{L(lang, "রবিবার", "Sunday")}</option>
           </select>
         </div>
 
@@ -243,7 +243,7 @@ export const StudySetupEditorView: React.FC<StudySetupEditorViewProps> = ({
         {/* Blocked Observances from Catalog */}
         <div>
           <h3 style={{ fontSize: "var(--text-sm)", fontWeight: 600, marginBottom: "var(--space-2)" }}>
-            {t.parent.blockedObservances} (বিশেষ দিবস ও ছুটির বিরতি)
+            {t.parent.blockedObservances}
           </h3>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
             {config.observance_catalog.map((obs) => {
@@ -281,7 +281,7 @@ export const StudySetupEditorView: React.FC<StudySetupEditorViewProps> = ({
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "var(--space-4)" }}>
           <button type="submit" disabled={loading} className="btn-primary touch-target" style={{ display: "inline-flex", gap: "var(--space-2)" }}>
             <Save size={18} />
-            <span>{loading ? "সংরক্ষণ হচ্ছে..." : t.parent.saveSetup}</span>
+            <span>{loading ? L(lang, "সংরক্ষণ হচ্ছে...", "Saving...") : t.parent.saveSetup}</span>
           </button>
         </div>
       </form>

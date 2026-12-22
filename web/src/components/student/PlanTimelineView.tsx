@@ -17,7 +17,7 @@ import {
   CheckCircle2,
   ShieldAlert,
 } from "lucide-react";
-import { Language, toBengaliDigits } from "@/lib/i18n";
+import { Language, toBengaliDigits, fmtNum, L, localizeText} from "@/lib/i18n";
 import { TodayPayload } from "@/lib/types";
 import { DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
 import { loadStoredNightly, loadStoredRoutine, routineToSchedule, type LoopNightly } from "@/lib/routine-sync";
@@ -371,7 +371,7 @@ export default function PlanTimelineView({
     if (val > EXAM_MODE_CONFIG_V1.daily_safety_cap_hours) {
       setExamWeekHours(EXAM_MODE_CONFIG_V1.daily_safety_cap_hours);
       setDailySafetyCapWarning(
-        `পড়ার সময় সর্বোচ্চ দৈনিক নিরাপদ সীমা ${toBengaliDigits(EXAM_MODE_CONFIG_V1.daily_safety_cap_hours)} ঘণ্টায় সীমাবদ্ধ করা হয়েছে (পর্যাপ্ত ঘুম ও স্বাস্থ্য সুরক্ষার জন্য)।`
+        `পড়ার সময় সর্বোচ্চ দৈনিক নিরাপদ সীমা ${fmtNum(lang, EXAM_MODE_CONFIG_V1.daily_safety_cap_hours)} ঘণ্টায় সীমাবদ্ধ করা হয়েছে (পর্যাপ্ত ঘুম ও স্বাস্থ্য সুরক্ষার জন্য)।`
       );
     } else {
       setExamWeekHours(val);
@@ -407,7 +407,7 @@ export default function PlanTimelineView({
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-              {currentPhase.badge_label_bn}
+              {lang === "bn" ? currentPhase.badge_label_bn : currentPhase.badge_label_en}
             </span>
             <span className="text-xs text-slate-500">
               {lang === "bn" ? "পরীক্ষা সপ্তাহ ও পূর্ণাঙ্গ পরিকল্পনা" : "Exam Week & Study Schedule"}
@@ -418,7 +418,7 @@ export default function PlanTimelineView({
             {lang === "bn" ? "সময়রেখা ও পরীক্ষার রুটিন" : "Timeline & Exam Routine"}
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
-            {currentPhase.explanation_bn}
+            {lang === "bn" ? currentPhase.explanation_bn : currentPhase.explanation_en}
           </p>
         </div>
 
@@ -455,7 +455,7 @@ export default function PlanTimelineView({
           <div className="text-xl font-black">{examInfo.exam_name}</div>
           <div className="flex items-baseline gap-2 pt-1">
             <span className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-              {lang === "bn" ? toBengaliDigits(daysLeft) : daysLeft}
+              {lang === "bn" ? fmtNum(lang, daysLeft) : daysLeft}
             </span>
             <span className="text-sm text-indigo-100 font-semibold">
               {lang === "bn" ? "দিন বাকি" : "Days Left"}
@@ -624,7 +624,7 @@ export default function PlanTimelineView({
                         : "School"}
                     </span>
                     <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
-                      {lang === "bn" ? toBengaliDigits(totalM) : totalM} {lang === "bn" ? "মি" : "m"}
+                      {lang === "bn" ? fmtNum(lang, totalM) : totalM} {lang === "bn" ? "মি" : "m"}
                     </span>
                   </button>
                 );
@@ -685,10 +685,10 @@ export default function PlanTimelineView({
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-extrabold text-slate-900 dark:text-white">
-                          {item.subject_name_bn}
+                          {lang === "bn" ? item.subject_name_bn : localizeText(lang, item.subject_name_en || item.subject_name_bn)}
                         </span>
                         <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                          {lang === "bn" ? toBengaliDigits(item.total_minutes) : item.total_minutes}{" "}
+                          {lang === "bn" ? fmtNum(lang, item.total_minutes) : item.total_minutes}{" "}
                           {lang === "bn" ? "মি" : "min"}
                         </span>
                       </div>
@@ -699,21 +699,21 @@ export default function PlanTimelineView({
                           style={{
                             width: `${item.total_minutes ? Math.round((item.study_minutes / item.total_minutes) * 100) : 0}%`,
                           }}
-                          title={`নতুন পড়া: ${item.study_minutes} মি`}
+                          title={lang === "bn" ? `নতুন পড়া: ${item.study_minutes} মি` : `New study: ${item.study_minutes} min`}
                         />
                         <div
                           className="bg-emerald-500 h-full"
                           style={{
                             width: `${item.total_minutes ? Math.round((item.revision_minutes / item.total_minutes) * 100) : 0}%`,
                           }}
-                          title={`স্পেসড রিভিশন: ${item.revision_minutes} মি`}
+                          title={lang === "bn" ? `স্পেসড রিভিশন: ${item.revision_minutes} মি` : `Spaced revision: ${item.revision_minutes} min`}
                         />
                         <div
                           className="bg-rose-500 h-full"
                           style={{
                             width: `${item.total_minutes ? Math.round(((item.quiz_minutes||0) / item.total_minutes) * 100) : 0}%`,
                           }}
-                          title={`কুইজ: ${item.quiz_minutes||0} মি`}
+                          title={lang === "bn" ? `কুইজ: ${item.quiz_minutes||0} মি` : `Quiz: ${item.quiz_minutes||0} min`}
                         />
                       </div>
 
@@ -721,18 +721,18 @@ export default function PlanTimelineView({
                         <span className="flex items-center gap-1">
                           <BookOpen className="w-3 h-3 text-indigo-500" />
                           {lang === "bn"
-                            ? `পড়া: ${toBengaliDigits(item.study_minutes)} মি (${item.total_minutes ? Math.round(item.study_minutes/item.total_minutes*100) : 0}%)`
+                            ? `পড়া: ${fmtNum(lang, item.study_minutes)} মি (${item.total_minutes ? Math.round(item.study_minutes/item.total_minutes*100) : 0}%)`
                             : `Study: ${item.study_minutes}m`}
                         </span>
                         <span className="flex items-center gap-1">
                           <RotateCcw className="w-3 h-3 text-emerald-500" />
                           {lang === "bn"
-                            ? `রিভিশন: ${toBengaliDigits(item.revision_minutes)} মি (${item.total_minutes ? Math.round(item.revision_minutes/item.total_minutes*100) : 0}%)`
+                            ? `রিভিশন: ${fmtNum(lang, item.revision_minutes)} মি (${item.total_minutes ? Math.round(item.revision_minutes/item.total_minutes*100) : 0}%)`
                             : `Rev: ${item.revision_minutes}m`}
                         </span>
                         <span className="flex items-center gap-1">
                           {lang === "bn"
-                            ? `কুইজ: ${toBengaliDigits(item.quiz_minutes||0)} মি (${item.total_minutes ? Math.round((item.quiz_minutes||0)/item.total_minutes*100) : 0}%)`
+                            ? `কুইজ: ${fmtNum(lang, item.quiz_minutes||0)} মি (${item.total_minutes ? Math.round((item.quiz_minutes||0)/item.total_minutes*100) : 0}%)`
                             : `Quiz: ${item.quiz_minutes||0}m (${item.total_minutes ? Math.round((item.quiz_minutes||0)/item.total_minutes*100) : 0}%)`}
                         </span>
                       </div>
@@ -768,7 +768,7 @@ export default function PlanTimelineView({
                 ].map((s, idx) => (
                   <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <span>{s.name}</span>
+                      <span>{localizeText(lang, s.name)}</span>
                       {s.isWeak && (
                         <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                           {lang === "bn" ? "আরও অনুশীলন দরকার (+৪০% সময়)" : "Practice Focus"}
@@ -776,17 +776,17 @@ export default function PlanTimelineView({
                       )}
                     </td>
                     <td className="py-3.5 px-4">
-                      <span className="text-indigo-600 font-bold">{toBengaliDigits(s.unread)}টি বাকি</span> •{" "}
-                      <span className="text-emerald-600 font-bold">{toBengaliDigits(s.done)}টি শেষ</span>
+                      <span className="text-indigo-600 font-bold">{fmtNum(lang, s.unread)}{L(lang, "টি বাকি", " remaining")}</span> •{" "}
+                      <span className="text-emerald-600 font-bold">{fmtNum(lang, s.done)}{L(lang, "টি শেষ", " done")}</span>
                     </td>
                     <td className="py-3.5 px-4 font-medium">
-                      {lang === "bn" ? `সপ্তাহে ${toBengaliDigits(s.days)} দিন` : `${s.days} days/week`}
+                      {lang === "bn" ? `সপ্তাহে ${fmtNum(lang, s.days)} দিন` : `${s.days} days/week`}
                     </td>
                     <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white">
-                      {lang === "bn" ? toBengaliDigits(s.time) : s.time} {lang === "bn" ? "মিনিট" : "min"}
+                      {lang === "bn" ? fmtNum(lang, s.time) : s.time} {lang === "bn" ? "মিনিট" : "min"}
                     </td>
                     <td className="py-3.5 px-4 text-slate-500 font-mono">
-                      {s.isWeak ? "১-২-৫-১০ দিন" : "১-৩-৭-১৪ দিন"}
+                      {s.isWeak ? L(lang, "১-২-৫-১০ দিন", "1-2-5-10 days") : L(lang, "১-৩-৭-১৪ দিন", "1-3-7-14 days")}
                     </td>
                   </tr>
                 ))}
@@ -823,10 +823,10 @@ export default function PlanTimelineView({
                     }`}
                   >
                     {st === "school_exam"
-                      ? "স্কুল পরীক্ষা"
+                      ? L(lang, "স্কুল পরীক্ষা", "School Exam")
                       : st === "ssc_test"
-                      ? "SSC টেস্ট পরীক্ষা"
-                      : "SSC বোর্ড পরীক্ষা"}
+                      ? L(lang, "SSC টেস্ট পরীক্ষা", "SSC Test Exam")
+                      : L(lang, "SSC বোর্ড পরীক্ষা", "SSC Board Exam")}
                   </button>
                 ))}
               </div>
@@ -835,7 +835,7 @@ export default function PlanTimelineView({
             {/* Quick Add Form */}
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
               <div className="space-y-1 sm:col-span-2">
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">বিষয় ও পত্র</label>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{L(lang, "বিষয় ও পত্র", "Subject & Paper")}</label>
                 <input
                   type="text"
                   value={newSubjectBn}
@@ -844,12 +844,12 @@ export default function PlanTimelineView({
                     setNewSubjectSlug(e.target.value.toLowerCase().replace(/\s+/g, "_"));
                   }}
                   className="w-full text-xs font-semibold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
-                  placeholder="যেমন: পদার্থবিজ্ঞান ১ম পত্র"
+                  placeholder={L(lang, "যেমন: পদার্থবিজ্ঞান ১ম পত্র", "Example: Physics 1st Paper")}
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">পরীক্ষার তারিখ</label>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{L(lang, "পরীক্ষার তারিখ", "Exam Date")}</label>
                 <input
                   type="date"
                   value={newExamDate}
@@ -859,7 +859,7 @@ export default function PlanTimelineView({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">শুরু ও শেষ সময়</label>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{L(lang, "শুরু ও শেষ সময়", "Start & End Time")}</label>
                 <div className="flex items-center gap-1">
                   <input
                     type="time"
@@ -892,11 +892,11 @@ export default function PlanTimelineView({
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
                   <tr>
-                    <th className="py-3 px-4">সিরিজ</th>
-                    <th className="py-3 px-4">বিষয় ও পত্র</th>
-                    <th className="py-3 px-4">তারিখ</th>
-                    <th className="py-3 px-4">সময়সূচি</th>
-                    <th className="py-3 px-4 text-right">অ্যাকশন</th>
+                    <th className="py-3 px-4">{L(lang, "সিরিজ", "Series")}</th>
+                    <th className="py-3 px-4">{L(lang, "বিষয় ও পত্র", "Subject & Paper")}</th>
+                    <th className="py-3 px-4">{L(lang, "তারিখ", "Date")}</th>
+                    <th className="py-3 px-4">{L(lang, "সময়সূচি", "Schedule")}</th>
+                    <th className="py-3 px-4 text-right">{L(lang, "অ্যাকশন", "Action")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -905,14 +905,14 @@ export default function PlanTimelineView({
                       <td className="py-3 px-4">
                         <span className="px-2 py-0.5 rounded font-bold text-[10px] bg-slate-200 dark:bg-slate-700">
                           {t.series === "school_exam"
-                            ? "স্কুল পরীক্ষা"
+                            ? L(lang, "স্কুল পরীক্ষা", "School Exam")
                             : t.series === "ssc_test"
-                            ? "SSC টেস্ট"
-                            : "SSC বোর্ড"}
+                            ? L(lang, "SSC টেস্ট", "SSC Test")
+                            : L(lang, "SSC বোর্ড", "SSC Board")}
                         </span>
                       </td>
                       <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
-                        {t.subject_name_bn} {t.paper ? `(${t.paper})` : ""}
+                        {lang === "bn" ? t.subject_name_bn : localizeText(lang, t.subject_name_en || t.subject_name_bn)} {t.paper ? `(${t.paper})` : ""}
                       </td>
                       <td className="py-3 px-4 font-medium">{t.date}</td>
                       <td className="py-3 px-4 font-mono font-bold text-indigo-600 dark:text-indigo-400">
@@ -922,7 +922,7 @@ export default function PlanTimelineView({
                         <button
                           onClick={() => handleDeleteExam(t.id)}
                           className="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-all cursor-pointer"
-                          title="পরীক্ষা মুছুন"
+                          title={L(lang, "পরীক্ষা মুছুন", "Delete exam")}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -940,7 +940,7 @@ export default function PlanTimelineView({
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] text-slate-500 font-semibold">পরীক্ষা সপ্তাহের দৈনিক পড়ার ঘণ্টা</label>
+                  <label className="text-[11px] text-slate-500 font-semibold">{L(lang, "পরীক্ষা সপ্তাহের দৈনিক পড়ার ঘণ্টা", "Daily study hours in exam week")}</label>
                   <input
                     type="number"
                     step="0.5"
@@ -952,20 +952,20 @@ export default function PlanTimelineView({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[11px] text-slate-500 font-semibold">সংরক্ষিত ঘুম (ডিফল্ট সর্বনিম্ন ৭ ঘণ্টা)</label>
+                  <label className="text-[11px] text-slate-500 font-semibold">{L(lang, "সংরক্ষিত ঘুম (ডিফল্ট সর্বনিম্ন ৭ ঘণ্টা)", "Protected sleep (default minimum 7 hours)")}</label>
                   <input
                     type="text"
                     disabled
-                    value="৭.০ ঘণ্টা (সুরক্ষিত)"
+                    value={L(lang, "৭.০ ঘণ্টা (সুরক্ষিত)", "7.0 hours (protected)")}
                     className="w-full text-xs font-bold px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-not-allowed"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[11px] text-slate-500 font-semibold">পরীক্ষার দিনের খাবার/যাতায়াত বাফার</label>
+                  <label className="text-[11px] text-slate-500 font-semibold">{L(lang, "পরীক্ষার দিনের খাবার/যাতায়াত বাফার", "Exam-day food/travel buffer")}</label>
                   <input
                     type="text"
                     disabled
-                    value="২.০ ঘণ্টা (সুরক্ষিত)"
+                    value={L(lang, "২.০ ঘণ্টা (সুরক্ষিত)", "2.0 hours (protected)")}
                     className="w-full text-xs font-bold px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-not-allowed"
                   />
                 </div>
@@ -997,7 +997,7 @@ export default function PlanTimelineView({
               >
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
                   <span className="text-sm font-extrabold text-slate-900 dark:text-white">
-                    {sub.subject_slug === "math" ? "সাধারণ গণিত" : "সাধারণ বিজ্ঞান"}
+                    {sub.subject_slug === "math" ? L(lang, "সাধারণ গণিত", "General Math") : L(lang, "সাধারণ বিজ্ঞান", "General Science")}
                   </span>
 
                   {/* Quick Toggle: Some Syllabus Left */}
@@ -1030,10 +1030,10 @@ export default function PlanTimelineView({
                     >
                       <div>
                         <div className="text-xs font-bold text-slate-900 dark:text-white">
-                          অধ্যায় {toBengaliDigits(ch.number)}: {ch.title_bn}
+                          {L(lang, "অধ্যায়", "Chapter")} {fmtNum(lang, ch.number)}: {localizeText(lang, ch.title_bn)}
                         </div>
                         <div className="text-[10px] text-slate-500 mt-0.5">
-                          প্রয়োজনীয় সময়: ~{toBengaliDigits(ch.estimated_hours || 4)} ঘণ্টা
+                          {L(lang, "প্রয়োজনীয় সময়:", "Time needed:")} ~{fmtNum(lang, ch.estimated_hours || 4)} {L(lang, "ঘণ্টা", "hours")}
                         </div>
                       </div>
 
@@ -1054,10 +1054,10 @@ export default function PlanTimelineView({
                             }`}
                           >
                             {st === "covered"
-                              ? "সম্পন্ন"
+                              ? L(lang, "সম্পন্ন", "Done")
                               : st === "partly"
-                              ? "আংশিক"
-                              : "বাকি আছে"}
+                              ? L(lang, "আংশিক", "Partly")
+                              : L(lang, "বাকি আছে", "Remaining")}
                           </button>
                         ))}
                       </div>

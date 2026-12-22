@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
+import { Language, L, localizeText } from "@/lib/i18n";
 
 interface EmailPasswordAuthFormProps {
+  lang?: Language;
   role: "student" | "parent";
   // Receives the signed-in user from /api/auth/login|register so the caller
   // can enter the app immediately instead of forcing a full page reload
@@ -10,7 +12,7 @@ interface EmailPasswordAuthFormProps {
   onSuccess: (user?: any) => void;
 }
 
-export function EmailPasswordAuthForm({ role, onSuccess }: EmailPasswordAuthFormProps) {
+export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess }: EmailPasswordAuthFormProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -30,7 +32,7 @@ export function EmailPasswordAuthForm({ role, onSuccess }: EmailPasswordAuthForm
       });
 
       if ((res.status === 503 || res.status === 504) && attempt < maxAttempts) {
-        setStatusMessage(`সার্ভার চালু হচ্ছে, আবার চেষ্টা করা হচ্ছে (${attempt}/${maxAttempts})...`);
+        setStatusMessage(lang === "bn" ? `সার্ভার চালু হচ্ছে, আবার চেষ্টা করা হচ্ছে (${attempt}/${maxAttempts})...` : `Server is starting, retrying (${attempt}/${maxAttempts})...`);
         await new Promise((r) => setTimeout(r, 2000 * attempt));
         continue;
       }
@@ -45,7 +47,7 @@ export function EmailPasswordAuthForm({ role, onSuccess }: EmailPasswordAuthForm
     setStatusMessage(null);
 
     if (mode === "register" && password.length < 10) {
-      setError("পাসওয়ার্ড কমপক্ষে ১০ অক্ষরের হতে হবে। (Password must be at least 10 characters.)");
+      setError(L(lang, "পাসওয়ার্ড কমপক্ষে ১০ অক্ষরের হতে হবে।", "Password must be at least 10 characters."));
       return;
     }
 
@@ -58,12 +60,12 @@ export function EmailPasswordAuthForm({ role, onSuccess }: EmailPasswordAuthForm
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setError(data.error || "অনুরোধ সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।");
+        setError(data.error ? localizeText(lang, data.error) : L(lang, "অনুরোধ সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।", "The request could not be completed. Please try again."));
         return;
       }
       onSuccess(data.user);
     } catch {
-      setError("সার্ভারের সাথে সংযোগ করা যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।");
+      setError(L(lang, "সার্ভারের সাথে সংযোগ করা যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।", "Could not connect to the server. Please try again shortly."));
     } finally {
       setLoading(false);
       setStatusMessage(null);
@@ -72,7 +74,7 @@ export function EmailPasswordAuthForm({ role, onSuccess }: EmailPasswordAuthForm
 
   return (
     <div className="space-y-4">
-      <div className="flex rounded-xl bg-slate-100 p-1 text-sm font-medium">
+      <div className="flex rounded-xl bg-slate-100 p-1 text-base font-medium">
         <button
           type="button"
           onClick={() => {
@@ -83,7 +85,7 @@ export function EmailPasswordAuthForm({ role, onSuccess }: EmailPasswordAuthForm
             mode === "login" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
           }`}
         >
-          লগইন (Login)
+          {L(lang, "লগইন", "Login")}
         </button>
         <button
           type="button"
@@ -95,30 +97,30 @@ export function EmailPasswordAuthForm({ role, onSuccess }: EmailPasswordAuthForm
             mode === "register" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
           }`}
         >
-          নিবন্ধন (Register)
+          {L(lang, "নিবন্ধন", "Register")}
         </button>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3 text-left">
         {mode === "register" && (
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
-              নাম (Full Name)
+            <label className="mb-1 block text-sm font-medium text-slate-700">
+              {L(lang, "নাম", "Full Name")}
             </label>
             <input
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="তোমার নাম লিখো"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+              placeholder={L(lang, "তোমার নাম লিখো", "Enter your name")}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base focus:border-blue-500 focus:outline-none"
             />
           </div>
         )}
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
-            ইমেইল (Email)
+          <label className="mb-1 block text-sm font-medium text-slate-700">
+            {L(lang, "ইমেইল", "Email")}
           </label>
           <input
             type="email"
@@ -126,13 +128,13 @@ export function EmailPasswordAuthForm({ role, onSuccess }: EmailPasswordAuthForm
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@example.com"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base focus:border-blue-500 focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
-            পাসওয়ার্ড (Password{mode === "register" ? " — min 10 chars" : ""})
+          <label className="mb-1 block text-sm font-medium text-slate-700">
+            {L(lang, "পাসওয়ার্ড", "Password")}{mode === "register" ? L(lang, " — কমপক্ষে ১০ অক্ষর", " — min 10 chars") : ""}
           </label>
           <div className="relative">
             <input
@@ -141,38 +143,38 @@ export function EmailPasswordAuthForm({ role, onSuccess }: EmailPasswordAuthForm
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••••"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 pr-16 text-sm focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 pr-16 text-base focus:border-blue-500 focus:outline-none"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-500 hover:text-slate-800"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-500 hover:text-slate-800"
             >
-              {showPassword ? "লুকাও" : "দেখো"}
+              {showPassword ? L(lang, "লুকাও", "Hide") : L(lang, "দেখো", "Show")}
             </button>
           </div>
         </div>
 
         {statusMessage && (
-          <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
             {statusMessage}
           </p>
         )}
 
         {error && (
-          <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
         )}
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
+          className="w-full rounded-xl bg-blue-600 py-3 text-base font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
         >
           {loading
-            ? "অপেক্ষা করুন..."
+            ? L(lang, "অপেক্ষা করুন...", "Please wait...")
             : mode === "login"
-              ? "ইমেইল দিয়ে প্রবেশ করুন (Sign In)"
-              : "অ্যাকাউন্ট তৈরি করুন (Create Account)"}
+              ? L(lang, "ইমেইল দিয়ে প্রবেশ করুন", "Sign In with Email")
+              : L(lang, "অ্যাকাউন্ট তৈরি করুন", "Create Account")}
         </button>
       </form>
     </div>

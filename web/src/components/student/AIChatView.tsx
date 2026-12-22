@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { ChatMessage, ChatCitation } from "@/lib/types";
-import { Language, translations, toBengaliDigits } from "@/lib/i18n";
+import { Language, translations, toBengaliDigits, localizeText, fmtNum, L, localizeText} from "@/lib/i18n";
 import { MathRenderer } from "@/components/MathRenderer";
 import { ThinkBuddyMascot, StaticMascotAvatar, MascotState } from "@/components/student/ThinkBuddyMascot";
 import { useVoiceBuddy, voiceErrorMessage } from "@/hooks/useVoiceBuddy";
@@ -46,21 +46,21 @@ type AnswerLength = "auto" | "brief" | "detailed";
 // citations may carry chapter_title="অধ্যায়" with the number only
 // in chapter_number (which the chip previously dropped). Insert
 // the known number; omit the segment when it is truly unknown.
-function citationChapterLabel(cite: ChatCitation): string {
+function citationChapterLabel(cite: ChatCitation, lang: Language = "bn"): string {
   const title = (cite.chapter_title || "").trim();
   const n = cite.chapter_number;
   const bare = /^(অধ্যায়|অধ্যায়|chapter)$/i.test(title);
   if (!n || n <= 0) return bare ? "" : title;
   if (/(অধ্যায়|অধ্যায়)\s*[-–:]?\s*[০-৯0-9]/.test(title)) return title;
   if (/\b(chapter|unit|lesson)\s*[-–:]?\s*\d/i.test(title)) return title;
-  if (/^(অধ্যায়|অধ্যায়)$/.test(title)) return `অধ্যায় ${toBengaliDigits(n)}`;
+  if (/^(অধ্যায়|অধ্যায়)$/.test(title)) return lang === "en" ? `Chapter ${n}` : `অধ্যায় ${toBengaliDigits(n)}`;
   if (/^chapter$/i.test(title)) return `Chapter ${n}`;
   if (/^(অধ্যায়|অধ্যায়)/.test(title))
-    return title.replace(/^(অধ্যায়|অধ্যায়)/, `অধ্যায় ${toBengaliDigits(n)}`);
+    return lang === "en" ? title.replace(/^(অধ্যায়|অধ্যায়)/, `Chapter ${n}`) : title.replace(/^(অধ্যায়|অধ্যায়)/, `অধ্যায় ${toBengaliDigits(n)}`);
   if (/^chapter/i.test(title)) return title.replace(/^chapter/i, `Chapter ${n}`);
-  if (!title) return `অধ্যায় ${toBengaliDigits(n)}`;
+  if (!title) return lang === "en" ? `Chapter ${n}` : `অধ্যায় ${toBengaliDigits(n)}`;
   return /[\u0980-\u09ff]/.test(title)
-    ? `অধ্যায় ${toBengaliDigits(n)}, ${title}`
+    ? (lang === "en" ? `Chapter ${n}, ${title}` : `অধ্যায় ${toBengaliDigits(n)}, ${title}`)
     : `Chapter ${n}, ${title}`;
 }
 
@@ -954,7 +954,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                   transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
                   transform: voice.isRecording ? "scale(1.05)" : "scale(1)",
                 }}
-                title="মাইক চেপে মুখে বলো"
+                title={L(lang, "মাইক চেপে মুখে বলো", "Tap the mic and speak")}
               >
                 <Mic size={18} />
                 <span>
@@ -1177,7 +1177,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                       >
                         <BookOpen size={12} />
                         <span>
-                          {[cite.book_title, citationChapterLabel(cite)]
+                          {[cite.book_title, citationChapterLabel(cite, lang)]
                             .filter(Boolean)
                             .join(" • ")}{" "}
                           • {t.chat.page}{" "}
@@ -1351,12 +1351,12 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                                     }}
                                   >
                                     {isSaved ? <Check size={12} /> : <BookmarkPlus size={12} />}
-                                    <span>{isSaved ? "রিভিশন বক্সে সংরক্ষিত" : "+ স্পেসড রিভিশনে যোগ করুন"}</span>
+                                    <span>{isSaved ? L(lang, "রিভিশন বক্সে সংরক্ষিত", "Saved to revision box") : L(lang, "+ স্পেসড রিভিশনে যোগ করুন", "+ Add to spaced revision")}</span>
                                   </button>
                                 </div>
 
                                 <div style={{ fontSize: "11px", color: "var(--color-text-secondary)" }}>
-                                  <strong>বাংলা অর্থ:</strong> {v.meaning_bn} • <em>{v.meaning_en}</em>
+                                  <strong>{L(lang, "বাংলা অর্থ:", "Bangla meaning:")}</strong> {v.meaning_bn} • <em>{v.meaning_en}</em>
                                 </div>
                                 <div
                                   style={{
@@ -1368,7 +1368,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                                     borderLeft: "3px solid var(--color-primary)",
                                   }}
                                 >
-                                  <strong>উদাহরণ বাক্য:</strong> &quot;{v.example_sentence}&quot;
+                                  <strong>{L(lang, "উদাহরণ বাক্য:", "Example sentence:")}</strong> &quot;{v.example_sentence}&quot;
                                 </div>
                               </div>
                             );
