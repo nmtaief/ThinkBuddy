@@ -174,12 +174,23 @@ class ChatRetriever:
             subject = intent.subject or subject
             limit = max(limit, 8)
         try:
-            hits = await self.graph_retriever.search(
-                query,
-                top_k=limit * 3,
-                class_level=class_level,
-                subject=subject,
-                chapter_number=chapter_number,
+            # search() is synchronous CPU work (index build on first
+            # query after a restart takes tens of seconds). Running it
+            # on the event loop froze ALL core requests -- health,
+            # demo login, session create -- until timeouts/restarts
+            # produced the repeated "server waking up" message.
+            import asyncio as _asyncio
+
+            hits = await _asyncio.to_thread(
+                lambda: _asyncio.run(
+                    self.graph_retriever.search(
+                        query,
+                        top_k=limit * 3,
+                        class_level=class_level,
+                        subject=subject,
+                        chapter_number=chapter_number,
+                    )
+                )
             )
         except Exception as ex:
             logger.warning("Graph retrieval failed: %s", ex)

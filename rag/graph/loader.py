@@ -13,9 +13,11 @@ Manifest directories always carry text and are preferred for local dev.
 
 from __future__ import annotations
 
+import gc
 import json
 import logging
 import os
+import sys
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -28,12 +30,29 @@ logger = logging.getLogger(__name__)
 _store: GraphStore | None = None
 
 
+# Only properties retrieval/citation actually read. Graph v6 nodes
+# carry ~50 provenance fields each; keeping all of them for 37k
+# nodes on a 1GB container is a major OOM contributor.
+_KEEP_PROPS = {
+    "text", "formula", "book_id", "book_name", "book_title", "chapter_id",
+    "chapter_number", "chapter_title", "chapter_title_clean", "chunk_id",
+    "class_level", "content_type", "effective_chapter", "exercise_id",
+    "exercise_kind", "heading_texts", "is_answer_key", "is_chapter_opener",
+    "is_front_matter", "is_toc", "lesson_number", "printed_page",
+    "question_numbers", "question_type", "subject", "subsection_id",
+    "subsection_title", "topic", "true_page_start", "unit_number",
+    "stream", "language",
+}
+
+
 def load_export(store: GraphStore, payload: dict[str, Any]) -> dict[str, int]:
     nodes = []
-    for raw in payload.get("nodes", []):
-        props = dict(raw.get("properties") or {})
-        props.pop("answer_key", None)
-        props.pop("correct_answer", None)
+    for raw in payload.pop("nodes", []):
+        props = {
+            k: (sys.intern(v) if isinstance(v, str) and len(v) < 200 else v)
+            for k, v in (raw.get("properties") or {}).items()
+            if k in _KEEP_PROPS
+        }
         nodes.append(
             Node(
                 id=str(raw["id"]),
@@ -46,13 +65,16 @@ def load_export(store: GraphStore, payload: dict[str, Any]) -> dict[str, int]:
         Edge(
             source_id=str(e.get("source") or e.get("source_id")),
             target_id=str(e.get("target") or e.get("target_id")),
-            type=str(e["type"]),
-            properties=dict(e.get("properties") or {}),
+            type=sys.intern(str(e["type"])),
+            properties={},
         )
-        for e in payload.get("edges", [])
+        for e in payload.pop("edges", [])
     ]
+    payload.clear()
     store.upsert_nodes(nodes)
     store.upsert_edges(edges)
+    del nodes, edges
+    gc.collect()
     return store.counts()
 
 

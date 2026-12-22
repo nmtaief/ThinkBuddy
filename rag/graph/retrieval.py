@@ -684,8 +684,19 @@ class HybridGraphRetriever:
     # Shared index per graph version: previously every chat request
     # rebuilt/tokenized all 37k seed nodes (main OOM/latency risk).
     _shared_cache: dict = {}
+    _build_lock = None  # threading.Lock, created lazily
 
     def _ensure_index(self) -> None:
+        if self._index is not None:
+            return
+        import threading
+
+        if type(self)._build_lock is None:
+            type(self)._build_lock = threading.Lock()
+        with type(self)._build_lock:
+            self._ensure_index_locked()
+
+    def _ensure_index_locked(self) -> None:
         if self._index is not None:
             return
         try:

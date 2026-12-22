@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
         method: "POST",
         headers: { ...headers, Accept: "application/json" },
         body: JSON.stringify({ refresh_token: currentSession.refreshToken }),
-        signal: AbortSignal.timeout(8500),
+        signal: AbortSignal.timeout(20000),
       });
       if (!res.ok) {
         console.error("Chat token refresh failed with status", res.status);
@@ -119,15 +119,31 @@ export async function POST(req: NextRequest) {
   }
 
   async function createChatSession(): Promise<{ id?: string; status: number }> {
-    const res = await fetch(`${BACKEND_GATEWAY_URL}/v1/chat/sessions`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ title: "Student Study Conversation" }),
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!res.ok) return { status: res.status };
-    const data = await res.json().catch(() => ({}));
-    return { id: data.id, status: res.status };
+    // Core restarts / index prebuild can take >15s; the old 15s cap
+    // turned every restart into the "server waking up" message even
+    // though the backend recovered seconds later. Wait longer and
+    // retry once on transient upstream errors before giving up.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(`${BACKEND_GATEWAY_URL}/v1/chat/sessions`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ title: "Student Study Conversation" }),
+          signal: AbortSignal.timeout(40000),
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          return { id: data.id, status: res.status };
+        }
+        if (![502, 503, 504].includes(res.status) || attempt === 1) {
+          return { status: res.status };
+        }
+      } catch (err) {
+        if (attempt === 1) throw err;
+      }
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+    return { status: 503 };
   }
 
   async function ensureChatSession(existing?: string): Promise<{ id?: string; status: number }> {
