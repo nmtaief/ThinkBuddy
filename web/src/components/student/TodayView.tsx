@@ -290,10 +290,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
           : (lang === "bn" ? "আজকের প্রথম সেশন শুরু করো! " : "Let's start today's first session! ");
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
+    <div className="tb-today" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {/* 1. Daily Overview Header with Exam Mode Badge */}
       <div
-        className="card"
+        className="card tb-today-hero"
         style={{
           background: isExamMode
             ? "var(--tb-pop-wash)"
@@ -516,12 +516,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
       </div>
 
       {/* 5. Scheduled Study Blocks with Type Chips & Why-Sheet Explanations */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+      <div className="tb-today-list">
                 {useRoutine ? (
           routineTasks.map((task) => {
             const isCompleted = completedTaskIds.has(task.id);
             return (
-              <div key={task.id} className="card" style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", opacity: isCompleted ? 0.85 : 1 }}>
+              <div key={task.id} className="tb-today-task" style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", opacity: isCompleted ? 0.85 : 1 }}>
                 <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-3)" }}>
                   <button onClick={() => handleToggle(task)} className="touch-target" style={{ padding: 0, color: isCompleted ? "var(--color-success)" : "var(--color-text-muted)" }} aria-label={L(lang, "সম্পন্ন হিসেবে চিহ্নিত করুন", "Mark as completed")}>
                     {isCompleted ? <CheckCircle2 size={24} /> : <Circle size={24} />}
@@ -568,7 +568,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             return (
               <div
                 key={block.id}
-                className="card"
+                className="tb-today-task"
                 style={{
                   display: "flex",
                   flexDirection: "column",
