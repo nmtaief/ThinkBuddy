@@ -259,9 +259,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   const routineTasks = todayData.tasks || [];
   const useRoutine = routineTasks.length > 0;
-  const completedBlocksCount = useRoutine
-    ? routineTasks.filter((t) => completedTaskIds.has(t.id)).length
-    : (examPlan?.blocks || []).filter((b) => completedTaskIds.has(b.id)).length;
+  const completedBlocksCount = Math.min(
+    useRoutine
+      ? routineTasks.filter((t) => completedTaskIds.has(t.id)).length
+      : (examPlan?.blocks || []).filter((b) => completedTaskIds.has(b.id)).length,
+    (useRoutine ? routineTasks.length : examPlan?.blocks.length) || 0
+  );
   const totalBlocksCount = (useRoutine ? routineTasks.length : examPlan?.blocks.length) || 1;
   // Progress weighted by minutes, not task count (many 10-min tasks done
   // must not show high % while most minutes remain).

@@ -35,7 +35,9 @@ class CoreServiceClient:
             self._client = httpx.AsyncClient(
                 transport=self.transport,
                 timeout=httpx.Timeout(60.0, connect=5.0),
-                limits=httpx.Limits(max_connections=64, max_keepalive_connections=32),
+                # keepalive_expiry < uvicorn's 5s keep-alive: reusing a socket
+                # core already closed surfaced as gateway 500s on submit.
+                limits=httpx.Limits(max_connections=64, max_keepalive_connections=32, keepalive_expiry=4.0),
             )
         return self._client
 
@@ -66,7 +68,7 @@ class CoreServiceClient:
         json_data: Any | None = None,
         headers: dict[str, str] | None = None,
         content: bytes | None = None,
-        timeout: float = 10.0,
+        timeout: float = 60.0,
     ) -> httpx.Response:
         """Forward an internal request to Core."""
         url = f"{self.base_url}/{path.lstrip('/')}"

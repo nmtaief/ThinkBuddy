@@ -87,7 +87,7 @@ async def create_student_quiz(
         title=payload.get("title", "Daily Quiz"),
         kind=payload.get("kind", "daily"),
         mode=payload.get("mode", "assessed"),
-        question_count=payload.get("question_count", 5),
+        question_count=payload.get("question_count") or (20 if payload.get("mode", "assessed") == "practice" else 5),
         time_limit_s=payload.get("time_limit_s", 600),
     )
     await db.commit()
@@ -502,12 +502,24 @@ async def written_questions(
     chapter: str | None = None,
     limit: int = 20,
 ) -> dict[str, Any]:
-    """Written (broad) practice questions from Drive bank, filtered by
-    subject / easy-medium-hard / board-style (creative CQ)."""
-    from sqlalchemy import func as _func
+    """Written (broad) practice questions, filtered by subject/class/format.
+
+    Format semantics (verified against the banks): `short` is a synonym
+    group [short, short_answer] (Drive bank uses short_answer, the old
+    exact filter silently missed 420 rows); `homework` and
+    `creative_part` (CQ) are exact first, then top up from the other
+    CQ/homework formats within the same subject+class when the exact
+    pool is smaller than `limit` -- disclosed via matched_scope, never
+    a silently wrong subject/class. An unmappable subject returns an
+    honest empty result instead of other subjects' questions.
+    """
+    from sqlalchemy import func as _func, or_ as _or
     from core.quiz.models import Question, QuestionKey
     from core.quiz.seed_bank import (
         ensure_class6_10_qbank, ensure_drive_qbank, ensure_open_qbanks,
+    )
+    from core.quiz.topic_bank import (
+        chapter_tokens, class_level_values, generic_explanation, subject_slugs,
     )
     try:
         await ensure_drive_qbank(db)
@@ -517,50 +529,110 @@ async def written_questions(
     except Exception:
         await db.rollback()
         logger.exception("drive qbank seed failed (written)")
-    stmt = (select(Question, QuestionKey)
-            .join(QuestionKey, QuestionKey.question_id == Question.id, isouter=True)
-            .where(Question.type == "broad",
-                   Question.origin.in_(["drive-qbank", "class6-10-qbank",
-                                "nctbench-qbank", "benqa-qbank"]),
-                   Question.review_status == "approved"))
-    from core.quiz.topic_bank import (
-        chapter_tokens, class_level_values, subject_slugs,
-    )
+    want = max(1, min(limit, 50))
     slugs = subject_slugs(subject)
-    if slugs:
-        stmt = stmt.where(Question.rubric["subject"].astext.in_(slugs))
-    if level in ("easy", "medium", "hard"):
-        stmt = stmt.where(Question.rubric["level"].astext == level)
-    if board:
-        stmt = stmt.where(Question.rubric["board"].astext == "true")
+    if subject and not slugs:
+        return {"total": 0, "items": [], "matched_scope": "none",
+                "requested_format": format, "formats_served": []}
     class_values = class_level_values(class_level)
-    if class_values:
-        stmt = stmt.where(
-            Question.rubric["class_level"].astext.in_(class_values))
     tokens = chapter_tokens(chapter)
+
+    _FORMAT_GROUPS: dict[str, tuple[list[str], list[str]]] = {
+        # requested -> (exact formats, disclosed top-up formats)
+        "short": (["short", "short_answer"], ["numerical"]),
+        "homework": (["homework"], ["creative_part", "broad"]),
+        "creative_part": (["creative_part"], ["broad", "homework"]),
+        "broad": (["broad"], ["creative_part", "homework"]),
+        "numerical": (["numerical"], ["short_answer", "short"]),
+    }
+    exact_formats, fallback_formats = _FORMAT_GROUPS.get(
+        format or "", ([format] if format else [], []))
+
+    def _base(formats: list[str], use_chapter: bool = True):
+        stmt = (select(Question, QuestionKey)
+                .join(QuestionKey, QuestionKey.question_id == Question.id,
+                      isouter=True)
+                .where(Question.type == "broad",
+                       Question.origin.in_(["drive-qbank", "class6-10-qbank",
+                                    "nctbench-qbank", "benqa-qbank"]),
+                       Question.review_status == "approved"))
+        if slugs:
+            stmt = stmt.where(Question.rubric["subject"].astext.in_(slugs))
+        if level in ("easy", "medium", "hard"):
+            stmt = stmt.where(Question.rubric["level"].astext == level)
+        if board:
+            stmt = stmt.where(Question.rubric["board"].astext == "true")
+        if class_values:
+            stmt = stmt.where(
+                Question.rubric["class_level"].astext.in_(class_values))
+        if use_chapter and tokens:
+            stmt = stmt.where(_or(*[
+                Question.rubric["chapter"].astext.ilike(f"%{tok}%")
+                for tok in tokens
+            ]))
+        if formats:
+            stmt = stmt.where(Question.rubric["format"].astext.in_(formats))
+        return stmt
+
+    rows: list = []
+    seen: set[str] = set()
+    matched = "format" if format else "subject+class" if class_values else "subject"
+    total = 0
+    tiers: list[tuple[str, list[str], bool]] = []
     if tokens:
-        from sqlalchemy import or_ as _or
-        stmt = stmt.where(_or(*[
-            Question.rubric["chapter"].astext.ilike(f"%{tok}%")
-            for tok in tokens
-        ]))
-    if format in ("broad", "homework", "short", "creative_part"):
-        stmt = stmt.where(Question.rubric["format"].astext == format)
-    total = (await db.execute(select(_func.count()).select_from(stmt.subquery()))).scalar() or 0
-    rows = (await db.execute(stmt.order_by(_func.random()).limit(max(1, min(limit, 50))))).all()
-    items = [{
-        "id": str(q.id), "question": (q.stem or {}).get("text", ""),
-        "subject": (q.rubric or {}).get("subject"), "chapter": (q.rubric or {}).get("chapter"),
-        "level": (q.rubric or {}).get("level"), "board": bool((q.rubric or {}).get("board")),
-        "format": (q.rubric or {}).get("format"), "part": (q.rubric or {}).get("part"),
-        "class_level": (q.rubric or {}).get("class_level"),
-        "model_answer": (k.correct_text if k else None) or (q.explanation or {}).get("text", ""),
-        "attribution": (q.rubric or {}).get("attribution"),
-        "license": (q.rubric or {}).get("license"),
-        "source_dataset": (q.rubric or {}).get("source_dataset"),
-        "source_url": (q.rubric or {}).get("source_url"),
-    } for q, k in rows]
-    return {"total": total, "items": items}
+        tiers.append(("chapter+class" if class_values else "chapter",
+                      exact_formats, True))
+    tiers.append(("subject+class" if class_values else "subject",
+                  exact_formats, False))
+    if fallback_formats:
+        tiers.append(("subject+class+format_fallback" if class_values
+                      else "subject+format_fallback", fallback_formats, False))
+    for scope, formats, use_chapter in tiers:
+        if len(rows) >= want:
+            break
+        stmt = _base(formats, use_chapter)
+        if not rows:
+            total = (await db.execute(
+                select(_func.count()).select_from(stmt.subquery()))).scalar() or 0
+        found = (await db.execute(
+            stmt.order_by(_func.random()).limit(want * 3))).all()
+        added = 0
+        for q, k in found:
+            key = " ".join(str((q.stem or {}).get("text", "")).lower().split())
+            if key in seen:
+                continue
+            seen.add(key)
+            rows.append((q, k))
+            added += 1
+            if len(rows) >= want:
+                break
+        if added:
+            matched = scope if not format or "fallback" in scope or not tokens else scope
+    items = []
+    for q, k in rows[:want]:
+        rubric = q.rubric or {}
+        model_answer = (k.correct_text if k else None) or (q.explanation or {}).get("text", "")
+        items.append({
+            "id": str(q.id), "question": (q.stem or {}).get("text", ""),
+            "subject": rubric.get("subject"), "chapter": rubric.get("chapter"),
+            "level": rubric.get("level"), "board": bool(rubric.get("board")),
+            "format": rubric.get("format"), "part": rubric.get("part"),
+            "class_level": rubric.get("class_level"),
+            "model_answer": model_answer,
+            "explanation": generic_explanation(
+                (q.explanation or {}).get("text", ""),
+                correct_answer=model_answer,
+                chapter=rubric.get("chapter"), subject=rubric.get("subject"),
+                language=q.language),
+            "attribution": rubric.get("attribution"),
+            "license": rubric.get("license"),
+            "source_dataset": rubric.get("source_dataset"),
+            "source_url": rubric.get("source_url"),
+        })
+    return {"total": max(total, len(items)), "exact_total": total,
+            "items": items, "matched_scope": matched,
+            "requested_format": format,
+            "formats_served": sorted({str(i["format"]) for i in items})}
 
 
 @router.get("/topic-questions", response_model=dict[str, Any])
@@ -571,14 +643,17 @@ async def topic_questions(
     chapter: str | None = None,
     class_level: int | None = None,
     language: str | None = None,
-    limit: int = 10,
+    limit: int = 20,
 ) -> dict[str, Any]:
     """Post-study MCQ for one routine topic/chapter, from the full bank.
 
-    Practice pool only (assessed keys are never served here). Ladder:
-    subject+chapter+class -> subject+class -> subject, so a study task
-    always ends with MCQ that judge that subject; `matched_scope` says
-    honestly how close the match was.
+    Serves 20 by default (max 50). Study-loop topics have no concept/
+    chapter id, so matching is subject+chapter-title+class with a
+    top-up ladder whose floor is subject+class: chapter+class first,
+    then subject+class (language relaxed only after that, disclosed).
+    It never silently serves another subject or class; `matched_scope`
+    names the widest tier actually used and `scope_counts` shows how
+    many came from each tier. Practice pool only.
     """
     from sqlalchemy import func as _func, or_ as _or
     from core.quiz.models import Question, QuestionKey
@@ -586,7 +661,7 @@ async def topic_questions(
         ensure_class6_10_qbank, ensure_drive_qbank, ensure_open_qbanks,
     )
     from core.quiz.topic_bank import (
-        chapter_tokens, class_level_values, subject_slugs,
+        chapter_tokens, class_level_values, generic_explanation, subject_slugs,
     )
     try:
         await ensure_drive_qbank(db)
@@ -599,9 +674,12 @@ async def topic_questions(
     slugs = subject_slugs(subject)
     tokens = chapter_tokens(chapter)
     class_values = class_level_values(class_level)
-    want = max(1, min(limit, 20))
+    want = max(1, min(limit, 50))
+    if subject and not slugs:
+        return {"total": 0, "matched_scope": "none", "scope_counts": {},
+                "items": []}
 
-    def _base():
+    def _base(use_language: bool = True):
         stmt = (select(Question, QuestionKey)
                 .join(QuestionKey,
                       QuestionKey.question_id == Question.id, isouter=True)
@@ -610,67 +688,85 @@ async def topic_questions(
                        Question.pool.in_(["practice", "both"])))
         if slugs:
             stmt = stmt.where(Question.rubric["subject"].astext.in_(slugs))
-        if language in ("bn", "en"):
+        if use_language and language in ("bn", "en"):
             stmt = stmt.where(Question.language == language)
         return stmt
 
     scopes: list[tuple[str, Any]] = []
-    if tokens and class_values:
-        scopes.append(("chapter+class", lambda st: st.where(
-            Question.rubric["class_level"].astext.in_(class_values),
-            _or(*[Question.rubric["chapter"].astext.ilike(f"%{t}%")
-                  for t in tokens]))))
-    if tokens:
-        scopes.append(("chapter", lambda st: st.where(
-            _or(*[Question.rubric["chapter"].astext.ilike(f"%{t}%")
-                  for t in tokens]))))
-    if class_values:
-        scopes.append(("subject+class", lambda st: st.where(
-            Question.rubric["class_level"].astext.in_(class_values))))
-    scopes.append(("subject", lambda st: st))
+    for use_language in (True, False):
+        suffix = "" if use_language or language not in ("bn", "en") else "+language_relaxed"
+        if tokens and class_values:
+            scopes.append((f"chapter+class{suffix}", lambda st: st.where(
+                Question.rubric["class_level"].astext.in_(class_values),
+                _or(*[Question.rubric["chapter"].astext.ilike(f"%{t}%")
+                      for t in tokens]))))
+        elif tokens:
+            scopes.append((f"chapter{suffix}", lambda st: st.where(
+                _or(*[Question.rubric["chapter"].astext.ilike(f"%{t}%")
+                      for t in tokens]))))
+        if class_values:
+            scope_name = "subject+class" if slugs else "class"
+            scopes.append((f"{scope_name}{suffix}", lambda st: st.where(
+                Question.rubric["class_level"].astext.in_(class_values))))
+        elif slugs:
+            scopes.append((f"subject{suffix}", lambda st: st))
+        if language not in ("bn", "en"):
+            break
 
     rows: list = []
+    seen: set[str] = set()
     matched = "none"
+    scope_counts: dict[str, int] = {}
     for name, refine in scopes:
-        stmt = refine(_base()).order_by(_func.random()).limit(want * 3)
+        if len(rows) >= want:
+            break
+        use_language = not name.endswith("+language_relaxed")
+        stmt = refine(_base(use_language)).order_by(_func.random()).limit(want * 3)
         found = list((await db.execute(stmt)).all())
-        # Dedupe identical stems across banks.
-        seen: set[str] = set()
-        deduped = []
+        added = 0
         for q, k in found:
+            # Skip unusable rows here so they never eat a slot.
+            options = q.options or []
+            if len(options) < 2 or not (k and k.correct_option_id):
+                continue
+            if not any(o.get("id") == k.correct_option_id for o in options):
+                continue
             key = " ".join(str((q.stem or {}).get("text", "")).lower().split())
             if key in seen:
                 continue
             seen.add(key)
-            deduped.append((q, k))
-        if deduped:
-            rows, matched = deduped[:want], name
-            if len(rows) >= min(5, want):
+            rows.append((q, k))
+            added += 1
+            if len(rows) >= want:
                 break
+        if added:
+            matched = name
+            scope_counts[name] = added
     items = []
-    for q, k in rows:
+    for q, k in rows[:want]:
         options = [o.get("text", "") for o in (q.options or [])]
-        correct_index = None
-        if k and k.correct_option_id:
-            for i, o in enumerate(q.options or []):
-                if o.get("id") == k.correct_option_id:
-                    correct_index = i
-                    break
-        if correct_index is None or len(options) < 2:
-            continue
+        correct_index = next(
+            i for i, o in enumerate(q.options or [])
+            if o.get("id") == k.correct_option_id)
+        rubric = q.rubric or {}
         items.append({
             "id": str(q.id),
             "question": (q.stem or {}).get("text", ""),
             "options": options,
             "correct_index": correct_index,
-            "explanation": (q.explanation or {}).get("text", ""),
-            "subject": (q.rubric or {}).get("subject"),
-            "chapter": (q.rubric or {}).get("chapter"),
-            "level": (q.rubric or {}).get("level"),
-            "board": bool((q.rubric or {}).get("board")),
-            "class_level": (q.rubric or {}).get("class_level"),
+            "explanation": generic_explanation(
+                (q.explanation or {}).get("text", ""),
+                correct_answer=options[correct_index],
+                chapter=rubric.get("chapter"), subject=rubric.get("subject"),
+                language=q.language),
+            "subject": rubric.get("subject"),
+            "chapter": rubric.get("chapter"),
+            "level": rubric.get("level"),
+            "board": bool(rubric.get("board")),
+            "class_level": rubric.get("class_level"),
             "language": q.language,
-            "attribution": (q.rubric or {}).get("attribution"),
-            "license": (q.rubric or {}).get("license"),
+            "attribution": rubric.get("attribution"),
+            "license": rubric.get("license"),
         })
-    return {"total": len(items), "matched_scope": matched, "items": items}
+    return {"total": len(items), "matched_scope": matched,
+            "scope_counts": scope_counts, "items": items}

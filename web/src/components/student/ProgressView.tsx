@@ -73,7 +73,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
     }
     return 0;
   });
-  const [totalTasks, setTotalTasks] = useState(0);
+  const [totalTasks, setTotalTasks] = useState(() => loadStoredRoutine()[0]?.tasks?.length || 0);
   const [lastQuizResult, setLastQuizResult] = useState<LastQuizResult | null>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -136,7 +136,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
                 subject: t.subject,
                 chapter: t.title,
                 score: Math.round(t.score || 0),
-                confidence: Math.min(1, (t.answered || 0) / 10),
+                confidence: Math.min(1, (t.answered || 0) / 20),
                 state: (t.answered||0) < 5 ? "not_enough_data" : t.status === "strong" ? "mastered" : "needs_practice",
                 box: Math.min(4, (t.revision_step || 0) + 1),
                 answered: t.answered || 0,

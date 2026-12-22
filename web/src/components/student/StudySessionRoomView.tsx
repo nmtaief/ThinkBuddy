@@ -11,6 +11,7 @@ import {
 import { ThinkBuddyMascot, MascotState } from "@/components/student/ThinkBuddyMascot";
 import { useVoiceBuddy } from "@/hooks/useVoiceBuddy";
 import { buildDeepQuestionExplanation } from "@/lib/deep-explanation-engine";
+import { AskAiButton } from "@/components/student/AskAiButton";
 import {
   Clock,
   Play,
@@ -32,8 +33,8 @@ import {
   CheckSquare,
   ShieldCheck,
   Star,
-  Bot,
   RefreshCw,
+  Upload,
   GraduationCap,
   Volume2,
   Square,
@@ -169,18 +170,102 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
     );
   };
 
+  // Homework = real creative (CQ) questions from the written bank for
+  // this subject/chapter; the curriculum placeholder tasks remain only
+  // as a fallback when the bank has nothing for this chapter.
+  const [hwFromBank, setHwFromBank] = useState(false);
+  const [hwSubmissions, setHwSubmissions] = useState<
+    Record<string, { name: string; at: string; dataUrl?: string }>
+  >(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      return JSON.parse(localStorage.getItem("tb_hw_submissions") || "{}");
+    } catch { return {}; }
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { apiClient } = await import("@/lib/api-client");
+        const { storedClassLevel } = await import("@/lib/qbank-subjects");
+        const chapterTitle = task.title.includes("—")
+          ? task.title.split("—").slice(1).join("—").trim()
+          : task.title;
+        let submitted: Record<string, unknown> = {};
+        try { submitted = JSON.parse(localStorage.getItem("tb_hw_submissions") || "{}"); } catch {}
+        for (const format of ["creative_part", "homework"]) {
+          const r = await apiClient.getWrittenQuestions({
+            subject: task.subject,
+            chapter: chapterTitle,
+            classLevel: storedClassLevel(),
+            format,
+            limit: 3,
+          });
+          const items = (Array.isArray(r?.items) ? r.items : [])
+            .filter((q: any) => (q.question || "").trim());
+          if (!cancelled && items.length > 0) {
+            setHwFromBank(true);
+            setHomeworkList(items.map((q: any) => ({
+              id: `cq_${q.id}`,
+              title_bn: q.question,
+              completed: !!submitted[`cq_${q.id}`],
+            })));
+            return;
+          }
+        }
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [task]);
+
+  // Answer upload placeholder: preview + local persistence only.
+  // No AI/fake grading -- checking comes later (token-heavy).
+  const handleHwUpload = (hwId: string, file: File | undefined) => {
+    if (!file) return;
+    const save = (dataUrl?: string) => {
+      const entry = { name: file.name, at: new Date().toISOString(), dataUrl };
+      setHwSubmissions((prev) => {
+        const next = { ...prev, [hwId]: entry };
+        try {
+          localStorage.setItem("tb_hw_submissions", JSON.stringify(next));
+        } catch {
+          // Photo too large for localStorage: keep the submission
+          // record (name/time) without the image bytes.
+          try {
+            localStorage.setItem("tb_hw_submissions", JSON.stringify({
+              ...next, [hwId]: { name: entry.name, at: entry.at },
+            }));
+          } catch {}
+        }
+        return next;
+      });
+      setHomeworkList((prev) =>
+        prev.map((hw) => (hw.id === hwId ? { ...hw, completed: true } : hw))
+      );
+    };
+    if (file.type.startsWith("image/")) {
+      const reader = new FileReader();
+      reader.onload = () => save(typeof reader.result === "string" ? reader.result : undefined);
+      reader.onerror = () => save(undefined);
+      reader.readAsDataURL(file);
+    } else {
+      save(undefined);
+    }
+  };
+
   // Class level detection: Class 6/7 are strictly School Assessments (No Board exams in Bangladesh)
   const classMatch = (task.subject || "").match(/^c(\d+)_/i) || (task.title || "").match(/শ্রেণি\s*(\d+)|Class\s*(\d+)/i);
   const classLevelNum = classMatch ? parseInt(classMatch[1] || classMatch[2], 10) : 8;
   const isSchoolExamOnly = classLevelNum <= 7;
 
-  // Post-Study Mastery Check Quiz (Dynamic & AI-driven)
+  // Post-Study Mastery Check Quiz (20 bank MCQs)
   const [quizStarted, setQuizStarted] = useState(false);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [quizScore, setQuizScore] = useState(0);
   const [quizValidationMsg, setQuizValidationMsg] = useState<string | null>(null);
-  const [isAiGeneratingQuiz, setIsAiGeneratingQuiz] = useState(false);
+  const [isRefreshingQuiz, setIsRefreshingQuiz] = useState(false);
   const resultsCardRef = useRef<HTMLDivElement | null>(null);
   const questionRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [speakingQuestionId, setSpeakingQuestionId] = useState<string | null>(null);
@@ -229,7 +314,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
           chapter: chapterTitle,
           classLevel: storedClassLevel(),
           language: lang === "en" ? "en" : "bn",
-          limit: 10,
+          limit: 20,
         });
         const items = Array.isArray(r?.items) ? r.items : [];
         if (!cancelled && items.length > 0) {
@@ -243,6 +328,8 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
             correctIndex: q.correct_index,
             explanation_bn: q.explanation || "",
             explanation_en: q.explanation || "",
+            subject: q.subject || task.subject,
+            chapter: q.chapter || chapterTitle,
           })));
           setSelectedAnswers({});
           setQuizSubmitted(false);
@@ -261,35 +348,82 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
     return () => { cancelled = true; };
   }, [task, curriculumData]);
 
-  const handleGenerateAiQuiz = async () => {
-    setIsAiGeneratingQuiz(true);
+  const handleRefreshQuiz = async () => {
+    // Honest refresh: a fresh random set of 20 from the question bank
+    // (server orders randomly); if it somehow returns the identical
+    // set, ask once more. The local curriculum generator (count 20,
+    // new seed) is only a fallback -- no AI generation, no tokens.
+    setIsRefreshingQuiz(true);
+    const applySet = (questions: StudySessionQuizQuestion[]) => {
+      setQuizQuestions(questions);
+      setSelectedAnswers({});
+      setQuizSubmitted(false);
+      setQuizScore(0);
+      setQuizValidationMsg(null);
+      setQuizStarted(true);
+    };
     try {
-      const freshSeed = Date.now();
-      const res = await fetch("/api/curriculum/quiz", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const { apiClient } = await import("@/lib/api-client");
+      const { storedClassLevel } = await import("@/lib/qbank-subjects");
+      const chapterTitle = task.title.includes("—")
+        ? task.title.split("—").slice(1).join("—").trim()
+        : task.title;
+      const currentIds = new Set(quizQuestions.map((q) => q.id));
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const r = await apiClient.getTopicQuestions({
           subject: task.subject,
-          chapterTitle: task.title,
-          classLevel: classLevelNum,
-          startPage,
-          endPage,
-          count: 15,
-          seed: freshSeed,
-        }),
-      });
-      const data = await res.json();
-      if (data.success && data.data?.questions) {
-        setQuizQuestions(data.data.questions);
-        setSelectedAnswers({});
-        setQuizSubmitted(false);
-        setQuizScore(0);
-        setQuizStarted(true);
+          chapter: chapterTitle,
+          classLevel: storedClassLevel(),
+          language: lang === "en" ? "en" : "bn",
+          limit: 20,
+        });
+        const items = Array.isArray(r?.items) ? r.items : [];
+        if (items.length === 0) break;
+        const sameSet =
+          items.length === currentIds.size &&
+          items.every((q: any) => currentIds.has(q.id));
+        if (sameSet && attempt === 0) continue;
+        setBankScope(r.matched_scope || "");
+        applySet(items.map((q: any) => ({
+          id: q.id,
+          question_bn: q.question,
+          question_en: q.question,
+          options_bn: q.options || [],
+          options_en: q.options || [],
+          correctIndex: q.correct_index,
+          explanation_bn: q.explanation || "",
+          explanation_en: q.explanation || "",
+          subject: q.subject || task.subject,
+          chapter: q.chapter || chapterTitle,
+        })));
+        return;
       }
-    } catch (err) {
-      console.error("AI quiz generation error:", err);
+      throw new Error("bank empty");
+    } catch {
+      try {
+        const res = await fetch("/api/curriculum/quiz", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            subject: task.subject,
+            chapterTitle: task.title,
+            classLevel: classLevelNum,
+            startPage,
+            endPage,
+            count: 20,
+            seed: Date.now(),
+          }),
+        });
+        const data = await res.json();
+        if (data.success && data.data?.questions) {
+          setBankScope("");
+          applySet(data.data.questions);
+        }
+      } catch (err) {
+        console.error("Quiz refresh error:", err);
+      }
     } finally {
-      setIsAiGeneratingQuiz(false);
+      setIsRefreshingQuiz(false);
     }
   };
 
@@ -820,7 +954,9 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                   : `Homework Tasks on Pages ${startPage}–${endPage}`}
               </h2>
               <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                {lang === "bn" ? "পড়ার পর খাতায় নিজে সমাধান করে টিক দিন" : "Solve in exercise book and check off"}
+                {hwFromBank
+                  ? (lang === "bn" ? "প্রশ্ন ব্যাংক থেকে সৃজনশীল (CQ) প্রশ্ন — খাতায় সমাধান করে উত্তরের ছবি/ফাইল জমা দাও" : "Creative (CQ) questions from the question bank — solve in your notebook and upload your answer")
+                  : (lang === "bn" ? "পড়ার পর খাতায় নিজে সমাধান করে টিক দিন" : "Solve in exercise book and check off")}
               </span>
             </div>
           </div>
@@ -874,6 +1010,53 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                   </strong>
                   {hw.title_bn}
                 </span>
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}
+                >
+                  {hwSubmissions[hw.id] ? (
+                    <>
+                      {hwSubmissions[hw.id].dataUrl && (
+                        <img
+                          src={hwSubmissions[hw.id].dataUrl}
+                          alt={lang === "bn" ? "জমা দেওয়া উত্তরের ছবি" : "Submitted answer photo"}
+                          style={{ maxWidth: 260, maxHeight: 200, objectFit: "contain", borderRadius: "var(--radius-md)", border: "1px solid var(--color-success)" }}
+                        />
+                      )}
+                      <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--color-success)" }}>
+                        ✓ {lang === "bn"
+                          ? `জমা দেওয়া হয়েছে (${hwSubmissions[hw.id].name}) — মূল্যায়ন পরে আসছে`
+                          : `Submitted (${hwSubmissions[hw.id].name}) — grading coming later`}
+                      </span>
+                    </>
+                  ) : (
+                    <span style={{ fontSize: "11px", color: "var(--color-text-muted)" }}>
+                      {lang === "bn" ? "খাতায় লিখে উত্তরের ছবি/ফাইল আপলোড করো (মূল্যায়ন পরে আসছে):" : "Write in your notebook, then upload a photo/file of your answer (grading coming later):"}
+                    </span>
+                  )}
+                  <label
+                    style={{
+                      display: "inline-flex", alignItems: "center", gap: 6,
+                      fontSize: "11px", fontWeight: 700, color: "var(--color-primary)",
+                      cursor: "pointer", width: "fit-content",
+                    }}
+                  >
+                    <Upload size={13} />
+                    <span>{hwSubmissions[hw.id]
+                      ? (lang === "bn" ? "আবার আপলোড করো" : "Upload again")
+                      : (lang === "bn" ? "উত্তর আপলোড করো" : "Upload answer")}</span>
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      capture="environment"
+                      style={{ display: "none" }}
+                      onChange={(e) => {
+                        handleHwUpload(hw.id, e.target.files?.[0]);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
             </div>
           ))}
@@ -956,10 +1139,10 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
-            {/* AI Regeneration Button */}
+            {/* Fresh bank question set (no AI generation) */}
             <button
-              onClick={handleGenerateAiQuiz}
-              disabled={isAiGeneratingQuiz}
+              onClick={handleRefreshQuiz}
+              disabled={isRefreshingQuiz}
               className="btn-secondary touch-target"
               style={{
                 display: "inline-flex",
@@ -972,17 +1155,13 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                 color: "var(--color-primary)",
                 backgroundColor: "rgba(37, 99, 235, 0.05)",
               }}
-              title={lang === "bn" ? "এআই দিয়ে এই অধ্যায়ের জন্য নতুন ১৫টি প্রশ্ন তৈরি করুন" : "Generate 15 fresh MCQs using AI for this chapter"}
+              title={lang === "bn" ? "প্রশ্ন ব্যাংক থেকে এই অধ্যায়ের নতুন ২০টি প্রশ্ন আনুন" : "Load a fresh set of 20 bank MCQs for this chapter"}
             >
-              {isAiGeneratingQuiz ? (
-                <RefreshCw size={13} className="spin-slow" />
-              ) : (
-                <Bot size={14} />
-              )}
+              <RefreshCw size={13} className={isRefreshingQuiz ? "spin-slow" : undefined} />
               <span>
-                {isAiGeneratingQuiz
-                  ? (lang === "bn" ? "এআই প্রশ্ন তৈরি করছে..." : "Generating AI Quiz...")
-                  : (lang === "bn" ? "এআই কুইজ রিফ্রেশ" : "AI Quiz Refresh")}
+                {isRefreshingQuiz
+                  ? (lang === "bn" ? "নতুন প্রশ্ন আনছি..." : "Loading new set...")
+                  : (lang === "bn" ? "নতুন প্রশ্ন সেট (২০টি)" : "New question set (20)")}
               </span>
             </button>
 
@@ -1185,6 +1364,17 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                             <div style={{ fontSize: "11px", color: "#047857", fontWeight: 600 }}>
                               💡 {deep.memoryTip}
                             </div>
+                            <AskAiButton ctx={{
+                              question: lang === "bn" ? q.question_bn : (q.question_en || q.question_bn),
+                              options: optionsList,
+                              studentAnswer: selectedOpt !== undefined ? optionsList[selectedOpt] : null,
+                              correctAnswer: correctText,
+                              explanation: lang === "bn" ? q.explanation_bn : (q.explanation_en || q.explanation_bn),
+                              subject: q.subject || task.subject,
+                              chapter: q.chapter || task.title,
+                              isCorrect: true,
+                              lang: lang === "en" ? "en" : "bn",
+                            }} />
                           </div>
                         </div>
                       );
@@ -1309,6 +1499,17 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                             💡 <strong>{lang === "bn" ? "৩. মনে রাখার কৌশল: " : "3. Memory Tip: "}</strong>
                             {deep.memoryTip}
                           </div>
+                          <AskAiButton ctx={{
+                            question: lang === "bn" ? q.question_bn : (q.question_en || q.question_bn),
+                            options: optionsList,
+                            studentAnswer: selectedOpt !== undefined ? optionsList[selectedOpt] : null,
+                            correctAnswer: correctText,
+                            explanation: lang === "bn" ? q.explanation_bn : (q.explanation_en || q.explanation_bn),
+                            subject: q.subject || task.subject,
+                            chapter: q.chapter || task.title,
+                            isCorrect: false,
+                            lang: lang === "en" ? "en" : "bn",
+                          }} />
                         </div>
                       </div>
                     );

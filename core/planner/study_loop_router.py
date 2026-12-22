@@ -112,6 +112,15 @@ def _payload(state: dict[str, Any]) -> dict[str, Any]:
         item["status"] = loop.topic_status(
             float(t.get("score") or 0), int(t.get("answered") or 0))
         item["priority"] = loop.priority(t, today, state.get("focus_subjects") or [])
+        # Topics usually have no concept/chapter id: give the client the
+        # exact subject+chapter+class params for topic-questions /
+        # practice start so matching never guesses another subject.
+        item["topic_questions_params"] = {
+            "subject": t.get("subject_slug") or t.get("subject"),
+            "chapter": t.get("title"),
+            "class_level": state.get("class_level"),
+            "limit": 20,
+        }
         topics.append(item)
     topics.sort(key=lambda t: -t["priority"])
     return {

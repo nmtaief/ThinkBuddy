@@ -533,6 +533,7 @@ class QuizService:
             deadline_at=attempt.deadline_at,  # type: ignore[arg-type]
             attempt_token=attempt.attempt_token,
             total_items=len(items),
+            matched_scope=getattr(self.builder, "last_matched_scope", None),
             current_item=first_item_public,
         )
 
@@ -900,32 +901,49 @@ class QuizService:
         quiz_res = await self.db.execute(select(Quiz).where(Quiz.id == attempt.quiz_id))
         quiz = quiz_res.scalar_one()
 
+        # Batched (items+questions+keys in 3 queries): the old 2-queries-
+        # per-item loop pushed review past the gateway timeout -> 500.
         items_res = await self.db.execute(
             select(AttemptItem)
             .where(AttemptItem.attempt_id == attempt.id)
             .order_by(AttemptItem.position.asc())
         )
         items = list(items_res.scalars().all())
+        q_ids = [it.question_id for it in items]
+        questions = {}
+        keys = {}
+        if q_ids:
+            questions = {q.id: q for q in (await self.db.execute(
+                select(Question).where(Question.id.in_(q_ids)))).scalars().all()}
+            keys = {k.question_id: k for k in (await self.db.execute(
+                select(QuestionKey).where(
+                    QuestionKey.question_id.in_(q_ids)))).scalars().all()}
 
+        from core.quiz.topic_bank import generic_explanation
         review_items: list[AttemptItemReview] = []
         for it in items:
-            q_res = await self.db.execute(select(Question).where(Question.id == it.question_id))
-            q = q_res.scalar_one()
-
-            key_res = await self.db.execute(
-                select(QuestionKey).where(QuestionKey.question_id == q.id)
-            )
-            q_key = key_res.scalar_one_or_none()
-
+            q = questions[it.question_id]
+            q_key = keys.get(q.id)
             correct_ans: dict[str, Any] = {}
+            correct_text = None
             if q_key:
                 if q_key.correct_option_id:
                     correct_ans["correct_option_id"] = q_key.correct_option_id
+                    correct_text = next(
+                        (o.get("text") for o in (q.options or [])
+                         if o.get("id") == q_key.correct_option_id), None)
                 if q_key.correct_text:
                     correct_ans["correct_text"] = q_key.correct_text
-
-            explanation = q_key.explanation if q_key else q.explanation
-
+                    correct_text = correct_text or q_key.correct_text
+            raw_expl = (q_key.explanation if q_key else q.explanation) or {}
+            rubric = q.rubric or {}
+            explanation = {"text": generic_explanation(
+                raw_expl.get("text") if isinstance(raw_expl, dict) else str(raw_expl),
+                correct_answer=correct_text,
+                chapter=rubric.get("chapter"),
+                subject=rubric.get("subject"),
+                language=q.language,
+            )}
             review_items.append(
                 AttemptItemReview(
                     position=it.position,

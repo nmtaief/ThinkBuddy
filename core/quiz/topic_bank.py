@@ -149,9 +149,55 @@ def chapter_tokens(chapter: str | None) -> list[str]:
 
 def class_level_values(class_level: int | None) -> list[str]:
     """rubric.class_level values matching a class (Drive bank is '9-10')."""
-    if class_level not in (6, 7, 8, 9, 10):
+    if class_level not in (6, 7, 8, 9, 10, 11, 12):
         return []
     values = [str(class_level)]
     if class_level in (9, 10):
         values.append("9-10")
     return values
+
+
+def generic_explanation(
+    existing: str | None,
+    correct_answer: str | None = None,
+    chapter: str | None = None,
+    subject: str | None = None,
+    language: str | None = None,
+) -> str:
+    """Pre-added generic explanation (no AI call) for empty/weak bank text.
+
+    Bank explanations are often just the answer itself ("খ", "42"), which
+    teaches nothing. When the stored text is missing, very short, or only
+    restates the correct answer, serve a template anchored on the correct
+    answer + chapter so the student can revise the exact topic; the UI's
+    Ask-AI option remains for a full worked explanation. Strong stored
+    explanations are returned unchanged.
+    """
+    text = " ".join(str(existing or "").split()).strip()
+    correct = " ".join(str(correct_answer or "").split()).strip()
+    weak = (
+        not text
+        or len(text) < 40
+        or (correct and text.lower().strip("।. ") == correct.lower().strip("।. "))
+    )
+    if not weak:
+        return str(existing).strip()
+    where_bn = f"‘{chapter}’ অধ্যায়ের" if chapter else "এই অধ্যায়ের"
+    where_en = f"the chapter ‘{chapter}’" if chapter else "this chapter"
+    if subject:
+        where_bn += f" ({subject})"
+        where_en += f" ({subject})"
+    if (language or "").lower().startswith("en"):
+        ans = f"The correct answer is: {correct}. " if correct else ""
+        return (
+            f"{ans}This question is from {where_en}. Re-read that part of "
+            "the textbook, then say in your own words why this answer is "
+            "correct and the other options are not. Still stuck? Use Ask AI "
+            "for a step-by-step explanation."
+        )
+    ans = f"সঠিক উত্তর: {correct}। " if correct else ""
+    return (
+        f"{ans}এই প্রশ্নটি {where_bn}। বইয়ের এই অংশটি আবার পড়ে নিজের ভাষায় "
+        "বলো কেন এই উত্তরটি সঠিক আর বাকি অপশনগুলো নয়। তবু আটকে গেলে "
+        "Ask AI দিয়ে ধাপে ধাপে ব্যাখ্যা নাও।"
+    )

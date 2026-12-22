@@ -6,8 +6,11 @@ and routes requests downstream to the Core Service via internal service client.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Any
+
+import httpx
 
 from fastapi import APIRouter, Header, Request, Response, status
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -87,10 +90,27 @@ from core.reviews.router import FlagTopicRequest, ReviewSubmissionRequest
 from gateway.client import core_client
 
 router = APIRouter(prefix="/v1")
+logger = logging.getLogger(__name__)
+
+_HOP_BY_HOP = {"content-length", "content-encoding", "transfer-encoding",
+               "connection", "keep-alive", "proxy-authenticate",
+               "proxy-authorization", "te", "trailer", "upgrade"}
 
 
-async def forward_to_core(request: Request, json_body: Any = None) -> Response:
-    """Forward incoming Gateway request to Core service and relay response."""
+async def forward_to_core(
+    request: Request, json_body: Any = None, timeout: float = 60.0,
+    retries: int = 0,
+) -> Response:
+    """Forward incoming Gateway request to Core service and relay response.
+
+    Core->Neon round trips are ~0.85s each in production, so multi-query
+    endpoints (quiz submit/review) legitimately take >10s; the old 10s
+    client timeout turned a successfully graded submit into a gateway
+    500 (GATEWAY_INTERNAL_ERROR) and blocked the UI. Transport failures
+    now return a retryable 503 instead of an unhandled 500, and callers
+    may pass retries for idempotent endpoints (submit is idempotent in
+    core: a second submit returns the stored result).
+    """
     headers = dict(request.headers)
     headers.pop("host", None)
     headers.pop("x-internal-service-token", None)
@@ -103,18 +123,39 @@ async def forward_to_core(request: Request, json_body: Any = None) -> Response:
         except Exception:
             json_body = None
 
-    core_res = await core_client.request(
-        method=request.method,
-        path=request.url.path,
-        params=dict(request.query_params),
-        json_data=json_body,
-        headers=headers,
-    )
-
+    core_res = None
+    for attempt in range(retries + 1):
+        try:
+            core_res = await core_client.request(
+                method=request.method,
+                path=request.url.path,
+                params=dict(request.query_params),
+                json_data=json_body,
+                headers=headers,
+                timeout=timeout,
+            )
+            break
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            logger.warning(
+                "gateway->core %s %s failed (%s, attempt %d/%d)",
+                request.method, request.url.path, type(exc).__name__,
+                attempt + 1, retries + 1,
+            )
+            if attempt >= retries:
+                return JSONResponse(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    headers={"Retry-After": "2"},
+                    content={"error": {
+                        "code": "CORE_UNAVAILABLE_RETRYABLE",
+                        "message": "সার্ভারে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
+                        "retryable": True,
+                        "request_id": request_id_ctx.get() or "",
+                    }},
+                )
+    assert core_res is not None
     response_headers = {
-        k: v
-        for k, v in core_res.headers.items()
-        if k.lower() not in {"content-length", "content-encoding", "transfer-encoding"}
+        k: v for k, v in core_res.headers.items()
+        if k.lower() not in _HOP_BY_HOP
     }
 
     return Response(
@@ -980,13 +1021,13 @@ async def block_gateway_internal_routes(path: str) -> Response:
 @router.get("/written-questions", tags=["Quiz"])
 async def written_questions_gateway(request: Request) -> Response:
     """Written question bank (subject/level/board filters) -> core."""
-    return await forward_to_core(request)
+    return await forward_to_core(request, timeout=60.0, retries=1)
 
 
 @router.get("/topic-questions", tags=["Quiz"])
 async def topic_questions_gateway(request: Request) -> Response:
     """Post-study topic MCQ from the bank -> core."""
-    return await forward_to_core(request)
+    return await forward_to_core(request, timeout=60.0, retries=1)
 
 
 @router.post(
@@ -1173,8 +1214,12 @@ async def submit_quiz_attempt_gateway(
     attempt_id: uuid.UUID,
     request: Request,
 ) -> Response:
-    """Finalize quiz attempt, calculate score, emit learning signals, and unlock review."""
-    return await forward_to_core(request)
+    """Finalize quiz attempt, calculate score, emit learning signals, and unlock review.
+
+    Core submit is idempotent, so one transport retry is safe and turns
+    a graded-but-lost response into the stored result instead of a 500.
+    """
+    return await forward_to_core(request, timeout=60.0, retries=1)
 
 
 @router.get(
@@ -1187,7 +1232,7 @@ async def review_quiz_attempt_gateway(
     request: Request,
 ) -> Response:
     """Review completed quiz attempt with explanations and answer keys."""
-    return await forward_to_core(request)
+    return await forward_to_core(request, timeout=60.0, retries=1)
 
 
 # -------------------------------------------------------------------------

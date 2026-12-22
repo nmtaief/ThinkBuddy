@@ -173,4 +173,9 @@ export interface QuizReviewItem {
   concept_id?: string;
   chapter_id?: string;
   language?: string;
+  options?: QuizOption[];
+  selected_option_id?: string;
+  selected_answer_text?: string;
+  correct_option_id?: string;
+  correct_answer_text?: string;
 }

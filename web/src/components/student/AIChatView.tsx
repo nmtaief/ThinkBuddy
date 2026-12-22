@@ -167,6 +167,24 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
   // the streaming state of a newer conversation.
   const chatEpochRef = useRef<number>(0);
 
+  // Ask AI handoff from quiz review: prefill the composer with the
+  // question context. Deliberately NOT auto-sent -- DeepSeek tokens
+  // are spent only when the student presses send.
+  useEffect(() => {
+    const consumePrefill = () => {
+      try {
+        const prefill = localStorage.getItem("tb_buddy_prefill");
+        if (prefill) {
+          localStorage.removeItem("tb_buddy_prefill");
+          setInput(prefill);
+        }
+      } catch {}
+    };
+    consumePrefill();
+    window.addEventListener("tb_buddy_prefill", consumePrefill);
+    return () => window.removeEventListener("tb_buddy_prefill", consumePrefill);
+  }, []);
+
   // Restore subject / answer-length preferences.
   useEffect(() => {
     try {
