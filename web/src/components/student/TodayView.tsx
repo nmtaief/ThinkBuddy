@@ -143,6 +143,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   });
 
   const [openMini, setOpenMini] = useState<"streak" | "target" | null>(null);
+  const [replanState, setReplanState] = useState<"idle" | "busy" | "done" | "error">("idle");
   const [userChoice, setUserChoice] = useState<"raise_hours" | "prioritize" | "skim_only" | undefined>();
   const [examPlan, setExamPlan] = useState<DayGapPlan | null>(null);
 
@@ -192,20 +193,50 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const currentPhase = detectPlannerPhase(timetable, new Date());
   const isExamMode = currentPhase.is_exam_mode;
 
-  // Single Replan Handler (Freezes completed blocks)
-  const handleReplan = () => {
-    if (!examPlan) return;
-    const todayStr = `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`;
-    const replanned = generateExamModeDayPlan({
-      targetDate: todayStr,
-      timetable,
-      syllabus: syllabusList,
-      studentDailyHours: (typeof window !== "undefined" ? parseFloat(localStorage.getItem("tb_daily_hours") || "") : NaN) || Math.max(0.5, (todayData.remaining_minutes || 120) / 60),
-      userChoice,
-      frozenCompletedBlocks: examPlan.blocks,
-      now: new Date(),
-    });
-    setExamPlan(replanned);
+  // Replan: rebuild today's routine from the study-loop source of truth.
+  // The old handler only regenerated the local exam plan, but when routine
+  // tasks exist the path renders those tasks and ignores examPlan -- so the
+  // click changed invisible state and looked dead. Now: refetch the loop
+  // (backend rebuilds the routine from latest scores/marks), persist it and
+  // notify the page, which re-reads today's tasks onto the path. Completed
+  // work stays completed (completed ids are kept separately). With no
+  // setup/routine yet, open Syllabus & Routine so the student can plan.
+  const handleReplan = async () => {
+    if (replanState === "busy") return;
+    setReplanState("busy");
+    try {
+      const todayStr = `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`;
+      setExamPlan(generateExamModeDayPlan({
+        targetDate: todayStr,
+        timetable,
+        syllabus: syllabusList,
+        studentDailyHours: (typeof window !== "undefined" ? parseFloat(localStorage.getItem("tb_daily_hours") || "") : NaN) || Math.max(0.5, (todayData.remaining_minutes || 120) / 60),
+        userChoice,
+        frozenCompletedBlocks: examPlan?.blocks,
+        now: new Date(),
+      }));
+      if (!studentId) {
+        if (onNavigateTab) { onNavigateTab("onboarding"); setReplanState("idle"); return; }
+        throw new Error("no student");
+      }
+      const res = await fetch(`/api/proxy/students/${studentId}/study-loop`, { credentials: "same-origin" });
+      if (!res.ok) throw new Error(`study-loop ${res.status}`);
+      const json = await res.json().catch(() => null);
+      if (!json?.routine?.[0]?.tasks?.length) {
+        // No routine setup yet: Replan means go set one up.
+        if (onNavigateTab) { onNavigateTab("onboarding"); setReplanState("idle"); return; }
+        throw new Error("no routine");
+      }
+      const { storeLoopPayload } = await import("@/lib/routine-sync");
+      storeLoopPayload(json);
+      // Page listens for this and re-reads today's tasks onto the path,
+      // even when the rebuilt payload happens to be identical.
+      window.dispatchEvent(new Event("tb_study_loop_updated"));
+      setReplanState("done");
+      setTimeout(() => setReplanState((s) => (s === "done" ? "idle" : s)), 5000);
+    } catch {
+      setReplanState("error");
+    }
   };
 
 
@@ -357,11 +388,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={handleReplan}
-              className="tb-home-mini tb-home-mini--replan"
+              disabled={replanState === "busy"}
+              aria-busy={replanState === "busy"}
+              className={`tb-home-mini tb-home-mini--replan${replanState === "busy" ? " is-busy" : ""}`}
               title={L(lang, "সম্পন্ন কাজ অপরিবর্তিত রেখে নতুন করে শিডিউল তৈরি করুন", "Rebuild the schedule keeping completed work unchanged")}
             >
               <RotateCcw size={16} aria-hidden="true" />
-              <span>{lang === "bn" ? "পরিকল্পনা আবার বানাও" : "Replan"}</span>
+              <span>{replanState === "busy"
+                ? L(lang, "বানাচ্ছি…", "Replanning…")
+                : lang === "bn" ? "পরিকল্পনা আবার বানাও" : "Replan"}</span>
             </button>
             <button type="button" className={`tb-home-mini tb-home-mini--streak${openMini === "streak" ? " is-open" : ""}`} aria-expanded={openMini === "streak"} aria-label={`${L(lang, "দিনের স্ট্রিক", "Day streak")}: ${fmtNum(lang, streakDays)}`} title={L(lang, "দিনের স্ট্রিক", "Day streak")} onClick={() => setOpenMini(openMini === "streak" ? null : "streak")}>
               <Flame size={18} aria-hidden="true" />
@@ -372,6 +407,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <span>{examDaysLeft !== null ? `${fmtNum(lang, examDaysLeft)}${L(lang, "দিন", "d")}` : L(lang, "টার্গেট", "Target")}</span>
             </button>
           </div>
+          {(replanState === "done" || replanState === "error") && (
+            <p className={`tb-home-replan-status is-${replanState}`} role="status" aria-live="polite">
+              {replanState === "done"
+                ? L(lang, "আজকের রুটিন নতুন করে বানানো হয়েছে ✓", "Today's routine rebuilt ✓")
+                : L(lang, "রুটিন বানানো যায়নি — আবার চেষ্টা করো", "Couldn't rebuild the routine — tap Replan to retry")}
+            </p>
+          )}
           {openMini === "streak" && (
             <p className="tb-home-mini-detail">
               <strong>{isExamMode ? L(lang, "চাপ নেই", "No pressure") : `${fmtNum(lang, streakDays)} ${L(lang, "দিনের স্ট্রিক", "day streak")}`}</strong>
