@@ -20,6 +20,7 @@ export interface StoredSession {
   deviceId: string;
   csrfToken: string;
   previousRefreshTokens?: string[];
+  accessExpiresAt?: number;
   createdAt: number;
   lastActiveAt?: number;
   lastActivityAt?: number;
@@ -202,4 +203,69 @@ export async function destroySession(): Promise<void> {
   cookieStore.delete(SESSION_COOKIE_NAME);
   cookieStore.delete(SESSION_DATA_COOKIE_NAME);
   cookieStore.delete(CSRF_COOKIE_NAME);
+}
+
+// --- Auto token refresh (shared by BFF proxy + chat) ---
+// Access JWT lives 15 min, web session 7 days: without this every proxy
+// call 401s from minute 15 while the UI still looks logged in. Refresh
+// tokens ROTATE and reuse revokes all sessions, so refresh is single-flight
+// per session and re-reads the stored session inside the lock: parallel
+// callers that lost the race reuse the winner's tokens, never replay.
+const refreshInFlight = new Map<string, Promise<StoredSession | null>>();
+
+export async function refreshSessionTokens(
+  session: StoredSession,
+  clientHeaders: Record<string, string> = {}
+): Promise<StoredSession | null> {
+  if (!session?.refreshToken) return null;
+  const existing = refreshInFlight.get(session.sessionId);
+  if (existing) return existing;
+  const run = (async (): Promise<StoredSession | null> => {
+    try {
+      // Another request/instance may already have rotated: reuse stored pair.
+      const storedRaw = await getSessionValue(`sess:${session.sessionId}`).catch(() => null);
+      if (storedRaw) {
+        const stored = JSON.parse(storedRaw) as StoredSession;
+        if (stored.refreshToken && stored.refreshToken !== session.refreshToken) return stored;
+      }
+      const res = await fetch(`${BACKEND_GATEWAY_URL}/v1/auth/refresh`, {
+        method: "POST",
+        headers: {
+          "X-Client-Platform": "web",
+          "X-Client-Form-Factor": "desktop",
+          "X-App-Version": "1.0.0",
+          "X-Device-Id": session.deviceId || "web_student_device",
+          "Accept-Language": "bn",
+          ...clientHeaders,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ refresh_token: session.refreshToken }),
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!res.ok) return null;
+      const data = await res.json().catch(() => ({}));
+      if (!data.access_token) return null;
+      const now = Date.now();
+      const updated: StoredSession = {
+        ...session,
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token || session.refreshToken,
+        accessExpiresAt: now + Math.min(Number(data.expires_in) || 900, 900) * 1000,
+        lastActiveAt: now,
+        lastActivityAt: now,
+      };
+      const ttl = updated.user?.is_demo
+        ? Math.max(60, Math.ceil((updated.createdAt + 7200 * 1000 - now) / 1000))
+        : ABSOLUTE_TIMEOUT_SECONDS;
+      await saveSession(updated, ttl); // persist rotated pair BEFORE retry; never swallow
+      return updated;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight.delete(session.sessionId);
+    }
+  })();
+  refreshInFlight.set(session.sessionId, run);
+  return run;
 }

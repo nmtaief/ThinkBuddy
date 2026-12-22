@@ -31,23 +31,30 @@ import {
 // Preview totals must agree everywhere: breakdown, subject sum, each weekly
 // day (incl. weekend revision block) all equal the chosen daily budget.
 function normalizeAllocationTotals(a:any, dailyHours:number, examDate:string){
- if(!a) return a; const total=Math.round((a.daily_total_minutes||dailyHours*60));
+ if(!a) return a; const total=Math.round(Math.min(8,Math.max(0.5,dailyHours||2))*60);
  const study=Math.round(total*0.5), rev=Math.round(total*0.3), quiz=Math.max(0,total-study-rev);
- const days=examDate?Math.max(0,Math.round((new Date(`${examDate.slice(0,10)}T00:00:00`).getTime()-new Date().setHours(0,0,0,0))/86400000)):a.days_remaining;
- let assigned=0; const subjects=(a.subjects||[]).map((s:any,i:number,arr:any[])=>{
-   const raw=s.daily_total_minutes||0; const sum=arr.reduce((x,y)=>x+(y.daily_total_minutes||0),0)||1;
-   const daily=i===arr.length-1?Math.max(0,total-assigned):Math.round(total*raw/sum); assigned+=daily;
-   const st=Math.round(daily*0.5), rv=Math.round(daily*0.3);
-   return {...s,daily_total_minutes:daily,session_duration_minutes:daily,daily_study_minutes:st,daily_revision_minutes:rv,daily_weakness_minutes:Math.max(0,daily-st-rv)};
- });
+ const examMs=examDate?new Date(`${examDate.slice(0,10)}T00:00:00`).getTime():NaN;
+ const days=Number.isFinite(examMs)?Math.max(0,Math.round((examMs-new Date().setHours(0,0,0,0))/86400000)):(a.days_remaining??0);
+ const apportion=(weights:number[],budget:number)=>{const sum=weights.reduce((x,y)=>x+y,0)||1;const exact=weights.map(w=>budget*w/sum);const out=exact.map(x=>Math.floor(x));exact.map((x,i)=>[x-Math.floor(x),i] as const).sort((x,y)=>y[0]-x[0]).slice(0,budget-out.reduce((x,y)=>x+y,0)).forEach(([,i])=>{out[i]+=1;});return out;};
+ const mins=apportion((a.subjects||[]).map((x:any)=>x.daily_total_minutes||0),total);
+ const subjects=(a.subjects||[]).map((s:any,i:number)=>{const daily=mins[i];const st=Math.round(daily*0.5),rv=Math.round(daily*0.3);
+   return {...s,daily_total_minutes:daily,daily_study_minutes:st,daily_revision_minutes:rv,daily_weakness_minutes:Math.max(0,daily-st-rv)};});
  const weekly=(a.weekly_schedule||[]).map((d:any)=>{
-   let items=[...(d.items||[])]; const spec=d.special_revision_block_minutes||0;
-   if(spec>0 && !items.some((i:any)=>i.subject_slug==="__revision__")) items.push({subject_slug:"__revision__",subject_name_bn:"স্পেসড রিভিশন",subject_name_en:"Spaced revision",total_minutes:spec,study_minutes:0,revision_minutes:spec});
-   const sum=items.reduce((x:number,i:any)=>x+(i.total_minutes||0),0);
-   if(items.length && sum!==total){ const diff=total-sum; const last={...items[items.length-1]}; last.total_minutes=Math.max(0,last.total_minutes+diff); last.study_minutes=Math.max(0,(last.study_minutes||0)+diff); items[items.length-1]=last; }
-   return {...d,items,daily_total_minutes:items.reduce((x:number,i:any)=>x+i.total_minutes,0),daily_study_minutes:items.reduce((x:number,i:any)=>x+(i.study_minutes||0),0),daily_revision_minutes:items.reduce((x:number,i:any)=>x+(i.revision_minutes||0),0)};
- });
- return {...a,days_remaining:days,daily_study_hours:total/60,daily_total_minutes:total,total_allocated_minutes:subjects.reduce((x:number,s:any)=>x+s.daily_total_minutes,0),subjects,weekly_schedule:weekly,breakdown_shares:{...(a.breakdown_shares||{}),new_study:study,spaced_revision:rev,quizzes:quiz,study,revision:rev,quiz,new_study_minutes:study,spaced_revision_minutes:rev,quiz_minutes:quiz,weakness_practice:0,weakness_practice_minutes:0}};
+   let items=[...(d.items||[])];
+   const spec=d.special_revision_block_minutes||0;
+   if(spec>0 && !items.some((i:any)=>i.subject_slug==="__revision__")) items.push({subject_slug:"__revision__",subject_name_bn:"স্পেসড রিভিশন",subject_name_en:"Spaced revision",total_minutes:spec,study_minutes:0,revision_minutes:spec,quiz_minutes:0});
+   const totals=apportion(items.map((i:any)=>i.total_minutes||0),total);
+   items=items.map((i:any,idx:number)=>{const t=totals[idx];
+     if(i.subject_slug==="__revision__") return {...i,total_minutes:t,study_minutes:0,revision_minutes:t,quiz_minutes:0};
+     const st=Math.round(t*0.5),rv=Math.round(t*0.3);return {...i,total_minutes:t,study_minutes:st,revision_minutes:rv,quiz_minutes:Math.max(0,t-st-rv)};});
+   return {...d,items,daily_total_minutes:items.reduce((x:number,i:any)=>x+i.total_minutes,0),
+     daily_study_minutes:items.reduce((x:number,i:any)=>x+(i.study_minutes||0),0),
+     daily_revision_minutes:items.reduce((x:number,i:any)=>x+(i.revision_minutes||0),0),
+     daily_quiz_minutes:items.reduce((x:number,i:any)=>x+(i.quiz_minutes||0),0)};});
+ return {...a,days_remaining:days,daily_study_hours:total/60,daily_total_minutes:total,
+   total_allocated_minutes:subjects.reduce((x:number,s:any)=>x+s.daily_total_minutes,0),subjects,weekly_schedule:weekly,
+   final_revision_window_days:days?Math.min(14,days,Math.max(1,Math.round(days*0.15))):0,buffer_catchup_days:Math.floor(days/7),
+   breakdown_shares:{...(a.breakdown_shares||{}),new_study:study,spaced_revision:rev,quizzes:quiz,study,revision:rev,quiz,new_study_minutes:study,spaced_revision_minutes:rev,quiz_minutes:quiz,weakness_practice:0,weakness_practice_minutes:0}};
 }
 
 interface SubjectAllocation {
@@ -167,6 +174,8 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     chapterTitle: string;
   } | null>(null);
 
+  const hydratedRef = React.useRef(false);
+  const prevClassGroupRef = React.useRef<string>("");
   // Synchronize subjects whenever class or group changes
   useEffect(() => {
     const groupParam = selectedClass >= 9 ? selectedGroup : "general";
@@ -174,7 +183,20 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
 
     setCatalogSubjects(subjects);
     const allSlugs = subjects.map((s) => s.slug);
-    setSelectedSubjects(allSlugs);
+    const cgKey = `${selectedClass}:${groupParam}`;
+    const explicitChange = prevClassGroupRef.current !== "" && prevClassGroupRef.current !== cgKey;
+    prevClassGroupRef.current = cgKey;
+    // Re-entry must NOT reset selection to all subjects (that re-synced
+    // deselected subjects into Progress/Revision). Hydrate from stored
+    // selection / loop topics; only explicit class/group change resets.
+    if (explicitChange) setSelectedSubjects(allSlugs);
+    else if (!hydratedRef.current) {
+      try {
+        const stored = JSON.parse(localStorage.getItem("tb_selected_subject_slugs") || "[]");
+        const valid = Array.isArray(stored) ? stored.filter((x: string) => allSlugs.includes(x)) : [];
+        if (valid.length) setSelectedSubjects(valid);
+      } catch {}
+    }
 
     // Default STEM subjects as main priority
     const initialPriorities: Record<string, string> = {};
@@ -189,7 +211,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
       if (s.chapters) {
         const chMap: Record<number, string> = {};
         s.chapters.forEach((ch, idx) => {
-          chMap[ch.number] = idx < 2 ? "completed" : "new";
+          chMap[ch.number] = "new";
         });
         initialStatuses[s.slug] = chMap;
       }
@@ -241,7 +263,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   const [studyWindowEnd, setStudyWindowEnd] = useState<string>("22:00");
 
   // Step 5: Day-by-Day View & Subject Summary
-  const [selectedDayId, setSelectedDayId] = useState<string>("sat");
+  const [selectedDayId, setSelectedDayId] = useState<string>("");
   const [routineViewMode, setRoutineViewMode] = useState<"day_by_day" | "subject_summary">("day_by_day");
   const [isActivated, setIsActivated] = useState<boolean>(false);
 
@@ -271,7 +293,10 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     storeLoopPayload(json);
     return json;
   };
-  useEffect(() => { loopCall("", "GET").catch(() => {}); }, [studentId]);
+  useEffect(() => { loopCall("", "GET").then((json:any) => {
+    const slugs = json?.setup?.selected_subject_slugs;
+    if (Array.isArray(slugs) && slugs.length) { setSelectedSubjects(slugs); hydratedRef.current = true; }
+  }).catch(() => {}); }, [studentId]);
   const loopStudied = (topic_id: string) =>
     loopCall("/studied", "POST", { topic_id }).catch((e: any) => setErrorMsg(e.message));
   // Current wizard selection -> loop topics. Selection is the source:
@@ -283,7 +308,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         const key = `${sub.slug}-${ch.number}`;
         if (seen.has(key)) return; seen.add(key);
         const st = chapterStatuses[sub.slug]?.[ch.number];
-        topics.push({ id: key, subject: sub.name_en || sub.name_bn || sub.slug,
+        topics.push({ id: key, subject_slug: sub.slug, subject: sub.name_en || sub.name_bn || sub.slug,
           title: ch.title_en || ch.title_bn || `Chapter ${ch.number}`,
           mark: st === "completed" ? "done" : weakSubjects.includes(sub.slug) || st === "weak" ? "shaky" : "not_started",
           exam_importance: focusSubjects.includes(sub.slug) ? 1.5 : 1.0 });
@@ -611,15 +636,15 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   }, [allocation, loopData]);
 
   const toggleSubject = (slug: string) => {
-    if (selectedSubjects.includes(slug)) {
-      if (selectedSubjects.length > 1) {
-        setSelectedSubjects(selectedSubjects.filter((s) => s !== slug));
-        setWeakSubjects(weakSubjects.filter((s) => s !== slug));
-        setFocusSubjects(focusSubjects.filter((s) => s !== slug));
-      }
-    } else {
-      setSelectedSubjects([...selectedSubjects, slug]);
+    const next = selectedSubjects.includes(slug)
+      ? (selectedSubjects.length > 1 ? selectedSubjects.filter((s) => s !== slug) : selectedSubjects)
+      : [...selectedSubjects, slug];
+    setSelectedSubjects(next);
+    if (!next.includes(slug)) {
+      setWeakSubjects(weakSubjects.filter((s) => s !== slug));
+      setFocusSubjects(focusSubjects.filter((s) => s !== slug));
     }
+    try { localStorage.setItem("tb_selected_subject_slugs", JSON.stringify(next)); } catch {}
   };
 
   const toggleWeak = (slug: string) => {
@@ -709,8 +734,11 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
       localStorage.setItem("tb_class_level", String(selectedClass));
       localStorage.setItem("tb_focus_subjects", JSON.stringify(focusSubjects.slice(0, 2)));
       const loopTopics = buildLoopTopics();
+      localStorage.setItem("tb_selected_subject_slugs", JSON.stringify(selectedSubjects));
+      localStorage.setItem("tb_selected_subject_names", JSON.stringify(Array.from(new Set(loopTopics.map((t:any)=>t.subject)))));
       localStorage.setItem("tb_study_loop_topics", JSON.stringify(loopTopics));
-      try { await syncLoopSetup(); } catch {}
+      localStorage.setItem("tb_study_loop_scores", JSON.stringify(loopTopics));
+      try { await syncLoopSetup(); } catch (e:any) { setErrorMsg(e?.message || "Routine sync failed — please retry."); }
       localStorage.setItem("tb_student_onboarding_done", "true"); window.dispatchEvent(new Event("tb_study_loop_updated")); window.dispatchEvent(new Event("tb_performance_updated"));
       // Reset streak and today stats for the newly activated routine
       localStorage.setItem("tb_streak_days", "0");
@@ -760,13 +788,13 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
               <div className="text-[10px] text-slate-500 font-semibold">প্রতিদিনের রিভিশন</div>
               <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                ২৫% স্পেসড রিভিশন
+                ৩০% স্পেসড রিভিশন
               </div>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
               <div className="text-[10px] text-slate-500 font-semibold">ছুটির দিন রিভিশন</div>
               <div className="text-sm font-bold text-amber-600 dark:text-amber-400">
-                ২ ঘণ্টা (শুক্র ও শনি)
+                {Math.round(dailyHours*60*0.3)} মিনিট (শুক্র ও শনি)
               </div>
             </div>
           </div>
@@ -1584,9 +1612,9 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900">
-                      <div className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold">শুক্র ও শনি রিভিশন</div>
+                      <div className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold">মোট (১০০%)</div>
                       <div className="text-base font-black text-amber-800 dark:text-amber-200">
-                        {allocation.breakdown_shares?.spaced_revision_minutes ?? 0} মি
+                        {allocation.daily_total_minutes} মি
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900">
@@ -1678,7 +1706,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                             >
                               <span className="text-xs font-bold leading-tight">{day.day_name_bn}</span>
                               <span className={`text-[10px] font-normal leading-tight ${isSelected ? "text-blue-100" : "opacity-80"}`}>
-                                {day.is_weekend ? "🏖️ ছুটি (২ঘণ্টা রিভিশন)" : `🏫 ${day.items.length}টি বিষয়`}
+                                {day.is_weekend ? `🏖️ ছুটি (${day.daily_revision_minutes}মি রিভিশন)` : `🏫 ${day.items.length}টি বিষয়`}
                               </span>
                             </button>
                           );
@@ -1710,7 +1738,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                               <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
                                 <span>মোট পড়ার সময়: {Math.floor(day.daily_total_minutes / 60)} ঘণ্টা {day.daily_total_minutes % 60} মি</span>
                                 <span>•</span>
-                                <span className="text-emerald-600 dark:text-emerald-400">২৫% রিভিশন নিশ্চিত</span>
+                                <span className="text-emerald-600 dark:text-emerald-400">রিভিশন {day.daily_total_minutes ? Math.round(day.daily_revision_minutes/day.daily_total_minutes*100) : 0}%</span>
                               </div>
                             </div>
 
@@ -1722,11 +1750,11 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                   <div className="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
                                     <span>🔄 সাপ্তাহিক মেগা রিভিশন ও প্র্যাকটিস ব্লক</span>
                                     <span className="px-2 py-0.5 rounded-md bg-amber-200/80 dark:bg-amber-800 text-amber-900 dark:text-amber-100 text-[10px] font-black">
-                                      ১২০ মিনিট (২ ঘণ্টা)
+                                      {day.daily_revision_minutes} মিনিট
                                     </span>
                                   </div>
                                   <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed">
-                                    যেহেতু আজ স্কুল বন্ধ, তাই সারা সপ্তাহের পড়া ঝালিয়ে নিতে এবং লাইটনার বক্সের রিভিশন ও প্র্যাকটিস কুইজ দিতে ২ ঘণ্টা ডেডিকেটেড রিভিশন বরাদ্দ রাখা হয়েছে।
+                                    যেহেতু আজ স্কুল বন্ধ, তাই সারা সপ্তাহের পড়া ঝালিয়ে নিতে এবং লাইটনার বক্সের রিভিশন ও প্র্যাকটিস কুইজ দিতে দৈনিক বাজেটের ৩০% ডেডিকেটেড রিভিশন বরাদ্দ রাখা হয়েছে।
                                   </p>
                                 </div>
                               </div>
@@ -1735,9 +1763,9 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                             {/* Subjects Allocated for this Day */}
                             <div className="space-y-2.5">
                               <div className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                                <span>আজকের নির্ধারিত বিষয়সমূহ ({day.items.length}টি বিষয় • সব সেশন কমপক্ষে ৩০ মি):</span>
+                                <span>আজকের নির্ধারিত বিষয়সমূহ ({day.items.length}টি বিষয় • স্কোর অনুযায়ী সেশন):</span>
                                 <span className="text-[11px] text-slate-400 font-normal">
-                                  প্রতি বিষয়ে ৭৫% নতুন পড়া + ২৫% স্পেসড রিভিশন
+                                  প্রতি বিষয়ে ৭৫% নতুন পড়া + ৩০% স্পেসড রিভিশন
                                 </span>
                               </div>
 
@@ -1765,22 +1793,22 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                     <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-700 flex overflow-hidden">
                                       <div
                                         className="h-full bg-blue-500"
-                                        style={{ width: `${Math.round((item.study_minutes / item.total_minutes) * 100)}%` }}
+                                        style={{ width: `${item.total_minutes ? Math.round((item.study_minutes / item.total_minutes) * 100) : 0}%` }}
                                         title={`নতুন পড়া: ${item.study_minutes} মি`}
                                       />
                                       <div
                                         className="h-full bg-emerald-500"
-                                        style={{ width: `${Math.round((item.revision_minutes / item.total_minutes) * 100)}%` }}
-                                        title={`রিভিশন: ${item.revision_minutes} মি (২৫%)`}
+                                        style={{ width: `${item.total_minutes ? Math.round((item.revision_minutes / item.total_minutes) * 100) : 0}%` }}
+                                        title={`রিভিশন: ${item.revision_minutes} মি (${item.total_minutes ? Math.round(item.revision_minutes/item.total_minutes*100) : 0}%)`}
                                       />
                                     </div>
 
                                     <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 dark:text-slate-300 pt-0.5">
                                       <span className="text-blue-600 dark:text-blue-400">
-                                        📖 পড়া: {item.study_minutes} মি (৭৫%)
+                                        📖 পড়া: {item.study_minutes} মি ({item.total_minutes ? Math.round(item.study_minutes/item.total_minutes*100) : 0}%)
                                       </span>
                                       <span className="text-emerald-600 dark:text-emerald-400">
-                                        🔄 রিভিশন: {item.revision_minutes} মি (২৫%)
+                                        🔄 রিভিশন: {item.revision_minutes} মি ({item.total_minutes ? Math.round(item.revision_minutes/item.total_minutes*100) : 0}%)
                                       </span>
                                     </div>
                                   </div>

@@ -97,7 +97,7 @@ def calculate_study_and_revision_dataset(
     else:
         target_exam = today.fromordinal(today.toordinal() + 60)
 
-    days_remaining = max(1, (target_exam - today).days)
+    days_remaining = max(0, (target_exam - today).days)
 
     all_catalog_subjects = get_subjects_for_class_and_group(class_level, group)
     active_slugs = set(selected_subject_slugs or [s.slug for s in all_catalog_subjects])
@@ -248,7 +248,7 @@ def calculate_study_and_revision_dataset(
         sub_weak_min = max(0, daily_sub_total - sub_study_min - sub_rev_min)
 
         # Spaced repetition Leitner box intervals
-        box_intervals = [1, 2, 5, 10, 21] if is_weak else [1, 3, 7, 14, 30]
+        box_intervals = [1, 3, 7, 16]
         total_sub_hours = round((daily_sub_total * days_remaining) / 60.0, 1)
 
         alloc = SubjectTimeAllocation(
@@ -285,13 +285,14 @@ def calculate_study_and_revision_dataset(
 
     # Normalize: subject daily totals must sum to the daily budget exactly.
     _raw_total = sum(a.daily_total_minutes for a in allocated_list) or 1
-    _assigned = 0
-    for _i, _a in enumerate(allocated_list):
-        if _i == len(allocated_list) - 1:
-            _a.daily_total_minutes = max(0, total_daily_mins - _assigned)
-        else:
-            _a.daily_total_minutes = int(round(total_daily_mins * _a.daily_total_minutes / _raw_total))
-            _assigned += _a.daily_total_minutes
+    # Largest-remainder apportionment: sum is exact even when budget <
+    # subject count (old round-then-clamp-last could overshoot).
+    _exact = [total_daily_mins * a.daily_total_minutes / _raw_total for a in allocated_list]
+    _floors = [int(x) for x in _exact]
+    for _i in sorted(range(len(_exact)), key=lambda i: -(_exact[i] - _floors[i]))[: total_daily_mins - sum(_floors)]:
+        _floors[_i] += 1
+    for _a, _daily in zip(allocated_list, _floors):
+        _a.daily_total_minutes = _daily
         _a.session_duration_minutes = _a.daily_total_minutes
         _a.daily_study_minutes = int(round(_a.daily_total_minutes * 0.50))
         _a.daily_revision_minutes = int(round(_a.daily_total_minutes * 0.30))
@@ -304,9 +305,9 @@ def calculate_study_and_revision_dataset(
     total_assigned_weak = sum(a.daily_weakness_minutes for a in allocated_list)
 
     # Final revision window (last 15% of days, minimum 3 days)
-    final_rev_days = max(3, int(round(days_remaining * 0.15)))
+    final_rev_days = min(14, days_remaining, max(1, int(round(days_remaining * 0.15)))) if days_remaining else 0
     # Weekly catch-up buffer days (1 every 7 days)
-    buffer_days = max(1, days_remaining // 7)
+    buffer_days = days_remaining // 7
 
     # Day-by-Day Weekly Routine (Saturday to Friday)
     # Friday & Saturday: Weekend / No School -> 2 hr (120m) Spaced Revision block
@@ -379,8 +380,13 @@ def calculate_study_and_revision_dataset(
             # Exact split; weak subjects are picked first/more often rather
             # than adding minutes beyond the daily total.
             sub_total = base_mins + (1 if _idx < remainder_mins else 0)
-            rev_m = int(round(sub_total * 0.30))
-            study_m = sub_total - rev_m
+            # Whole day split once 50/30/20; weekend block already carved
+            # from revision share, so items carry study+quiz (+rev weekday).
+            if is_wk:
+                study_m = int(round(sub_total * 0.50 / 0.70)); rev_m = 0
+            else:
+                study_m = int(round(sub_total * 0.50)); rev_m = int(round(sub_total * 0.30))
+            quiz_m = max(0, sub_total - study_m - rev_m)
 
             day_study_total += study_m
             day_rev_total += rev_m
@@ -392,14 +398,15 @@ def calculate_study_and_revision_dataset(
                     "subject_name_en": sub.name_en,
                     "is_weak": sub.is_weak,
                     "is_focus": sub.is_focus,
-                    "total_minutes": study_m + rev_m,
+                    "total_minutes": study_m + rev_m + quiz_m,
                     "study_minutes": study_m,
                     "revision_minutes": rev_m,
+                    "quiz_minutes": quiz_m,
                 }
             )
 
         if spec_rev > 0:
-            day_items.append({"subject_slug": "__revision__", "subject_name_bn": "স্পেসড রিভিশন", "subject_name_en": "Spaced revision", "is_weak": False, "is_focus": False, "total_minutes": spec_rev, "study_minutes": 0, "revision_minutes": spec_rev})
+            day_items.append({"subject_slug": "__revision__", "subject_name_bn": "স্পেসড রিভিশন", "subject_name_en": "Spaced revision", "is_weak": False, "is_focus": False, "total_minutes": spec_rev, "study_minutes": 0, "revision_minutes": spec_rev, "quiz_minutes": 0})
         weekly_schedule.append(
             {
                 "day_id": d["day_id"],

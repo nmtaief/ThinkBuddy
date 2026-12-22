@@ -13,6 +13,7 @@ export interface DayScheduleItem {
   total_minutes: number;
   study_minutes: number;
   revision_minutes: number;
+  quiz_minutes?: number;
   is_weak?: boolean;
   is_focus?: boolean;
 }
@@ -29,6 +30,7 @@ export interface DayPlan {
   daily_total_minutes: number;
   daily_study_minutes: number;
   daily_revision_minutes: number;
+  daily_quiz_minutes?: number;
   items: DayScheduleItem[];
 }
 
@@ -67,7 +69,7 @@ export function computeClientAllocation(params: {
 }) {
   const dailyHours = Math.min(
     12,
-    Math.max(0.25, params.daily_study_hours ?? (params.dailyMinutes ? params.dailyMinutes / 60 : 2))
+    Math.max(0.5, Math.min(8, params.daily_study_hours ?? (params.dailyMinutes ? params.dailyMinutes / 60 : 2)))
   );
   const totalDaily = Math.round(dailyHours * 60);
   const budgetStudy = Math.round(totalDaily * 0.5);
@@ -107,7 +109,14 @@ export function computeClientAllocation(params: {
 
   let unread = 0;
   let completed = 0;
-  let assigned = 0;
+  // Largest-remainder: subject minutes sum EXACTLY to daily budget even
+  // when budget < subject count (round-then-clamp-last overshot).
+  const exactShares = weights.map((w) => (totalDaily * w) / sumW);
+  const subjectMinutes = exactShares.map((x) => Math.floor(x));
+  exactShares.map((x, i) => [x - Math.floor(x), i] as const)
+    .sort((a, b) => b[0] - a[0])
+    .slice(0, totalDaily - subjectMinutes.reduce((a, b) => a + b, 0))
+    .forEach(([, i]) => { subjectMinutes[i] += 1; });
   const subjects = active.map((s, i) => {
     const chapters = s.chapters || [];
     const statusMap = params.chapter_statuses?.[s.slug] || {};
@@ -128,10 +137,7 @@ export function computeClientAllocation(params: {
     if (chapters.length === 0) fresh = s.total_chapters || 0;
     unread += fresh;
     completed += done;
-    const dailyTotal = i === active.length - 1
-      ? Math.max(0, totalDaily - assigned)
-      : Math.round((totalDaily * weights[i]) / sumW);
-    assigned += dailyTotal;
+    const dailyTotal = subjectMinutes[i];
     const study = Math.round(dailyTotal * 0.5);
     const revision = Math.round(dailyTotal * 0.3);
     return {
@@ -178,30 +184,27 @@ export function computeClientAllocation(params: {
       const cand = ranked[(idx + k) % ranked.length];
       if (!used.has(cand.slug)) { used.add(cand.slug); picks.push(cand); }
     }
-    const specRev = d.weekend ? Math.min(120, budgetRevision) : 0;
+    const specRev = d.weekend ? budgetRevision : 0; // inside revision share, never on top
     const avail = Math.max(0, totalDaily - specRev);
     const base = picks.length ? Math.floor(avail / picks.length) : 0;
     const remainder = avail - base * picks.length;
     let studyTotal = 0;
     let revTotal = specRev;
+    let quizTotal = 0;
     const items = picks.map((s, i) => {
       const total = base + (i < remainder ? 1 : 0);
-      const rev = Math.round(total * 0.3);
-      const study = total - rev;
-      studyTotal += study;
-      revTotal += rev;
+      // Whole day split once 50/30/20 (weekend block = revision share).
+      const study = d.weekend ? Math.round((total * 0.5) / 0.7) : Math.round(total * 0.5);
+      const rev = d.weekend ? 0 : Math.round(total * 0.3);
+      const quiz = Math.max(0, total - study - rev);
+      studyTotal += study; revTotal += rev; quizTotal += quiz;
       return {
-        subject_slug: s.slug,
-        subject_name_bn: s.name_bn,
-        subject_name_en: s.name_en,
-        is_weak: s.is_weak,
-        is_focus: s.is_focus,
-        total_minutes: total,
-        study_minutes: study,
-        revision_minutes: rev,
+        subject_slug: s.slug, subject_name_bn: s.name_bn, subject_name_en: s.name_en,
+        is_weak: s.is_weak, is_focus: s.is_focus,
+        total_minutes: total, study_minutes: study, revision_minutes: rev, quiz_minutes: quiz,
       };
     });
-    if (specRev > 0) items.push({ subject_slug: "__revision__", subject_name_bn: "স্পেসড রিভিশন", subject_name_en: "Spaced revision", is_weak: false, is_focus: false, total_minutes: specRev, study_minutes: 0, revision_minutes: specRev });
+    if (specRev > 0) items.push({ subject_slug: "__revision__", subject_name_bn: "স্পেসড রিভিশন", subject_name_en: "Spaced revision", is_weak: false, is_focus: false, total_minutes: specRev, study_minutes: 0, revision_minutes: specRev, quiz_minutes: 0 });
     return {
       day_id: d.id,
       day_label_bn: d.bn,
@@ -211,13 +214,23 @@ export function computeClientAllocation(params: {
       is_school_day: !d.weekend,
       school_status_label_bn: d.weekend ? "স্কুল বন্ধ (ছুটির দিন)" : "স্কুল ডে",
       special_revision_block_minutes: specRev,
-      daily_total_minutes: studyTotal + revTotal,
+      daily_total_minutes: studyTotal + revTotal + quizTotal,
       daily_study_minutes: studyTotal,
       daily_revision_minutes: revTotal,
+      daily_quiz_minutes: quizTotal,
       items,
     };
   });
 
+  // Sessions/week + session length from the ACTUAL schedule, not claimed 7.
+  for (const sub of subjects) {
+    const mine = weekly_schedule.flatMap((d) => d.items.filter((i) => i.subject_slug === sub.slug));
+    sub.sessions_per_week = mine.length;
+    sub.recommended_sessions_per_week = mine.length;
+    sub.is_daily_subject = mine.length >= 7;
+    sub.session_duration_minutes = mine.length ? Math.round(mine.reduce((a, i) => a + i.total_minutes, 0) / mine.length) : 0;
+    sub.days_schedule_label = mine.length >= 7 ? "প্রতিদিন (রোজ)" : `সপ্তাহে ${mine.length} দিন`;
+  }
   return {
     plan_dataset: {
       class_level: params.class_level ?? 8,
@@ -243,8 +256,8 @@ export function computeClientAllocation(params: {
       },
       subjects,
       total_allocated_minutes: subjects.reduce((a, s) => a + s.daily_total_minutes, 0),
-      final_revision_window_days: Math.min(14, Math.max(1, Math.round(daysRemaining * 0.15))),
-      buffer_catchup_days: Math.max(1, Math.floor(daysRemaining / 7)),
+      final_revision_window_days: daysRemaining ? Math.min(14, daysRemaining, Math.max(1, Math.round(daysRemaining * 0.15))) : 0,
+      buffer_catchup_days: Math.floor(daysRemaining / 7),
       routine_strategy: params.routine_strategy || params.strategy || "core_weak_daily",
       total_unread_chapters: unread,
       total_completed_chapters: completed,

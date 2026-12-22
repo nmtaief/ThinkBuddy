@@ -28,7 +28,8 @@ export function routineToSchedule(routine: LoopDay[] | undefined | null): DayPla
       };
       item.total_minutes += t.minutes || 0;
       if (t.kind === "revision") item.revision_minutes += t.minutes || 0;
-      else item.study_minutes += t.minutes || 0; // study + quiz
+      else if (t.kind === "quiz") item.quiz_minutes = (item.quiz_minutes || 0) + (t.minutes || 0);
+      else item.study_minutes += t.minutes || 0;
       bySubject.set(slug, item);
     }
     const items = Array.from(bySubject.values());
@@ -38,9 +39,10 @@ export function routineToSchedule(routine: LoopDay[] | undefined | null): DayPla
       is_weekend: weekend, is_school_day: !weekend,
       school_status_label_bn: weekend ? "স্কুল বন্ধ (ছুটির দিন)" : "স্কুল দিন",
       special_revision_block_minutes: 0,
-      daily_total_minutes: items.reduce((a, i) => a + i.total_minutes, 0),
-      daily_study_minutes: items.reduce((a, i) => a + i.study_minutes, 0),
-      daily_revision_minutes: items.reduce((a, i) => a + i.revision_minutes, 0),
+      daily_total_minutes: day.planned_minutes || items.reduce((a, i) => a + i.total_minutes, 0),
+      daily_study_minutes: day.split_minutes?.study ?? items.reduce((a, i) => a + i.study_minutes, 0),
+      daily_revision_minutes: day.split_minutes?.revision ?? items.reduce((a, i) => a + i.revision_minutes, 0),
+      daily_quiz_minutes: day.split_minutes?.quiz ?? items.reduce((a, i) => a + (i.quiz_minutes || 0), 0),
       items,
     };
   });
@@ -50,21 +52,50 @@ export function routineToSchedule(routine: LoopDay[] | undefined | null): DayPla
 // and notify Today/Plan/Progress/Revision to re-read the same data.
 export function storeLoopPayload(json: any): void {
   if (typeof window === "undefined" || !json) return;
+  let changed = false;
+  const put = (k: string, v: string | null) => {
+    if (localStorage.getItem(k) !== v) { changed = true; v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }
+  };
   try {
     if (Array.isArray(json.topics)) {
-      localStorage.setItem("tb_study_loop_scores", JSON.stringify(json.topics));
-      localStorage.setItem("tb_study_loop_topics", JSON.stringify(json.topics));
+      // Selected subjects are the sync contract for Progress/Revision:
+      // persist slugs + names so readers can drop unselected/stale rows.
+      const slugs = Array.from(new Set(json.topics.map((t: any) => t.subject_slug).filter(Boolean)));
+      const names = Array.from(new Set(json.topics.map((t: any) => t.subject).filter(Boolean)));
+      put("tb_selected_subject_slugs", JSON.stringify(slugs));
+      put("tb_selected_subject_names", JSON.stringify(names));
+      put("tb_study_loop_scores", JSON.stringify(json.topics));
+      put("tb_study_loop_topics", JSON.stringify(json.topics));
     }
-    if (Array.isArray(json.routine) && json.routine.length > 0) {
-      localStorage.setItem("tb_study_loop_routine", JSON.stringify(json.routine));
-      localStorage.setItem("tb_active_schedule", JSON.stringify(routineToSchedule(json.routine)));
+    if (Array.isArray(json.routine)) {
+      // Empty routine clears stale schedule (exam passed / setup reset).
+      put("tb_study_loop_routine", json.routine.length ? JSON.stringify(json.routine) : null);
+      put("tb_active_schedule", json.routine.length ? JSON.stringify(routineToSchedule(json.routine)) : null);
     }
     const setup = json.setup || json;
-    if (setup?.exam_date) localStorage.setItem("tb_exam_date", String(setup.exam_date));
-    if (setup?.daily_hours) localStorage.setItem("tb_daily_hours", String(setup.daily_hours));
+    if (setup?.exam_date) put("tb_exam_date", String(setup.exam_date));
+    if (setup?.daily_hours) put("tb_daily_hours", String(setup.daily_hours));
   } catch {}
-  window.dispatchEvent(new Event("tb_study_loop_updated"));
-  window.dispatchEvent(new Event("tb_performance_updated"));
+  // Dispatch only on real change: unconditional dispatch made Progress
+  // refetch -> store -> dispatch loop forever.
+  if (changed) {
+    window.dispatchEvent(new Event("tb_study_loop_updated"));
+    window.dispatchEvent(new Event("tb_performance_updated"));
+  }
+}
+
+export function selectedSubjectFilter(): { slugs: Set<string>; names: Set<string> } {
+  try {
+    return {
+      slugs: new Set(JSON.parse(localStorage.getItem("tb_selected_subject_slugs") || "[]")),
+      names: new Set(JSON.parse(localStorage.getItem("tb_selected_subject_names") || "[]")),
+    };
+  } catch { return { slugs: new Set(), names: new Set() }; }
+}
+export function isSelectedTopic(t: any): boolean {
+  const { slugs, names } = selectedSubjectFilter();
+  if (slugs.size === 0 && names.size === 0) return true; // legacy, pre-selection data
+  return (t?.subject_slug && slugs.has(t.subject_slug)) || names.has(t?.subject);
 }
 
 export function loadStoredRoutine(): LoopDay[] {

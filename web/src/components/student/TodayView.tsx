@@ -50,7 +50,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const [completedTaskIds, setCompletedTaskIds] = useState<Set<string>>(() => {
     if (typeof window !== "undefined") {
       try {
-        const stored = localStorage.getItem(`tb_completed_task_ids_${new Date().toISOString().split("T")[0]}`);
+        const stored = localStorage.getItem(`tb_completed_task_ids_${`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`}`);
         if (stored) return new Set(JSON.parse(stored));
       } catch {}
     }
@@ -117,7 +117,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   // Sync timetable and syllabus changes
   const reloadExamPlan = () => {
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`;
     let activeTt = timetable;
     let activeSyl = syllabusList;
 
@@ -164,7 +164,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   // Single Replan Handler (Freezes completed blocks)
   const handleReplan = () => {
     if (!examPlan) return;
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`;
     const replanned = generateExamModeDayPlan({
       targetDate: todayStr,
       timetable,
@@ -185,7 +185,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
       if (typeof window !== "undefined") {
         try {
-          localStorage.setItem(`tb_completed_task_ids_${new Date().toISOString().split("T")[0]}`, JSON.stringify(Array.from(next)));
+          localStorage.setItem(`tb_completed_task_ids_${`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`}`, JSON.stringify(Array.from(next)));
           localStorage.setItem("tb_completed_tasks_count", String(next.size));
           window.dispatchEvent(new Event("tb_performance_updated"));
         } catch {}
@@ -211,7 +211,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
       next.add(taskId);
       if (typeof window !== "undefined") {
         try {
-          localStorage.setItem(`tb_completed_task_ids_${new Date().toISOString().split("T")[0]}`, JSON.stringify(Array.from(next)));
+          localStorage.setItem(`tb_completed_task_ids_${`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`}`, JSON.stringify(Array.from(next)));
           localStorage.setItem("tb_completed_tasks_count", String(next.size));
 
           const prevMins = parseInt(localStorage.getItem("tb_study_minutes_today") || "0", 10) || 0;
@@ -258,7 +258,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
     ? routineTasks.filter((t) => completedTaskIds.has(t.id)).length
     : (examPlan?.blocks || []).filter((b) => completedTaskIds.has(b.id)).length;
   const totalBlocksCount = (useRoutine ? routineTasks.length : examPlan?.blocks.length) || 1;
-  const dailyProgressPct = Math.round((completedBlocksCount / Math.max(1, totalBlocksCount)) * 100);
+  // Progress weighted by minutes, not task count (many 10-min tasks done
+  // must not show high % while most minutes remain).
+  const _blocks: any[] = useRoutine ? routineTasks : (examPlan?.blocks || []);
+  const _totalMins = _blocks.reduce((a, b) => a + (b.estimated_minutes || b.duration_minutes || 0), 0);
+  const _doneMins = _blocks.filter((b) => completedTaskIds.has(b.id))
+    .reduce((a, b) => a + (b.estimated_minutes || b.duration_minutes || 0), 0);
+  const dailyProgressPct = _totalMins > 0 ? Math.round((_doneMins / _totalMins) * 100)
+    : Math.round((completedBlocksCount / Math.max(1, totalBlocksCount)) * 100);
   const todayMascotState: MascotState =
     dailyProgressPct >= 75 ? "happy" : completedBlocksCount > 0 ? "idle" : "idle";
   const todayMascotBubble =

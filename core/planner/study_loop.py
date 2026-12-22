@@ -163,7 +163,7 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
     same state + same date -> same routine (auditable, no AI)."""
     topics: list[dict[str, Any]] = list(state.get("topics") or [])
     focus: list[str] = list(state.get("focus_subjects") or [])[:2]
-    daily_minutes = int(round(float(state.get("daily_hours") or 2) * 60))
+    daily_minutes = int(round(min(8.0, max(0.5, float(state.get("daily_hours") or 2))) * 60))
     exam = state.get("exam_date")
     exam_date = date.fromisoformat(str(exam)) if exam else None
 
@@ -179,13 +179,16 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
         spread_due[str(t.get("id"))] = today + timedelta(days=i // per_day_backlog)
 
     routine = []
+    total_days = days
+    if exam_date:
+        total_days = max(1, min(days, (exam_date - today).days or 1))
     strong_given_week_slot: set[str] = set()
     scheduled_count: dict[str, int] = {}  # rotate: later days pick fresher topics
     for offset in range(days):
         day = today + timedelta(days=offset)
-        if exam_date and day > exam_date:
-            break
-        fortnight = bool(exam_date and 0 <= (exam_date - day).days <= 14)
+        if exam_date and day >= exam_date and offset > 0:
+            break  # exam day itself is not a study day (days_remaining = exam - today)
+        fortnight = bool(exam_date and 1 <= (exam_date - day).days <= 14)
         split = EXAM_FORTNIGHT_SPLIT if fortnight else DAILY_SPLIT
         budget = {k: int(round(daily_minutes * v)) for k, v in split.items()}
         budget["study"] += daily_minutes - sum(budget.values())
@@ -200,6 +203,11 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                     in ("weak", "not_enough_data", "improving")
                     or t.get("mark") in ("not_started", "shaky")]
         revision = [t for t in topics if due_on(t)]
+        if not revision:
+            # Nothing due (new student): revision share must not collapse into
+            # study (80/0/20). Early-revise weak/done topics instead.
+            revision = [t for t in topics if t.get("mark") in ("done", "shaky")
+                        or topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)) in ("weak", "improving")] or list(topics)
         quiz_pool = [t for t in topics
                      if int(t.get("answered") or 0) < MIN_QUESTIONS_FOR_SCORE
                      or topic_status(float(t.get("score") or 0),
@@ -228,11 +236,15 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                 extra = _pick(pool, leftover, kind, day, focus, used, per_task=per, scheduled=scheduled_count)
                 tasks += extra
                 leftover -= sum(t["minutes"] for t in extra)
-            if leftover > 0 and tasks:  # few topics: lengthen top task
-                tasks[0]["minutes"] += leftover
-                leftover = 0
+            while leftover > 0 and tasks:
+                # Few topics: repeat top topic as separate capped sessions,
+                # never one giant 180-min block.
+                block = min(25, leftover)
+                tasks.append({**tasks[0], "minutes": block,
+                              "reason": str(tasks[0].get("reason") or "") + " (continued session)"})
+                leftover -= block
         # Balance: strong subjects keep a small weekly slot (once in 7 days).
-        if offset == 6 or (days < 7 and offset == days - 1):
+        if offset == total_days - 1:
             for t in topics:
                 subj = str(t.get("subject"))
                 if (topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)) == "strong"

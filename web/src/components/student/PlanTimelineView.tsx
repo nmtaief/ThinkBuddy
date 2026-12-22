@@ -228,12 +228,8 @@ export default function PlanTimelineView({
   lang = "bn",
   onNavigateTab,
 }: PlanTimelineViewProps) {
-  const [schedule, setSchedule] = useState<DayPlan[]>(DEFAULT_7_DAY_SCHEDULE);
-  const [activeDayIndex, setActiveDayIndex] = useState<number>(() => {
-    const day = new Date().getDay();
-    const map = [1, 2, 3, 4, 5, 6, 0];
-    return map[day];
-  });
+  const [schedule, setSchedule] = useState<DayPlan[]>([]); // no invented default routine
+  const [activeDayIndex, setActiveDayIndex] = useState<number>(0); // routine[0] is today
   const [viewMode, setViewMode] = useState<"timetable" | "subjects" | "exam_day" | "syllabus">("timetable");
 
   // Exam Timetable & Syllabus State
@@ -385,11 +381,11 @@ export default function PlanTimelineView({
   const currentPhase = detectPlannerPhase(timetable, new Date());
   const examInfo = todayData?.exam_countdown || {
     exam_name: timetable[0]?.subject_name_bn || "টার্গেট পরীক্ষা",
-    days_left: currentPhase.days_to_first_exam || 14,
+    days_left: currentPhase.days_to_first_exam ?? 0,
     total_chapters: 55,
   };
 
-  const daysLeft = currentPhase.days_to_first_exam ?? examInfo.days_left ?? 14;
+  const daysLeft = currentPhase.days_to_first_exam ?? examInfo.days_left ?? 0;
   const currentDayPlan = schedule[activeDayIndex] || schedule[0];
 
   const dayLabels = [
@@ -587,14 +583,13 @@ export default function PlanTimelineView({
         {viewMode === "timetable" && (
           <>
             <div className="grid grid-cols-2 sm:grid-cols-7 gap-2">
-              {dayLabels.map((d, idx) => {
+              {schedule.map((d, idx) => {
                 const isSelected = activeDayIndex === idx;
-                const p = schedule[idx];
-                const totalM = p ? p.daily_total_minutes : 180;
+                const totalM = d.daily_total_minutes;
 
                 return (
                   <button
-                    key={d.id}
+                    key={`${d.day_id}-${idx}`}
                     onClick={() => setActiveDayIndex(idx)}
                     className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 ${
                       isSelected
@@ -620,7 +615,7 @@ export default function PlanTimelineView({
                     >
                       {d.is_weekend
                         ? lang === "bn"
-                          ? "ছুটি (২ঘণ্টা রিভিশন)"
+                          ? `ছুটি (${d.daily_revision_minutes}মি রিভিশন)`
                           : "Holiday"
                         : lang === "bn"
                         ? "স্কুল দিন"
@@ -640,9 +635,7 @@ export default function PlanTimelineView({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 pb-3">
                   <div className="flex items-center gap-2">
                     <h4 className="text-base font-extrabold text-slate-900 dark:text-white">
-                      {lang === "bn"
-                        ? dayLabels[activeDayIndex]?.name_bn
-                        : dayLabels[activeDayIndex]?.name_en}
+                      {lang === "bn" ? currentDayPlan.day_name_bn : currentDayPlan.day_name_en}
                     </h4>
                     <span
                       className={`text-xs font-bold px-2 py-0.5 rounded-full ${
@@ -667,7 +660,7 @@ export default function PlanTimelineView({
                       {Math.floor(currentDayPlan.daily_total_minutes / 60)} ঘণ্টা{" "}
                       {currentDayPlan.daily_total_minutes % 60} মিনিট
                     </strong>{" "}
-                    • {lang === "bn" ? "৭৫% নতুন পড়া + ২৫% রিভিশন" : "75% Study + 25% Revision"}
+                    • {lang === "bn" ? "৫০% পড়া + ৩০% রিভিশন + ২০% কুইজ" : "50% Study + 30% Revision + 20% Quiz"}
                   </div>
                 </div>
 
@@ -692,14 +685,14 @@ export default function PlanTimelineView({
                         <div
                           className="bg-indigo-600 h-full"
                           style={{
-                            width: `${Math.round((item.study_minutes / item.total_minutes) * 100)}%`,
+                            width: `${item.total_minutes ? Math.round((item.study_minutes / item.total_minutes) * 100) : 0}%`,
                           }}
                           title={`নতুন পড়া: ${item.study_minutes} মি`}
                         />
                         <div
                           className="bg-emerald-500 h-full"
                           style={{
-                            width: `${Math.round((item.revision_minutes / item.total_minutes) * 100)}%`,
+                            width: `${item.total_minutes ? Math.round((item.revision_minutes / item.total_minutes) * 100) : 0}%`,
                           }}
                           title={`স্পেসড রিভিশন: ${item.revision_minutes} মি`}
                         />
@@ -709,13 +702,13 @@ export default function PlanTimelineView({
                         <span className="flex items-center gap-1">
                           <BookOpen className="w-3 h-3 text-indigo-500" />
                           {lang === "bn"
-                            ? `পড়া: ${toBengaliDigits(item.study_minutes)} মি (৭৫%)`
+                            ? `পড়া: ${toBengaliDigits(item.study_minutes)} মি (${item.total_minutes ? Math.round(item.study_minutes/item.total_minutes*100) : 0}%)`
                             : `Study: ${item.study_minutes}m`}
                         </span>
                         <span className="flex items-center gap-1">
                           <RotateCcw className="w-3 h-3 text-emerald-500" />
                           {lang === "bn"
-                            ? `রিভিশন: ${toBengaliDigits(item.revision_minutes)} মি (২৫%)`
+                            ? `রিভিশন: ${toBengaliDigits(item.revision_minutes)} মি (${item.total_minutes ? Math.round(item.revision_minutes/item.total_minutes*100) : 0}%)`
                             : `Rev: ${item.revision_minutes}m`}
                         </span>
                       </div>
