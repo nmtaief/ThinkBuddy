@@ -46,6 +46,34 @@ export const TodayView: React.FC<TodayViewProps> = ({
   });
 
   const [selectedStudyTask, setSelectedStudyTask] = useState<StudyTask | null>(null);
+  // Buddy's shown node lags the real current node by one beat, so when a
+  // session is completed inside (or elsewhere) and home is revisited, Buddy
+  // glides from the previous node to the new current node instead of jumping.
+  const buddyStorageKey = `tb_buddy_path_idx_${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`;
+  const [buddyDisplayIdx, setBuddyDisplayIdx] = useState<number | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = sessionStorage.getItem(buddyStorageKey);
+        if (stored !== null) { const n = parseInt(stored, 10); if (!Number.isNaN(n)) return n; }
+      } catch {}
+    }
+    return null;
+  });
+  const buddyTargetRef = useRef<number | null>(null);
+  useEffect(() => {
+    const target = buddyTargetRef.current;
+    if (target === null || target < 0) return;
+    if (buddyDisplayIdx === null || buddyDisplayIdx === target) {
+      try { sessionStorage.setItem(buddyStorageKey, String(target)); } catch {}
+      if (buddyDisplayIdx === null) setBuddyDisplayIdx(target);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setBuddyDisplayIdx(target);
+      try { sessionStorage.setItem(buddyStorageKey, String(target)); } catch {}
+    }, 140);
+    return () => clearTimeout(timer);
+  });
   const [pathW, setPathW] = useState(900);
   const pathRo = useRef<ResizeObserver | null>(null);
   const pathRef = useCallback((el: HTMLDivElement | null) => {
@@ -174,28 +202,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
     setExamPlan(replanned);
   };
 
-  const handleToggleBlock = (blockId: string) => {
-    setCompletedTaskIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(blockId)) next.delete(blockId);
-      else next.add(blockId);
-
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem(`tb_completed_task_ids_${`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`}`, JSON.stringify(Array.from(next)));
-          localStorage.setItem("tb_completed_tasks_count", String(next.size));
-          window.dispatchEvent(new Event("tb_performance_updated"));
-        } catch {}
-      }
-      return next;
-    });
-    onToggleTask(blockId, completedTaskIds.has(blockId) ? "pending" : "completed");
-  };
-
-  const handleToggle = (task: StudyTask) => {
-    const nextStatus: StudyTask["status"] = task.status === "completed" ? "pending" : "completed";
-    handleToggleBlock(task.id);
-  };
 
   const handleStudySessionComplete = (
     taskId: string,
@@ -294,6 +300,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const pathItems: any[] = _blocks;
   const currentIdx = pathItems.findIndex((b) => !completedTaskIds.has(b.id));
   const buddyIdx = currentIdx === -1 ? pathItems.length - 1 : currentIdx;
+  buddyTargetRef.current = buddyIdx;
+  const buddyShownIdx = buddyDisplayIdx === null ? buddyIdx
+    : Math.max(0, Math.min(buddyDisplayIdx, pathItems.length - 1));
   const POS: [number, number][] = [[13,96],[35,56],[57,24],[79,76],[60,300],[38,340],[16,392],[38,600]];
   const nodePos = (i: number): [number, number] => [POS[i % 8][0], POS[i % 8][1] + Math.floor(i / 8) * 760];
   const pathHeight = pathItems.length ? nodePos(pathItems.length - 1)[1] + 200 : 0;
@@ -307,6 +316,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
     return d;
   };
   const pts = pathItems.map((_, i) => { const [x, y] = nodePos(i); return { x: (x / 100) * pathW, y: y + 22 }; });
+  const itemTitle = (item: any) => useRoutine ? localizeText(lang, item.title)
+    : (lang === "bn" ? item.chapter_title_bn : localizeText(lang, item.chapter_title_en || item.chapter_title_bn));
   const startItem = (item: any) => {
     if (useRoutine) {
       if (onNavigateTab && item.task_type === "revision") onNavigateTab("revision");
@@ -400,6 +411,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <h2 className="tb-editorial-heading">
           {isExamMode ? L(lang, "আজকের গ্যাপ মাইক্রো-প্ল্যান", "Today's gap micro-plan") : L(lang, "আজকের রুটিন", "Today's routine")}
         </h2>
+        {pathItems.length > 0 && (
+          <p className="tb-path-hint">{L(lang, "বাডি বা বৃত্তে ট্যাপ করলেই সেশন শুরু হবে", "Tap Buddy or a circle to start")}</p>
+        )}
         {pathItems.length === 0 ? (
           <p className="tb-editorial-empty">{t.student.noTasksToday}</p>
         ) : (
@@ -412,35 +426,35 @@ export const TodayView: React.FC<TodayViewProps> = ({
               const isCompleted = completedTaskIds.has(item.id);
               const isCurrent = i === currentIdx;
               const [x, y] = nodePos(i);
-              const title = useRoutine ? localizeText(lang, item.title)
-                : (lang === "bn" ? item.chapter_title_bn : localizeText(lang, item.chapter_title_en || item.chapter_title_bn));
+              const title = itemTitle(item);
               const kind = useRoutine
                 ? `${localizeText(lang, item.subject)} · ${localizeText(lang, item.task_type)} · ${fmtNum(lang, item.estimated_minutes || 0)} ${L(lang, "মি", "min")}`
                 : `${lang === "bn" ? item.subject_name_bn : localizeText(lang, item.subject_name_en || item.subject_name_bn)} · ${item.start_time}–${item.end_time} · ${fmtNum(lang, item.duration_minutes)} ${L(lang, "মি", "min")}`;
               const note = useRoutine ? (item.guidelines ? localizeText(lang, item.guidelines) : "")
                 : (item.why_sheet_reason ? (lang === "bn" ? item.why_sheet_reason : (item.why_sheet_reason_en || localizeText(lang, item.why_sheet_reason))) : "");
               return (
-                <div key={item.id} className={`tb-step${isCompleted ? " is-done" : ""}${isCurrent ? " is-current" : ""}${!isCompleted && !isCurrent ? " is-upcoming" : ""}`} style={{ left: `${x}%`, top: y }}>
-                  <button type="button" className="tb-step-circle" onClick={() => startItem(item)} aria-label={title}>
+                <div key={item.id} className={`tb-step${isCompleted ? " is-done" : ""}${isCurrent ? " is-current" : ""}${i === buddyIdx ? " is-buddy" : ""}${!isCompleted && !isCurrent ? " is-upcoming" : ""}`} style={{ left: `${x}%`, top: y }} onClick={() => startItem(item)}>
+                  <button type="button" className="tb-step-circle" onClick={(e) => { e.stopPropagation(); startItem(item); }} aria-label={`${L(lang, "শুরু করো", "Start")}: ${title}`}>
                     {isCurrent ? "" : isCompleted ? "✓" : fmtNum(lang, i + 1)}
                   </button>
                   <div className="tb-step-text">
                     <div className="tb-step-kind">{kind}</div>
                     <div className="tb-step-title">{title}</div>
-                    <div className="tb-step-actions">
-                      <button type="button" className="tb-step-start" onClick={() => startItem(item)}>
-                        {isCompleted ? L(lang, "আবার দেখো", "Review") : L(lang, "শুরু করো", "Start")} →
-                      </button>
-                      <button type="button" className="tb-step-toggle" onClick={() => handleToggleBlock(item.id)}>
-                        {isCompleted ? L(lang, "বাকি রাখো", "Undo") : L(lang, "শেষ", "Mark done")}
-                      </button>
-                    </div>
                   </div>
                 </div>
               );
             })}
             {buddyIdx >= 0 && (
-              <div className="tb-path-buddy" style={{ left: `${nodePos(buddyIdx)[0]}%`, top: nodePos(buddyIdx)[1] + 22 }}>
+              <div
+                className="tb-path-buddy"
+                role="button"
+                tabIndex={0}
+                aria-label={`${L(lang, "শুরু করো", "Start")}: ${itemTitle(pathItems[buddyIdx])}`}
+                title={itemTitle(pathItems[buddyIdx])}
+                style={{ left: `${nodePos(buddyShownIdx)[0]}%`, top: nodePos(buddyShownIdx)[1] + 22 }}
+                onClick={() => startItem(pathItems[buddyIdx])}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); startItem(pathItems[buddyIdx]); } }}
+              >
                 <ThinkBuddyMascot state={todayMascotState} performanceTone={dailyProgressPct >= 75 ? "excellent" : undefined} size={72} customBubble={todayMascotBubble} />
               </div>
             )}
