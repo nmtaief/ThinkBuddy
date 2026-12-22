@@ -329,8 +329,8 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                       <span
                         className="badge"
                         style={{
-                          backgroundColor: q.type === "ka_knowledge" ? "#e0e7ff" : "#dbeafe",
-                          color: q.type === "ka_knowledge" ? "#3730a3" : "#1e40af",
+                          backgroundColor: q.type === "ka_knowledge" ? "var(--tb-highlight-wash)" : "var(--tb-highlight-wash)",
+                          color: q.type === "ka_knowledge" ? "var(--tb-highlight)" : "var(--tb-highlight)",
                           fontWeight: 700,
                           fontSize: "11px",
                         }}
@@ -403,12 +403,12 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          {evalRes.is_full_marks ? <CheckCircle size={20} color="var(--color-success)" /> : <AlertCircle size={20} color="#d97706" />}
+                          {evalRes.is_full_marks ? <CheckCircle size={20} color="var(--color-success)" /> : <AlertCircle size={20} color="var(--tb-pop)" />}
                           <span style={{ fontWeight: 700, fontSize: "var(--text-sm)" }}>
                             প্রাপ্ত নম্বর: {toBengaliDigits(evalRes.score)} / {toBengaliDigits(evalRes.max_marks)}
                           </span>
                         </div>
-                        <span style={{ fontSize: "11px", fontWeight: 600, color: evalRes.is_full_marks ? "var(--color-success)" : "#d97706" }}>
+                        <span style={{ fontSize: "11px", fontWeight: 600, color: evalRes.is_full_marks ? "var(--color-success)" : "var(--tb-pop)" }}>
                           {evalRes.is_full_marks ? "✓ পূর্ণ নম্বর অর্জিত" : "আংশিক মূল্যায়ন"}
                         </span>
                       </div>
@@ -423,7 +423,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                           <span style={{ fontWeight: 600, color: "var(--color-text-secondary)" }}>শনাক্তকৃত কী-ওয়ার্ড:</span>
                           {evalRes.matched_keywords.length > 0 ? (
                             evalRes.matched_keywords.map((k, i) => (
-                              <span key={i} style={{ backgroundColor: "#dcfce7", color: "#166534", padding: "1px 6px", borderRadius: 4, fontWeight: 600 }}>
+                              <span key={i} style={{ backgroundColor: "var(--tb-accent-wash)", color: "var(--tb-accent)", padding: "1px 6px", borderRadius: 4, fontWeight: 600 }}>
                                 ✓ {k}
                               </span>
                             ))
@@ -434,9 +434,9 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
 
                         {evalRes.missing_keywords.length > 0 && (
                           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                            <span style={{ fontWeight: 600, color: "#b45309" }}>অনুপস্থিত বা আবশ্যক পয়েন্ট:</span>
+                            <span style={{ fontWeight: 600, color: "var(--tb-pop)" }}>অনুপস্থিত বা আবশ্যক পয়েন্ট:</span>
                             {evalRes.missing_keywords.map((k, i) => (
-                              <span key={i} style={{ backgroundColor: "#fef3c7", color: "#92400e", padding: "1px 6px", borderRadius: 4 }}>
+                              <span key={i} style={{ backgroundColor: "var(--tb-pop-wash)", color: "var(--tb-pop)", padding: "1px 6px", borderRadius: 4 }}>
                                 ⚠️ {k}
                               </span>
                             ))}
@@ -587,7 +587,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
               >
                 {t.student.practiceQuizNotice}
               </p>
-              {quizError && <p style={{color:"#dc2626",fontSize:"var(--text-sm)",marginBottom:12}}>{quizError}</p>}
+              {quizError && <p style={{color:"var(--tb-wrong)",fontSize:"var(--text-sm)",marginBottom:12}}>{quizError}</p>}
               <button onClick={startQuiz} disabled={loading} className="btn-primary touch-target">
                 {loading ? "শুরু হচ্ছে..." : "অনুশীলন শুরু করুন"}
               </button>
@@ -832,7 +832,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                       />
                       <div style={{ flex: 1, minWidth: 220 }}>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, marginBottom: 4 }}>
-                          <div style={{ fontWeight: 700, color: item.is_correct ? "var(--color-success)" : "#dc2626" }}>
+                          <div style={{ fontWeight: 700, color: item.is_correct ? "var(--color-success)" : "var(--tb-wrong)" }}>
                             {item.is_correct
                               ? (lang === "bn" ? "✅ সঠিক উত্তর দিয়েছো!" : "✅ Correct Answer!")
                               : (lang === "bn" ? "❌ ভুল উত্তর — চলো সঠিক ব্যাখ্যাটি দেখি!" : "❌ Incorrect — let's review why!")}
@@ -847,8 +847,8 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                               padding: "4px 10px",
                               borderRadius: "var(--radius-full)",
                               border: `1px solid ${item.is_correct ? "rgba(16, 185, 129, 0.45)" : "rgba(220, 38, 38, 0.4)"}`,
-                              backgroundColor: isThisSpeaking ? (item.is_correct ? "#059669" : "#dc2626") : "#ffffff",
-                              color: isThisSpeaking ? "#ffffff" : (item.is_correct ? "#047857" : "#b91c1c"),
+                              backgroundColor: isThisSpeaking ? (item.is_correct ? "var(--tb-accent)" : "var(--tb-wrong)") : "#ffffff",
+                              color: isThisSpeaking ? "#ffffff" : (item.is_correct ? "var(--tb-accent)" : "var(--tb-wrong)"),
                               fontSize: "11px",
                               fontWeight: 700,
                               cursor: "pointer",

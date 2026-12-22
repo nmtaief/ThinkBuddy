@@ -339,10 +339,9 @@ export default function Home() {
   useEffect(() => {
     try {
       const savedTheme = localStorage.getItem("tb_theme") as "light" | "dark" | null;
-      const prefersDark = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      const initialTheme = savedTheme || (prefersDark ? "dark" : "light");
+      const initialTheme = savedTheme === "dark" ? "dark" : "light"; // light default
       setTheme(initialTheme);
-      document.documentElement.setAttribute("data-theme", initialTheme);
+      document.documentElement.setAttribute("data-theme", initialTheme); document.documentElement.style.colorScheme = initialTheme;
       if (initialTheme === "dark") {
         document.documentElement.classList.add("dark");
       } else {
@@ -374,7 +373,7 @@ export default function Home() {
     setTheme((prev) => {
       const next = prev === "light" ? "dark" : "light";
       if (typeof document !== "undefined") {
-        document.documentElement.setAttribute("data-theme", next);
+        document.documentElement.setAttribute("data-theme", next); document.documentElement.style.colorScheme = next;
         if (next === "dark") {
           document.documentElement.classList.add("dark");
         } else {

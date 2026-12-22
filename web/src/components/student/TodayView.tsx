@@ -314,15 +314,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
           />
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <Sparkles size={16} style={{ color: isExamMode ? "#6366f1" : "var(--color-primary)" }} />
+              <Sparkles size={16} style={{ color: isExamMode ? "var(--tb-highlight)" : "var(--color-primary)" }} />
               <span
                 style={{
                   fontSize: "var(--text-xs)",
                   fontWeight: 800,
-                  color: isExamMode ? "#4f46e5" : "var(--color-primary)",
+                  color: isExamMode ? "var(--tb-highlight)" : "var(--color-primary)",
                   padding: "2px 8px",
                   borderRadius: "12px",
-                  backgroundColor: isExamMode ? "#e0e7ff" : "var(--color-primary-surface)",
+                  backgroundColor: isExamMode ? "var(--tb-highlight-wash)" : "var(--color-primary-surface)",
                 }}
               >
                 {inlineBadgeLabel}
@@ -372,7 +372,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             display: "flex",
             alignItems: "center",
             gap: "var(--space-4)",
-            borderLeft: isExamMode ? "4px solid #6366f1" : "4px solid var(--color-warning)",
+            borderLeft: isExamMode ? "4px solid var(--tb-highlight)" : "4px solid var(--color-warning)",
           }}
         >
           <div
@@ -380,8 +380,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
               width: 52,
               height: 52,
               borderRadius: "var(--radius-full)",
-              backgroundColor: isExamMode ? "#e0e7ff" : "var(--color-warning-surface)",
-              color: isExamMode ? "#4f46e5" : "var(--color-warning)",
+              backgroundColor: isExamMode ? "var(--tb-highlight-wash)" : "var(--color-warning-surface)",
+              color: isExamMode ? "var(--tb-highlight)" : "var(--color-warning)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -446,7 +446,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <div
           className="card"
           style={{
-            borderLeft: "4px solid #f59e0b",
+            borderLeft: "4px solid var(--tb-pop)",
             backgroundColor: "rgba(245, 158, 11, 0.08)",
             padding: "var(--space-4)",
             display: "flex",
@@ -455,8 +455,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <AlertTriangle size={18} style={{ color: "#d97706" }} />
-            <span style={{ fontSize: "var(--text-sm)", fontWeight: 800, color: "#b45309" }}>
+            <AlertTriangle size={18} style={{ color: "var(--tb-pop)" }} />
+            <span style={{ fontSize: "var(--text-sm)", fontWeight: 800, color: "var(--tb-pop)" }}>
               {examPlan.feasibility_warning.message_bn}
             </span>
           </div>
@@ -474,13 +474,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 style={{
                   padding: "10px 14px",
                   borderRadius: "8px",
-                  border: userChoice === opt.id ? "2px solid #b45309" : "1px solid var(--color-border)",
-                  backgroundColor: userChoice === opt.id ? "#fef3c7" : "var(--color-surface)",
+                  border: userChoice === opt.id ? "2px solid var(--tb-pop)" : "1px solid var(--color-border)",
+                  backgroundColor: userChoice === opt.id ? "var(--tb-pop-wash)" : "var(--color-surface)",
                   textAlign: "left",
                   cursor: "pointer",
                 }}
               >
-                <div style={{ fontSize: "12px", fontWeight: 800, color: "#92400e" }}>{opt.title_bn}</div>
+                <div style={{ fontSize: "12px", fontWeight: 800, color: "var(--tb-pop)" }}>{opt.title_bn}</div>
                 <div style={{ fontSize: "11px", color: "var(--color-text-muted)", marginTop: 2 }}>
                   {opt.description_bn}
                 </div>
@@ -517,7 +517,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   <div>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                       <span style={{ backgroundColor: "var(--color-primary-surface)", color: "var(--color-primary)", fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "6px" }}>{task.subject}</span>
-                      <span style={{ fontSize: "11px", fontWeight: 800, padding: "2px 8px", borderRadius: "6px", backgroundColor: "#e0e7ff", color: "#4338ca" }}>{task.task_type}</span>
+                      <span style={{ fontSize: "11px", fontWeight: 800, padding: "2px 8px", borderRadius: "6px", backgroundColor: "var(--tb-highlight-wash)", color: "var(--tb-highlight)" }}>{task.task_type}</span>
                       <span style={{ fontSize: "11px", color: "var(--color-text-muted)" }}>{toBengaliDigits(task.estimated_minutes || 0)} মি</span>
                     </div>
                     <h3 style={{ fontSize: "var(--text-base)", fontWeight: 700, marginTop: "var(--space-1)", textDecoration: isCompleted ? "line-through" : "none" }}>{task.title}</h3>
@@ -537,20 +537,20 @@ export const TodayView: React.FC<TodayViewProps> = ({
             const isCompleted = completedTaskIds.has(block.id);
 
             // Chip styling
-            let chipBg = "#e0e7ff";
-            let chipColor = "#4338ca";
+            let chipBg = "var(--tb-highlight-wash)";
+            let chipColor = "var(--tb-highlight)";
             if (block.task_type === "remaining_syllabus") {
-              chipBg = "#ffe4e6";
-              chipColor = "#be123c"; // Crimson for "বাকি সিলেবাস"
+              chipBg = "var(--tb-wrong-wash)";
+              chipColor = "var(--tb-wrong)"; // Crimson for "বাকি সিলেবাস"
             } else if (block.task_type === "needs_practice") {
-              chipBg = "#fef3c7";
-              chipColor = "#b45309"; // Amber for "আরও অনুশীলন"
+              chipBg = "var(--tb-pop-wash)";
+              chipColor = "var(--tb-pop)"; // Amber for "আরও অনুশীলন"
             } else if (block.task_type === "formula_pass") {
-              chipBg = "#ecfdf5";
-              chipColor = "#047857"; // Emerald for "ফর্মুলা"
+              chipBg = "var(--tb-accent-wash)";
+              chipColor = "var(--tb-accent)"; // Emerald for "ফর্মুলা"
             } else if (block.task_type === "light_review") {
-              chipBg = "#f3e8ff";
-              chipColor = "#6b21a8"; // Purple for "হালকা রিভিশন"
+              chipBg = "var(--tb-highlight-wash)";
+              chipColor = "var(--tb-highlight)"; // Purple for "হালকা রিভিশন"
             }
 
             return (
@@ -647,10 +647,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       backgroundColor: "var(--color-surface-hover)",
                       padding: "var(--space-2) var(--space-3)",
                       borderRadius: "var(--radius-sm)",
-                      borderLeft: "3px solid #6366f1",
+                      borderLeft: "3px solid var(--tb-highlight)",
                     }}
                   >
-                    <HelpCircle size={14} style={{ color: "#6366f1", flexShrink: 0 }} />
+                    <HelpCircle size={14} style={{ color: "var(--tb-highlight)", flexShrink: 0 }} />
                     <span>{block.why_sheet_reason}</span>
                   </div>
                 )}
