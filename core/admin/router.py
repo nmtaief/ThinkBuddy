@@ -53,6 +53,21 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin", tags=["Admin"])
 
 
+@router.post("/users/disable-loadtest", tags=["Admin"])
+async def admin_disable_loadtest(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)]):
+    """Disable load-test accounts (loadtest-*@example.com) + revoke sessions."""
+    from sqlalchemy import delete as _delete, update as _update
+    from core.auth.models import Session as DbSession
+    ids = [r[0] for r in (await db.execute(
+        select(User.id).where(User.email.like("loadtest-%@example.com")))).all()]
+    if ids:
+        await db.execute(_update(User).where(User.id.in_(ids)).values(
+            status="disabled", password_hash=None))
+        await db.execute(_delete(DbSession).where(DbSession.user_id.in_(ids)))
+        await db.commit()
+    return {"disabled": len(ids)}
+
+
 @router.get("/dashboard", tags=["Admin"])
 async def admin_dashboard(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)]):
     import os
