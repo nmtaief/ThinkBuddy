@@ -5,6 +5,8 @@ import type { DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
 // this same routine — never a separately computed allocation schedule.
 export interface LoopTask { topic_id: string; subject: string; title: string; kind: string; minutes: number; score?: number; status?: string; reason?: string }
 export interface LoopDay { date: string; planned_minutes: number; exam_fortnight?: boolean; split_minutes?: Record<string, number>; tasks: LoopTask[] }
+// Nightly AI review from the same study-loop payload (backend `nightly`).
+export interface LoopNightly { last_run_date?: string | null; recommendation?: string | null; weak_subjects?: string[]; focus_subjects?: string[]; cost_bdt?: number | null }
 
 const DAYS = [
   { day_id: "sun", bn: "রবিবার", en: "Sunday" }, { day_id: "mon", bn: "সোমবার", en: "Monday" },
@@ -72,6 +74,9 @@ export function storeLoopPayload(json: any): void {
       put("tb_study_loop_routine", json.routine.length ? JSON.stringify(json.routine) : null);
       put("tb_active_schedule", json.routine.length ? JSON.stringify(routineToSchedule(json.routine)) : null);
     }
+    if ("nightly" in json) {
+      put("tb_study_loop_nightly", json.nightly ? JSON.stringify(json.nightly) : null);
+    }
     const setup = json.setup || json;
     if (setup?.exam_date) put("tb_exam_date", String(setup.exam_date));
     if (setup?.daily_hours) put("tb_daily_hours", String(setup.daily_hours));
@@ -104,4 +109,12 @@ export function loadStoredRoutine(): LoopDay[] {
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch { return []; }
+}
+
+export function loadStoredNightly(): LoopNightly | null {
+  try {
+    const raw = localStorage.getItem("tb_study_loop_nightly");
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch { return null; }
 }
