@@ -1,3 +1,4 @@
+import { isSelectedTopic } from "@/lib/routine-sync";
 export interface AuthenticRevisionItem {
   id: string;
   subject: string;
@@ -18,45 +19,6 @@ export interface AuthenticRevisionItem {
   };
 }
 
-const DEFAULT_QUEUE: AuthenticRevisionItem[] = [
-  {
-    id: "rev_math_1",
-    subject: "সাধারণ গণিত",
-    chapter_title: "অধ্যায় ১: প্যাটার্ন",
-    book_title: "অষ্টম শ্রেণি গণিত (NCTB)",
-    printed_page_start: 1,
-    printed_page_end: 5,
-    box: 2,
-    interval_days: 3,
-    is_due: true,
-    question: {
-      question_bn: "গণিতে সবচেয়ে ছোট স্বাভাবিক মৌলিক সংখ্যা কোনটি?",
-      options_bn: ["১", "০", "২", "৩"],
-      correctIndex: 2,
-      explanation_bn: "২ হলো গণিতের ক্ষুদ্রতম এবং একমাত্র জোড় মৌলিক সংখ্যা।",
-      textbook_page: 3,
-    },
-  },
-  {
-    id: "rev_math_2",
-    subject: "সাধারণ গণিত",
-    chapter_title: "অধ্যায় ২: মুনাফা",
-    book_title: "অষ্টম শ্রেণি গণিত (NCTB)",
-    printed_page_start: 14,
-    printed_page_end: 20,
-    box: 1,
-    interval_days: 1,
-    is_due: true,
-    question: {
-      question_bn: "সরল মুনাফা নির্ণয়ের সঠিক সূত্র কোনটি?",
-      options_bn: ["I = P / rn", "I = Pr / n", "I = P(1 + r)^n", "I = Prn"],
-      correctIndex: 3,
-      explanation_bn: "সরল মুনাফা I = Prn (যেখানে P আসল, r মুনাফার হার এবং n সময়)।",
-      textbook_page: 16,
-    },
-  },
-];
-
 const LADDER = [1, 3, 7, 16];
 
 export function getActiveRevisionQueue(): AuthenticRevisionItem[] {
@@ -64,13 +26,13 @@ export function getActiveRevisionQueue(): AuthenticRevisionItem[] {
   // backend revision_due dates. Demo defaults only before any setup.
   if (typeof window !== "undefined") {
     try {
-      const topics = JSON.parse(
-        localStorage.getItem("tb_study_loop_scores") ||
-        localStorage.getItem("tb_study_loop_topics") || "[]");
+      const parse = (k: string) => { try { const v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+      const scores = parse("tb_study_loop_scores");
+      const topics = scores.length ? scores : parse("tb_study_loop_topics");
       if (Array.isArray(topics) && topics.length > 0) {
         const today = new Date(); today.setHours(0, 0, 0, 0);
         return topics
-          .filter((t: any) => t && (t.revision_due || t.mark === "done" || (t.answered || 0) > 0))
+          .filter((t: any) => t && isSelectedTopic(t) && (t.revision_due || (t.answered || 0) > 0))
           .map((t: any) => {
             const step = Math.min(Math.max(t.revision_step || 0, 0), 3);
             const due = t.revision_due ? new Date(`${String(t.revision_due).slice(0, 10)}T00:00:00`) : null;
@@ -98,7 +60,7 @@ export function getActiveRevisionQueue(): AuthenticRevisionItem[] {
       }
     } catch {}
   }
-  return DEFAULT_QUEUE;
+  return []; // no phantom subjects: empty state until setup/study
 }
 
 export function enqueueCompletedStudySession(_payload: unknown): void {
@@ -120,7 +82,7 @@ export function recordRevisionReviewOutcome(id: string, isCorrect: boolean) {
           const step = isCorrect ? Math.min(3, (t.revision_step || 0) + 1) : 0;
           t.revision_step = step;
           const due = new Date(); due.setDate(due.getDate() + LADDER_DAYS[step]);
-          t.revision_due = due.toISOString().split("T")[0];
+          t.revision_due = `${due.getFullYear()}-${String(due.getMonth()+1).padStart(2,"0")}-${String(due.getDate()).padStart(2,"0")}`;
           newBox = step + 1;
           localStorage.setItem("tb_study_loop_scores", JSON.stringify(topics));
           localStorage.setItem("tb_study_loop_topics", JSON.stringify(topics));

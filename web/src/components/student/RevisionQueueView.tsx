@@ -22,11 +22,13 @@ import { toBengaliDigits, Language } from "@/lib/i18n";
 
 interface RevisionQueueViewProps {
   lang?: Language;
+  studentId?: string;
   onNavigateToToday?: () => void;
 }
 
 export default function RevisionQueueView({
   lang = "bn",
+  studentId,
   onNavigateToToday,
 }: RevisionQueueViewProps) {
   const [queue, setQueue] = useState<AuthenticRevisionItem[]>([]);
@@ -41,9 +43,25 @@ export default function RevisionQueueView({
 
   useEffect(() => {
     loadQueue();
+    // Revision syncs like Progress: fetch backend loop (selected subjects
+    // only) instead of trusting stale localStorage forever.
+    if (studentId) {
+      fetch(`/api/proxy/students/${studentId}/study-loop`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then(async (json) => {
+          if (json?.topics) { const { storeLoopPayload } = await import("@/lib/routine-sync"); storeLoopPayload(json); }
+          loadQueue();
+        }).catch(() => {});
+    }
     window.addEventListener("tb_study_loop_updated", loadQueue);
-    return () => window.removeEventListener("tb_study_loop_updated", loadQueue);
-  }, []);
+    window.addEventListener("tb_performance_updated", loadQueue);
+    window.addEventListener("storage", loadQueue);
+    return () => {
+      window.removeEventListener("tb_study_loop_updated", loadQueue);
+      window.removeEventListener("tb_performance_updated", loadQueue);
+      window.removeEventListener("storage", loadQueue);
+    };
+  }, [studentId]);
 
   const dueItems = queue.filter((i) => i.is_due);
 
@@ -121,19 +139,19 @@ export default function RevisionQueueView({
         </button>
       </div>
 
-      {/* Leitner 5-Box Pipeline Visualization */}
+      {/* Leitner 4-Box Pipeline Visualization */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
             <Layers className="w-4 h-4 text-indigo-500" />
-            {lang === "bn" ? "লাইটনার ৪-বক্স মেমোরি পাইপলাইন" : "Leitner 5-Box Memory Pipeline"}
+            {lang === "bn" ? "লাইটনার ৪-বক্স মেমোরি পাইপলাইন" : "Leitner 4-Box Memory Pipeline"}
           </h3>
           <span className="text-xs text-slate-500 font-medium">
             {lang === "bn" ? `মোট অধ্যায় কিউ: ${toBengaliDigits(queue.length)}টি` : `Total Queued: ${queue.length} topics`}
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {/* Box 1 */}
           <div
             onClick={() => setSelectedFilter(selectedFilter === 1 ? "all" : 1)}
@@ -246,7 +264,7 @@ export default function RevisionQueueView({
           {lang === "bn" ? `আজকের বাকি (${toBengaliDigits(dueItems.length)})` : `Due Today (${dueItems.length})`}
         </button>
 
-        {[1, 2, 3, 4, 5].map((b) => (
+        {[1, 2, 3, 4].map((b) => (
           <button
             key={b}
             onClick={() => setSelectedFilter(b as any)}
@@ -268,7 +286,6 @@ export default function RevisionQueueView({
           if (item.box === 2) boxBadge = "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-200";
           else if (item.box === 3) boxBadge = "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border-blue-200";
           else if (item.box === 4) boxBadge = "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border-purple-200";
-          else if (item.box === 5) boxBadge = "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-200";
 
           return (
             <div

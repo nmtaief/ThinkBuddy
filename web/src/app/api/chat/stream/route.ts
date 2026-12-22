@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession, saveSession, BACKEND_GATEWAY_URL, StoredSession } from "@/lib/session";
+import { getSession, refreshSessionTokens, BACKEND_GATEWAY_URL, StoredSession } from "@/lib/session";
 import { GATEWAY_WAKEUP_MESSAGE_BN } from "@/lib/upstream";
 
 export const maxDuration = 60;
@@ -86,36 +86,16 @@ export async function POST(req: NextRequest) {
   async function refreshAccessToken(): Promise<boolean> {
     if (refreshed || !currentSession.refreshToken) return false;
     refreshed = true;
-    try {
-      const res = await fetch(`${BACKEND_GATEWAY_URL}/v1/auth/refresh`, {
-        method: "POST",
-        headers: { ...headers, Accept: "application/json" },
-        body: JSON.stringify({ refresh_token: currentSession.refreshToken }),
-        signal: AbortSignal.timeout(20000),
-      });
-      if (!res.ok) {
-        console.error("Chat token refresh failed with status", res.status);
-        return false;
-      }
-      const data = await res.json().catch(() => ({}));
-      if (!data.access_token) return false;
-      currentSession = {
-        ...currentSession,
-        accessToken: data.access_token,
-        refreshToken: data.refresh_token || currentSession.refreshToken,
-        lastActiveAt: Date.now(),
-        lastActivityAt: Date.now(),
-      };
-      headers.Authorization = `Bearer ${currentSession.accessToken}`;
-      const ttl = currentSession.user?.is_demo
-        ? Math.max(60, Math.ceil((currentSession.createdAt + 7200 * 1000 - Date.now()) / 1000))
-        : undefined;
-      await saveSession(currentSession, ttl).catch(() => undefined);
-      return true;
-    } catch (err) {
-      console.error("Chat token refresh error:", err);
-      return false;
-    }
+    // Shared single-flight helper (same lock as BFF proxy): rotation reuse
+    // would revoke every session, so chat must not refresh independently.
+    const updated = await refreshSessionTokens(currentSession, {
+      "X-Client-Form-Factor": formFactor,
+      "Accept-Language": acceptLang,
+    });
+    if (!updated) return false;
+    currentSession = updated;
+    headers.Authorization = `Bearer ${currentSession.accessToken}`;
+    return true;
   }
 
   async function createChatSession(): Promise<{ id?: string; status: number }> {

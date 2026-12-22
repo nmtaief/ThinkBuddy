@@ -32,6 +32,7 @@ STATE_KEY = "study_loop_v1"
 class TopicIn(BaseModel):
     id: str = Field(min_length=1, max_length=120)
     subject: str = Field(min_length=1, max_length=100)
+    subject_slug: str | None = Field(default=None, max_length=100)
     title: str = Field(min_length=1, max_length=200)
     mark: Literal["not_started", "done", "shaky"] = "not_started"
     exam_importance: float = Field(default=1.0, ge=0.1, le=3.0)
@@ -42,7 +43,7 @@ class TopicIn(BaseModel):
 class SetupIn(BaseModel):
     class_level: int = Field(ge=1, le=12)
     exam_date: date
-    daily_hours: float = Field(ge=0.25, le=12)
+    daily_hours: float = Field(ge=0.5, le=8)
     focus_subjects: list[str] = Field(default_factory=list, max_length=2)
     topics: list[TopicIn] = Field(min_length=1, max_length=300)
 
@@ -114,8 +115,10 @@ def _payload(state: dict[str, Any]) -> dict[str, Any]:
         topics.append(item)
     topics.sort(key=lambda t: -t["priority"])
     return {
-        "setup": {k: state.get(k) for k in
+        "setup": {**{k: state.get(k) for k in
                   ("class_level", "exam_date", "daily_hours", "focus_subjects")},
+                  "selected_subject_slugs": sorted({t["subject_slug"] for t in topics if t.get("subject_slug")}),
+                  "selected_subject_names": sorted({t["subject"] for t in topics if t.get("subject")})},
         "topics": topics,
         "routine": loop.build_routine(state, today, days=7),
         "scoring": {

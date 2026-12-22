@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import RevisionSessionView from "./RevisionSessionView";
 import { getActiveRevisionQueue } from "@/lib/revision-queue-engine";
-import { loadStoredRoutine, storeLoopPayload } from "@/lib/routine-sync";
+import { loadStoredRoutine, storeLoopPayload, isSelectedTopic } from "@/lib/routine-sync";
 
 interface ProgressViewProps {
   lang: Language;
@@ -102,7 +102,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
       const savedTasks = localStorage.getItem("tb_completed_tasks_count");
       if (savedTasks !== null) setTasksCompleted(parseInt(savedTasks, 10) || 0);
       try {
-        const done = JSON.parse(localStorage.getItem(`tb_completed_task_ids_${new Date().toISOString().split("T")[0]}`) || "[]");
+        const done = JSON.parse(localStorage.getItem(`tb_completed_task_ids_${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`) || "[]");
         const routineToday = loadStoredRoutine()[0];
         if (Array.isArray(done)) { setTasksCompleted(done.length); setTotalTasks(Math.max(done.length, routineToday?.tasks?.length || 1)); }
       } catch {}
@@ -119,6 +119,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
           const seen = new Set<string>();
           setMasteryItems(
             topics
+              .filter((t: any) => isSelectedTopic(t))
               .filter((t: any) => {
                 const key = `${t.subject}|${t.title}`.toLowerCase();
                 if (seen.has(key)) return false;
@@ -149,13 +150,18 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
         }))
       );
     };
-    const fetchLoop = () => { if (studentId) {
+    let fetching = false;
+    const fetchLoop = () => { if (studentId && !fetching) { fetching = true;
       fetch(`/api/proxy/students/${studentId}/study-loop`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((json) => {
-          if (json?.topics) { storeLoopPayload(json); syncPerformance(); }
+        .then(async (r) => {
+          if (r.status === 404) { // no setup: stale subjects must not linger
+            ["tb_study_loop_scores","tb_study_loop_topics","tb_study_loop_routine","tb_active_schedule"].forEach((k)=>localStorage.removeItem(k));
+            setMasteryItems([]); return null;
+          }
+          return r.ok ? r.json() : null;
         })
-        .catch(() => {});
+        .then((json) => { if (json?.topics) { storeLoopPayload(json); syncPerformance(); } })
+        .catch(() => {}).finally(() => { fetching = false; });
     } };
     syncPerformance(); fetchLoop();
     const onUpdate = () => { syncPerformance(); fetchLoop(); };
@@ -451,7 +457,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
                     <span>
                       {lang === "bn" ? "লাইটনার বাক্স: " : "Leitner Box: "}
                       <strong className="text-slate-800 dark:text-slate-200">
-                        {lang === "bn" ? toBengaliDigits(item.box) : item.box} / ৫
+                        {lang === "bn" ? toBengaliDigits(item.box) : item.box} / {lang === "bn" ? "৪" : "4"}
                       </strong>
                     </span>
                     {item.confidence >= 0.35 && (

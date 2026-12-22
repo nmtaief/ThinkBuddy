@@ -406,6 +406,8 @@ export default function Home() {
       // Even if the server call fails, clear the local UI state; the session
       // cookie (if it survived) is the only thing a reload could restore.
     } finally {
+      // Next student/demo on this browser must not inherit subjects/scores.
+      try { ["tb_study_loop_scores","tb_study_loop_topics","tb_study_loop_routine","tb_active_schedule","tb_selected_subject_slugs","tb_selected_subject_names"].forEach((k)=>localStorage.removeItem(k)); } catch {}
       setUser(null);
       setTodayData(null);
       setChildrenList([]);
@@ -630,6 +632,7 @@ export default function Home() {
               {currentTab === "revision" && (
                 <RevisionQueueView
                   lang={lang}
+                  studentId={user.student_id || user.id}
                   onNavigateToToday={() => setCurrentTab("today")}
                 />
               )}

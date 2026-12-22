@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession, BACKEND_GATEWAY_URL, CSRF_HEADER_NAME } from "@/lib/session";
+import { getSession, refreshSessionTokens, BACKEND_GATEWAY_URL, CSRF_HEADER_NAME } from "@/lib/session";
 import { normalizeUpstreamResponse, gatewayUnavailableResponse, isJsonResponse } from "@/lib/upstream";
 
 export interface EndpointRule {
@@ -221,49 +221,59 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     targetUrl.searchParams.append(key, val);
   });
 
-  // Built-in fallback for curriculum subjects
+  const bodyText = ["POST", "PUT", "PATCH"].includes(req.method) ? await req.text() : undefined;
+  let currentSession = session;
+  // Auto-refresh: access JWT (15m) dies long before the web session (7d).
+  // On upstream 401, refresh once (single-flight, rotation-safe) and retry.
+  const upstreamFetch = async (): Promise<Response> => {
+    const doFetch = () => fetch(targetUrl.toString(), {
+      method: req.method,
+      headers: currentSession?.accessToken
+        ? { ...headers, Authorization: `Bearer ${currentSession.accessToken}` }
+        : headers,
+      body: bodyText,
+    });
+    let res = await doFetch();
+    if (res.status === 401 && currentSession?.refreshToken) {
+      const refreshed = await refreshSessionTokens(currentSession, {
+        "X-Client-Form-Factor": formFactor,
+        "Accept-Language": acceptLang,
+      });
+      if (refreshed) {
+        currentSession = refreshed;
+        res = await doFetch();
+      }
+    }
+    return res;
+  };
+
   if (endpoint === "curriculum/subjects") {
     const classLevel = parseInt(req.nextUrl.searchParams.get("class_level") || "8", 10);
     const group = req.nextUrl.searchParams.get("group") || "general";
     try {
-      const backendRes = await fetch(targetUrl.toString(), { method: req.method, headers });
+      const backendRes = await upstreamFetch();
       if (backendRes.ok && isJsonResponse(backendRes)) {
-        const data = await backendRes.text();
-        return new NextResponse(data, {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
+        return new NextResponse(await backendRes.text(), { status: 200, headers: { "Content-Type": "application/json" } });
       }
+      if (backendRes.status === 401) return normalizeUpstreamResponse(backendRes);
     } catch {}
     const { getSubjectsForClassAndGroup } = await import("@/lib/curriculum-data");
-    const subjects = getSubjectsForClassAndGroup(classLevel, group);
-    return NextResponse.json(subjects, { status: 200 });
+    return NextResponse.json(getSubjectsForClassAndGroup(classLevel, group), { status: 200 });
   }
 
-  // Built-in fallback for students onboarding activation
   if (endpoint === "students/onboarding") {
     try {
-      const fetchOptions: RequestInit = { method: req.method, headers, body: await req.text() };
-      const backendRes = await fetch(targetUrl.toString(), fetchOptions);
+      const backendRes = await upstreamFetch();
       if (backendRes.ok && isJsonResponse(backendRes)) {
-        const data = await backendRes.text();
-        return new NextResponse(data, { status: 200, headers: { "Content-Type": "application/json" } });
+        return new NextResponse(await backendRes.text(), { status: 200, headers: { "Content-Type": "application/json" } });
       }
+      if (backendRes.status === 401) return normalizeUpstreamResponse(backendRes);
     } catch {}
     return NextResponse.json({ status: "success", message: "Onboarding profile saved" }, { status: 200 });
   }
 
   try {
-    const fetchOptions: RequestInit = {
-      method: req.method,
-      headers,
-    };
-
-    if (["POST", "PUT", "PATCH"].includes(req.method)) {
-      fetchOptions.body = await req.text();
-    }
-
-    const backendRes = await fetch(targetUrl.toString(), fetchOptions);
+    const backendRes = await upstreamFetch();
     return normalizeUpstreamResponse(backendRes);
   } catch {
     return gatewayUnavailableResponse(503);
