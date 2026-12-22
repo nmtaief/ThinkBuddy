@@ -695,6 +695,7 @@ export default function Home() {
               {currentTab === "revision" && (
                 <RevisionQueueView
                   lang={lang}
+                  classLevel={user.class_level}
                   studentId={user.student_id || user.id}
                   onNavigateToToday={() => setCurrentTab("today")}
                 />

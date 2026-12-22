@@ -160,7 +160,12 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                   topic_id: topic.id,
                   attempt_id: attempt.attempt_id,
                   kind: "quiz",
-                  questions: reviewItems.map((r: QuizReviewItem) => ({ correct: !!r.is_correct })),
+                  questions: reviewItems.map((r: QuizReviewItem) => ({
+                    correct: !!r.is_correct,
+                    subject: topic.subject_slug || topic.subject,
+                    chapter: topic.title,
+                    stem: (r.question_text || "").slice(0, 500),
+                  })),
                 }),
               }).then((r) => (r.ok ? r.json() : null)).then((json) => {
                 if (json?.topics) {

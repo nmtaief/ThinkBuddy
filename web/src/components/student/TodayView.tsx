@@ -684,7 +684,13 @@ const DailyQuizSheet: React.FC<{
         body: JSON.stringify({
           topic_id: topic.id, kind: "quiz",
           attempt_id: `daily-${task.id}-${new Date().toISOString().slice(0, 10)}`,
-          questions: questions.map((q) => ({ correct: answers[q.id] === q.correctIndex })),
+          questions: questions.map((q) => ({
+            correct: answers[q.id] === q.correctIndex,
+            question_id: q.id,
+            subject: q.subject || task.subject,
+            chapter: q.chapter || chapterTitle,
+            stem: (q.question || "").slice(0, 500),
+          })),
         }),
       });
       if (res.ok) {
