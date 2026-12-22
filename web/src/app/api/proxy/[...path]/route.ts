@@ -12,6 +12,7 @@ export interface EndpointRule {
 export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "client_config", pattern: /^client\/config$/, methods: ["GET"] },
   { name: "quiz_attempts", pattern: /^quizzes\/[^/]+\/attempts$/, methods: ["POST"] },
+  { name: "student_quizzes", pattern: /^students\/[^/]+\/quizzes$/, methods: ["POST"] },
   { name: "attempt_answer", pattern: /^attempts\/[^/]+\/items\/[^/]+\/answer$/, methods: ["POST"] },
   { name: "attempt_submit", pattern: /^attempts\/[^/]+\/submit$/, methods: ["POST"] },
   { name: "attempt_review", pattern: /^attempts\/[^/]+\/review$/, methods: ["GET"] },
@@ -206,6 +207,8 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
   if (session?.accessToken) {
     headers["Authorization"] = `Bearer ${session.accessToken}`;
   }
+  const attemptToken = req.headers.get("x-attempt-token");
+  if (attemptToken) headers["X-Attempt-Token"] = attemptToken;
 
   const contentType = req.headers.get("content-type");
   if (contentType) {

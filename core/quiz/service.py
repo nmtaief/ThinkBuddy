@@ -132,6 +132,9 @@ class QuizService:
         student_id: uuid.UUID,
         client_platform: str,
         device_id: str | None = None,
+        language: str | None = None,
+        concept_ids: list[str] | None = None,
+        chapter_ids: list[uuid.UUID] | None = None,
     ) -> QuizAttempt:
         """Create a new attempt in state 'created' with short 5-minute expiry.
 
@@ -204,6 +207,9 @@ class QuizService:
             question_count=quiz.question_count,
             student_id=student_id,
             mode=quiz.mode,
+            language=language,
+            concept_ids=concept_ids,
+            chapter_ids=chapter_ids,
         )
         await self.builder.initialize_attempt_items(attempt, questions)
         await self.db.commit()
@@ -218,6 +224,9 @@ class QuizService:
         integrity_verdict: str | None = None,
         headers: dict[str, str] | None = None,
         attempt_id: uuid.UUID | None = None,
+        language: str | None = None,
+        concept_ids: list[str] | None = None,
+        chapter_ids: list[uuid.UUID] | None = None,
     ) -> StartAttemptResponse:
         """Start a new attempt or activate a created attempt, binding nonce to attempt_id."""
         # 1. Fetch quiz definition
@@ -479,6 +488,9 @@ class QuizService:
             question_count=quiz.question_count,
             student_id=student_id,
             mode=quiz.mode,
+            language=language,
+            concept_ids=concept_ids,
+            chapter_ids=chapter_ids,
         )
         items = await self.builder.initialize_attempt_items(attempt, questions)
         try:

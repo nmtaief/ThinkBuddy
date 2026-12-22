@@ -18,14 +18,27 @@ const DEFAULT_TOPICS = [
   "English | Grammar | shaky",
 ].join("\n");
 
-export const StudyLoopView: React.FC<{ studentId: string }> = ({ studentId }) => {
+export const StudyLoopView: React.FC<{ studentId: string; lang?: string }> = ({ studentId, lang = "bn" }) => {
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState("");
-  const [classLevel, setClassLevel] = useState(9);
-  const [examDate, setExamDate] = useState("");
-  const [dailyHours, setDailyHours] = useState(2);
+  const [classLevel, setClassLevel] = useState(() =>
+    typeof window !== "undefined" ? parseInt(localStorage.getItem("tb_class_level") || "9", 10) || 9 : 9);
+  const [examDate, setExamDate] = useState(() =>
+    typeof window !== "undefined" ? localStorage.getItem("tb_exam_date") || "" : "");
+  const [dailyHours, setDailyHours] = useState(() =>
+    typeof window !== "undefined" ? parseFloat(localStorage.getItem("tb_daily_hours") || "2") || 2 : 2);
   const [focus, setFocus] = useState("Math");
-  const [topicsText, setTopicsText] = useState(DEFAULT_TOPICS);
+  const [topicsText, setTopicsText] = useState(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = JSON.parse(localStorage.getItem("tb_study_loop_topics") || "[]");
+        if (Array.isArray(saved) && saved.length > 0) {
+          return saved.map((t: any) => `${t.subject} | ${t.title} | ${t.mark}`).join("\n");
+        }
+      } catch {}
+    }
+    return DEFAULT_TOPICS;
+  });
   const base = `/api/proxy/students/${studentId}/study-loop`;
 
   const call = useCallback(async (path: string, method: string, body?: any) => {
@@ -35,19 +48,44 @@ export const StudyLoopView: React.FC<{ studentId: string }> = ({ studentId }) =>
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json?.error?.message || "Study loop request failed");
     setData(json); setError("");
+    // Keep form + local sync + Progress in step with backend truth.
+    if (json?.setup) {
+      if (json.setup.class_level) setClassLevel(json.setup.class_level);
+      if (json.setup.exam_date) setExamDate(json.setup.exam_date);
+      if (json.setup.daily_hours) setDailyHours(json.setup.daily_hours);
+      if (json.setup.focus_subjects?.length) setFocus(json.setup.focus_subjects.join(", "));
+      try {
+        localStorage.setItem("tb_exam_date", json.setup.exam_date || "");
+        localStorage.setItem("tb_daily_hours", String(json.setup.daily_hours || ""));
+        localStorage.setItem("tb_class_level", String(json.setup.class_level || ""));
+        localStorage.setItem("tb_study_loop_scores", JSON.stringify(json.topics || []));
+        localStorage.setItem("tb_study_loop_topics", JSON.stringify(json.topics || []));
+      } catch {}
+      window.dispatchEvent(new Event("tb_study_loop_updated"));
+      window.dispatchEvent(new Event("tb_performance_updated"));
+    }
     return json;
   }, []);
 
   useEffect(() => { call(base, "GET").catch(() => {}); }, [base, call]);
 
   const setup = async () => {
+    const seen = new Set<string>();
     const topics = topicsText.split("\n").map((l) => l.trim()).filter(Boolean)
-      .map((line, i) => {
+      .map((line) => {
         const [subject, title, mark] = line.split("|").map((s) => s.trim());
-        return { id: `${subject}-${title}-${i}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-          subject: subject || "General", title: title || subject || "Topic",
+        const subj = subject || "General";
+        const ttl = title || subject || "Topic";
+        return { id: `${subj}-${ttl}`.toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]+/g, "-"),
+          subject: subj, title: ttl,
           mark: ["not_started", "done", "shaky"].includes(mark) ? mark : "not_started",
           exam_importance: 1.0 };
+      })
+      .filter((t) => {
+        const key = `${t.subject.toLowerCase()}|${t.title.toLowerCase()}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
       });
     try {
       await call(`${base}/setup`, "PUT", {
@@ -71,7 +109,7 @@ export const StudyLoopView: React.FC<{ studentId: string }> = ({ studentId }) =>
   return (
     <section className="rounded-2xl border p-4 space-y-4">
       <div>
-        <h2 className="font-bold text-lg">Study Loop</h2>
+        <h2 className="font-bold text-lg">{lang === "en" ? "Study Loop" : "স্টাডি লুপ (Study Loop)"}</h2>
         <p className="text-sm opacity-80">
           Set up → study → measure → score each topic → rebuild routine.
           Score = 70% old + 30% latest attempt. Under 5 questions: not enough data.

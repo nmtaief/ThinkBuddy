@@ -69,6 +69,10 @@ class CreateAttemptResponse(BaseModel):
 class StartAttemptRequest(BaseModel):
     attempt_id: uuid.UUID | None = None
     device_id: str | None = None
+    language: str | None = None
+    topic_id: str | None = None
+    concept_ids: list[str] | None = None
+    chapter_ids: list[uuid.UUID] | None = None
     integrity_verdict: str | None = None
     integrity_token: str | None = None
 

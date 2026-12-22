@@ -183,6 +183,9 @@ async def start_quiz_attempt(
         or x_device_integrity,
         headers=dict(request.headers),
         attempt_id=payload.attempt_id,
+        language=payload.language,
+        concept_ids=payload.concept_ids or ([payload.topic_id] if payload.topic_id else None),
+        chapter_ids=payload.chapter_ids,
     )
 
 

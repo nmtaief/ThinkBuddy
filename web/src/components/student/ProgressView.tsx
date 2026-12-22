@@ -21,6 +21,7 @@ import { getActiveRevisionQueue } from "@/lib/revision-queue-engine";
 
 interface ProgressViewProps {
   lang: Language;
+  studentId?: string;
 }
 
 interface ChapterMastery {
@@ -41,7 +42,7 @@ interface LastQuizResult {
   timestamp: string;
 }
 
-export const ProgressView: React.FC<ProgressViewProps> = ({ lang }) => {
+export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) => {
   const t = translations[lang];
   const [inRevisionSession, setInRevisionSession] = useState(false);
   const [coachTipIdx, setCoachTipIdx] = useState(0);
@@ -103,6 +104,33 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang }) => {
         const rawQuiz = localStorage.getItem("tb_last_quiz_result");
         if (rawQuiz) setLastQuizResult(JSON.parse(rawQuiz));
       } catch {}
+      // Study Loop topic scores are the measured truth when present:
+      // quiz/check/revision attempts propagate here immediately.
+      try {
+        const rawScores = localStorage.getItem("tb_study_loop_scores");
+        const topics = rawScores ? JSON.parse(rawScores) : [];
+        if (Array.isArray(topics) && topics.length > 0) {
+          const seen = new Set<string>();
+          setMasteryItems(
+            topics
+              .filter((t: any) => {
+                const key = `${t.subject}|${t.title}`.toLowerCase();
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+              })
+              .map((t: any) => ({
+                subject: t.subject,
+                chapter: t.title,
+                score: Math.round(t.score || 0),
+                confidence: Math.min(1, (t.answered || 0) / 10),
+                state: t.status === "strong" ? "mastered" : t.status === "weak" ? "needs_practice" : "not_enough_data",
+                box: t.status === "strong" ? 4 : t.status === "weak" ? 1 : 2,
+              }))
+          );
+          return;
+        }
+      } catch {}
       const queue = getActiveRevisionQueue();
       setMasteryItems(
         queue.map((item) => ({
@@ -115,14 +143,28 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang }) => {
         }))
       );
     };
+    syncPerformance();
+    if (studentId) {
+      fetch(`/api/proxy/students/${studentId}/study-loop`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (json?.topics) {
+            localStorage.setItem("tb_study_loop_scores", JSON.stringify(json.topics));
+            syncPerformance();
+          }
+        })
+        .catch(() => {});
+    }
 
     window.addEventListener("tb_performance_updated", syncPerformance);
+    window.addEventListener("tb_study_loop_updated", syncPerformance);
     window.addEventListener("storage", syncPerformance);
     return () => {
       window.removeEventListener("tb_performance_updated", syncPerformance);
+      window.removeEventListener("tb_study_loop_updated", syncPerformance);
       window.removeEventListener("storage", syncPerformance);
     };
-  }, []);
+  }, [studentId]);
 
   if (inRevisionSession) {
     return (
