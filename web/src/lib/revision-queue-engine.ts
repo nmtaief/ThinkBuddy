@@ -57,7 +57,47 @@ const DEFAULT_QUEUE: AuthenticRevisionItem[] = [
   },
 ];
 
+const LADDER = [1, 3, 7, 16];
+
 export function getActiveRevisionQueue(): AuthenticRevisionItem[] {
+  // Real queue: topics scored in Syllabus & Routine / Quiz, with their
+  // backend revision_due dates. Demo defaults only before any setup.
+  if (typeof window !== "undefined") {
+    try {
+      const topics = JSON.parse(
+        localStorage.getItem("tb_study_loop_scores") ||
+        localStorage.getItem("tb_study_loop_topics") || "[]");
+      if (Array.isArray(topics) && topics.length > 0) {
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        return topics
+          .filter((t: any) => t && (t.revision_due || t.mark === "done" || (t.answered || 0) > 0))
+          .map((t: any) => {
+            const step = Math.min(Math.max(t.revision_step || 0, 0), 3);
+            const due = t.revision_due ? new Date(`${String(t.revision_due).slice(0, 10)}T00:00:00`) : null;
+            return {
+              id: String(t.id),
+              subject: t.subject || "",
+              chapter_title: t.title || "",
+              book_title: t.subject || "",
+              printed_page_start: 1,
+              printed_page_end: 1,
+              box: step + 1,
+              interval_days: LADDER[step],
+              is_due: !due || due <= today,
+              due_date: t.revision_due || undefined,
+              question: {
+                question_bn: `${t.title || ""} — score ${Math.round(t.score || 0)}, ${t.correct || 0}/${t.answered || 0} correct. Revise this chapter, then take its 5-question check in Syllabus & Routine.`,
+                options_bn: ["Revised", "Not yet"],
+                correctIndex: 0,
+                explanation_bn: "Revision ladder: 1, 3, 7, 16 days. Score = 70% old + 30% latest attempt.",
+                textbook_page: 1,
+              },
+            } as AuthenticRevisionItem;
+          })
+          .sort((a, b) => Number(b.is_due) - Number(a.is_due));
+      }
+    } catch {}
+  }
   return DEFAULT_QUEUE;
 }
 

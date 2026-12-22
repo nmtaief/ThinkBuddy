@@ -50,7 +50,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const [completedTaskIds, setCompletedTaskIds] = useState<Set<string>>(() => {
     if (typeof window !== "undefined") {
       try {
-        const stored = localStorage.getItem("tb_completed_task_ids");
+        const stored = localStorage.getItem(`tb_completed_task_ids_${new Date().toISOString().split("T")[0]}`);
         if (stored) return new Set(JSON.parse(stored));
       } catch {}
     }
@@ -75,19 +75,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
         if (stored) return JSON.parse(stored);
       } catch {}
     }
-    return [
-      {
-        id: "tt_default_01",
-        series: "school_exam",
-        subject_slug: "math",
-        subject_name_bn: "সাধারণ গণিত",
-        subject_name_en: "General Math",
-        date: new Date(Date.now() + 5 * 86400000).toISOString().split("T")[0],
+    const examDate = typeof window !== "undefined" ? localStorage.getItem("tb_exam_date") : null;
+    return examDate ? [{
+        id: "tt_wizard_exam",
+        series: "school_exam" as const,
+        subject_slug: "exam",
+        subject_name_bn: (typeof window !== "undefined" && localStorage.getItem("tb_exam_name")) || "টার্গেট পরীক্ষা",
+        subject_name_en: "Target Exam",
+        date: examDate,
         start_time: "10:00",
         end_time: "13:00",
         marks_weight: 100,
-      },
-    ];
+      }] : [];
   });
 
   const [syllabusList, setSyllabusList] = useState<SubjectSyllabusInput[]>(() => {
@@ -97,29 +96,20 @@ export const TodayView: React.FC<TodayViewProps> = ({
         if (stored) return JSON.parse(stored);
       } catch {}
     }
-    return [
-      {
-        subject_slug: "math",
-        has_remaining_syllabus: true,
-        chapters: [
-          {
-            number: 2,
-            title_bn: "মুনাফা ও চক্রবৃদ্ধি মূলধন",
-            status: "partly",
-            estimated_hours: 4.0,
-            mastery_score: 0.35,
-            why_sheet_reason: "কেন: গতবার ৫টির মধ্যে ২টি সঠিক; আরও অনুশীলন দরকার।",
-          },
-          {
-            number: 3,
-            title_bn: "বীজগণিতীয় সূত্রাবলি ও প্রয়োগ",
-            status: "left",
-            estimated_hours: 5.0,
-            mastery_score: 0.4,
-          },
-        ],
-      },
-    ];
+    try {
+      const topics = JSON.parse(localStorage.getItem("tb_study_loop_scores") || localStorage.getItem("tb_study_loop_topics") || "[]");
+      const bySubject = new Map<string, any>();
+      (Array.isArray(topics) ? topics : []).forEach((t: any) => {
+        if (!bySubject.has(t.subject)) bySubject.set(t.subject, { subject_slug: String(t.subject || "").toLowerCase(), has_remaining_syllabus: true, chapters: [] });
+        bySubject.get(t.subject).chapters.push({
+          number: bySubject.get(t.subject).chapters.length + 1,
+          title_bn: t.title, status: t.mark === "done" ? "done" : t.mark === "shaky" ? "partly" : "left",
+          estimated_hours: 2.0, mastery_score: Math.min(1, Math.max(0, (t.score || 0) / 100)),
+          why_sheet_reason: t.answered ? `${t.correct}/${t.answered} correct` : undefined,
+        });
+      });
+      return Array.from(bySubject.values());
+    } catch { return []; }
   });
 
   const [userChoice, setUserChoice] = useState<"raise_hours" | "prioritize" | "skim_only" | undefined>();
@@ -147,7 +137,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
       targetDate: todayStr,
       timetable: activeTt,
       syllabus: activeSyl,
-      studentDailyHours: 6.0,
+      studentDailyHours: (typeof window !== "undefined" ? parseFloat(localStorage.getItem("tb_daily_hours") || "") : NaN) || Math.max(0.5, (todayData.remaining_minutes || 120) / 60),
       userChoice,
       now: new Date(),
     });
@@ -179,7 +169,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
       targetDate: todayStr,
       timetable,
       syllabus: syllabusList,
-      studentDailyHours: 6.0,
+      studentDailyHours: (typeof window !== "undefined" ? parseFloat(localStorage.getItem("tb_daily_hours") || "") : NaN) || Math.max(0.5, (todayData.remaining_minutes || 120) / 60),
       userChoice,
       frozenCompletedBlocks: examPlan.blocks,
       now: new Date(),
@@ -195,7 +185,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
       if (typeof window !== "undefined") {
         try {
-          localStorage.setItem("tb_completed_task_ids", JSON.stringify(Array.from(next)));
+          localStorage.setItem(`tb_completed_task_ids_${new Date().toISOString().split("T")[0]}`, JSON.stringify(Array.from(next)));
           localStorage.setItem("tb_completed_tasks_count", String(next.size));
           window.dispatchEvent(new Event("tb_performance_updated"));
         } catch {}
@@ -221,7 +211,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
       next.add(taskId);
       if (typeof window !== "undefined") {
         try {
-          localStorage.setItem("tb_completed_task_ids", JSON.stringify(Array.from(next)));
+          localStorage.setItem(`tb_completed_task_ids_${new Date().toISOString().split("T")[0]}`, JSON.stringify(Array.from(next)));
           localStorage.setItem("tb_completed_tasks_count", String(next.size));
 
           const prevMins = parseInt(localStorage.getItem("tb_study_minutes_today") || "0", 10) || 0;
@@ -262,8 +252,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
     inlineBadgeLabel = `পরীক্ষার আগের দিন: ${examPlan.next_exam.subject_name_bn}`;
   }
 
-  const completedBlocksCount = (examPlan?.blocks || []).filter((b) => completedTaskIds.has(b.id)).length;
-  const totalBlocksCount = examPlan?.blocks.length || todayData.tasks.length || 1;
+  const routineTasks = todayData.tasks || [];
+  const useRoutine = routineTasks.length > 0;
+  const completedBlocksCount = useRoutine
+    ? routineTasks.filter((t) => completedTaskIds.has(t.id)).length
+    : (examPlan?.blocks || []).filter((b) => completedTaskIds.has(b.id)).length;
+  const totalBlocksCount = (useRoutine ? routineTasks.length : examPlan?.blocks.length) || 1;
   const dailyProgressPct = Math.round((completedBlocksCount / Math.max(1, totalBlocksCount)) * 100);
   const todayMascotState: MascotState =
     dailyProgressPct >= 75 ? "happy" : completedBlocksCount > 0 ? "idle" : "idle";
@@ -488,15 +482,42 @@ export const TodayView: React.FC<TodayViewProps> = ({
             {isExamMode ? "আজকের গ্যাপ মাইক্রো-প্ল্যান ব্লকসমূহ" : t.student.todayHeader}
           </h2>
           <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-muted)" }}>
-            সম্পন্ন: {toBengaliDigits(completedBlocksCount)}/{toBengaliDigits(examPlan?.blocks.length || 0)}টি সেশন •
-            নিট পড়ার সময়: {toBengaliNumber(examPlan?.net_study_hours || 6)} ঘণ্টা
+            সম্পন্ন: {toBengaliDigits(completedBlocksCount)}/{toBengaliDigits(totalBlocksCount)}টি সেশন •
+            নিট পড়ার সময়: {toBengaliNumber(useRoutine ? Math.round(routineTasks.reduce((a, t) => a + (t.estimated_minutes || 0), 0) / 6) / 10 : examPlan?.net_study_hours || 0)} ঘণ্টা
           </p>
         </div>
       </div>
 
       {/* 5. Scheduled Study Blocks with Type Chips & Why-Sheet Explanations */}
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-        {examPlan && examPlan.blocks.length > 0 ? (
+                {useRoutine ? (
+          routineTasks.map((task) => {
+            const isCompleted = completedTaskIds.has(task.id);
+            return (
+              <div key={task.id} className="card" style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", opacity: isCompleted ? 0.85 : 1 }}>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-3)" }}>
+                  <button onClick={() => handleToggle(task)} className="touch-target" style={{ padding: 0, color: isCompleted ? "var(--color-success)" : "var(--color-text-muted)" }} aria-label="সম্পন্ন হিসেবে চিহ্নিত করুন">
+                    {isCompleted ? <CheckCircle2 size={24} /> : <Circle size={24} />}
+                  </button>
+                  <div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                      <span style={{ backgroundColor: "var(--color-primary-surface)", color: "var(--color-primary)", fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "6px" }}>{task.subject}</span>
+                      <span style={{ fontSize: "11px", fontWeight: 800, padding: "2px 8px", borderRadius: "6px", backgroundColor: "#e0e7ff", color: "#4338ca" }}>{task.task_type}</span>
+                      <span style={{ fontSize: "11px", color: "var(--color-text-muted)" }}>{toBengaliDigits(task.estimated_minutes || 0)} মি</span>
+                    </div>
+                    <h3 style={{ fontSize: "var(--text-base)", fontWeight: 700, marginTop: "var(--space-1)", textDecoration: isCompleted ? "line-through" : "none" }}>{task.title}</h3>
+                    {task.guidelines && <p style={{ fontSize: "12px", color: "var(--color-text-secondary)", marginTop: 4 }}>{task.guidelines}</p>}
+                  </div>
+                </div>
+                <div>
+                  <button type="button" onClick={() => setSelectedStudyTask(task)} className="btn-primary touch-target" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--text-xs)", padding: "8px 16px", borderRadius: "var(--radius-md)", fontWeight: 700 }}>
+                    <Play size={14} /><span>{isCompleted ? "সেশন পর্যালোচনা" : "পড়া ও অনুশীলন শুরু করুন"}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        ) : examPlan && examPlan.blocks.length > 0 ? (
           examPlan.blocks.map((block) => {
             const isCompleted = completedTaskIds.has(block.id);
 

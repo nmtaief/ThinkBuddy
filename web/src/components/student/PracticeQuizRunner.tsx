@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { QuizAttempt, QuizReviewItem, ClientConfig } from "@/lib/types";
 import { Language, translations, toBengaliDigits } from "@/lib/i18n";
-import { apiClient } from "@/lib/api-client";
+import { apiClient, csrfHeaders } from "@/lib/api-client";
 import { MathRenderer } from "@/components/MathRenderer";
 import { getCQQuestions, evaluateCQAnswer, CQQuestionItem, CQEvaluationResult } from "@/lib/cq-topic-mapping";
 import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
@@ -136,12 +136,12 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                 (t.concept_id && r.concept_id === t.concept_id) ||
                 (t.chapter_id && r.chapter_id === t.chapter_id)));
             if (studentId && topic) {
-              const csrf = document.cookie.match(/(?:^|;\s*)tb_csrf=([^;]*)/)?.[1];
               await fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json", ...(csrf ? { "x-csrf-token": decodeURIComponent(csrf) } : {}) },
+                headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
                 body: JSON.stringify({
                   topic_id: topic.id,
+                  attempt_id: attempt.attempt_id,
                   kind: "quiz",
                   questions: reviewItems.map((r: QuizReviewItem) => ({ correct: !!r.is_correct })),
                 }),
@@ -171,16 +171,15 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
       // CQ score propagates to the matching study-loop topic once.
       if (studentId && !cqEvaluations[question.id]) {
         const topic = quizTopics.find((t) =>
-          String(t.title || "").toLowerCase().includes(question.subtopic_tag.toLowerCase()) ||
-          String(t.subject || "").toLowerCase().includes(question.subject.toLowerCase()));
+          question.subtopic_tag && String(t.title || "").toLowerCase().includes(question.subtopic_tag.toLowerCase()));
         if (topic) {
-          const csrf = document.cookie.match(/(?:^|;\s*)tb_csrf=([^;]*)/)?.[1];
-          fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
+          csrfHeaders().then((csrf) => fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
             method: "POST",
-            headers: { "Content-Type": "application/json", ...(csrf ? { "x-csrf-token": decodeURIComponent(csrf) } : {}) },
+            headers: { "Content-Type": "application/json", ...csrf },
             body: JSON.stringify({ topic_id: topic.id, kind: "quiz",
+              attempt_id: `cq-${question.id}`,
               questions: [{ correct: res.is_full_marks }] }),
-          }).then((r) => (r.ok ? r.json() : null)).then((json) => {
+          })).then((r) => (r.ok ? r.json() : null)).then((json) => {
             if (json?.topics) {
               localStorage.setItem("tb_study_loop_scores", JSON.stringify(json.topics));
               window.dispatchEvent(new Event("tb_study_loop_updated"));

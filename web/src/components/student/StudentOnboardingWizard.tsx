@@ -251,6 +251,38 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Study-loop scoring lives inside these wizard steps: Step 2 chapter rows
+  // show each topic score, Step 5 shows today's tasks with their reason.
+  // Fixed backend formulas score (70% old + 30% latest); AI only teaches.
+  const [loopData, setLoopData] = useState<any>(null);
+  const loopTopic = (slug: string, num: number) =>
+    (loopData?.topics || []).find((t: any) => t.id === `${slug}-${num}`);
+  const loopCall = async (path: string, method: string, body?: any) => {
+    if (!studentId) return;
+    const res = await fetch(`/api/proxy/students/${studentId}/study-loop${path}`, {
+      method, credentials: "same-origin",
+      headers: { "Content-Type": "application/json", ...(method !== "GET" ? await csrfHeaders() : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.error?.message || "Score update failed");
+    setLoopData(json);
+    try {
+      localStorage.setItem("tb_study_loop_scores", JSON.stringify(json.topics || []));
+      localStorage.setItem("tb_study_loop_topics", JSON.stringify(json.topics || []));
+    } catch {}
+    window.dispatchEvent(new Event("tb_study_loop_updated"));
+    window.dispatchEvent(new Event("tb_performance_updated"));
+    return json;
+  };
+  useEffect(() => { loopCall("", "GET").catch(() => {}); }, [studentId]);
+  const loopStudied = (topic_id: string) =>
+    loopCall("/studied", "POST", { topic_id }).catch((e: any) => setErrorMsg(e.message));
+  const loopCheck = (topic_id: string, correct: number) =>
+    loopCall("/attempts", "POST", { topic_id, kind: "check",
+      questions: Array.from({ length: 5 }, (_, i) => ({ correct: i < correct })) })
+      .catch((e: any) => setErrorMsg(e.message));
+
   // Handle Freeform AI Study Plan Generation
   const handleGenerateAIPlan = async () => {
     if (!freeformPrompt.trim()) return;
@@ -564,7 +596,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     if (focusSubjects.includes(slug)) {
       setFocusSubjects(focusSubjects.filter((s) => s !== slug));
     } else {
-      setFocusSubjects([...focusSubjects, slug]);
+      setFocusSubjects([...focusSubjects, slug].slice(-2));
     }
   };
 
@@ -643,7 +675,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
       catalogSubjects
         .filter((sub) => selectedSubjects.includes(sub.slug))
         .forEach((sub) => {
-          (sub.chapters || []).forEach((ch) => {
+          (sub.chapters || []).filter((ch) => chapterStatuses[sub.slug]?.[ch.number] !== "excluded").forEach((ch) => {
             const key = `${sub.slug}-${ch.number}`;
             if (seenTopic.has(key)) return;
             seenTopic.add(key);
@@ -660,10 +692,9 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
       localStorage.setItem("tb_study_loop_topics", JSON.stringify(loopTopics));
       if (studentId && examDate && loopTopics.length > 0) {
         try {
-          const csrf = document.cookie.match(/(?:^|;\s*)tb_csrf=([^;]*)/)?.[1];
-          await fetch(`/api/proxy/students/${studentId}/study-loop/setup`, {
+          const setupRes = await fetch(`/api/proxy/students/${studentId}/study-loop/setup`, {
             method: "PUT",
-            headers: { "Content-Type": "application/json", ...(csrf ? { "x-csrf-token": decodeURIComponent(csrf) } : {}) },
+            headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
             body: JSON.stringify({
               class_level: selectedClass,
               exam_date: examDate,
@@ -675,6 +706,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
               topics: loopTopics.slice(0, 300),
             }),
           });
+          if (setupRes.ok) setLoopData(await setupRes.json().catch(() => null));
           window.dispatchEvent(new Event("tb_study_loop_updated"));
         } catch {}
       }
@@ -1000,7 +1032,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                 <p className="text-xs text-slate-500 mt-1">
                   {lang === "bn"
                     ? "প্রতিটি বিষয়ের অধ্যায় খুলে চিহ্নিত করো কোনগুলো পড়া শেষ (যা রিভিশন সেশনে যাবে) এবং কোনগুলো বাকি আছে (যা নতুন পড়ার জন্য বরাদ্দ পাবে)।"
-                    : "Expand subjects to mark chapters as Completed (for Spaced Revision) or Left to Study (for New Study slots)."}
+                    : "Mark each chapter done, shaky or not started. Topic scores (70% old + 30% latest, under 5 questions: not enough data) and the 5-question check live on each chapter row."}
                 </p>
               </div>
 
@@ -1174,6 +1206,12 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                       <div className="text-[11px] text-slate-400">
                                         {ch.title_en} • আনুমানিক {ch.estimated_study_hours} ঘণ্টা
                                       </div>
+                                      {(() => { const lt = loopTopic(sub.slug, ch.number); return lt ? (
+                                        <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                          {lt.status === "not_enough_data" ? "not enough data" : `score ${Math.round(lt.score)} · ${String(lt.status).replace(/_/g, " ")}`}
+                                          {` · ${lt.correct}/${lt.answered} correct`}
+                                          {lt.revision_due ? ` · revise ${lt.revision_due}` : ""}
+                                        </div>) : null; })()}
                                     </div>
                                   </div>
 
@@ -1210,6 +1248,26 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                         >
                                           ✓ পড়া শেষ
                                         </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setChapterStatus(sub.slug, ch.number, "weak")}
+                                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                                            st === "weak"
+                                              ? "bg-rose-600 text-white shadow-sm ring-2 ring-rose-500/25"
+                                              : "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
+                                          }`}
+                                        >
+                                          ⚠ {lang === "bn" ? "দুর্বল" : "Shaky"}
+                                        </button>
+                                        {loopTopic(sub.slug, ch.number) && (
+                                          <span className="flex items-center gap-0.5" title="5-question check: how many correct?">
+                                            <span className="text-[10px] text-slate-400">5Q:</span>
+                                            {[0, 1, 2, 3, 4, 5].map((n) => (
+                                              <button key={n} type="button" onClick={() => loopCheck(`${sub.slug}-${ch.number}`, n)}
+                                                className="border border-slate-300 dark:border-slate-600 rounded px-1 text-[10px] cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700">{n}</button>
+                                            ))}
+                                          </span>
+                                        )}
                                         <button
                                           type="button"
                                           onClick={() => setChapterStatus(sub.slug, ch.number, "new")}
@@ -1537,6 +1595,33 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                       </div>
                     </div>
                   </div>
+
+                  {/* Today's tasks from topic scores, with the reason for each */}
+                  {loopData?.routine?.[0]?.tasks?.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        {lang === "bn" ? "আজকের কাজ (স্কোর অনুযায়ী)" : "Today's tasks (by topic score)"}
+                        {loopData.routine[0].exam_fortnight ? " · exam fortnight: revision + mock focus" : ""}
+                        {` · ${loopData.routine[0].planned_minutes} min`}
+                      </div>
+                      <ul className="space-y-1.5">
+                        {loopData.routine[0].tasks.map((t: any, i: number) => (
+                          <li key={i} className="flex flex-wrap items-center gap-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2">
+                            <span className="font-bold capitalize">{t.kind}</span>
+                            <span>{t.minutes} min</span>
+                            <span className="text-slate-600 dark:text-slate-300">{t.reason}</span>
+                            <span className="text-slate-400">score {Math.round(t.score)} · {String(t.status).replace(/_/g, " ")}</span>
+                            <button type="button" className="underline font-semibold cursor-pointer" onClick={() => loopStudied(t.topic_id)}>
+                              {lang === "bn" ? "পড়া হয়েছে ✓" : "Studied ✓"}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-[11px] text-slate-400">
+                        Revision after studying: 1, 3, 7, 16 days · missed work spreads over later days · daily ≈ 50% weak/new, 30% revision, 20% quiz.
+                      </p>
+                    </div>
+                  )}
 
                   {/* View Mode Switcher */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
