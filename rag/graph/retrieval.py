@@ -635,7 +635,7 @@ def _clean_hit(props: dict[str, Any], score: float, source: str) -> dict[str, An
     stored_page = _as_int(props.get("printed_page"))
     headers = [h for h in _header_pages(str(props.get("text", "")))
                if stored_page is not None and abs(h - stored_page) <= 12]
-    cite_page = headers[0] if len(set(headers)) == 1 else (_as_int(props.get("true_page_start")) or stored_page)
+    cite_page = _as_int(props.get("true_page_start")) or (headers[0] if len(set(headers)) == 1 else stored_page)
     return {
         "chunk_id": chunk_id,
         "text": props.get("text", ""),
@@ -795,6 +795,7 @@ class HybridGraphRetriever:
             self._meta[node.id] = {
                 "headings": headings, "title_text": title_text,
                 "ct_text": _fold((_ct + " " + _translit_variants(_ct)).lower()),
+                "st_tokens": set(_tokens(_st + " " + _translit_variants(_st))),
                 "title_tokens": set(_tokens(title_text)), "headers": headers,
                 "eff_chapter": effective_chapter(props),
             }
@@ -870,6 +871,11 @@ class HybridGraphRetriever:
                 score += 8.0  # exact chapter-name phrase
             elif any(len(t) >= 6 and t in title_low for t in qset):
                 score += 6.0  # exact long title token (সালোকসংশ্লেষণ/munafa)
+            _st_toks = _m.get("st_tokens") or set()
+            if qset and _st_toks:
+                _sh = sum(1 for t in qset if t in _st_toks)
+                if _sh:
+                    score += 7.0 * _sh / len(qset)  # named subsection heading
             if qset and title_tokens:
                 hits = sum(1 for t in qset if any(
                     tt == t or (len(tt) >= 4 and abs(len(tt) - len(t)) <= 3
@@ -948,17 +954,20 @@ class HybridGraphRetriever:
             score = 0.0
             if intent.kind == "page" and intent.page:
                 page = _as_int(props.get("printed_page"))
+                _true = _as_int(props.get("true_page_start"))
                 _off = self._page_offset.get(str(props.get("book_id") or props.get("book_name") or ""), 0)
-                if page is not None and page + _off == intent.page:
-                    score += 90  # true student page via header-vote offset
+                _eff = _true if _true is not None else (page + _off if page is not None and _off else page)
+                if _eff is not None and _eff == intent.page:
+                    score += 120  # exact student (true printed) page
+                elif _eff is not None and abs(_eff - intent.page) == 1:
+                    score += 20
+                elif _eff is not None and abs(_eff - intent.page) == 2:
+                    score += 5
                 if _actual_page_in_text(text, intent.page):
-                    score += 100
-                if page == intent.page:
-                    score += 60
-                elif page is not None and abs(page - intent.page) == 1:
-                    score += 25
-                elif page is not None and abs(page - intent.page) == 2:
-                    score += 10
+                    score += 40  # running-header corroboration
+                # Stored printed_page is offset (-4 in most books):
+                # matching it alone is the WRONG page, never boost it
+                # when true/offset page disagrees (audit page 2/5).
             else:
                 # Effective ordinal chapter, not bucket id. Still a
                 # boost, not a hard filter: exercise chunks are often
@@ -1182,6 +1191,8 @@ class HybridGraphRetriever:
                     if nb.id not in chosen:
                         chosen[nb.id] = (nb, min(score - 80, best - 80))
         ranked = sorted(chosen.values(), key=lambda x: -x[1])[: max(top_k, 8)]
+        if intent.kind in ("exercise", "page", "chapter"):
+            ranked.sort(key=lambda x: (_as_int(x[0].properties.get("true_page_start")) or _as_int(x[0].properties.get("printed_page")) or 0, -x[1]))
         out = []
         for node, score in ranked:
             is_neighbour = score <= best - 80
@@ -1190,7 +1201,11 @@ class HybridGraphRetriever:
             # the answer ("page not found" beside a page chip).
             exact = False
             if intent.kind == "page" and intent.page:
-                exact = _actual_page_in_text(str(node.properties.get("text", "")), intent.page) or _as_int(node.properties.get("printed_page")) == intent.page
+                _tp = _as_int(node.properties.get("true_page_start"))
+                _sp = _as_int(node.properties.get("printed_page"))
+                _off2 = self._page_offset.get(str(node.properties.get("book_id") or node.properties.get("book_name") or ""), 0)
+                _eff2 = _tp if _tp is not None else (_sp + _off2 if _sp is not None and _off2 else _sp)
+                exact = _eff2 == intent.page
             elif intent.kind == "exercise" and not is_neighbour:
                 # Exact chip only with corroborating context: the same
                 # problem number repeats in every chapter/sample set,
