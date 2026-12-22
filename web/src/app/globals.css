@@ -1456,3 +1456,132 @@ html.tb-theme-fading body,html.tb-theme-fading body *{
 /* Full-screen quiz must cover the whole shell (sidebar/header/bottom nav) */
 .tb-quizsheet-backdrop{z-index:10000}
 .tb-quizsheet-backdrop.is-fullscreen{inset:0;width:100dvw;height:100dvh}
+
+/* ============================================================
+   Mobile / tablet / iPad / iPhone optimization (2026-12-23)
+   Breakpoints: 320-430 phones, 600-1023 tablet+iPad portrait
+   (bottom nav, no sidebar squeeze), 1024+ iPad landscape/desktop.
+   ============================================================ */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{overflow-x:clip;max-width:100%}
+body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+img,video,canvas,svg{max-width:100%}
+img,video{height:auto}
+pre{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+code{word-break:break-word}
+a,button,input,select,textarea,label{-webkit-tap-highlight-color:transparent}
+button,a{touch-action:manipulation}
+/* iOS Safari zooms focused fields under 16px; keep every field >=16px on touch widths */
+@media(max-width:1024px){
+  input,select,textarea{font-size:16px!important}
+  select{min-height:44px}
+}
+/* Comfortable touch targets on coarse pointers */
+@media(pointer:coarse){
+  button,[role="button"]{min-height:44px}
+  .tb-btn-small,.tb-revrail-arrow,.tb-dailynotes-download{min-height:44px}
+  .tb-revrail-arrow{width:44px;height:44px}
+  .tb-dailynotes-details summary{min-height:44px;display:flex;align-items:center}
+  .tb-note-toggle{width:56px;height:44px;padding:6px}
+  .tb-note-toggle i{width:24px;height:24px}
+  .tb-note-toggle.is-on i{transform:translateX(20px)}
+  .bottom-nav-mobile button{min-height:52px}
+}
+/* Tablet + iPad portrait: bottom nav instead of 240-272px sidebar squeeze */
+@media(min-width:600px) and (max-width:1023px){
+  .sidebar-container{display:none!important}
+  .bottom-nav-mobile{display:flex!important;z-index:9999!important}
+  .content-area{padding:28px 28px calc(96px + env(safe-area-inset-bottom,0px))}
+  .tb-editorial-home{padding:32px 12px 24px}
+  .tb-wrap{padding-left:max(28px,env(safe-area-inset-left));padding-right:max(28px,env(safe-area-inset-right))}
+  .tb-home-cols .tb-editorial-routine,.tb-home-progresswrap,.tb-home-rev-entry,.tb-dailynotes{max-width:680px}
+  .tb-revpage-carousel{max-width:600px}
+  .tb-revstage{height:320px}
+}
+/* Phones */
+@media(max-width:599px){
+  .content-area{padding:18px max(16px,env(safe-area-inset-right)) calc(92px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left))}
+  .tb-wrap{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+  .tb-nav{height:60px;gap:14px}
+  .tb-hero{padding:36px 0 40px}
+  .tb-hero h1{font-size:clamp(34px,10.5vw,44px)}
+  .tb-lede{font-size:17px}
+  .tb-section{padding:44px 0}
+  .tb-login-card{padding:22px 18px}
+  .card{padding:18px}
+  .tb-editorial-home{padding:24px 2px 16px}
+  .tb-app-body{padding:16px 16px 4px}
+  .tb-score{margin:6px 16px 16px}
+  .tb-meet{padding:12px 14px}
+  .tb-task-meta{white-space:normal}
+  /* A+E background: cheaper paint on phones */
+  .tb-blob{width:340px}
+  .tb-blob-2,.tb-blob-3{width:300px}
+  .tb-doodle:nth-child(n+9){display:none}
+  .tb-doodle{will-change:auto}
+  .sidebar-container,.bottom-nav-mobile,.tb-header{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  /* Revision carousel fits 320px */
+  .tb-revstage{height:300px}
+  .tb-revcard{inset:0 10px 12px 0;padding:16px 18px}
+  .tb-revcard-front{font-size:17.5px}
+  .tb-revrail-actions{gap:10px}
+  /* Quiz fullscreen: safe areas + dynamic viewport */
+  .tb-quizsheet-backdrop.is-fullscreen{width:100%;height:100vh;height:100svh;height:100dvh}
+  .tb-quizsheet.is-fullscreen{height:100vh;height:100svh;height:100dvh;max-height:100dvh;
+    padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left))}
+  .tb-home-rev-entry{padding:14px 16px}
+  .tb-dailynotes{padding:14px 16px}
+  .tb-dailynotes-actions{flex-wrap:wrap;justify-content:flex-end}
+}
+@media(max-width:360px){
+  .content-area{padding-left:12px;padding-right:12px}
+  .tb-wrap{padding-left:14px;padding-right:14px}
+  .tb-wordmark{font-size:16px}
+  .tb-revstage{height:316px}
+  .tb-stat{padding:18px 12px}
+  .tb-stat b{font-size:28px}
+}
+/* Tables scroll inside their card instead of breaking the page */
+@media(max-width:1023px){
+  table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  th,td{white-space:nowrap}
+}
+/* Admin on tablet/phone: side rail becomes top bar, tables scroll */
+@media(max-width:900px){
+  .adm{flex-direction:column}
+  .adm-side{width:100%!important;flex:none!important;height:auto!important;position:static!important}
+}
+
+/* P0 fixes from responsive audit */
+.bottom-nav-mobile{height:calc(64px + env(safe-area-inset-bottom,0px))!important}
+.bottom-nav-mobile button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tb-header{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.tb-pathwrap{margin-inline:clamp(16px,5vw,44px)}
+.tb-editorial-routine{overflow-x:clip}
+@media(max-width:700px){.tb-pathwrap .tb-step{width:min(96px,30vw)}}
+@media(max-width:640px){
+  .tb-nav{gap:12px}
+  .tb-nav-tools .tb-btn{display:none}
+  .tb-home-head{flex-wrap:wrap}
+  .tb-home-head-copy{flex-basis:100%}
+  .tb-editorial-progress p{white-space:normal}
+}
+.tb-home-mini,.tb-pill-tabs button{min-height:44px}
+.tb-quizsheet-x{width:44px;height:44px}
+@media(max-width:820px){
+  .sidebar-container,.bottom-nav-mobile,.tb-header{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .content-area .card,.content-area .card:hover{box-shadow:var(--tb-neu-sm,none)}
+}
+/* Tablet/iPad portrait: slim icon rail (all nav links kept), overrides bottom-nav block above */
+@media(min-width:600px) and (max-width:1023px){
+  .sidebar-container{display:flex!important;width:76px!important;padding:24px 8px!important;position:sticky;top:0;height:100dvh;overflow-y:auto}
+  .sidebar-container button{justify-content:center!important;padding:12px 0!important}
+  .sidebar-container button span{display:none}
+  .bottom-nav-mobile{display:none!important}
+  .content-area{padding:28px 24px 64px}
+}
+@media(min-width:1024px){
+  .sidebar-container{position:sticky;top:0;height:100dvh;overflow-y:auto}
+}
+@media(max-width:599px){.tb-chat-shell{height:calc(100dvh - 216px - env(safe-area-inset-bottom,0px))!important;min-height:420px}}
+@media(min-width:600px) and (max-width:1023px){.tb-chat-shell{height:calc(100dvh - 140px)!important}}
