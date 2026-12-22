@@ -211,7 +211,33 @@ export async function POST(req: NextRequest) {
 
     const upstreamCt = backendRes.headers.get("content-type") || "";
     if (backendRes.ok && backendRes.body && !upstreamCt.includes("text/html")) {
-      return new NextResponse(backendRes.body, {
+      // Return the chat session id to the browser. Without this the
+      // frontend never learned the id, created a NEW backend session
+      // for every message, and same-chat context ("In bangla" after
+      // a math answer) was always empty.
+      const encoder = new TextEncoder();
+      const upstream = backendRes.body;
+      const body = new ReadableStream({
+        async start(controller) {
+          controller.enqueue(
+            encoder.encode(
+              `event: meta\ndata: ${JSON.stringify({ session_id: effectiveSessionId })}\n\n`
+            )
+          );
+          const reader = upstream.getReader();
+          try {
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value) controller.enqueue(value);
+            }
+            controller.close();
+          } catch (err) {
+            controller.error(err);
+          }
+        },
+      });
+      return new NextResponse(body, {
         headers: {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",

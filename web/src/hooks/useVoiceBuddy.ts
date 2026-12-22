@@ -12,7 +12,26 @@ export const VOICE_ERROR_MESSAGES: Record<string, string> = {
   unauthorized: "আপনার লগইন মেয়াদ শেষ হয়েছে। অনুগ্রহ করে আবার লগইন করুন।",
   no_bangla_voice: "এই ব্রাউজারে বাংলা কণ্ঠ সমর্থন করে না। টেক্সট পড়ুন।",
   unsupported_browser: "এই ব্রাউজারে ভয়েস সমর্থিত নয়। অনুগ্রহ করে লিখে প্রশ্ন করুন।",
+  tts_unavailable: "বাডির ভয়েস এখন পাওয়া যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।",
 };
+
+export const VOICE_ERROR_MESSAGES_EN: Record<string, string> = {
+  mic_denied: "Microphone permission was not given. Please allow it in your browser settings.",
+  offline: "No internet connection. Please check your network.",
+  rate_limited: "Voice limit reached. Please try again in a little while.",
+  empty_audio: "No sound was heard. Please speak clearly and try again.",
+  server_error: "Something went wrong on the server. Please try again in a little while.",
+  unauthorized: "Your login has expired. Please log in again.",
+  no_bangla_voice: "This browser does not support a Bangla voice. Please read the text.",
+  unsupported_browser: "Voice is not supported in this browser. Please type your question.",
+  tts_unavailable: "Buddy's voice is unavailable right now. Please try again in a moment.",
+};
+
+/** Error banner text in the current UI language (was always Bangla). */
+export function voiceErrorMessage(code: string, lang: "bn" | "en"): string {
+  const table = lang === "en" ? VOICE_ERROR_MESSAGES_EN : VOICE_ERROR_MESSAGES;
+  return table[code] || VOICE_ERROR_MESSAGES[code] || code;
+}
 
 export function prepareTextForSpeech(text: string, maxChars: number = 800): string {
   if (!text) return "";
@@ -63,6 +82,9 @@ export function useVoiceBuddy({
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  // Which message is playing, so only that message shows Stop
+  // (isSpeaking alone made every message show Stop at once).
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [micLevel, setMicLevel] = useState(0);
   const [mouthLevel, setMouthLevel] = useState(0);
@@ -81,10 +103,14 @@ export function useVoiceBuddy({
   const rafRef = useRef<number | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const playbackSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  // Incremented on every speak/stop so a stale onended from a previous
+  // playback cannot clear the state of the current one.
+  const speakSeqRef = useRef(0);
   const lastSpokenTextRef = useRef<{
     text: string;
     mood: "friendly" | "encouraging" | "curious" | "celebrating";
     language: "bn" | "en" | "mixed";
+    messageId?: string;
   } | null>(null);
 
   const conversationModeRef = useRef<boolean>(conversationMode);
@@ -139,7 +165,10 @@ export function useVoiceBuddy({
     setMouthLevel(0);
   }, []);
 
+  const clearVoiceError = useCallback(() => setVoiceError(null), []);
+
   const stopSpeaking = useCallback(() => {
+    speakSeqRef.current += 1;
     if (playbackSourceRef.current) {
       try {
         playbackSourceRef.current.stop();
@@ -153,6 +182,7 @@ export function useVoiceBuddy({
     }
     stopAudioMeter();
     setIsSpeaking(false);
+    setSpeakingMessageId(null);
   }, [stopAudioMeter]);
 
   const startRecording = useCallback(async () => {
@@ -334,7 +364,7 @@ export function useVoiceBuddy({
       setVoiceError("mic_denied");
       setIsRecording(false);
     }
-  }, [autoSend, getAudioContext, lang, onAutoSend, onTranscriptUpdate, stopAudioMeter, stopSpeaking, subject]);
+  }, [autoSend, cloudVoiceAvailable, getAudioContext, lang, onAutoSend, onTranscriptUpdate, speechRecognitionSupported, stopAudioMeter, stopSpeaking, subject]);
 
   const stopRecording = useCallback(() => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
@@ -369,24 +399,52 @@ export function useVoiceBuddy({
     async (
       text: string,
       mood: "friendly" | "encouraging" | "curious" | "celebrating" = "friendly",
-      language: "bn" | "en" | "mixed" = "bn"
+      language: "bn" | "en" | "mixed" = "bn",
+      messageId?: string
     ) => {
       const speakableText = prepareTextForSpeech(text);
       if (!speakableText) return;
       stopSpeaking();
+      const seq = ++speakSeqRef.current;
       setIsSpeaking(true);
+      setSpeakingMessageId(messageId ?? null);
       setVoiceError(null);
-      lastSpokenTextRef.current = { text, mood, language };
+      lastSpokenTextRef.current = { text, mood, language, messageId };
+
+      const finish = (errorCode?: string) => {
+        if (speakSeqRef.current !== seq) return; // superseded by newer speak/stop
+        stopAudioMeter();
+        setIsSpeaking(false);
+        setSpeakingMessageId(null);
+        playbackSourceRef.current = null;
+        if (errorCode) setVoiceError(errorCode);
+      };
 
       if (typeof navigator !== "undefined" && !navigator.onLine) {
-        setVoiceError("offline");
-        setIsSpeaking(false);
+        finish("offline");
         return;
       }
 
-      // Piper neural TTS on backend (free) or Gemini cloud: call backend.
-      // Browser speechSynthesis below is only the last-resort fallback.
-      if (ttsAvailable || cloudVoiceAvailable) {
+      // Create/resume the AudioContext before the network fetch, while a
+      // Listen click still counts as a user gesture for autoplay policy.
+      const ctx = getAudioContext();
+      if (ctx && ctx.state === "suspended") {
+        await ctx.resume().catch(() => {});
+      }
+      if (!ctx || ctx.state !== "running") {
+        finish("tts_unavailable");
+        return;
+      }
+
+      // Piper neural TTS on the backend is the only voice. There is
+      // deliberately NO silent fallback to robotic browser
+      // speechSynthesis: retry the backend once, then show a clear
+      // error so the student knows voice failed instead of hearing a
+      // robot voice (or nothing) with no explanation. The speak call is
+      // attempted even if the capabilities probe said tts unavailable,
+      // because that probe can fail transiently (cold backend, timeout).
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (speakSeqRef.current !== seq) return;
         try {
           const res = await fetch("/api/voice/speak", {
             method: "POST",
@@ -394,131 +452,66 @@ export function useVoiceBuddy({
             body: JSON.stringify({ text: speakableText, mood, language }),
           });
 
-          if (res.ok) {
-            const arrayBuf = await res.arrayBuffer();
-            const ctx = getAudioContext();
-            if (ctx) {
-              const audioBuf = await ctx.decodeAudioData(arrayBuf);
-              const src = ctx.createBufferSource();
-              src.buffer = audioBuf;
-              const analyser = ctx.createAnalyser();
-              analyser.fftSize = 256;
-              src.connect(analyser);
-              analyser.connect(ctx.destination);
-
-              const buf = new Uint8Array(analyser.frequencyBinCount);
-              const tick = () => {
-                analyser.getByteFrequencyData(buf);
-                const avg = buf.reduce((a, b) => a + b, 0) / buf.length;
-                setMouthLevel(Math.min(1, avg / 90));
-                rafRef.current = requestAnimationFrame(tick);
-              };
-              tick();
-
-              src.onended = () => {
-                stopAudioMeter();
-                setIsSpeaking(false);
-                playbackSourceRef.current = null;
-                if (conversationModeRef.current) {
-                  setTimeout(() => {
-                    if (conversationModeRef.current) {
-                      startRecording();
-                    }
-                  }, 400);
-                }
-              };
-              playbackSourceRef.current = src;
-              src.start(0);
-              return;
-            }
-          } else if (res.status === 401) {
-            setVoiceError("unauthorized");
-            setIsSpeaking(false);
+          if (res.status === 401) {
+            finish("unauthorized");
             return;
-          } else if (res.status === 429) {
-            setVoiceError("rate_limited");
           }
+          if (res.status === 429) {
+            finish("rate_limited");
+            return;
+          }
+          if (!res.ok) throw new Error(`speak HTTP ${res.status}`);
+
+          const contentType = res.headers.get("content-type") || "";
+          const arrayBuf = await res.arrayBuffer();
+          if (!contentType.startsWith("audio/") || arrayBuf.byteLength < 1000) {
+            throw new Error("speak returned no audio");
+          }
+          const audioBuf = await ctx.decodeAudioData(arrayBuf);
+          if (speakSeqRef.current !== seq) return;
+
+          const src = ctx.createBufferSource();
+          src.buffer = audioBuf;
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          src.connect(analyser);
+          analyser.connect(ctx.destination);
+
+          const buf = new Uint8Array(analyser.frequencyBinCount);
+          const tick = () => {
+            if (speakSeqRef.current !== seq) return;
+            analyser.getByteFrequencyData(buf);
+            const avg = buf.reduce((a, b) => a + b, 0) / buf.length;
+            setMouthLevel(Math.min(1, avg / 90));
+            rafRef.current = requestAnimationFrame(tick);
+          };
+          tick();
+
+          src.onended = () => {
+            const wasCurrent = speakSeqRef.current === seq;
+            finish();
+            if (wasCurrent && conversationModeRef.current) {
+              setTimeout(() => {
+                if (conversationModeRef.current) {
+                  startRecording();
+                }
+              }, 400);
+            }
+          };
+          playbackSourceRef.current = src;
+          src.start(0);
+          return;
         } catch {
-          // Fall through to browser speechSynthesis
-        }
-      }
-
-      // Browser SpeechSynthesis (No-Key mode and fallback):
-      // Clean speech-friendly text, simulated mouth loop, and Bangla voice detection.
-      // Detect language from the text itself (Bengali script wins over UI language).
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        const bengaliChars = (speakableText.match(/[\u0980-\u09FF]/g) || []).length;
-        const latinChars = (speakableText.match(/[A-Za-z]/g) || []).length;
-        const effectiveLang: "bn" | "en" =
-          bengaliChars > 0 && bengaliChars >= latinChars * 0.5
-            ? "bn"
-            : language === "en"
-              ? "en"
-              : bengaliChars > latinChars
-                ? "bn"
-                : language === "bn" && bengaliChars === 0 && latinChars > 0
-                  ? "en"
-                  : "bn";
-
-        // Voices load asynchronously in Chrome; wait briefly for voiceschanged.
-        const loadVoices = () =>
-          new Promise<SpeechSynthesisVoice[]>((resolve) => {
-            const existing = window.speechSynthesis.getVoices();
-            if (existing.length > 0) return resolve(existing);
-            const timer = setTimeout(() => resolve(window.speechSynthesis.getVoices()), 900);
-            window.speechSynthesis.onvoiceschanged = () => {
-              clearTimeout(timer);
-              resolve(window.speechSynthesis.getVoices());
-            };
-          });
-        const voices = await loadVoices();
-        const pickVoice = (want: "bn" | "en") => {
-          const prefs =
-            want === "bn" ? ["bn-bd", "bn-in", "bn"] : ["en-us", "en-gb", "en"];
-          for (const p of prefs) {
-            const v = voices.find((v) => v.lang.toLowerCase().replace("_", "-").startsWith(p));
-            if (v) return v;
+          if (attempt === 0) {
+            await new Promise((r) => setTimeout(r, 600));
+            continue;
           }
-          return voices.find((v) => v.lang.toLowerCase().startsWith(want));
-        };
-        const voice = pickVoice(effectiveLang);
-        if (effectiveLang === "bn" && voices.length > 0 && !voice) {
-          setVoiceError("no_bangla_voice");
-          setIsSpeaking(false);
+          finish("tts_unavailable");
           return;
         }
-
-        const utter = new SpeechSynthesisUtterance(speakableText.slice(0, 800));
-        utter.lang = effectiveLang === "en" ? "en-US" : "bn-BD";
-        if (voice) utter.voice = voice;
-        utter.rate = 1;
-        utter.pitch = 1;
-        const simTimer = setInterval(() => {
-          setMouthLevel(0.25 + Math.random() * 0.55);
-        }, 120);
-        utter.onend = () => {
-          clearInterval(simTimer);
-          setMouthLevel(0);
-          setIsSpeaking(false);
-          if (conversationModeRef.current) {
-            setTimeout(() => {
-              if (conversationModeRef.current) {
-                startRecording();
-              }
-            }, 400);
-          }
-        };
-        utter.onerror = () => {
-          clearInterval(simTimer);
-          setMouthLevel(0);
-          setIsSpeaking(false);
-        };
-        window.speechSynthesis.speak(utter);
-      } else {
-        setIsSpeaking(false);
       }
     },
-    [cloudVoiceAvailable, ttsAvailable, getAudioContext, startRecording, stopAudioMeter, stopSpeaking]
+    [getAudioContext, startRecording, stopAudioMeter, stopSpeaking]
   );
 
   const replayLastText = useCallback(() => {
@@ -526,7 +519,8 @@ export function useVoiceBuddy({
       speakText(
         lastSpokenTextRef.current.text,
         lastSpokenTextRef.current.mood,
-        lastSpokenTextRef.current.language
+        lastSpokenTextRef.current.language,
+        lastSpokenTextRef.current.messageId
       );
     }
   }, [speakText]);
@@ -563,11 +557,13 @@ export function useVoiceBuddy({
     isRecording,
     isTranscribing,
     isSpeaking,
+    speakingMessageId,
     recordingSeconds,
     micLevel,
     mouthLevel,
     audioLevel: isRecording ? micLevel : mouthLevel,
     voiceError,
+    clearVoiceError,
     cloudVoiceAvailable,
     ttsAvailable,
     speechRecognitionSupported,
