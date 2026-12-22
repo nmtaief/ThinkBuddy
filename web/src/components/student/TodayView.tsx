@@ -296,9 +296,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
         className="card tb-today-hero"
         style={{
           background: isExamMode
-            ? "var(--tb-pop-wash)"
-            : "var(--tb-accent-wash)",
-          border: isExamMode ? "1px solid var(--tb-pop)" : "1px solid var(--color-border)",
+            ? "var(--tb-highlight-wash)"
+            : "var(--tb-surface)",
+          border: isExamMode ? "1px solid var(--tb-highlight)" : "1px solid var(--color-border)",
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
