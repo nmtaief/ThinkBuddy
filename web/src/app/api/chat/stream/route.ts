@@ -223,7 +223,11 @@ export async function POST(req: NextRequest) {
           }
         },
       });
-      return new NextResponse(earlyBody, {
+      // Must return `body` (meta + upstream), NOT `earlyBody`: earlyBody
+      // is the outer stream whose pump reads this response. Returning it
+      // here made NextResponse throw "Response body object should not be
+      // disturbed or locked", so every Buddy answer became BACKEND_ERROR.
+      return new NextResponse(body, {
         headers: {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",
