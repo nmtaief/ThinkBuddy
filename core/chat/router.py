@@ -229,6 +229,13 @@ async def send_chat_message(
         logger.warning("Error fetching student profile for chat turn: %s", exc)
 
     if wants_sse:
+        # Pre-stream checks were reads: end the transaction so the
+        # pooled Neon connection is not pinned while this request
+        # waits in the chat queue (pool starvation under bursts).
+        try:
+            await db.rollback()
+        except Exception:
+            pass
         generator = orchestrator.stream_chat_turn(
             student_id=current_user.id,
             session_id=session_id,
@@ -243,6 +250,7 @@ async def send_chat_message(
             headers={
                 "Cache-Control": "no-cache",
                 "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
             },
         )
 

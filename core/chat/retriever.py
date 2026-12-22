@@ -22,15 +22,16 @@ from rag.graph.store import GraphStore
 
 logger = logging.getLogger(__name__)
 
-# Retrieval is pure-Python CPU (full-scan BM25). 20 concurrent scans
-# serialize on the GIL and starve auth/health. Bound CPU concurrency
-# with a fair queue, and cache identical scoped queries (demo bursts
-# repeat questions) with singleflight.
+# Retrieval is pure-Python CPU, but candidate-only inverted-index
+# scoring (rag/graph/retrieval.py) replaced the full-scan BM25 that
+# serialized concurrent chats on the GIL. Still bound CPU
+# concurrency with a fair queue, and cache identical scoped queries
+# (demo bursts repeat questions) with singleflight.
 import asyncio as _aio
 import copy as _copy
 import time as _time
 
-_RETRIEVAL_SEM = _aio.Semaphore(4)
+_RETRIEVAL_SEM = _aio.Semaphore(6)
 _RETRIEVAL_CACHE: dict[str, tuple[float, Any]] = {}
 _RETRIEVAL_INFLIGHT: dict[str, _aio.Future] = {}
 _CACHE_TTL = 3600.0
