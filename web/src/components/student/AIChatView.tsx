@@ -833,9 +833,9 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
             margin: "0 var(--space-4) var(--space-2) var(--space-4)",
             padding: "8px 12px",
             borderRadius: "var(--radius-md)",
-            backgroundColor: "#FEF3C7",
-            border: "1px solid #F59E0B",
-            color: "#92400E",
+            backgroundColor: "var(--tb-pop-wash)",
+            border: "1px solid var(--tb-pop)",
+            color: "var(--tb-pop)",
             fontSize: "var(--text-xs)",
             display: "flex",
             alignItems: "center",
@@ -851,7 +851,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
               background: "transparent",
               border: "none",
               cursor: "pointer",
-              color: "#92400E",
+              color: "var(--tb-pop)",
               fontWeight: "bold",
               fontSize: "14px",
             }}
@@ -941,8 +941,8 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                   padding: "11px 24px",
                   borderRadius: "var(--radius-full)",
                   background: voice.isRecording
-                    ? "linear-gradient(135deg, #EF4444, #DC2626)"
-                    : "linear-gradient(135deg, #10B981, #059669)",
+                    ? "var(--tb-wrong)"
+                    : "var(--tb-accent)",
                   color: "#ffffff",
                   fontWeight: 700,
                   fontSize: "13px",
@@ -983,7 +983,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                   fontWeight: 600,
                 }}
               >
-                <Sparkles size={13} color="#10B981" />
+                <Sparkles size={13} color="var(--tb-accent)" />
                 <span>{lang === "bn" ? "অথবা যেকোনো একটি বিষয় দিয়ে শুরু করো:" : "Or pick a topic to start:"}</span>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "var(--space-2)" }}>
@@ -1240,7 +1240,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                     {/* Grammar & Structure Feedback */}
                     {msg.writingFeedback.grammar_checks.length > 0 ? (
                       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                        <div style={{ fontSize: "11px", fontWeight: 700, color: "#b45309" }}>
+                        <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--tb-pop)" }}>
                           Grammar & Structure Checks ({msg.writingFeedback.grammar_checks.length}):
                         </div>
                         {msg.writingFeedback.grammar_checks.map((g: any, gIdx: number) => (
@@ -1249,17 +1249,17 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                             style={{
                               padding: "6px 10px",
                               borderRadius: 6,
-                              backgroundColor: "#fffbeb",
-                              border: "1px solid #fef3c7",
+                              backgroundColor: "var(--tb-pop-wash)",
+                              border: "1px solid var(--tb-pop-wash)",
                               fontSize: "11px",
                               lineHeight: 1.5,
-                              color: "#78350f",
+                              color: "var(--tb-pop)",
                             }}
                           >
                             <div style={{ fontWeight: 600 }}>
-                              ⚠️ {g.issue} ⟶ <span style={{ color: "#15803d", fontWeight: 700 }}>{g.suggestion}</span>
+                              ⚠️ {g.issue} ⟶ <span style={{ color: "var(--tb-accent)", fontWeight: 700 }}>{g.suggestion}</span>
                             </div>
-                            <div style={{ fontSize: "10px", color: "#92400e", marginTop: 2 }}>
+                            <div style={{ fontSize: "10px", color: "var(--tb-pop)", marginTop: 2 }}>
                               {g.explanation}
                             </div>
                           </div>
@@ -1269,11 +1269,11 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                       <div
                         style={{
                           fontSize: "11px",
-                          color: "#15803d",
+                          color: "var(--tb-accent)",
                           display: "flex",
                           alignItems: "center",
                           gap: 6,
-                          backgroundColor: "#f0fdf4",
+                          backgroundColor: "var(--tb-accent-wash)",
                           padding: "6px 10px",
                           borderRadius: 6,
                         }}
@@ -1345,9 +1345,9 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                                       fontSize: "10px",
                                       fontWeight: 600,
                                       cursor: isSaved ? "default" : "pointer",
-                                      backgroundColor: isSaved ? "#dcfce7" : "var(--color-primary-surface)",
-                                      color: isSaved ? "#166534" : "var(--color-primary)",
-                                      border: isSaved ? "1px solid #bbf7d0" : "1px solid var(--color-border)",
+                                      backgroundColor: isSaved ? "var(--tb-accent-wash)" : "var(--color-primary-surface)",
+                                      color: isSaved ? "var(--tb-accent)" : "var(--color-primary)",
+                                      border: isSaved ? "1px solid var(--tb-line-strong)" : "1px solid var(--color-border)",
                                     }}
                                   >
                                     {isSaved ? <Check size={12} /> : <BookmarkPlus size={12} />}
@@ -1479,7 +1479,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
         </button>
         {voice.isRecording ? (
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ fontSize: "var(--text-xs)", color: "#EF4444", fontWeight: 600 }}>
+            <span style={{ fontSize: "var(--text-xs)", color: "var(--tb-wrong)", fontWeight: 600 }}>
               ● {voice.recordingSeconds}s
             </span>
             <button
@@ -1489,7 +1489,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
               style={{
                 padding: "6px 10px",
                 borderRadius: "var(--radius-md)",
-                backgroundColor: "#EF4444",
+                backgroundColor: "var(--tb-wrong)",
                 color: "#fff",
                 border: "none",
                 cursor: "pointer",
@@ -1543,7 +1543,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
               borderRadius: "var(--radius-full)",
               border: "1px solid rgba(16, 185, 129, 0.3)",
               backgroundColor: "rgba(16, 185, 129, 0.08)",
-              color: "#059669",
+              color: "var(--tb-accent)",
               cursor:
                 !voice.cloudVoiceAvailable && !voice.speechRecognitionSupported
                   ? "not-allowed"

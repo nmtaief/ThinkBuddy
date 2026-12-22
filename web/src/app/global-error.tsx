@@ -18,8 +18,8 @@ export default function GlobalError({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "#f8fafc",
-          color: "#0f172a",
+          backgroundColor: "var(--tb-bg, #ffffff)",
+          color: "var(--tb-ink, #161613)",
           fontFamily: "system-ui, -apple-system, sans-serif",
           padding: "24px",
         }}
@@ -28,8 +28,8 @@ export default function GlobalError({
           style={{
             maxWidth: "460px",
             width: "100%",
-            backgroundColor: "#ffffff",
-            border: "1px solid #e2e8f0",
+            backgroundColor: "var(--tb-surface, #ffffff)",
+            border: "1px solid var(--tb-line, #e3e3dd)",
             borderRadius: "16px",
             padding: "28px",
             textAlign: "center",
@@ -39,7 +39,7 @@ export default function GlobalError({
           <h2 style={{ margin: "0 0 8px 0", fontSize: "20px", fontWeight: 700 }}>
             পেজটি লোড হতে সাময়িক সমস্যা হয়েছে
           </h2>
-          <p style={{ margin: "0 0 20px 0", fontSize: "14px", color: "#475569", lineHeight: 1.6 }}>
+          <p style={{ margin: "0 0 20px 0", fontSize: "14px", color: "var(--tb-muted, #66665f)", lineHeight: 1.6 }}>
             {error?.message || "সার্ভার চালু হচ্ছে অথবা নেটওয়ার্ক সংযোগে বিঘ্ন ঘটেছে। অনুগ্রহ করে আবার চেষ্টা করুন।"}
           </p>
           <button
@@ -49,8 +49,8 @@ export default function GlobalError({
               padding: "10px 20px",
               borderRadius: "10px",
               border: "none",
-              backgroundColor: "#2563eb",
-              color: "#ffffff",
+              backgroundColor: "#2456d6",
+              color: "var(--tb-surface, #ffffff)",
               fontSize: "14px",
               fontWeight: 600,
               cursor: "pointer",

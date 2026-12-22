@@ -397,12 +397,12 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
 
                 const typeBadgeColors =
                   hw.type === "ka_knowledge"
-                    ? { bg: "#f3e8ff", text: "#6b21a8", border: "#d8b4fe", short: "ক • জ্ঞানমূলক (সংক্ষিপ্ত)" }
+                    ? { bg: "var(--tb-highlight-wash)", text: "var(--tb-highlight)", border: "var(--tb-line-strong)", short: "ক • জ্ঞানমূলক (সংক্ষিপ্ত)" }
                     : hw.type === "kha_comprehension"
-                    ? { bg: "#e0f2fe", text: "#0369a1", border: "#bae6fd", short: "খ • অনুধাবনমূলক" }
+                    ? { bg: "var(--tb-highlight-wash)", text: "var(--tb-highlight)", border: "var(--tb-line-strong)", short: "খ • অনুধাবনমূলক" }
                     : hw.type === "ga_application"
-                    ? { bg: "#fef3c7", text: "#92400e", border: "#fde68a", short: "গ • প্রয়োগমূলক CQ" }
-                    : { bg: "#dcfce7", text: "#166534", border: "#bbf7d0", short: "ঘ • উচ্চতর দক্ষতা CQ" };
+                    ? { bg: "var(--tb-pop-wash)", text: "var(--tb-pop)", border: "var(--tb-line-strong)", short: "গ • প্রয়োগমূলক CQ" }
+                    : { bg: "var(--tb-accent-wash)", text: "var(--tb-accent)", border: "var(--tb-line-strong)", short: "ঘ • উচ্চতর দক্ষতা CQ" };
 
                 return (
                   <button
@@ -428,8 +428,8 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                           width: 28,
                           height: 28,
                           borderRadius: "var(--radius-full)",
-                          backgroundColor: isDone ? "#dcfce7" : isSelected ? "var(--color-primary)" : "var(--color-surface-hover)",
-                          color: isDone ? "#166534" : isSelected ? "#fff" : "var(--color-text-secondary)",
+                          backgroundColor: isDone ? "var(--tb-accent-wash)" : isSelected ? "var(--color-primary)" : "var(--color-surface-hover)",
+                          color: isDone ? "var(--tb-accent)" : isSelected ? "#fff" : "var(--color-text-secondary)",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
@@ -476,8 +476,8 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                           padding: "3px 10px",
                           borderRadius: 4,
                           fontWeight: 600,
-                          backgroundColor: isDone ? "#dcfce7" : "#fef3c7",
-                          color: isDone ? "#166534" : "#92400e",
+                          backgroundColor: isDone ? "var(--tb-accent-wash)" : "var(--tb-pop-wash)",
+                          color: isDone ? "var(--tb-accent)" : "var(--tb-pop)",
                         }}
                       >
                         {isDone ? "✓ জমা দেওয়া হয়েছে" : "খাতায় বাকি"}
@@ -502,28 +502,28 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                     borderRadius: "var(--radius-full)",
                     backgroundColor:
                       currentHw.type === "ka_knowledge"
-                        ? "#f3e8ff"
+                        ? "var(--tb-highlight-wash)"
                         : currentHw.type === "kha_comprehension"
-                        ? "#e0f2fe"
+                        ? "var(--tb-highlight-wash)"
                         : currentHw.type === "ga_application"
-                        ? "#fef3c7"
-                        : "#dcfce7",
+                        ? "var(--tb-pop-wash)"
+                        : "var(--tb-accent-wash)",
                     color:
                       currentHw.type === "ka_knowledge"
-                        ? "#6b21a8"
+                        ? "var(--tb-highlight)"
                         : currentHw.type === "kha_comprehension"
-                        ? "#0369a1"
+                        ? "var(--tb-highlight)"
                         : currentHw.type === "ga_application"
-                        ? "#92400e"
-                        : "#166534",
+                        ? "var(--tb-pop)"
+                        : "var(--tb-accent)",
                     border: `1px solid ${
                       currentHw.type === "ka_knowledge"
-                        ? "#d8b4fe"
+                        ? "var(--tb-line-strong)"
                         : currentHw.type === "kha_comprehension"
-                        ? "#bae6fd"
+                        ? "var(--tb-line-strong)"
                         : currentHw.type === "ga_application"
-                        ? "#fde68a"
-                        : "#bbf7d0"
+                        ? "var(--tb-line-strong)"
+                        : "var(--tb-line-strong)"
                     }`,
                   }}
                 >
@@ -757,7 +757,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                   </span>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     {currentHw.key_rubric_points.map((pt, i) => (
-                      <span key={i} style={{ backgroundColor: "#dcfce7", color: "#166534", padding: "2px 8px", borderRadius: 4, fontWeight: 600 }}>
+                      <span key={i} style={{ backgroundColor: "var(--tb-accent-wash)", color: "var(--tb-accent)", padding: "2px 8px", borderRadius: 4, fontWeight: 600 }}>
                         ✓ {pt}
                       </span>
                     ))}
@@ -794,7 +794,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                       জনাব রফিকুল ইসলাম (M.Sc, বিএড) • ThinkBuddy সিনিয়র একাডেমিক মেন্টর রিভিউ
                     </span>
                   </div>
-                  <span style={{ fontSize: "10px", color: "var(--color-success)", fontWeight: 700, backgroundColor: "#dcfce7", padding: "2px 8px", borderRadius: 4 }}>
+                  <span style={{ fontSize: "10px", color: "var(--color-success)", fontWeight: 700, backgroundColor: "var(--tb-accent-wash)", padding: "2px 8px", borderRadius: 4 }}>
                     ★★★★★ ৫.০ / ৫.০ (A+)
                   </span>
                 </div>

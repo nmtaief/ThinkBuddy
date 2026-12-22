@@ -1341,8 +1341,8 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                                   padding: "5px 12px",
                                   borderRadius: "var(--radius-full)",
                                   border: "1px solid rgba(16, 185, 129, 0.45)",
-                                  backgroundColor: isThisSpeaking ? "#059669" : "#ffffff",
-                                  color: isThisSpeaking ? "#ffffff" : "#047857",
+                                  backgroundColor: isThisSpeaking ? "var(--tb-accent)" : "#ffffff",
+                                  color: isThisSpeaking ? "#ffffff" : "var(--tb-accent)",
                                   fontSize: "11px",
                                   fontWeight: 700,
                                   cursor: "pointer",
@@ -1361,7 +1361,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                                 <li key={idx}>{pt}</li>
                               ))}
                             </ul>
-                            <div style={{ fontSize: "11px", color: "#047857", fontWeight: 600 }}>
+                            <div style={{ fontSize: "11px", color: "var(--tb-accent)", fontWeight: 600 }}>
                               💡 {deep.memoryTip}
                             </div>
                             <AskAiButton ctx={{
@@ -1408,7 +1408,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                         />
                         <div style={{ flex: 1, minWidth: 250, display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-                            <div style={{ fontSize: "var(--text-sm)", fontWeight: 800, color: "#dc2626" }}>
+                            <div style={{ fontSize: "var(--text-sm)", fontWeight: 800, color: "var(--tb-wrong)" }}>
                               {deep.wasAnswered
                                 ? (lang === "bn" ? "❌ তোমার উত্তরটি সঠিক হয়নি — চলো বিস্তারিত বুঝে নিই!" : "❌ Not quite right — let's break it down!")
                                 : (lang === "bn" ? "⏭️ এই প্রশ্নটির উত্তর দেওয়া হয়নি — সঠিক সমাধান দেখে নাও!" : "⏭️ Unanswered — check the solution below!")}
@@ -1424,8 +1424,8 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                                 padding: "6px 14px",
                                 borderRadius: "var(--radius-full)",
                                 border: "1px solid rgba(220, 38, 38, 0.4)",
-                                backgroundColor: isThisSpeaking ? "#dc2626" : "#ffffff",
-                                color: isThisSpeaking ? "#ffffff" : "#b91c1c",
+                                backgroundColor: isThisSpeaking ? "var(--tb-wrong)" : "#ffffff",
+                                color: isThisSpeaking ? "#ffffff" : "var(--tb-wrong)",
                                 fontSize: "11px",
                                 fontWeight: 700,
                                 cursor: "pointer",
@@ -1449,7 +1449,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                                 backgroundColor: "rgba(239, 68, 68, 0.09)",
                                 border: "1px solid rgba(239, 68, 68, 0.28)",
                                 fontSize: "var(--text-xs)",
-                                color: "#991b1b",
+                                color: "var(--tb-wrong)",
                                 lineHeight: 1.65,
                               }}
                             >
@@ -1465,7 +1465,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                               backgroundColor: "rgba(16, 185, 129, 0.1)",
                               border: "1px solid rgba(16, 185, 129, 0.35)",
                               fontSize: "var(--text-xs)",
-                              color: "#065f46",
+                              color: "var(--tb-accent)",
                               lineHeight: 1.65,
                             }}
                           >
@@ -1491,7 +1491,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                               backgroundColor: "rgba(245, 158, 11, 0.1)",
                               border: "1px solid rgba(245, 158, 11, 0.3)",
                               fontSize: "11px",
-                              color: "#92400e",
+                              color: "var(--tb-pop)",
                               fontWeight: 600,
                               lineHeight: 1.55,
                             }}
@@ -1601,7 +1601,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                       borderRadius: "var(--radius-md)",
                       backgroundColor: "rgba(245, 158, 11, 0.12)",
                       border: "1px solid rgba(245, 158, 11, 0.35)",
-                      color: "#b45309",
+                      color: "var(--tb-pop)",
                       fontSize: "var(--text-xs)",
                       fontWeight: 700,
                     }}
