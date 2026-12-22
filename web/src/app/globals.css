@@ -1452,3 +1452,7 @@ html.tb-theme-fading body,html.tb-theme-fading body *{
 .tb-note-toggle.is-on i{transform:translateX(20px);background:var(--tb-accent)}
 .tb-note-toggle:focus-visible{outline:2px solid var(--tb-highlight);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){.tb-note-toggle i{transition:none}}
+
+/* Full-screen quiz must cover the whole shell (sidebar/header/bottom nav) */
+.tb-quizsheet-backdrop{z-index:10000}
+.tb-quizsheet-backdrop.is-fullscreen{inset:0;width:100dvw;height:100dvh}

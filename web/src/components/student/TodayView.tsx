@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { TodayPayload, StudyTask } from "@/lib/types";
 import { Language, translations, toBengaliDigits, L, fmtNum, localizeText } from "@/lib/i18n";
 import { CheckCircle2, Circle, RotateCcw, Flame, Target, X } from "lucide-react";
@@ -725,7 +726,17 @@ const DailyQuizSheet: React.FC<{
       ? (bn ? "ভাবো, তুমি পারবে!" : "Think — you've got this!")
       : (bn ? `${fmtNum(lang, answeredCount)}টা হয়েছে, এগিয়ে যাও!` : `${answeredCount} done, keep going!`);
 
-  return (
+  // Portal to <body>: escapes the app shell stacking context so the
+  // full-screen quiz truly covers sidebar/header/bottom-nav on desktop
+  // and mobile (verified gap 2026-12-23: shell stayed visible).
+  useEffect(() => {
+    if (phase === "intro") return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [phase]);
+
+  const sheet = (
     <div className={`tb-quizsheet-backdrop${phase !== "intro" ? " is-fullscreen" : ""}`} role="dialog" aria-modal="true" aria-label={topicLabel} onClick={phase === "intro" ? close : undefined}>
       <div className={`tb-quizsheet${phase !== "intro" ? " is-fullscreen" : ""}`} onClick={(e) => e.stopPropagation()}>
         <div className="tb-quizsheet-head">
@@ -900,4 +911,5 @@ const DailyQuizSheet: React.FC<{
       </div>
     </div>
   );
+  return typeof document !== "undefined" ? createPortal(sheet, document.body) : sheet;
 };
