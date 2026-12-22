@@ -131,10 +131,16 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
             );
             window.dispatchEvent(new Event("tb_performance_updated"));
             // Propagate score to Study Loop topic -> Progress/routine.
+            const norm = (x:any)=>String(x||"").toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]+/g," ").trim();
             const topic = quizTopics.find((t) => t.id === selectedTopicId) ||
               quizTopics.find((t) => reviewItems.some((r: any) =>
                 (t.concept_id && r.concept_id === t.concept_id) ||
-                (t.chapter_id && r.chapter_id === t.chapter_id)));
+                (t.chapter_id && r.chapter_id === t.chapter_id) ||
+                (r.concept_id && norm(t.title).includes(norm(r.concept_id))) ||
+                (r.concept_id && norm(t.id).includes(norm(r.concept_id))))) ||
+              // All-topics quiz: still measure against the weakest topic
+              // so Progress/mastery moves instead of silently dropping.
+              [...quizTopics].sort((a,b)=>(a.score??45)-(b.score??45))[0];
             if (studentId && topic) {
               await fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
                 method: "POST",

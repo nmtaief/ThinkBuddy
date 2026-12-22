@@ -32,17 +32,21 @@ import {
 } from "@/lib/exam-mode-engine";
 
 interface TodayViewProps {
+  studentId?: string;
   todayData: TodayPayload;
   lang: Language;
   studentName?: string;
   onToggleTask: (taskId: string, newStatus: "completed" | "pending") => void;
+  onNavigateTab?: (tab: string) => void;
 }
 
 export const TodayView: React.FC<TodayViewProps> = ({
+  studentId,
   todayData,
   lang,
   studentName = "তাহমিদ আলিম",
   onToggleTask,
+  onNavigateTab,
 }) => {
   const t = translations[lang];
 
@@ -237,6 +241,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   if (selectedStudyTask) {
     return (
       <StudySessionRoomView
+        studentId={studentId}
         task={selectedStudyTask}
         lang={lang}
         studentName={studentName}
@@ -517,7 +522,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   </div>
                 </div>
                 <div>
-                  <button type="button" onClick={() => setSelectedStudyTask(task)} className="btn-primary touch-target" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--text-xs)", padding: "8px 16px", borderRadius: "var(--radius-md)", fontWeight: 700 }}>
+                  <button type="button" onClick={() => { if (onNavigateTab && task.task_type === "revision") onNavigateTab("revision"); else if (onNavigateTab && task.task_type === "quiz") onNavigateTab("quiz"); else setSelectedStudyTask(task); }} className="btn-primary touch-target" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--text-xs)", padding: "8px 16px", borderRadius: "var(--radius-md)", fontWeight: 700 }}>
                     <Play size={14} /><span>{isCompleted ? "সেশন পর্যালোচনা" : "পড়া ও অনুশীলন শুরু করুন"}</span>
                   </button>
                 </div>

@@ -374,6 +374,7 @@ def calculate_study_and_revision_dataset(
 
         day_study_total = 0
         day_rev_total = spec_rev
+        day_quiz_total = 0
         day_items: list[dict[str, Any]] = []
 
         for _idx, sub in enumerate(day_subs):
@@ -390,6 +391,7 @@ def calculate_study_and_revision_dataset(
 
             day_study_total += study_m
             day_rev_total += rev_m
+            day_quiz_total += quiz_m
 
             day_items.append(
                 {
@@ -416,9 +418,10 @@ def calculate_study_and_revision_dataset(
                 "is_school_day": not is_wk,
                 "school_status_label_bn": "স্কুল বন্ধ (ছুটির দিন)" if is_wk else "স্কুল ডে",
                 "special_revision_block_minutes": spec_rev,
-                "daily_total_minutes": day_study_total + day_rev_total,
+                "daily_total_minutes": day_study_total + day_rev_total + day_quiz_total,
                 "daily_study_minutes": day_study_total,
                 "daily_revision_minutes": day_rev_total,
+                "daily_quiz_minutes": day_quiz_total,
                 "items": day_items,
             }
         )

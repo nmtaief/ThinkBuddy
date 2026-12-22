@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 
 interface StudySessionRoomViewProps {
+  studentId?: string;
   task: StudyTask;
   lang: Language;
   studentName?: string;
@@ -54,6 +55,7 @@ interface PageStudyState {
 }
 
 export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
+  studentId,
   task,
   lang,
   studentName = "তাহমিদ আলিম",
@@ -264,7 +266,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
     .map((q, idx) => ({ id: q.id, number: idx + 1 }))
     .filter((item) => selectedAnswers[item.id] === undefined);
 
-  const handleSubmitQuiz = () => {
+  const handleSubmitQuiz = async () => {
     if (quizQuestions.length === 0) return;
     if (answeredCount === 0) {
       setQuizValidationMsg(
@@ -304,6 +306,40 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
           })
         );
         window.dispatchEvent(new Event("tb_performance_updated"));
+        // Mastery propagation: session quiz must move the topic score
+        // (70/30) and Progress, not only the last-quiz banner.
+        if (studentId) {
+          try {
+            const topics = JSON.parse(localStorage.getItem("tb_study_loop_topics") || "[]");
+            const loopId = task.id.startsWith("loop_") ? task.id.slice(5).replace(/^(study|revision|quiz)_/, "").replace(/_\d+$/, "") : "";
+            const norm = (x:any)=>String(x||"").toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]+/g," ").trim();
+            const topic = topics.find((t:any)=>t.id===loopId) ||
+              topics.find((t:any)=>norm(task.title).includes(norm(t.title)) && norm(t.title).length>2) ||
+              topics.find((t:any)=>norm(t.subject)===norm(task.subject));
+            if (topic) {
+              const { csrfHeaders } = await import("@/lib/api-client");
+              const res = await fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
+                body: JSON.stringify({
+                  topic_id: topic.id, kind: "quiz",
+                  attempt_id: `session-${task.id}-${new Date().toISOString().slice(0,10)}`,
+                  questions: quizQuestions.map((q:any)=>({ correct: selectedAnswers[q.id] === q.correctIndex })),
+                }),
+              });
+              if (res.ok) {
+                const json = await res.json().catch(()=>null);
+                if (json?.topics) {
+                  localStorage.setItem("tb_study_loop_scores", JSON.stringify(json.topics));
+                  const { storeLoopPayload } = await import("@/lib/routine-sync");
+                  storeLoopPayload(json);
+                }
+                window.dispatchEvent(new Event("tb_study_loop_updated"));
+                window.dispatchEvent(new Event("tb_performance_updated"));
+              }
+            }
+          } catch {}
+        }
       } catch {}
     }
 
