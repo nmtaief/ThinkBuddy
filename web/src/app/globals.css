@@ -1178,6 +1178,19 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -0.01em; }
 .tb-quizsheet-explain p{margin:8px 0}
 .tb-quizsheet-tip{color:var(--tb-accent);font-weight:600}
 .tb-quizsheet-foot{position:sticky;bottom:0;background:var(--tb-surface);display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0 4px;border-top:1px solid var(--tb-line);color:var(--tb-muted);font-size:14.5px}
+/* Full-screen daily quiz (intro stays a sheet; quiz + review take over) */
+.tb-quizsheet-backdrop.is-fullscreen{padding:0;align-items:stretch;background:var(--tb-surface)}
+.tb-quizsheet.is-fullscreen{width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0;box-shadow:none;overflow-y:auto;padding:0 clamp(16px,4vw,48px) 24px}
+.tb-quizsheet.is-fullscreen .tb-quizsheet-head{position:sticky;top:0;z-index:5;background:var(--tb-surface);padding:16px 0 12px;align-items:center}
+.tb-quizsheet.is-fullscreen .tb-quizsheet-body{max-width:860px;margin:0 auto;width:100%}
+.tb-quizsheet.is-fullscreen .tb-quizsheet-foot{padding:14px 0 10px}
+.tb-quizsheet-headcopy{flex:1 1 auto;min-width:0}
+.tb-quizsheet-buddy{flex:0 0 auto;padding-top:34px}
+.tb-quizsheet-progress{height:8px;border-radius:99px;background:var(--tb-line);margin-top:12px;overflow:hidden}
+.tb-quizsheet-progress i{display:block;height:100%;border-radius:99px;background:var(--tb-accent);transition:width .35s ease}
+@media(prefers-reduced-motion:reduce){.tb-quizsheet-progress i{transition:none}}
+.tb-quizsheet-react{float:right;margin:0 0 6px 14px;padding-top:30px}
+@media(max-width:700px){.tb-quizsheet-buddy{padding-top:30px}.tb-quizsheet-head h2{font-size:20px}}
 
 /* A+ home path: pastel discs by type + progress ring + dotted trail */
 :root{--tb-trail:#b9cdbd}

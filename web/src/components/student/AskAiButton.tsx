@@ -35,6 +35,6 @@ export const AskAiButton: React.FC<{ ctx: QuizHelpContext }> = ({ ctx }) => (
     }
   >
     <Sparkles size={13} />
-    <span>{ctx.lang === "bn" ? "Ask AI (DeepSeek) — বুঝিয়ে দাও" : "Ask AI (DeepSeek)"}</span>
+    <span>{ctx.lang === "bn" ? "Ask AI Buddy — বুঝিয়ে দাও" : "Ask AI Buddy"}</span>
   </button>
 );
