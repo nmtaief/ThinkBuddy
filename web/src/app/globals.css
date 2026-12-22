@@ -1056,3 +1056,12 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -0.01em; }
 .tb-step-kind{font-size:10.5px}
 .tb-step-actions{gap:10px}
 @media(max-width:700px){.tb-home-panel{padding:20px}.tb-home-panel .tb-summary-stat{padding:14px 0}.tb-home-panel .tb-summary-stat+.tb-summary-stat{padding-left:0}.tb-step{width:92px}.tb-step-title{font-size:13px}.tb-step-actions{gap:6px;flex-wrap:wrap}.tb-step-start,.tb-step-toggle{font-size:13px}}
+
+/* Home path: tap Buddy/circle to start; chapter label fully below Buddy */
+.tb-path-hint{color:var(--tb-muted);font-size:14.5px;margin-top:4px}
+.tb-pathwrap .tb-step{cursor:pointer}
+.tb-step.is-buddy .tb-step-text{padding-top:46px}
+.tb-path-buddy{pointer-events:auto;cursor:pointer;transition:left 1s ease-in-out,top 1s ease-in-out;outline:none;border-radius:50%}
+.tb-path-buddy:focus-visible{box-shadow:0 0 0 3px var(--tb-highlight-wash)}
+@media(max-width:700px){.tb-step.is-buddy .tb-step-text{padding-top:40px}}
+@media(prefers-reduced-motion:reduce){.tb-path-buddy{transition:none}}
