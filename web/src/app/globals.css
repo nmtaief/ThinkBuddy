@@ -1086,3 +1086,47 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -0.01em; }
 .tb-editorial-home .tb-editorial-progress{background:transparent;border:0;border-radius:0;padding:0 4px;margin-top:2px}
 .tb-editorial-home .tb-editorial-routine{margin-top:8px}
 @media(max-width:700px){.tb-home-head{gap:14px}.tb-home-minis{align-items:flex-start}.tb-home-mini-detail{text-align:left}}
+
+/* Home compact (PR89): path high + visible, no heading/hint lines,
+   Replan top-right, chapter label fully below Buddy.
+   Root cause of label overlap: ThinkBuddyMascot stacks its speech bubble
+   ABOVE the bird in normal flow, so centring the whole component on the
+   node pushed the bird ~half a bubble-height below the circle, onto the
+   label. Fix: bubble floats absolutely above the bird, so the bird itself
+   is centred on (and covers) the current node. */
+.tb-editorial-home{gap:10px;padding-top:14px}
+.tb-home-head{padding:0 4px;gap:16px;flex-wrap:nowrap}
+.tb-home-head-copy{flex:1 1 auto}
+.tb-home-head .tb-editorial-title{font-size:clamp(24px,3vw,34px);line-height:1.15;white-space:nowrap}
+.tb-home-head .tb-editorial-meta{margin-top:4px;font-size:14.5px;line-height:1.45}
+.tb-home-minis{padding-top:2px}
+.tb-home-mini{min-height:40px;padding:6px 12px;font-size:15px}
+.tb-home-mini--replan svg{color:var(--tb-highlight)}
+.tb-editorial-home .tb-editorial-progress{display:flex;align-items:center;gap:14px;margin-top:0}
+.tb-editorial-home .tb-editorial-bar{flex:1}
+.tb-editorial-home .tb-editorial-progress p{margin:0;white-space:nowrap;font-size:13.5px}
+.tb-editorial-home .tb-home-path{padding-top:14px}
+.tb-editorial-home .tb-editorial-routine{margin-top:0;padding:0 4px}
+/* Reserve only enough room for Buddy's floating bubble above the peak node */
+.tb-pathwrap{margin-top:64px}
+.tb-path-buddy{width:72px;height:72px;z-index:3}
+.tb-path-buddy>div{position:relative}
+.tb-path-buddy>div>div:first-child{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:168px;margin:0;z-index:4}
+.tb-path-buddy>div>div:first-child span{font-size:12.5px;line-height:1.3}
+/* Label below Buddy: circle 44 + 26 offset = text starts 70px below node
+   top; bird bottom is 58px below node top, so 12px clear of his feet. */
+.tb-step-text{transition:padding-top .45s ease}
+.tb-step.is-buddy .tb-step-text{padding-top:26px}
+@media(max-width:700px){
+  .tb-editorial-home{padding-top:10px}
+  .tb-home-head{flex-wrap:wrap;gap:8px}
+  .tb-home-head .tb-editorial-title{font-size:23px;white-space:normal}
+  .tb-home-minis{align-items:flex-start}
+  .tb-home-mini-row{flex-wrap:wrap}
+  .tb-pathwrap{margin-top:60px}
+  .tb-path-buddy{width:72px;height:72px}
+  .tb-path-buddy>div>div:first-child{max-width:132px}
+  .tb-step{width:96px}
+  .tb-step.is-buddy .tb-step-text{padding-top:26px}
+}
+@media(prefers-reduced-motion:reduce){.tb-step-text{transition:none}}

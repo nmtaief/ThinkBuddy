@@ -251,14 +251,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
     );
   }
 
-  // Determine badge label
-  let inlineBadgeLabel = lang === "bn" ? currentPhase.badge_label_bn : currentPhase.badge_label_en;
-  if (examPlan?.hours_to_next_exam !== undefined && examPlan.hours_to_next_exam <= 24 && examPlan.next_exam) {
-    inlineBadgeLabel = lang === "bn"
-      ? `পরীক্ষার আগের দিন: ${examPlan.next_exam.subject_name_bn}`
-      : `Day before exam: ${localizeText(lang, examPlan.next_exam.subject_name_en || examPlan.next_exam.subject_name_bn)}`;
-  }
-
   const routineTasks = todayData.tasks || [];
   const useRoutine = routineTasks.length > 0;
   const completedBlocksCount = Math.min(
@@ -309,9 +301,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
   buddyTargetRef.current = buddyIdx;
   const buddyShownIdx = buddyDisplayIdx === null ? buddyIdx
     : Math.max(0, Math.min(buddyDisplayIdx, pathItems.length - 1));
-  const POS: [number, number][] = [[13,96],[35,56],[57,24],[79,76],[60,300],[38,340],[16,392],[38,600]];
-  const nodePos = (i: number): [number, number] => [POS[i % 8][0], POS[i % 8][1] + Math.floor(i / 8) * 760];
-  const pathHeight = pathItems.length ? nodePos(pathItems.length - 1)[1] + 200 : 0;
+  const POS: [number, number][] = [[14,84],[38,48],[62,16],[86,64],[64,252],[40,292],[16,340],[40,520]];
+  const nodePos = (i: number): [number, number] => [POS[i % 8][0], POS[i % 8][1] + Math.floor(i / 8) * 640];
+  const pathHeight = pathItems.length ? nodePos(pathItems.length - 1)[1] + 176 : 0;
   const smooth = (pts: {x:number;y:number}[]) => {
     if (pts.length < 2) return "";
     let d = `M${pts[0].x} ${pts[0].y}`;
@@ -348,25 +340,24 @@ export const TodayView: React.FC<TodayViewProps> = ({
       {/* Style A · Editorial: calm landing-like home, same data/handlers */}
       <header className="tb-home-head">
         <div className="tb-home-head-copy">
-          <p className="tb-editorial-eyebrow">{inlineBadgeLabel}</p>
           <h1 className="tb-editorial-title">
-            {greeting}{firstName ? `, ${firstName}` : ""}.<br />
-            {lang === "bn" ? "আজকের দিনটা সহজ।" : "Today is simple."}
+            {greeting}{firstName ? `, ${firstName}` : ""}.
           </h1>
           <p className="tb-editorial-meta">
             {fmtNum(lang, totalHours)} {L(lang, "ঘণ্টা", totalHours === 1 ? "hour" : "hours")} · {fmtNum(lang, totalBlocksCount)} {L(lang, "সেশন", "sessions")} · {completedBlocksCount === 0 ? L(lang, "এখনো কিছু শুরু হয়নি", "nothing done yet") : `${fmtNum(lang, completedBlocksCount)} ${L(lang, "শেষ", "done")}`}
           </p>
-          <button
-            onClick={handleReplan}
-            className="tb-editorial-textlink"
-            title={L(lang, "সম্পন্ন কাজ অপরিবর্তিত রেখে নতুন করে শিডিউল তৈরি করুন", "Rebuild the schedule keeping completed work unchanged")}
-          >
-            <RotateCcw size={14} />
-            <span>{lang === "bn" ? "পরিকল্পনা আবার বানাও" : "Replan"}</span>
-          </button>
         </div>
         <div className="tb-home-minis">
           <div className="tb-home-mini-row" role="group" aria-label={L(lang, "স্ট্রিক ও টার্গেট পরীক্ষা", "Streak and target exam")}>
+            <button
+              type="button"
+              onClick={handleReplan}
+              className="tb-home-mini tb-home-mini--replan"
+              title={L(lang, "সম্পন্ন কাজ অপরিবর্তিত রেখে নতুন করে শিডিউল তৈরি করুন", "Rebuild the schedule keeping completed work unchanged")}
+            >
+              <RotateCcw size={16} aria-hidden="true" />
+              <span>{lang === "bn" ? "পরিকল্পনা আবার বানাও" : "Replan"}</span>
+            </button>
             <button type="button" className={`tb-home-mini tb-home-mini--streak${openMini === "streak" ? " is-open" : ""}`} aria-expanded={openMini === "streak"} aria-label={`${L(lang, "দিনের স্ট্রিক", "Day streak")}: ${fmtNum(lang, streakDays)}`} title={L(lang, "দিনের স্ট্রিক", "Day streak")} onClick={() => setOpenMini(openMini === "streak" ? null : "streak")}>
               <Flame size={18} aria-hidden="true" />
               <span>{fmtNum(lang, streakDays)}</span>
@@ -414,13 +405,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <p>{fmtNum(lang, completedBlocksCount)} {L(lang, "এর মধ্যে", "of")} {fmtNum(lang, totalBlocksCount)} {L(lang, "সম্পন্ন", "done")} · {fmtNum(lang, dailyProgressPct)}%</p>
       </div>
 
-      <section className="tb-editorial-routine">
-        <h2 className="tb-editorial-heading">
-          {isExamMode ? L(lang, "আজকের গ্যাপ মাইক্রো-প্ল্যান", "Today's gap micro-plan") : L(lang, "আজকের রুটিন", "Today's routine")}
-        </h2>
-        {pathItems.length > 0 && (
-          <p className="tb-path-hint">{L(lang, "বাডি বা বৃত্তে ট্যাপ করলেই সেশন শুরু হবে", "Tap Buddy or a circle to start")}</p>
-        )}
+      <section className="tb-editorial-routine" aria-label={isExamMode ? L(lang, "আজকের গ্যাপ মাইক্রো-প্ল্যান", "Today's gap micro-plan") : L(lang, "আজকের রুটিন", "Today's routine")}>
         {pathItems.length === 0 ? (
           <p className="tb-editorial-empty">{t.student.noTasksToday}</p>
         ) : (
@@ -440,7 +425,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               const note = useRoutine ? (item.guidelines ? localizeText(lang, item.guidelines) : "")
                 : (item.why_sheet_reason ? (lang === "bn" ? item.why_sheet_reason : (item.why_sheet_reason_en || localizeText(lang, item.why_sheet_reason))) : "");
               return (
-                <div key={item.id} className={`tb-step${isCompleted ? " is-done" : ""}${isCurrent ? " is-current" : ""}${i === buddyIdx ? " is-buddy" : ""}${!isCompleted && !isCurrent ? " is-upcoming" : ""}`} style={{ left: `${x}%`, top: y }} onClick={() => startItem(item)}>
+                <div key={item.id} className={`tb-step${isCompleted ? " is-done" : ""}${isCurrent ? " is-current" : ""}${i === buddyShownIdx ? " is-buddy" : ""}${!isCompleted && !isCurrent ? " is-upcoming" : ""}`} style={{ left: `${x}%`, top: y }} onClick={() => startItem(item)}>
                   <button type="button" className="tb-step-circle" onClick={(e) => { e.stopPropagation(); startItem(item); }} aria-label={`${L(lang, "শুরু করো", "Start")}: ${title}`}>
                     {isCurrent ? "" : isCompleted ? "✓" : fmtNum(lang, i + 1)}
                   </button>
