@@ -604,7 +604,7 @@ export default function PlanTimelineView({
                           : "text-slate-800 dark:text-slate-200"
                       }`}
                     >
-                      {lang === "bn" ? d.name_bn : d.name_en}
+                      {lang === "bn" ? d.day_name_bn : d.day_name_en}
                     </span>
                     <span
                       className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
