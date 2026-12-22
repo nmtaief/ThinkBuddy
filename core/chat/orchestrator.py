@@ -205,7 +205,47 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
     """
     if confidence < 0.55 or not chunks:
         return []
-    _corrected = _corrected_chapter(answer)
+    # Deterministic correct chapter from chunk topic evidence, not
+    # the LLM's correction phrasing (which varied run to run and
+    # left wrong-chapter chips): "chapter 2 subset" -> উপসেট chunks
+    # are chapter 1, so chips may only come from chapter 1. Answer
+    # parsing stays as fallback when no topic evidence exists.
+    _intent = None
+    _evidence_ch = None
+    if query:
+        try:
+            from rag.graph.retrieval import parse_structured_intent, query_topic_tokens
+            _intent = parse_structured_intent(query)
+            if _intent is not None and _intent.kind in ("chapter", "subsection") \
+                    and _intent.chapter is not None:
+                _tokens = query_topic_tokens(query)
+                if _tokens:
+                    _per_ch: dict[int, tuple[int, int, float]] = {}
+                    for c in chunks:
+                        _ch = getattr(c, "chapter_number", None)
+                        if _ch is None:
+                            continue
+                        _hay = " ".join(str(getattr(c, f, "") or "") for f in
+                                        ("text", "chapter_title",
+                                         "subsection_title", "topic")).lower()
+                        _distinct = sum(1 for t in _tokens if t in _hay)
+                        if not _distinct:
+                            continue
+                        _occ = min(5, sum(_hay.count(t) for t in _tokens))
+                        _old = _per_ch.get(_ch, (0, 0, 0.0))
+                        _per_ch[_ch] = (max(_old[0], _distinct),
+                                        _old[1] + _occ,
+                                        _old[2] + getattr(c, "score", 0))
+                    _named = _per_ch.get(_intent.chapter, (0, 0, 0.0))
+                    _others = {ch: v for ch, v in _per_ch.items()
+                               if ch != _intent.chapter}
+                    if _others:
+                        _best_ch = max(_others, key=lambda ch: _others[ch])
+                        if _others[_best_ch] > _named:
+                            _evidence_ch = _best_ch
+        except Exception:
+            _intent = None
+    _corrected = _evidence_ch if _evidence_ch is not None else _corrected_chapter(answer)
     if any(getattr(c, "structured_miss", False) for c in chunks):
         # Structured miss normally means no chips. Sole exception:
         # the answer corrected the chapter and a retrieved chunk is
@@ -235,12 +275,12 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
     # Verify chips against what the student actually asked: wrong
     # subject / wrong chapter / wrong page chips are suppressed even
     # when retrieval scored them highly (student-50 audit).
-    _intent = None
     if query:
         try:
             from rag.graph.retrieval import detect_subject_with_strength, parse_structured_intent
             _subj, _strength = detect_subject_with_strength(query)
-            _intent = parse_structured_intent(query)
+            if _intent is None:
+                _intent = parse_structured_intent(query)
             def _verified(c):
                 _cc = getattr(c, "class_level", None)
                 if expected_class and _cc:
@@ -356,6 +396,39 @@ _BANGLISH_WORDS = {
 _BANGLISH_STRONG = _BANGLISH_WORDS - {"chapter", "no", "solve", "bgs", "ssc"}
 
 
+def _strip_length_clause(text: str) -> str:
+    """Remove the UI answer-length instruction as a whole clause."""
+    text = re.sub(
+        r"(?:উত্তরটি|উত্তর|অনুগ্রহ করে)?\s*(?:সংক্ষেপে|সংক্ষিপ্তভাবে|সংক্ষিপ্ত উত্তর|"
+        r"ছোট করে|অল্প কথায়|বিস্তারিতভাবে|বিস্তারিত উত্তর|"
+        r"সর্বোচ্চ\s*[০-৯0-9]+\s*টি\s*পয়েন্টে?)[^।.\n]*", " ", text or "")
+    text = re.sub(
+        r"(?:answer briefly|brief answer|in short|short answer|"
+        r"answer in detail|detailed answer|at most \d+ points?|max \d+ points?)"
+        r"[^.\n]*", " ", text, flags=re.I)
+    return re.sub(r"সংক্ষেপে|সংক্ষিপ্ত|বিস্তারিতভাবে|briefly|in short", "", text, flags=re.I)
+
+
+def _chapter_number_only_language(content: str) -> str | None:
+    """Deterministic language for a chapter-number-only ask.
+
+    "Chapter 1" -> en, "অধ্যায় ১" -> bn, "oddhay 1" -> banglish,
+    with or without the UI brief suffix in either language. A bare
+    coordinate has too few letters for script-ratio voting and the
+    Bangla textbook context / profile medium kept flipping the
+    answer language, so the chapter word itself decides.
+    """
+    text = _strip_length_clause(content or "").strip(" \t\r\n।.!?,:;()[]-–—")
+    text = re.sub(r"\s+", " ", text)
+    if re.fullmatch(r"(?:chapter|ch|chap)\s*[-–:]?\s*\d{1,2}", text, re.I):
+        return "en"
+    if re.fullmatch(r"(?:অধ্যায়|অধ্যায়)\s*[-–:]?\s*[০-৯0-9]{1,2}", text):
+        return "bn"
+    if re.fullmatch(r"(?:oddhay|oddhyay)\s*[-–:]?\s*\d{1,2}", text, re.I):
+        return "banglish"
+    return None
+
+
 def _mirror_language(content: str, fallback: str = "bn") -> str:
     """Mirror student's language/register.
 
@@ -373,22 +446,15 @@ def _mirror_language(content: str, fallback: str = "bn") -> str:
         return "banglish"
     if re.search(r"banglay bolo|bangla te bolo|বাংলায় বলো|বাংলাতে বলো", low):
         return "bn"
+    _chapter_only = _chapter_number_only_language(text)
+    if _chapter_only:
+        return _chapter_only
     # Strip the UI answer-length instruction as a whole clause, not
     # single words: the Bangla brief suffix ("উত্তরটি সংক্ষেপে দাও,
     # সর্বোচ্চ ৪টি পয়েন্টে") otherwise out-votes a short English
     # chapter question and the brief chapter answer comes in Bangla
     # (and vice versa for an English suffix on a Bangla question).
-    # Marker-onward only: never swallow the student's own clause
-    # when the suffix follows it without a full stop.
-    text = re.sub(
-        r"(?:উত্তরটি|উত্তর|অনুগ্রহ করে)?\s*(?:সংক্ষেপে|সংক্ষিপ্তভাবে|সংক্ষিপ্ত উত্তর|"
-        r"ছোট করে|অল্প কথায়|বিস্তারিতভাবে|বিস্তারিত উত্তর|"
-        r"সর্বোচ্চ\s*[০-৯0-9]+\s*টি\s*পয়েন্টে?)[^।.\n]*", " ", text)
-    text = re.sub(
-        r"(?:answer briefly|brief answer|in short|short answer|"
-        r"answer in detail|detailed answer|at most \d+ points?|max \d+ points?)"
-        r"[^.\n]*", " ", text, flags=re.I)
-    text = re.sub(r"সংক্ষেপে|সংক্ষিপ্ত|বিস্তারিতভাবে|briefly|in short", "", text, flags=re.I)
+    text = _strip_length_clause(text)
     bn_letters = sum(1 for ch in text if "\u0980" <= ch <= "\u09ff")
     latin_letters = sum(1 for ch in text if ch.isascii() and ch.isalpha())
     if bn_letters and bn_letters >= latin_letters:
@@ -411,6 +477,16 @@ def _language_instruction(language: str) -> str:
         "banglish": "Respond in Banglish (Bangla written in Latin letters, like the student), friendly tutor register. Do not switch to Bangla script or formal English.",
         "en": "Respond ENTIRELY in English (headings and explanation too; only textbook terms may stay Bangla), friendly tutor register. Do not switch to Bangla.",
     }.get(language, "Respond in the student's language.")
+
+
+def _chapter_only_prompt_note(content: str) -> str:
+    lang = _chapter_number_only_language(content)
+    if not lang:
+        return ""
+    name = {"en": "English", "bn": "Bangla", "banglish": "Banglish"}[lang]
+    return (f" The student asked with only a chapter number in {name}; "
+            f"the ENTIRE answer, headings included, must be in {name} "
+            f"even though the textbook context is in Bangla.")
 
 
 def _register_instruction(content: str, language: str) -> str:
@@ -1410,7 +1486,7 @@ class ChatOrchestrator:
                     "Context (Textbook Data - Reference Only):\n<context>\n"
                     + "\n---\n".join(f"[{c.book_title} | chapter {c.chapter_number} {c.chapter_title} | printed page {c.printed_page}]\n" + sanitize_chunk_text(c.text[:1400]) for c in chunks[:6])
                     + f"\n</context>\n\nQuestion: {sanitize_chunk_text(payload.content)}"
-                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}"
+                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}" + _chapter_only_prompt_note(payload.content)
                 ),
             },
         ]
@@ -1942,7 +2018,7 @@ class ChatOrchestrator:
                     "Context (Textbook Data - Reference Only):\n<context>\n"
                     + "\n---\n".join(f"[{c.book_title} | chapter {c.chapter_number} {c.chapter_title} | printed page {c.printed_page}]\n" + sanitize_chunk_text(c.text[:1400]) for c in chunks[:6])
                     + f"\n</context>\n\nQuestion: {payload.content}"
-                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}"
+                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}" + _chapter_only_prompt_note(payload.content)
                 ),
             },
         ]

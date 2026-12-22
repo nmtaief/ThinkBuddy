@@ -141,6 +141,57 @@ def _ascii(text: str) -> str:
     return (text or "").lower().translate(_BN_DIGITS)
 
 
+# English/Banglish topic words whose textbook chunks are Bangla:
+# without the alias a "chapter 2 subset" ask never matches the
+# উপসেট chunks (which live in Higher Math chapter 1), so retrieval
+# returned only chapter-2 chunks and the chip claimed chapter 2.
+_TOPIC_ALIASES = {
+    "subset": ("subset", "উপসেট"),
+    "uposet": ("উপসেট", "subset"),
+    "উপসেট": ("উপসেট", "subset"),
+    "power": ("power", "শক্তি", "পাওয়ার"),
+    "set": ("set", "সেট"),
+    "pattern": ("pattern", "প্যাটার্ন"),
+    "photosynthesis": ("photosynthesis", "সালোকসংশ্লেষণ"),
+    "function": ("function", "ফাংশন"),
+}
+
+_TOPIC_STOP = _STOP | {
+    "chapter", "ch", "chap", "অধ্যায়", "অধ্যায়", "oddhay", "oddhyay",
+    "brief", "briefly", "short", "সংক্ষেপে", "সংক্ষিপ্ত", "বিস্তারিত",
+    "explain", "বুঝিয়ে", "বুঝিয়ে", "বুঝাও", "দাও", "বলো", "summary",
+    "সারসংক্ষেপ", "overview", "theke", "থেকে", "from", "in", "of",
+    "higher", "math", "mathematics", "গণিত", "উচ্চতর", "class",
+    "শ্রেণি", "শ্রেণী", "ssc", "boi", "বই", "বইয়ের", "book",
+    "kake", "কাকে", "bole", "বলে", "ki", "কী", "what", "is",
+    "example", "উদাহরণ", "dao", "den", "please", "ektu",
+}
+
+
+def query_topic_tokens(query: str) -> set[str]:
+    """Topic words in a structured ask, alias-expanded.
+
+    "Higher Math chapter 2 subset" -> {subset, উপসেট};
+    "Chapter 1" / "অধ্যায় ১" -> set() (chapter-number-only ask).
+    Deterministic evidence for which chapter really teaches the
+    topic, instead of parsing the LLM's correction phrasing.
+    """
+    out: set[str] = set()
+    for tok in _TOKEN_RE.findall(_ascii(query)):
+        if tok.isdigit() or len(tok) < 3 or tok in _TOPIC_STOP:
+            continue
+        out.update(_TOPIC_ALIASES.get(tok, (tok,)))
+    return out
+
+
+def topic_hit_count(tokens: set[str], *texts: str) -> int:
+    """Distinct topic tokens present in any of the texts."""
+    if not tokens:
+        return 0
+    hay = " ".join(t or "" for t in texts).lower()
+    return sum(1 for t in tokens if t in hay)
+
+
 def detect_subject_with_strength(query: str) -> tuple[str | None, str]:
     """(subject, 'explicit'|'topic'|'none'). Topic hints must not
     hard-filter as strongly as a named book (audit: পদ⊂সম্পদ,
@@ -899,7 +950,7 @@ class HybridGraphRetriever:
         return scored
 
 
-    def _structured_search(self, intent, class_level, subject, top_k):
+    def _structured_search(self, intent, class_level, subject, top_k, query: str = ""):
         """Deterministic exercise/page lookup over Chunk nodes.
 
         Chapter metadata in the graph is shifted at chapter boundaries
@@ -932,6 +983,14 @@ class HybridGraphRetriever:
             if key in seen_text: continue
             seen_text.add(key); deduped.append(node)
         chunks = deduped
+        # Topic named beside a chapter coordinate ("chapter 2
+        # subset"): the topic may live in another chapter. Score
+        # topic-bearing chunks deterministically so the correct
+        # chapter enters context/chips; chapter metadata alone
+        # returned only the named (wrong) chapter. Chapter-number-
+        # only asks have no topic tokens and are unchanged.
+        _topic_tokens = (query_topic_tokens(query)
+                         if intent.kind in ("chapter", "subsection") else set())
         # Anchor: page of the exercise/section heading; problems follow it.
         anchor = None
         if intent.kind == "exercise" and intent.chapter:
@@ -983,6 +1042,16 @@ class HybridGraphRetriever:
                         score += 12  # boundary shift in graph metadata
                     elif meta_ch is not None:
                         score -= 70  # far chapter: answer-key / other chapter
+                if _topic_tokens:
+                    _th = topic_hit_count(
+                        _topic_tokens, text,
+                        str(props.get("chapter_title") or ""),
+                        str(props.get("subsection_title") or ""),
+                        str(props.get("topic") or ""))
+                    if _th:
+                        # Outweigh named-chapter opener boost (80+60):
+                        # topic evidence decides the real chapter.
+                        score += 160 + 40 * (_th - 1)
                 if intent.kind == "chapter":
                     # Overview: chapter opening/headings, not exercises.
                     if extract_headings(text):
@@ -1194,6 +1263,11 @@ class HybridGraphRetriever:
         ranked = sorted(chosen.values(), key=lambda x: -x[1])[: max(top_k, 8)]
         if intent.kind in ("exercise", "page", "chapter"):
             ranked.sort(key=lambda x: (_as_int(x[0].properties.get("true_page_start")) or _as_int(x[0].properties.get("printed_page")) or 0, -x[1]))
+        _any_topic_hit = bool(_topic_tokens) and any(
+            topic_hit_count(_topic_tokens, str(n.properties.get("text", "")),
+                            str(n.properties.get("chapter_title") or ""),
+                            str(n.properties.get("subsection_title") or ""))
+            for n, _s in ranked)
         out = []
         for node, score in ranked:
             is_neighbour = score <= best - 80
@@ -1259,8 +1333,18 @@ class HybridGraphRetriever:
                     and (not intent.chapter or _ch is None
                          or abs(_ch - intent.chapter) <= 1))
             elif intent.kind == "chapter" and not is_neighbour:
-                exact = bool(intent.chapter is not None
-                             and effective_chapter(node.properties) == intent.chapter)
+                if _any_topic_hit:
+                    # Topic named: exact chip only from a chunk that
+                    # actually teaches it (its chapter is the correct
+                    # chapter, named or not) -- never the named
+                    # chapter's opener when the topic lives elsewhere.
+                    exact = bool(topic_hit_count(
+                        _topic_tokens, str(node.properties.get("text", "")),
+                        str(node.properties.get("chapter_title") or ""),
+                        str(node.properties.get("subsection_title") or "")))
+                else:
+                    exact = bool(intent.chapter is not None
+                                 and effective_chapter(node.properties) == intent.chapter)
             conf = min(0.99, 0.55 + score / 300) if exact else min(0.62, 0.40 + score / 400)
             hit = _clean_hit(dict(node.properties), conf, f"graph:{intent.kind}")
             hit["exact_match"] = exact
@@ -1310,7 +1394,7 @@ class HybridGraphRetriever:
             chapter_number = None  # sequence id, not a unit/chapter
         structured_miss = False
         if intent is not None:
-            hits = self._structured_search(intent, class_level, subject, top_k)
+            hits = self._structured_search(intent, class_level, subject, top_k, query=query)
             if hits:
                 return hits
             # Exact exercise/page not found: lexical context may still
