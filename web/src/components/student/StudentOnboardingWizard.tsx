@@ -1055,7 +1055,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
 
           {/* STEP 2: SYLLABUS & CHAPTER STATUS (NEW vs REVISION) */}
           {currentStep === 2 && (
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-sm space-y-6 min-w-0">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
                   {lang === "bn" ? "২. বিষয় ও অধ্যায়ভিত্তিক সিলেবাস ট্র্যাকার" : "2. Subject Syllabus & Chapter Tracker"}
@@ -1093,8 +1093,8 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                       }`}
                     >
                       {/* Subject Header */}
-                      <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/70">
-                        <div className="flex items-center gap-3">
+                      <div className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/70">
+                        <div className="flex items-center gap-3 min-w-0">
                           <input
                             type="checkbox"
                             checked={isSelected}
@@ -1102,8 +1102,8 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                             className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
                           />
                           <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-sm text-slate-900 dark:text-white">
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <span className="font-bold text-sm text-slate-900 dark:text-white break-words">
                                 {sub.name_bn}
                               </span>
                               <span className="text-xs text-slate-500 dark:text-slate-400">({sub.name_en})</span>
@@ -1200,21 +1200,21 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                          <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5">
                             {chapters.map((ch) => {
                               const st = subStatus[ch.number] || "new";
                               const isIncluded = st !== "excluded";
                               return (
                                 <div
                                   key={ch.number}
-                                  className={`p-3 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs shadow-sm ${
+                                  className={`p-3 rounded-xl border transition-all flex flex-col gap-2.5 text-xs shadow-sm min-w-0 ${
                                     isIncluded
                                       ? "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
                                       : "border-slate-200/60 dark:border-slate-800/60 bg-slate-100/60 dark:bg-slate-900/60 opacity-60 border-dashed"
                                   }`}
                                 >
                                   {/* Left: Checkbox for In Syllabus + Title */}
-                                  <div className="flex items-center gap-2.5 truncate pr-2">
+                                  <div className="flex items-start gap-2.5 min-w-0 w-full">
                                     <input
                                       type="checkbox"
                                       checked={isIncluded}
@@ -1225,12 +1225,12 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                       className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer flex-shrink-0"
                                       title={isIncluded ? L(lang, "সিলেবাস থেকে বাদ দিন", "Remove from syllabus") : L(lang, "সিলেবাসে অন্তর্ভুক্ত করুন", "Include in syllabus")}
                                     />
-                                    <div className="truncate">
-                                      <div className="flex items-center gap-1.5">
-                                        <span className="font-bold text-slate-900 dark:text-white">
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                        <span className="font-bold text-slate-900 dark:text-white shrink-0">
                                           {L(lang, "অধ্যায়", "Chapter")} {ch.number}:
                                         </span>
-                                        <span className="text-slate-800 dark:text-slate-200 truncate font-semibold">
+                                        <span className="text-slate-800 dark:text-slate-200 font-semibold break-words min-w-0">
                                           {ch.title_bn}
                                         </span>
                                       </div>
@@ -1247,7 +1247,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                   </div>
 
                                   {/* Right: Status Actions */}
-                                  <div className="flex items-center gap-1.5 flex-shrink-0 self-end sm:self-auto">
+                                  <div className="flex flex-wrap items-center gap-1.5 w-full min-w-0">
                                     {/* Topic-Mapped CQ Questions Button */}
                                     <button
                                       type="button"
@@ -1291,7 +1291,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                           ⚠ {lang === "bn" ? "দুর্বল" : "Shaky"}
                                         </button>
                                         {(
-                                          <span className="flex items-center gap-0.5" title="5-question check: how many correct?">
+                                          <span className="flex flex-wrap items-center gap-0.5" title="5-question check: how many correct?">
                                             <span className="text-xs text-slate-400">5Q:</span>
                                             {[0, 1, 2, 3, 4, 5].map((n) => (
                                               <button key={n} type="button" onClick={() => loopCheck(`${sub.slug}-${ch.number}`, n)}
