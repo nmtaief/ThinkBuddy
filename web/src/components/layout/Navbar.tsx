@@ -14,7 +14,7 @@ interface NavbarProps {
   lang: Language;
   onToggleLang: () => void;
   theme: "light" | "dark";
-  onToggleTheme: () => void;
+  onToggleTheme: (event?: { clientX?: number; clientY?: number }) => void;
   onLogout: () => void;
   /** URL of the parent portal site */
   parentSiteUrl?: string;

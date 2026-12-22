@@ -1,0 +1,402 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Download, NotebookPen } from "lucide-react";
+import { Language, L, fmtNum } from "@/lib/i18n";
+import { apiClient, csrfHeaders } from "@/lib/api-client";
+import { storedClassLevel } from "@/lib/qbank-subjects";
+import {
+  RevisionCard,
+  RoutineTopicLike,
+  fallbackCardsFromRoutine,
+  fallbackDailyNotes,
+  normalizeCards,
+  normalizeDailyNotes,
+  DailyNotes,
+} from "@/lib/revision-cards";
+import { DecodeText } from "@/components/fx/DecodeText";
+import { CheckmarkDraw } from "@/components/fx/CheckmarkDraw";
+
+/**
+ * Quick Revision rail — merged into the existing home (right rail on
+ * desktop, horizontal swipe stack on mobile), not a new section/page.
+ *
+ * Cards come from GET /v1/revision-cards via the BFF proxy; until the
+ * backend endpoint exists (or if it returns nothing) the rail shows
+ * fallback cards derived from today's routine, so it is never empty.
+ * Know / Still shaky POST to /v1/revision-cards/{id}/action; on failure
+ * the mark stays local and, when the card carries a topic_id, is also
+ * recorded through the existing study-loop attempts call.
+ */
+export function QuickRevisionRail({
+  lang,
+  studentId,
+  routineTopics,
+}: {
+  lang: Language;
+  studentId?: string;
+  routineTopics: RoutineTopicLike[];
+}) {
+  // Routine identity changes on replan; key on its titles so the
+  // fallback deck refreshes without resetting on every render.
+  const routineKey = routineTopics.map((t) => t.title).join("|");
+  const fallback = useMemo(
+    () => fallbackCardsFromRoutine(routineTopics, lang),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [routineKey, lang],
+  );
+  const [apiCards, setApiCards] = useState<RevisionCard[] | null>(null);
+  const cards = apiCards && apiCards.length > 0 ? apiCards : fallback;
+
+  const [index, setIndex] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [marks, setMarks] = useState<Record<string, "know" | "shaky">>({});
+  const [justKnown, setJustKnown] = useState<string | null>(null);
+  const [dragX, setDragX] = useState(0);
+  const dragRef = useRef<{ startX: number; dx: number; moved: boolean } | null>(null);
+  const suppressClickUntil = useRef(0);
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiClient
+      .getRevisionCards({ classLevel: storedClassLevel(), limit: 12 })
+      .then((raw) => {
+        if (cancelled) return;
+        const normalized = normalizeCards(raw);
+        if (normalized.length > 0) {
+          setApiCards(normalized);
+          setIndex(0);
+          setFlipped(false);
+        }
+      })
+      .catch(() => {
+        /* API absent yet — routine fallback stays. */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (advanceTimer.current) clearTimeout(advanceTimer.current);
+    },
+    [],
+  );
+
+  const safeIndex = Math.min(index, Math.max(0, cards.length - 1));
+  const card = cards[safeIndex];
+  const knownCount = cards.filter((c) => marks[c.id] === "know").length;
+
+  const go = useCallback(
+    (dir: 1 | -1) => {
+      setFlipped(false);
+      setDragX(0);
+      setIndex((i) => {
+        const next = i + dir;
+        return next < 0 ? cards.length - 1 : next >= cards.length ? 0 : next;
+      });
+    },
+    [cards.length],
+  );
+
+  const recordMark = useCallback(
+    async (c: RevisionCard, action: "know" | "shaky") => {
+      try {
+        await apiClient.postRevisionCardAction(c.id, action);
+        return;
+      } catch {
+        /* Endpoint absent / failed: local mark already applied. */
+      }
+      // Existing study-loop attempt call, when the card knows its topic.
+      if (studentId && c.topic_id) {
+        try {
+          await fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
+            body: JSON.stringify({
+              topic_id: c.topic_id,
+              kind: "revision",
+              attempt_id: `rev-card-${c.id}-${new Date().toISOString().slice(0, 10)}`,
+              questions: [{ correct: action === "know" }],
+            }),
+          });
+        } catch {
+          /* local-only mark */
+        }
+      }
+    },
+    [studentId],
+  );
+
+  const mark = (action: "know" | "shaky") => {
+    if (!card) return;
+    setMarks((m) => ({ ...m, [card.id]: action }));
+    void recordMark(card, action);
+    if (action === "know") {
+      setJustKnown(card.id);
+      advanceTimer.current = setTimeout(() => {
+        setJustKnown(null);
+        go(1);
+      }, 650);
+    } else {
+      go(1);
+    }
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    dragRef.current = { startX: e.clientX, dx: 0, moved: false };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = dragRef.current;
+    if (!d) return;
+    d.dx = e.clientX - d.startX;
+    if (Math.abs(d.dx) > 8) d.moved = true;
+    if (d.moved) setDragX(d.dx);
+  };
+  const onPointerUp = () => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (!d) return;
+    if (d.moved) suppressClickUntil.current = Date.now() + 250;
+    if (d.dx <= -60) go(1);
+    else if (d.dx >= 60) go(-1);
+    else setDragX(0);
+  };
+
+  if (!card) return null;
+
+  const behind = [1, 2]
+    .map((offset) => cards[(safeIndex + offset) % cards.length])
+    .filter((c, i, arr) => cards.length > i + 1 && c && c.id !== card.id && arr.indexOf(c) === i);
+
+  return (
+    <aside className="tb-revrail" aria-label={L(lang, "ঝটপট রিভিশন", "Quick revision")}>
+      <div className="tb-revrail-head">
+        <h2 className="tb-revrail-title">
+          <DecodeText text={L(lang, "ঝটপট রিভিশন", "Quick revision")} />
+        </h2>
+        <div className="tb-revrail-nav">
+          <span className="tb-revrail-count" aria-live="polite">
+            {fmtNum(lang, safeIndex + 1)}/{fmtNum(lang, cards.length)}
+            {knownCount > 0
+              ? ` · ${fmtNum(lang, knownCount)} ${L(lang, "জানা", "known")}`
+              : ""}
+          </span>
+          <button
+            type="button"
+            className="tb-revrail-arrow tb-neu"
+            onClick={() => go(-1)}
+            aria-label={L(lang, "আগের কার্ড", "Previous card")}
+          >
+            <ChevronLeft size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="tb-revrail-arrow tb-neu"
+            onClick={() => go(1)}
+            aria-label={L(lang, "পরের কার্ড", "Next card")}
+          >
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div
+        className="tb-revstage"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        {behind.map((c, i) => (
+          <div
+            key={`${c.id}-behind-${i}`}
+            className="tb-revcard tb-revcard--behind"
+            aria-hidden="true"
+            style={
+              {
+                "--rev-colour": c.colour,
+                transform: `translate(${(i + 1) * 10}px, ${(i + 1) * 10}px) scale(${1 - (i + 1) * 0.035})`,
+                zIndex: 2 - i,
+                opacity: 1 - (i + 1) * 0.22,
+              } as React.CSSProperties
+            }
+          >
+            <span className="tb-revcard-subject">{c.subject}</span>
+          </div>
+        ))}
+
+        <div
+          key={card.id}
+          className="tb-revcard tb-revcard--top tb-neu"
+          role="button"
+          tabIndex={0}
+          aria-pressed={flipped}
+          aria-label={`${card.subject ? `${card.subject}. ` : ""}${flipped ? card.back_points.join(". ") : card.front}. ${L(lang, "উল্টাতে চাপ দাও", "Press to flip")}`}
+          style={
+            {
+              "--rev-colour": card.colour,
+              transform: dragX
+                ? `translateX(${dragX}px) rotate(${dragX / 42}deg)`
+                : undefined,
+              zIndex: 3,
+            } as React.CSSProperties
+          }
+          onClick={() => {
+            if (Date.now() < suppressClickUntil.current) return;
+            setFlipped((f) => !f);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setFlipped((f) => !f);
+            } else if (e.key === "ArrowRight") go(1);
+            else if (e.key === "ArrowLeft") go(-1);
+          }}
+        >
+          <div className={`tb-revflip${flipped ? " is-flipped" : ""}`}>
+            <div className="tb-revface tb-revface--front" aria-hidden={flipped}>
+              <span className="tb-revcard-subject">{card.subject}</span>
+              {(card.chapter || card.topic) && (
+                <span className="tb-revcard-meta">
+                  {[card.chapter, card.topic].filter(Boolean).join(" · ")}
+                </span>
+              )}
+              <p className="tb-revcard-front">{card.front}</p>
+              <span className="tb-revcard-hint">
+                {L(lang, "উত্তর দেখতে কার্ডে চাপ দাও", "Tap the card to see the answer")}
+              </span>
+            </div>
+            <div className="tb-revface tb-revface--back" aria-hidden={!flipped}>
+              <span className="tb-revcard-subject">{card.subject}</span>
+              <ul className="tb-revcard-points">
+                {card.back_points.map((point, i) => (
+                  <li key={i}>{point}</li>
+                ))}
+              </ul>
+              {card.source && <span className="tb-revcard-source">{card.source}</span>}
+            </div>
+          </div>
+          {marks[card.id] && (
+            <span className={`tb-revcard-mark is-${marks[card.id]}`}>
+              {marks[card.id] === "know" ? (
+                <>
+                  <CheckmarkDraw size={14} /> {L(lang, "জানা", "Known")}
+                </>
+              ) : (
+                L(lang, "এখনো কাঁচা", "Still shaky")
+              )}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="tb-revrail-actions">
+        <button
+          type="button"
+          className="tb-revbtn tb-revbtn--shaky tb-neu"
+          onClick={() => mark("shaky")}
+        >
+          {L(lang, "এখনো কাঁচা", "Still shaky")}
+        </button>
+        <button
+          type="button"
+          className="tb-revbtn tb-revbtn--know tb-neu"
+          onClick={() => mark("know")}
+        >
+          {justKnown === card.id ? (
+            <CheckmarkDraw size={18} />
+          ) : marks[card.id] === "know" ? (
+            <CheckmarkDraw size={18} />
+          ) : null}
+          {L(lang, "জানি", "Know it")}
+        </button>
+      </div>
+
+      <div className="tb-revrail-dots" aria-hidden="true">
+        {cards.map((c, i) => (
+          <i
+            key={c.id}
+            className={`${i === safeIndex ? "is-active" : ""}${marks[c.id] === "know" ? " is-known" : marks[c.id] === "shaky" ? " is-shaky" : ""}`}
+          />
+        ))}
+      </div>
+
+      <DailyNotesCard lang={lang} routineTopics={routineTopics} />
+    </aside>
+  );
+}
+
+/**
+ * Today's notes, small, inside the home rail (existing section).
+ * GET /v1/daily-notes/today via the BFF proxy; when absent, a local
+ * markdown note is generated from today's routine so view/download
+ * still work. Rendered as plain text — never injected HTML.
+ */
+function DailyNotesCard({
+  lang,
+  routineTopics,
+}: {
+  lang: Language;
+  routineTopics: RoutineTopicLike[];
+}) {
+  const routineKey = routineTopics.map((t) => t.title).join("|");
+  const local = useMemo(
+    () => fallbackDailyNotes(routineTopics, lang),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [routineKey, lang],
+  );
+  const [remote, setRemote] = useState<DailyNotes | null>(null);
+  const notes = remote ?? local;
+
+  useEffect(() => {
+    let cancelled = false;
+    apiClient
+      .getDailyNotes()
+      .then((raw) => {
+        if (!cancelled) setRemote(normalizeDailyNotes(raw));
+      })
+      .catch(() => {
+        /* API absent yet — local routine note stays. */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const download = () => {
+    const blob = new Blob([notes.markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `thinkbuddy-notes-${notes.date}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="tb-dailynotes tb-neu">
+      <div className="tb-dailynotes-head">
+        <span className="tb-dailynotes-title">
+          <NotebookPen size={16} aria-hidden="true" />
+          {L(lang, "আজকের নোট", "Today's notes")}
+        </span>
+        <button
+          type="button"
+          className="tb-dailynotes-download"
+          onClick={download}
+          aria-label={L(lang, "নোট ডাউনলোড করো (.md)", "Download notes (.md)")}
+        >
+          <Download size={15} aria-hidden="true" /> .md
+        </button>
+      </div>
+      <details className="tb-dailynotes-details">
+        <summary>{L(lang, "নোট দেখো", "View notes")}</summary>
+        <pre className="tb-dailynotes-body">{notes.markdown}</pre>
+      </details>
+    </div>
+  );
+}

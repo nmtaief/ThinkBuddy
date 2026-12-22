@@ -44,6 +44,9 @@ export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "study_loop_attempts", pattern: /^students\/[^/]+\/study-loop\/attempts$/, methods: ["POST"] },
   { name: "study_loop_studied", pattern: /^students\/[^/]+\/study-loop\/studied$/, methods: ["POST"] },
   { name: "student_onboarding", pattern: /^students\/onboarding$/, methods: ["POST"] },
+  { name: "revision_cards", pattern: /^revision-cards$/, methods: ["GET"] },
+  { name: "revision_card_action", pattern: /^revision-cards\/[^/]+\/action$/, methods: ["POST"] },
+  { name: "daily_notes_today", pattern: /^daily-notes\/today$/, methods: ["GET"] },
 ];
 
 export function matchEndpointRule(endpoint: string): EndpointRule | undefined {

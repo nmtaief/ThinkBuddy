@@ -78,7 +78,7 @@ interface AuthViewProps {
   lang: Language;
   theme: "light" | "dark";
   onToggleLang: () => void;
-  onToggleTheme: () => void;
+  onToggleTheme: (event?: { clientX?: number; clientY?: number }) => void;
   onLogin: (role: "student" | "parent", displayName: string) => Promise<void>;
   onGoogleSuccess?: (user: SessionUser) => void;
   onOpenFirebaseModal: () => void;

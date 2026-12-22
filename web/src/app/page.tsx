@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { flushSync } from "react-dom";
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { BottomNav } from "@/components/layout/BottomNav";
@@ -387,22 +388,53 @@ export default function Home() {
     });
   };
 
-  const toggleTheme = () => {
-    setTheme((prev) => {
-      const next = prev === "light" ? "dark" : "light";
+  // Dark-mode circular wipe from the toggle button (View Transitions
+  // API); falls back to a gentle crossfade, and to an instant switch
+  // under prefers-reduced-motion.
+  const toggleTheme = (event?: { clientX?: number; clientY?: number }) => {
+    const next = theme === "light" ? "dark" : "light";
+    const apply = () => {
+      setTheme(next);
       if (typeof document !== "undefined") {
-        document.documentElement.setAttribute("data-theme", next); document.documentElement.style.colorScheme = next;
-        if (next === "dark") {
-          document.documentElement.classList.add("dark");
-        } else {
-          document.documentElement.classList.remove("dark");
-        }
+        document.documentElement.setAttribute("data-theme", next);
+        document.documentElement.style.colorScheme = next;
+        document.documentElement.classList.toggle("dark", next === "dark");
       }
       try {
         localStorage.setItem("tb_theme", next);
       } catch {}
-      return next;
-    });
+    };
+    if (typeof document === "undefined") {
+      apply();
+      return;
+    }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const startViewTransition = (document as any).startViewTransition?.bind(document);
+    if (!reduced && typeof startViewTransition === "function") {
+      const x = event?.clientX ?? window.innerWidth - 48;
+      const y = event?.clientY ?? 32;
+      const r = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y),
+      );
+      const root = document.documentElement;
+      root.style.setProperty("--tb-wipe-x", `${x}px`);
+      root.style.setProperty("--tb-wipe-y", `${y}px`);
+      root.style.setProperty("--tb-wipe-r", `${r}px`);
+      root.classList.add("tb-theme-wipe");
+      const transition = startViewTransition(() => flushSync(apply));
+      const cleanup = () => root.classList.remove("tb-theme-wipe");
+      transition?.finished?.then(cleanup).catch(cleanup);
+    } else if (!reduced) {
+      document.documentElement.classList.add("tb-theme-fading");
+      apply();
+      window.setTimeout(
+        () => document.documentElement.classList.remove("tb-theme-fading"),
+        400,
+      );
+    } else {
+      apply();
+    }
   };
 
   const handleLogin = async (role: "student" | "parent", displayName: string) => {

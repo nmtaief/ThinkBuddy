@@ -12,6 +12,7 @@ import { AskAiButton } from "@/components/student/AskAiButton";
 import { genericExplanation } from "@/lib/quiz-help";
 import { useVoiceBuddy } from "@/hooks/useVoiceBuddy";
 import { AlertCircle, CheckCircle, XCircle, ArrowRight, Smartphone, BookOpen, Sparkles, Check, HelpCircle, Volume2, Square } from "lucide-react";
+import { CheckmarkDraw } from "@/components/fx/CheckmarkDraw";
 
 interface PracticeQuizRunnerProps {
   lang: Language;
@@ -662,7 +663,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                     <button
                       key={opt.id}
                       onClick={() => setSelectedOption(opt.id)}
-                      className="touch-target"
+                      className="touch-target tb-quiz-option"
                       style={{
                         padding: "var(--space-3) var(--space-4)",
                         borderRadius: "var(--radius-md)",
@@ -694,7 +695,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                     gap: "var(--space-2)",
                   }}
                 >
-                  {feedback.isCorrect ? <CheckCircle size={20} /> : <XCircle size={20} />}
+                  {feedback.isCorrect ? <CheckmarkDraw size={22} /> : <XCircle size={20} />}
                   <span>{feedback.isCorrect ? L(lang, "সঠিক উত্তর! অভিনন্দন!", "Correct answer! Well done!") : L(lang, "ভুল হয়েছে, সঠিক ব্যাখ্যাটি পর্যালোচনা করো।", "Not quite — review the correct explanation.")}</span>
                 </div>
               )}

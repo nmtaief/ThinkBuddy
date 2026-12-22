@@ -264,6 +264,21 @@ export const apiClient = {
     q.set("limit", String(opts?.limit ?? 10));
     return proxyFetch<any>(`/v1/topic-questions?${q.toString()}`);
   },
+  // Quick Revision cards + daily notes (backend contract; UI falls back
+  // to routine-derived cards/notes when these endpoints are absent).
+  getRevisionCards: (opts?: { classLevel?: number; subject?: string; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (opts?.classLevel) q.set("class", String(opts.classLevel));
+    if (opts?.subject) q.set("subject", opts.subject);
+    q.set("limit", String(opts?.limit ?? 12));
+    return proxyFetch<any>(`/v1/revision-cards?${q.toString()}`);
+  },
+  postRevisionCardAction: (cardId: string, action: "know" | "shaky") =>
+    proxyFetch<any>(`/v1/revision-cards/${encodeURIComponent(cardId)}/action`, {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    }),
+  getDailyNotes: () => proxyFetch<any>("/v1/daily-notes/today"),
   submitChangeRequest: (..._args: unknown[]) =>
     proxyFetch<{ status: string }>("/v1/students/change-request", {
       method: "POST",

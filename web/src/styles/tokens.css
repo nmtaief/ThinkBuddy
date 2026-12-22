@@ -103,6 +103,10 @@
   --tb-line:#d9dee6; --tb-line-strong:#b9c2d0; --tb-accent:#175c36; --tb-accent-wash:#e6f2e9;
   --tb-highlight:#1d4ed8; --tb-highlight-wash:#e3ecfd; --tb-pop:#ea580c; --tb-pop-wash:#fff1e6;
   --tb-wrong:#9b2c2c; --tb-wrong-wash:#f9ecec; color-scheme: light;
+  /* Subtle neumorphism (soft dual shadows, text contrast unchanged) */
+  --tb-neu: 5px 5px 12px rgb(23 60 40 / 0.10), -5px -5px 12px rgb(255 255 255 / 0.85);
+  --tb-neu-sm: 3px 3px 8px rgb(23 60 40 / 0.09), -3px -3px 8px rgb(255 255 255 / 0.85);
+  --tb-neu-inset: inset 3px 3px 7px rgb(23 60 40 / 0.10), inset -3px -3px 7px rgb(255 255 255 / 0.8);
 }
 
 [data-theme="dark"], .dark, :root[data-theme="dark"] {
@@ -151,4 +155,8 @@
   --tb-line:#2e3a31; --tb-line-strong:#44584a; --tb-accent:#93d9ac; --tb-accent-wash:#1d2b21;
   --tb-highlight:#a3bce8; --tb-highlight-wash:#22302a; --tb-pop:#ffb37a; --tb-pop-wash:#33271b;
   --tb-wrong:#fda4af; --tb-wrong-wash:#33202a; color-scheme: dark;
+  /* Dark 2 neumorphism: deep shadow + faint top-left rim light */
+  --tb-neu: 5px 5px 12px rgb(0 0 0 / 0.45), -5px -5px 12px rgb(255 255 255 / 0.045);
+  --tb-neu-sm: 3px 3px 8px rgb(0 0 0 / 0.4), -3px -3px 8px rgb(255 255 255 / 0.04);
+  --tb-neu-inset: inset 3px 3px 7px rgb(0 0 0 / 0.45), inset -3px -3px 7px rgb(255 255 255 / 0.04);
 }

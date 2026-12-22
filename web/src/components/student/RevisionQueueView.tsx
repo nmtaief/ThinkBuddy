@@ -1,5 +1,7 @@
 "use client";
 
+import { DecodeText } from "@/components/fx/DecodeText";
+
 import React, { useState, useEffect } from "react";
 import {
   RotateCcw,
@@ -117,7 +119,7 @@ export default function RevisionQueueView({
           </div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
             <RotateCcw className="w-6 h-6 text-indigo-600" />
-            {lang === "bn" ? "রিভিশন কিউ ও লাইটনার বক্স" : "Revision Queue & Leitner Boxes"}
+            <DecodeText text={lang === "bn" ? "রিভিশন কিউ ও লাইটনার বক্স" : "Revision Queue & Leitner Boxes"} />
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
             {lang === "bn"
