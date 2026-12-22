@@ -1585,3 +1585,26 @@ button,a{touch-action:manipulation}
 }
 @media(max-width:599px){.tb-chat-shell{height:calc(100dvh - 216px - env(safe-area-inset-bottom,0px))!important;min-height:420px}}
 @media(min-width:600px) and (max-width:1023px){.tb-chat-shell{height:calc(100dvh - 140px)!important}}
+
+/* Mobile component-audit follow-up */
+.content-area,.adm-main{min-width:0}
+select{max-width:100%}
+@media(max-width:1023px){
+  .content-area select{flex:1 1 150px;min-width:0}
+}
+@media(max-width:900px){
+  .tb-chat-shell>div:first-child{flex-wrap:wrap!important;height:auto!important;row-gap:8px}
+}
+@media(max-width:599px){
+  .tb-chat-shell input{min-width:0!important}
+  .tb-revrail-head{flex-wrap:wrap}
+  .tb-revstage{overflow:clip}
+  .tb-pill-tabs{display:flex;width:100%}
+  .tb-pill-tabs button{flex:1;min-height:44px;padding-inline:6px}
+  input[type="file"]{max-width:100%}
+  .tb-quizsheet-qtext,.tb-quizsheet-opt,.tb-quizsheet-explain{overflow-wrap:anywhere}
+}
+@media(max-width:380px){.tb-revrail-count{display:none}}
+html{scroll-padding-top:84px;scroll-padding-bottom:88px}
+section[id]{scroll-margin-top:84px}
+input[type="checkbox"],input[type="radio"]{min-height:0!important;width:20px;height:20px;flex:none}

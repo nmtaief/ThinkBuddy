@@ -236,7 +236,7 @@ export function ThinkBuddyMascot({
     <div
       className={`group relative flex flex-col items-center select-none ${className}`}
       aria-label={`${uiLang === "en" ? "Buddy" : MASCOT_NAME} - ${caption.bn}`}
-      style={{ minWidth: size }}
+      style={{ minWidth: Math.min(size, 72) }}
     >
       {/* 3D Duolingo-style Floating Speech Bubble */}
       {showBubble && (
@@ -248,6 +248,8 @@ export function ThinkBuddyMascot({
             isTapped ? "scale-105" : "hover:scale-102"
           }`}
           style={{
+            maxWidth: "min(190px, 62vw)",
+            textWrap: "balance",
             boxShadow: state === "sad"
               ? "0 4px 14px -2px rgba(244, 63, 94, 0.16), 0 2px 6px -1px rgba(0, 0, 0, 0.06)"
               : "0 4px 14px -2px rgba(16, 185, 129, 0.18), 0 2px 6px -1px rgba(0, 0, 0, 0.06)",
