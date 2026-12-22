@@ -162,3 +162,75 @@ async def ensure_drive_qbank(db: AsyncSession) -> int:
                          .on_conflict_do_nothing(index_elements=["question_id"]))
     await db.flush()
     return len(q_values)
+
+
+# --- Class 6-10 original bank -------------------------------------------
+# 1,379 original questions generated from NCTB syllabus topics (graph v6
+# chapter structure + public syllabus/board-pattern references only; no
+# copied board/FB/YouTube/book questions). Subjects: math, higher_math,
+# science, physics, chemistry, biology, bangla, english, ict, bgs, islam,
+# history, civics, geography, economics, accounting, finance, business,
+# agriculture, home_science. Formats: mcq (quiz/practice), short,
+# broad (board-style creative for class 9-10), homework.
+_C610_NS = uuid.UUID("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
+_c610_cache: list[dict] | None = None
+
+
+def _load_class6_10_bank() -> list[dict]:
+    global _c610_cache
+    if _c610_cache is None:
+        path = _os.path.join(_os.path.dirname(__file__), "data", "class6_10_qbank.json")
+        with open(path, encoding="utf-8") as fh:
+            _c610_cache = _json.load(fh)
+    return _c610_cache
+
+
+async def ensure_class6_10_qbank(db: AsyncSession) -> int:
+    """Idempotently seed class 6-10 bank; returns rows inserted this call."""
+    rows = _load_class6_10_bank()
+    existing = (
+        await db.execute(
+            select(Question.id).where(Question.origin == "class6-10-qbank").limit(1)
+        )
+    ).scalar_one_or_none()
+    if existing:
+        return 0
+    q_values, k_values = [], []
+    for r in rows:
+        qid = uuid.uuid5(_C610_NS, "c610:" + r["id"])
+        is_mcq = r["format"] == "mcq"
+        # Non-MCQ (short/broad/homework) are written work served by
+        # /written-questions as type=broad, distinguished by
+        # rubric.format; practice quiz pool stays MCQ-only in effect.
+        qtype = "mcq" if is_mcq else "broad"
+        expl = r["answer"] + ("\n" + r["explanation"] if r.get("explanation") else "")
+        q_values.append(dict(
+            id=qid, type=qtype,
+            concept_id=(r["subject"] + ":" + r["chapter"])[:64],
+            difficulty=_LEVEL_DIFF.get(r["level"], 0.5),
+            language=r.get("language", "bn"),
+            stem={"text": r["question"]},
+            options=[{"id": f"opt_{j}", "text": t}
+                     for j, t in enumerate(r["options"] or [])],
+            rubric={"subject": r["subject"], "level": r["level"],
+                    "board": bool(r["board"]), "chapter": r["chapter"],
+                    "format": r["format"], "class_level": r["class_level"],
+                    "source_id": r["id"], "origin_kind": "original-nctb-syllabus"},
+            explanation={"text": expl}, source_chunk_ids=[],
+            origin="class6-10-qbank", review_status="approved", pool="practice",
+        ))
+        k_values.append(dict(
+            id=uuid.uuid5(_C610_NS, "c610:" + r["id"] + ":key"), question_id=qid,
+            correct_option_id=(f"opt_{r['correct_index']}" if is_mcq else None),
+            correct_text=None if is_mcq else r["answer"],
+            accepted_answers=[r["answer"]] if not is_mcq else [],
+            grading_rules={}, explanation={"text": expl},
+        ))
+    for i in range(0, len(q_values), 500):
+        await db.execute(pg_insert(Question).values(q_values[i:i + 500])
+                         .on_conflict_do_nothing(index_elements=["id"]))
+    for i in range(0, len(k_values), 500):
+        await db.execute(pg_insert(QuestionKey).values(k_values[i:i + 500])
+                         .on_conflict_do_nothing(index_elements=["question_id"]))
+    await db.flush()
+    return len(q_values)
