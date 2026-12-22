@@ -124,8 +124,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
                 chapter: t.title,
                 score: Math.round(t.score || 0),
                 confidence: Math.min(1, (t.answered || 0) / 10),
-                state: t.status === "strong" ? "mastered" : t.status === "weak" ? "needs_practice" : "not_enough_data",
-                box: t.status === "strong" ? 4 : t.status === "weak" ? 1 : 2,
+                state: (t.answered||0) < 5 ? "not_enough_data" : t.status === "strong" ? "mastered" : "needs_practice",
+                box: t.status === "strong" ? 4 : t.status === "weak" ? 1 : 3,
               }))
           );
           return;
@@ -143,8 +143,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
         }))
       );
     };
-    syncPerformance();
-    if (studentId) {
+    const fetchLoop = () => { if (studentId) {
       fetch(`/api/proxy/students/${studentId}/study-loop`)
         .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
@@ -154,14 +153,15 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
           }
         })
         .catch(() => {});
-    }
-
-    window.addEventListener("tb_performance_updated", syncPerformance);
-    window.addEventListener("tb_study_loop_updated", syncPerformance);
+    } };
+    syncPerformance(); fetchLoop();
+    const onUpdate = () => { syncPerformance(); fetchLoop(); };
+    window.addEventListener("tb_performance_updated", onUpdate);
+    window.addEventListener("tb_study_loop_updated", onUpdate);
     window.addEventListener("storage", syncPerformance);
     return () => {
-      window.removeEventListener("tb_performance_updated", syncPerformance);
-      window.removeEventListener("tb_study_loop_updated", syncPerformance);
+      window.removeEventListener("tb_performance_updated", onUpdate);
+      window.removeEventListener("tb_study_loop_updated", onUpdate);
       window.removeEventListener("storage", syncPerformance);
     };
   }, [studentId]);

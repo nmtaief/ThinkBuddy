@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Language, translations, toBengaliDigits } from "@/lib/i18n";
 import { getSubjectsForClassAndGroup, SubjectItem, ChapterItem } from "@/lib/curriculum-data";
 import { computeClientAllocation, RoutineStrategy, DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
+import { csrfHeaders } from "@/lib/api-client";
 import { getCQQuestions, CQQuestionItem } from "@/lib/cq-topic-mapping";
 import {
   BookOpen,
@@ -24,6 +25,29 @@ import {
   Send,
   Zap,
 } from "lucide-react";
+
+
+// Preview totals must agree everywhere: breakdown, subject sum, each weekly
+// day (incl. weekend revision block) all equal the chosen daily budget.
+function normalizeAllocationTotals(a:any, dailyHours:number, examDate:string){
+ if(!a) return a; const total=Math.round((a.daily_total_minutes||dailyHours*60));
+ const study=Math.round(total*0.5), rev=Math.round(total*0.3), quiz=Math.max(0,total-study-rev);
+ const days=examDate?Math.max(0,Math.round((new Date(`${examDate.slice(0,10)}T00:00:00`).getTime()-new Date().setHours(0,0,0,0))/86400000)):a.days_remaining;
+ let assigned=0; const subjects=(a.subjects||[]).map((s:any,i:number,arr:any[])=>{
+   const raw=s.daily_total_minutes||0; const sum=arr.reduce((x,y)=>x+(y.daily_total_minutes||0),0)||1;
+   const daily=i===arr.length-1?Math.max(0,total-assigned):Math.round(total*raw/sum); assigned+=daily;
+   const st=Math.round(daily*0.5), rv=Math.round(daily*0.3);
+   return {...s,daily_total_minutes:daily,session_duration_minutes:daily,daily_study_minutes:st,daily_revision_minutes:rv,daily_weakness_minutes:Math.max(0,daily-st-rv)};
+ });
+ const weekly=(a.weekly_schedule||[]).map((d:any)=>{
+   let items=[...(d.items||[])]; const spec=d.special_revision_block_minutes||0;
+   if(spec>0 && !items.some((i:any)=>i.subject_slug==="__revision__")) items.push({subject_slug:"__revision__",subject_name_bn:"স্পেসড রিভিশন",subject_name_en:"Spaced revision",total_minutes:spec,study_minutes:0,revision_minutes:spec});
+   const sum=items.reduce((x:number,i:any)=>x+(i.total_minutes||0),0);
+   if(items.length && sum!==total){ const diff=total-sum; const last={...items[items.length-1]}; last.total_minutes=Math.max(0,last.total_minutes+diff); last.study_minutes=Math.max(0,(last.study_minutes||0)+diff); items[items.length-1]=last; }
+   return {...d,items,daily_total_minutes:items.reduce((x:number,i:any)=>x+i.total_minutes,0),daily_study_minutes:items.reduce((x:number,i:any)=>x+(i.study_minutes||0),0),daily_revision_minutes:items.reduce((x:number,i:any)=>x+(i.revision_minutes||0),0)};
+ });
+ return {...a,days_remaining:days,daily_study_hours:total/60,daily_total_minutes:total,total_allocated_minutes:subjects.reduce((x:number,s:any)=>x+s.daily_total_minutes,0),subjects,weekly_schedule:weekly,breakdown_shares:{...(a.breakdown_shares||{}),new_study:study,spaced_revision:rev,quizzes:quiz,study,revision:rev,quiz,new_study_minutes:study,spaced_revision_minutes:rev,quiz_minutes:quiz,weakness_practice:0,weakness_practice_minutes:0}};
+}
 
 interface SubjectAllocation {
   slug: string;
@@ -202,15 +226,15 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   }, [selectedClass, selectedGroup]);
 
   // Step 3: Exam Setup
-  const [examName, setExamName] = useState<string>("অর্ধবার্ষিক পরীক্ষা (Half-Yearly Exam)");
+  const [examName, setExamName] = useState<string>(() =>
+    typeof window !== "undefined" ? localStorage.getItem("tb_exam_name") || "অর্ধবার্ষিক পরীক্ষা (Half-Yearly Exam)" : "অর্ধবার্ষিক পরীক্ষা (Half-Yearly Exam)");
   const [examDate, setExamDate] = useState<string>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 60);
-    return d.toISOString().split("T")[0];
+    if (typeof window !== "undefined" && localStorage.getItem("tb_exam_date")) return localStorage.getItem("tb_exam_date")!;
+    const d = new Date(); d.setDate(d.getDate() + 60); return d.toISOString().split("T")[0];
   });
 
   // Step 4: Study Budget & Routine Combination
-  const [dailyHours, setDailyHours] = useState<number>(3.5);
+  const [dailyHours, setDailyHours] = useState<number>(() => typeof window !== "undefined" ? parseFloat(localStorage.getItem("tb_daily_hours") || "3.5") || 3.5 : 3.5);
   const [routineStrategy, setRoutineStrategy] = useState<RoutineStrategy>("core_weak_daily");
   const [studyWindowStart, setStudyWindowStart] = useState<string>("18:00");
   const [studyWindowEnd, setStudyWindowEnd] = useState<string>("22:00");
@@ -237,7 +261,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     try {
       const res = await fetch("/api/proxy/planner/ai-review-and-plan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
         body: JSON.stringify({
           freeform_text: freeformPrompt,
           class_level: selectedClass,
@@ -257,7 +281,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
 
       if (res.ok) {
         const data = await res.json();
-        setAllocation(data.plan_dataset);
+        setAllocation(normalizeAllocationTotals(data.plan_dataset, dailyHours, examDate));
         setAIReview({
           ai_review_status: data.ai_review_status,
           ai_guidance_bn: data.ai_guidance_bn,
@@ -319,7 +343,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         exam_date: examDate,
       });
 
-      setAllocation(localReview.plan_dataset as any);
+      setAllocation(normalizeAllocationTotals(localReview.plan_dataset as any, dailyHours, examDate));
       setAIReview({
         ai_review_status: localReview.ai_review_status,
         ai_guidance_bn: localReview.ai_guidance_bn,
@@ -343,7 +367,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     try {
       const res = await fetch("/api/proxy/planner/ai-review-and-plan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
         body: JSON.stringify({
           class_level: selectedClass,
           group: selectedClass >= 9 ? selectedGroup : "general",
@@ -361,7 +385,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
 
       if (res.ok) {
         const data = await res.json();
-        setAllocation(data.plan_dataset);
+        setAllocation(normalizeAllocationTotals(data.plan_dataset, dailyHours, examDate));
         setAIReview({
           ai_review_status: data.ai_review_status,
           ai_guidance_bn: data.ai_guidance_bn,
@@ -391,7 +415,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         exam_date: examDate,
       });
 
-      setAllocation(localReview.plan_dataset as any);
+      setAllocation(normalizeAllocationTotals(localReview.plan_dataset as any, dailyHours, examDate));
       setAIReview({
         ai_review_status: localReview.ai_review_status,
         ai_guidance_bn: localReview.ai_guidance_bn,
@@ -579,7 +603,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     try {
       await fetch("/api/proxy/students/onboarding", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
         body: JSON.stringify({
           class_level: selectedClass,
           medium: selectedMedium,
@@ -654,7 +678,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
           window.dispatchEvent(new Event("tb_study_loop_updated"));
         } catch {}
       }
-      localStorage.setItem("tb_student_onboarding_done", "true");
+      localStorage.setItem("tb_student_onboarding_done", "true"); window.dispatchEvent(new Event("tb_study_loop_updated")); window.dispatchEvent(new Event("tb_performance_updated"));
       // Reset streak and today stats for the newly activated routine
       localStorage.setItem("tb_streak_days", "0");
       localStorage.setItem("tb_study_minutes_today", "0");
