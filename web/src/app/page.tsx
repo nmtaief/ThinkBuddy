@@ -518,12 +518,12 @@ export default function Home() {
         <div
           role="status"
           style={{
-            backgroundColor: "var(--tb-pop-wash)",
+            backgroundColor: "var(--tb-wash)",
             color: "var(--tb-ink)",
             borderBottom: "1px solid var(--tb-line)",
             textAlign: "center",
             fontSize: "var(--text-xs)",
-            fontWeight: 700,
+            fontWeight: 500,
             padding: "var(--space-2) var(--space-4)",
           }}
         >

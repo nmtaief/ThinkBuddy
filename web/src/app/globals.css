@@ -850,3 +850,123 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -0.01em; }
   .tb-editorial-row { gap: 10px; padding: 16px 0; }
   .tb-editorial-row-title { font-size: 17px; }
 }
+
+/* ============================================================
+   Calm pages + applicable UI ideas (2026-12-22)
+   Every page simple like Style A home: plain surface, hairlines,
+   normal-weight headings, one accent (green) + blue highlight.
+   Ideas rebuilt ourselves (no copied code): queued reveal,
+   sliding-pill filters, subject slider, self-drawing step
+   timeline, odometer stats, typewriter prompts, hover reveal.
+   Mascot component/animations untouched. Light default, dark
+   navy + blue unchanged. Reduced-motion respected below.
+   ============================================================ */
+@keyframes tb-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes tb-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes tb-caret { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+/* queued reveal: sections/rows arrive one after another, capped */
+.content-area > *:not(h1),
+.tb-hero-grid > *, .tb-stats-grid > *, .tb-steps > *, .tb-login-grid > * {
+  animation: tb-rise .45s ease both;
+}
+.content-area > *:nth-child(2), .tb-hero-grid > *:nth-child(2),
+.tb-stats-grid > *:nth-child(2), .tb-steps > *:nth-child(2) { animation-delay: .06s; }
+.tb-stats-grid > *:nth-child(3), .tb-steps > *:nth-child(3) { animation-delay: .12s; }
+.tb-stats-grid > *:nth-child(4), .tb-steps > *:nth-child(4) { animation-delay: .18s; }
+.content-area .card, .content-area [class*="rounded-2xl"], .content-area [class*="rounded-xl"] {
+  animation: tb-rise .4s ease both;
+}
+
+/* all pages: editorial width + quiet type like home */
+.content-area { max-width: 1120px; padding: 36px 32px 72px; }
+@media (max-width: 599px) { .content-area { padding: 20px 16px calc(88px + env(safe-area-inset-bottom,0px)); } }
+.content-area h1, .content-area h2 { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.01em; color: var(--tb-ink); }
+.content-area h1 { font-size: clamp(30px, 4vw, 42px); line-height: 1.12; }
+.content-area h2 { font-size: clamp(24px, 3vw, 32px); line-height: 1.18; }
+.content-area h3 { font-weight: 500; letter-spacing: -0.01em; color: var(--tb-ink); }
+.content-area .font-extrabold, .content-area .font-bold { font-weight: 600 !important; }
+.content-area .font-semibold { font-weight: 500 !important; }
+
+/* plain panels: no boxy colour edges, no shadow, hairline only */
+.content-area .card {
+  background: var(--tb-surface) !important;
+  border: 1px solid var(--tb-line) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+.content-area .card:hover { border-color: var(--tb-line-strong) !important; box-shadow: none !important; }
+/* filled chips -> quiet mono meta */
+.content-area span.rounded-full, .content-area .badge {
+  background: transparent !important;
+  border: 1px solid var(--tb-line);
+  color: var(--tb-muted) !important;
+  font-weight: 500 !important;
+}
+/* selects/inputs calm + readable */
+.content-area select, .content-area input, .content-area textarea {
+  border-radius: 10px; min-height: 44px; font-size: 15px;
+}
+.content-area button { transition: opacity .15s ease, transform .08s ease, border-color .15s ease, background-color .15s ease; }
+.content-area button:active { transform: scale(.98); }
+
+/* sliding-pill filter tabs (Quiz / Written level + board) */
+.tb-pill-tabs { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--tb-line); border-radius: 999px; background: var(--tb-surface); flex-wrap: wrap; }
+.tb-pill-tabs button {
+  border: 0; background: transparent; color: var(--tb-muted);
+  padding: 8px 16px; min-height: 40px; border-radius: 999px;
+  font-size: 14.5px; font-weight: 500; cursor: pointer;
+  transition: background-color .25s ease, color .25s ease, transform .08s ease;
+}
+.tb-pill-tabs button:hover { color: var(--tb-ink); }
+.tb-pill-tabs button[aria-pressed="true"] { background: var(--tb-accent); color: #fff; }
+[data-theme="dark"] .tb-pill-tabs button[aria-pressed="true"] { color: #102116; }
+.tb-pill-tabs button.tb-pill-board[aria-pressed="true"] { background: var(--tb-highlight); color: #fff; }
+[data-theme="dark"] .tb-pill-tabs button.tb-pill-board[aria-pressed="true"] { color: #101c3a; }
+
+/* subject slider (landing): drag/swipe, snap, progress line */
+.tb-subject-slider {
+  display: flex; gap: 0; overflow-x: auto; scroll-snap-type: x mandatory;
+  border-top: 1px solid var(--tb-line); border-bottom: 1px solid var(--tb-line);
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; cursor: grab;
+}
+.tb-subject-slider::-webkit-scrollbar { display: none; }
+.tb-subject-slide {
+  flex: 0 0 min(280px, 78vw); scroll-snap-align: start;
+  padding: 26px 24px 26px 0; margin-right: 24px; text-decoration: none; color: var(--tb-ink);
+}
+.tb-subject-slide + .tb-subject-slide { border-left: 1px solid var(--tb-line); padding-left: 24px; }
+.tb-subject-slide .tb-mono { color: var(--tb-accent); display: block; margin-bottom: 10px; }
+.tb-subject-slide strong { font-family: var(--font-display); font-weight: 500; font-size: 24px; display: block; }
+.tb-subject-slide p { color: var(--tb-muted); font-size: 15px; margin-top: 8px; line-height: 1.6; }
+.tb-subject-next { display: block; margin-top: 14px; color: var(--tb-highlight); font-size: 14.5px; opacity: 0; transform: translateY(4px); transition: opacity .2s ease, transform .2s ease; }
+.tb-subject-slide:hover .tb-subject-next, .tb-subject-slide:focus-visible .tb-subject-next { opacity: 1; transform: none; }
+@media (hover: none) { .tb-subject-next { opacity: 1; transform: none; } }
+.tb-slider-progress { height: 2px; background: var(--tb-line); margin-top: 18px; overflow: hidden; }
+.tb-slider-progress i { display: block; height: 100%; width: 18%; background: var(--tb-accent); transition: transform .2s ease; }
+
+/* step timeline that draws itself (landing loop) */
+.tb-steps { position: relative; border-top: 0; }
+.tb-steps::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: var(--tb-accent); transform-origin: left; animation: tb-draw 1.4s ease both;
+}
+.tb-step .num { color: var(--tb-accent); }
+
+/* odometer stats + typewriter prompt */
+.tb-stat b { font-variant-numeric: tabular-nums; }
+.tb-typewriter { margin-top: 18px; font-size: 15.5px; color: var(--tb-muted); min-height: 24px; }
+.tb-typewriter .tb-mono { color: var(--tb-accent); margin-right: 10px; }
+.tb-typewriter .caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -0.12em; background: var(--tb-accent); animation: tb-caret 1s steps(1) infinite; }
+
+/* sidebar: quiet text nav like editorial home */
+.sidebar-container button { border-radius: 0 !important; }
+.sidebar-container button:hover { color: var(--tb-ink) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .content-area > *, .content-area .card, .tb-hero-grid > *, .tb-stats-grid > *,
+  .tb-steps > *, .tb-login-grid > *, .tb-steps::before, .tb-typewriter .caret {
+    animation: none !important;
+  }
+  .tb-subject-next { opacity: 1; transform: none; transition: none; }
+}
