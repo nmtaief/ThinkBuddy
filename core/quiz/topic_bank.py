@@ -69,6 +69,43 @@ _STOP = {
     "of", "a", "an", "class", "শ্রেণি",
 }
 
+_CHAPTER_SYNONYMS: dict[str, list[str]] = {
+    "trigonometry": ["ত্রিকোণমিতি"],
+    "force": ["বল"],
+    "motion": ["গতি"],
+    "sets": ["সেট"], "set": ["সেট"], "function": ["ফাংশন"],
+    "functions": ["ফাংশন"],
+    "algebra": ["বীজগণিত"], "algebraic": ["বীজগণিত"],
+    "geometry": ["জ্যামিতি"], "triangle": ["ত্রিভুজ"],
+    "circle": ["বৃত্ত"], "area": ["ক্ষেত্রফল"],
+    "series": ["ধারা"], "sequence": ["ধারা"],
+    "logarithm": ["লগারিদম"], "exponent": ["সূচক"],
+    "equation": ["সমীকরণ"], "inequality": ["অসমতা"],
+    "ratio": ["অনুপাত"], "proportion": ["সমানুপাত"],
+    "percentage": ["শতকরা"], "profit": ["লাভ"],
+    "statistics": ["পরিসংখ্যান"], "probability": ["সম্ভাবনা"],
+    "cell": ["কোষ"], "tissue": ["টিস্যু"],
+    "photosynthesis": ["সালোকসংশ্লেষণ"],
+    "respiration": ["শ্বসন"], "digestion": ["পরিপাক"],
+    "blood": ["রক্ত"], "heart": ["হৃদ"],
+    "light": ["আলো"], "sound": ["শব্দ"], "heat": ["তাপ"],
+    "electricity": ["তড়িৎ", "বিদ্যুৎ"], "current": ["তড়িৎ"],
+    "magnet": ["চুম্বক"], "energy": ["শক্তি"], "work": ["কাজ"],
+    "pressure": ["চাপ"], "density": ["ঘনত্ব"],
+    "atom": ["পরমাণু"], "molecule": ["অণু"],
+    "acid": ["অ্যাসিড"], "base": ["ক্ষার"], "salt": ["লবণ"],
+    "metal": ["ধাতু"], "carbon": ["কার্বন"],
+    "computer": ["কম্পিউটার"], "internet": ["ইন্টারনেট"],
+    "network": ["নেটওয়ার্ক"], "database": ["ডেটাবেজ"],
+    "grammar": ["ব্যাকরণ"], "sentence": ["বাক্য"],
+    "verb": ["ক্রিয়া"], "noun": ["বিশেষ্য"],
+    "environment": ["পরিবেশ"], "climate": ["জলবায়ু"],
+    "population": ["জনসংখ্যা"], "agriculture": ["কৃষি"],
+    "constitution": ["সংবিধান"], "government": ["সরকার"],
+    "market": ["বাজার"], "bank": ["ব্যাংক"],
+    "account": ["হিসাব"], "journal": ["জাবেদা"],
+}
+
 
 def subject_slugs(subject: str | None) -> list[str]:
     """Bank slugs for a display name or slug; [] when unknown/empty."""
@@ -101,7 +138,13 @@ def chapter_tokens(chapter: str | None) -> list[str]:
             continue
         if tok not in out:
             out.append(tok)
-    return out[:6]
+        # Routine chapter titles are often English while bank chapters
+        # are Bangla: expand common terms so "Trigonometry" still finds
+        # ত্রিকোণমিতিক অনুপাত instead of falling back to whole subject.
+        for syn in _CHAPTER_SYNONYMS.get(tok, []):
+            if syn not in out:
+                out.append(syn)
+    return out[:8]
 
 
 def class_level_values(class_level: int | None) -> list[str]:
