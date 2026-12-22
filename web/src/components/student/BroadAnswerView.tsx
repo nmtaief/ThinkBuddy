@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Language, translations, toBengaliDigits } from "@/lib/i18n";
 import { MathRenderer } from "@/components/MathRenderer";
+import { apiClient } from "@/lib/api-client";
 import {
   BROAD_QUESTIONS_BANK,
   BroadQuestionSet,
@@ -38,6 +39,14 @@ interface BroadAnswerViewProps {
 
 export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
   const t = translations[lang];
+  const [wSubject, setWSubject] = useState(""); const [wLevel, setWLevel] = useState("");
+  const [wBoard, setWBoard] = useState(false); const [wItems, setWItems] = useState<any[]>([]);
+  const [wTotal, setWTotal] = useState<number | null>(null); const [wLoading, setWLoading] = useState(false);
+  const [wShow, setWShow] = useState<Record<string, boolean>>({});
+  const loadWritten = async () => { setWLoading(true); try {
+    const r = await apiClient.getWrittenQuestions({ subject: wSubject || undefined, level: wLevel || undefined, board: wBoard || undefined, limit: 10 });
+    setWItems(r.items || []); setWTotal(r.total ?? null);
+  } catch { setWItems([]); setWTotal(0); } finally { setWLoading(false); } };
 
   // Active View Tab: "cq_hw" (Default) or "cq_exam"
   const [activeTab, setActiveTab] = useState<"cq_hw" | "cq_exam">("cq_hw");
@@ -165,6 +174,39 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)", maxWidth: 960, margin: "0 auto", paddingBottom: 40 }}>
+      <div className="card" style={{ padding: "var(--space-5)", display: "flex", flexDirection: "column", gap: 12 }}>
+        <h3 style={{ margin: 0, fontSize: "var(--text-lg)", fontWeight: 700 }}>{lang === "bn" ? "লিখিত প্রশ্ন ব্যাংক (৯-১০ বিজ্ঞান)" : "Written Question Bank (Class 9-10 Science)"}</h3>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <select value={wSubject} onChange={(e) => setWSubject(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
+            <option value="">{lang === "bn" ? "সব বিষয়" : "All subjects"}</option>
+            <option value="physics">পদার্থবিজ্ঞান</option><option value="chemistry">রসায়ন</option>
+            <option value="biology">জীববিজ্ঞান</option><option value="general_math">সাধারণ গণিত</option>
+            <option value="higher_math">উচ্চতর গণিত</option>
+          </select>
+          <select value={wLevel} onChange={(e) => setWLevel(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
+            <option value="">{lang === "bn" ? "সব লেভেল" : "All levels"}</option>
+            <option value="easy">সহজ (Easy)</option><option value="medium">মাঝারি (Medium)</option><option value="hard">কঠিন (Hard)</option>
+          </select>
+          <label style={{ fontSize: "var(--text-xs)", fontWeight: 600, display: "inline-flex", gap: 4, alignItems: "center" }}>
+            <input type="checkbox" checked={wBoard} onChange={(e) => setWBoard(e.target.checked)} />
+            {lang === "bn" ? "বোর্ড-স্টাইল (সৃজনশীল)" : "Board-style (CQ)"}
+          </label>
+          <button onClick={loadWritten} disabled={wLoading} className="btn-primary touch-target" style={{ fontSize: "12px", padding: "8px 16px" }}>
+            {wLoading ? "..." : (lang === "bn" ? "প্রশ্ন আনুন" : "Load questions")}
+          </button>
+          {wTotal !== null && <span style={{ fontSize: "var(--text-xs)", opacity: 0.75 }}>{lang === "bn" ? `মোট ${wTotal}টি প্রশ্ন` : `${wTotal} questions`}</span>}
+        </div>
+        {wItems.map((q: any, i: number) => (
+          <div key={q.id} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 10 }}>
+            <div style={{ fontSize: "11px", fontWeight: 700, opacity: 0.8 }}>{q.subject} • {q.chapter} • {q.level}{q.board ? " • বোর্ড-স্টাইল" : ""}</div>
+            <div style={{ fontWeight: 600, whiteSpace: "pre-wrap" }}>{i + 1}. {q.question}</div>
+            <button onClick={() => setWShow((p) => ({ ...p, [q.id]: !p[q.id] }))} className="btn-secondary touch-target" style={{ fontSize: "11px", padding: "4px 10px", marginTop: 6 }}>
+              {wShow[q.id] ? (lang === "bn" ? "উত্তর লুকান" : "Hide answer") : (lang === "bn" ? "মডেল উত্তর দেখুন" : "Show model answer")}
+            </button>
+            {wShow[q.id] && <div style={{ whiteSpace: "pre-wrap", fontSize: "var(--text-sm)", marginTop: 6 }}>{q.model_answer}</div>}
+          </div>
+        ))}
+      </div>
       {/* Top Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
         <div>

@@ -187,6 +187,9 @@ async def start_quiz_attempt(
         language=payload.language,
         concept_ids=payload.concept_ids or ([payload.topic_id] if payload.topic_id else None),
         chapter_ids=payload.chapter_ids,
+        subject=payload.subject,
+        level=payload.level,
+        board=payload.board,
     )
 
 
@@ -483,3 +486,45 @@ async def is_assessed_attempt_active(
             )
 
     return attempt_info
+
+
+@router.get("/written-questions", response_model=dict[str, Any])
+async def written_questions(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    subject: str | None = None,
+    level: str | None = None,
+    board: bool | None = None,
+    limit: int = 20,
+) -> dict[str, Any]:
+    """Written (broad) practice questions from Drive bank, filtered by
+    subject / easy-medium-hard / board-style (creative CQ)."""
+    from sqlalchemy import func as _func
+    from core.quiz.models import Question, QuestionKey
+    from core.quiz.seed_bank import ensure_drive_qbank
+    try:
+        await ensure_drive_qbank(db)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        logger.exception("drive qbank seed failed (written)")
+    stmt = (select(Question, QuestionKey)
+            .join(QuestionKey, QuestionKey.question_id == Question.id, isouter=True)
+            .where(Question.type == "broad", Question.origin == "drive-qbank",
+                   Question.review_status == "approved"))
+    if subject:
+        stmt = stmt.where(Question.rubric["subject"].astext == subject)
+    if level in ("easy", "medium", "hard"):
+        stmt = stmt.where(Question.rubric["level"].astext == level)
+    if board:
+        stmt = stmt.where(Question.rubric["board"].astext == "true")
+    total = (await db.execute(select(_func.count()).select_from(stmt.subquery()))).scalar() or 0
+    rows = (await db.execute(stmt.order_by(_func.random()).limit(max(1, min(limit, 50))))).all()
+    items = [{
+        "id": str(q.id), "question": (q.stem or {}).get("text", ""),
+        "subject": (q.rubric or {}).get("subject"), "chapter": (q.rubric or {}).get("chapter"),
+        "level": (q.rubric or {}).get("level"), "board": bool((q.rubric or {}).get("board")),
+        "format": (q.rubric or {}).get("format"), "part": (q.rubric or {}).get("part"),
+        "model_answer": (k.correct_text if k else None) or (q.explanation or {}).get("text", ""),
+    } for q, k in rows]
+    return {"total": total, "items": items}
