@@ -108,6 +108,17 @@ class QuizBuilderService:
                 if extra.get("language"): stmt2 = stmt2.where(Question.language == extra["language"])
                 candidates = list((await self.db.execute(stmt2)).scalars().all())
                 if candidates: break
+        if not candidates and mode == "practice":
+            # Bank never seeded in production: fill curated practice
+            # seed once, then re-query (language first, then any).
+            from core.quiz.seed_bank import ensure_practice_seed
+
+            await ensure_practice_seed(db=self.db)
+            for extra in ({"language": language}, {}):
+                stmt3 = select(Question).where(Question.review_status == "approved", Question.type.in_(["mcq", "short"]), Question.pool.in_(allowed_pools))
+                if extra.get("language"): stmt3 = stmt3.where(Question.language == extra["language"])
+                candidates = list((await self.db.execute(stmt3)).scalars().all())
+                if candidates: break
         if not candidates and not chapter_ids and not concept_ids and not language:
             # Fallback to any approved questions in allowed pool only if no specific chapters requested
             fallback_res = await self.db.execute(

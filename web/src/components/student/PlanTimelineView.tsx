@@ -660,7 +660,7 @@ export default function PlanTimelineView({
                       {Math.floor(currentDayPlan.daily_total_minutes / 60)} ঘণ্টা{" "}
                       {currentDayPlan.daily_total_minutes % 60} মিনিট
                     </strong>{" "}
-                    • {lang === "bn" ? "৫০% পড়া + ৩০% রিভিশন + ২০% কুইজ" : "50% Study + 30% Revision + 20% Quiz"}
+                    • {lang === "bn" ? `পড়া ${currentDayPlan.daily_study_minutes ?? 0} মি + রিভিশন ${currentDayPlan.daily_revision_minutes ?? 0} মি + কুইজ ${currentDayPlan.daily_quiz_minutes ?? Math.max(0, currentDayPlan.daily_total_minutes - (currentDayPlan.daily_study_minutes||0) - (currentDayPlan.daily_revision_minutes||0))} মি` : `Study ${currentDayPlan.daily_study_minutes ?? 0}m + Revision ${currentDayPlan.daily_revision_minutes ?? 0}m + Quiz ${currentDayPlan.daily_quiz_minutes ?? Math.max(0, currentDayPlan.daily_total_minutes - (currentDayPlan.daily_study_minutes||0) - (currentDayPlan.daily_revision_minutes||0))}m`}
                   </div>
                 </div>
 
@@ -696,6 +696,13 @@ export default function PlanTimelineView({
                           }}
                           title={`স্পেসড রিভিশন: ${item.revision_minutes} মি`}
                         />
+                        <div
+                          className="bg-rose-500 h-full"
+                          style={{
+                            width: `${item.total_minutes ? Math.round(((item.quiz_minutes||0) / item.total_minutes) * 100) : 0}%`,
+                          }}
+                          title={`কুইজ: ${item.quiz_minutes||0} মি`}
+                        />
                       </div>
 
                       <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
@@ -710,6 +717,11 @@ export default function PlanTimelineView({
                           {lang === "bn"
                             ? `রিভিশন: ${toBengaliDigits(item.revision_minutes)} মি (${item.total_minutes ? Math.round(item.revision_minutes/item.total_minutes*100) : 0}%)`
                             : `Rev: ${item.revision_minutes}m`}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          {lang === "bn"
+                            ? `কুইজ: ${toBengaliDigits(item.quiz_minutes||0)} মি (${item.total_minutes ? Math.round((item.quiz_minutes||0)/item.total_minutes*100) : 0}%)`
+                            : `Quiz: ${item.quiz_minutes||0}m (${item.total_minutes ? Math.round((item.quiz_minutes||0)/item.total_minutes*100) : 0}%)`}
                         </span>
                       </div>
                     </div>

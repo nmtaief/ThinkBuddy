@@ -47,7 +47,7 @@ export default function RevisionQueueView({
     // only) instead of trusting stale localStorage forever.
     if (studentId) {
       fetch(`/api/proxy/students/${studentId}/study-loop`)
-        .then((r) => (r.ok ? r.json() : null))
+        .then((r) => { if (r.status === 404) { ["tb_study_loop_scores","tb_study_loop_topics","tb_study_loop_routine","tb_active_schedule"].forEach((k)=>localStorage.removeItem(k)); setQueue([]); return null; } return r.ok ? r.json() : null; })
         .then(async (json) => {
           if (json?.topics) { const { storeLoopPayload } = await import("@/lib/routine-sync"); storeLoopPayload(json); }
           loadQueue();
@@ -87,6 +87,7 @@ export default function RevisionQueueView({
   if (inSession) {
     return (
       <RevisionSessionView
+        studentId={studentId}
         lang={lang}
         initialItems={sessionItems}
         onBackToProgress={handleBackFromSession}
@@ -127,6 +128,7 @@ export default function RevisionQueueView({
 
         {/* Start Due Session Button */}
         <button
+          disabled={queue.length === 0}
           onClick={() => handleStartSession()}
           className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all self-start sm:self-auto cursor-pointer"
         >

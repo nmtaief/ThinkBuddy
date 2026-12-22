@@ -150,7 +150,7 @@ async function withStudyLoopTasks(td:any, sid:string){
     const res=await fetch(`/api/proxy/students/${sid}/study-loop`,{credentials:"same-origin"});
     if(!res.ok) return td; const json=await res.json(); storeLoopPayload(json); const day=json?.routine?.[0];
     if(!day?.tasks?.length) return td;
-    const tasks=day.tasks.map((t:any,i:number)=>enrichStudyTaskWithCurriculumData({id:`loop_${t.topic_id}_${i}`,subject:t.subject,title:`${t.subject} — ${t.title}`,task_type:t.kind==="revision"?"revision":t.kind==="quiz"?"quiz":"study",estimated_minutes:t.minutes,status:"pending",guidelines:t.reason} as StudyTask));
+    const tasks=day.tasks.map((t:any,i:number)=>enrichStudyTaskWithCurriculumData({id:`loop_${t.kind}_${t.topic_id}_${i}`,subject:t.subject,title:`${t.subject} — ${t.title}`,task_type:t.kind==="revision"?"revision":t.kind==="quiz"?"quiz":"study",estimated_minutes:t.minutes,status:"pending",guidelines:t.reason} as StudyTask));
     return {...td,tasks,tasks_total_count:tasks.length,tasks_completed_count:0,remaining_minutes:tasks.reduce((a:number,t:any)=>a+(t.estimated_minutes||0),0),exam_countdown:syncedExamCountdown(td?.exam_countdown?.days_left??60)};
   }catch{return td;}
 }
@@ -418,13 +418,20 @@ export default function Home() {
   const handleToggleTask = async (taskId: string, newStatus: "completed" | "pending") => {
     // Routine tasks from topic scores: completing one records "studied",
     // which advances the 1/3/7/16 revision ladder and rebuilds the routine.
-    if (taskId.startsWith("loop_") && newStatus === "completed" && user) {
-      const topicId = taskId.slice(5).replace(/_\d+$/, "");
+    if (taskId.startsWith("loop_") && user) {
+      if (newStatus !== "completed") return; // no backend undo; never PATCH synthetic id
+      const rest = taskId.slice(5).replace(/_\d+$/, "");
+      const kind = ["study","revision","quiz"].find((k) => rest.startsWith(k + "_")) || "study";
+      const topicId = kind && rest.startsWith(kind + "_") ? rest.slice(kind.length + 1) : rest;
+      if (kind === "quiz") return; // quiz runner/session records the attempt
       try {
-        const res = await fetch(`/api/proxy/students/${user.student_id || user.id}/study-loop/studied`, {
+        const isRev = kind === "revision";
+        const res = await fetch(`/api/proxy/students/${user.student_id || user.id}/study-loop/${isRev ? "attempts" : "studied"}`, {
           method: "POST", credentials: "same-origin",
           headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
-          body: JSON.stringify({ topic_id: topicId }),
+          body: JSON.stringify(isRev
+            ? { topic_id: topicId, kind: "revision", attempt_id: `rev-task-${topicId}-${new Date().toISOString().slice(0,10)}`, questions: [{ correct: true }] }
+            : { topic_id: topicId }),
         });
         if (res.ok) {
           const json = await res.json().catch(() => ({}));
@@ -610,10 +617,12 @@ export default function Home() {
               </>)}
               {currentTab === "today" && todayData && (
                 <TodayView
+                  studentId={user.student_id || user.id}
                   todayData={todayData}
                   lang={lang}
                             studentName={user.name}
                   onToggleTask={handleToggleTask}
+                  onNavigateTab={setCurrentTab}
                 />
               )}
               {currentTab === "plan" && (
@@ -628,7 +637,7 @@ export default function Home() {
               {currentTab === "chat" && (
                 <AIChatView lang={lang} initialClass={user.class_level} />
               )}
-              {currentTab === "progress" && <ProgressView lang={lang} studentId={user.student_id || user.id} />}
+              {currentTab === "progress" && <ProgressView lang={lang} studentId={user.student_id || user.id} onNavigateToRevision={() => setCurrentTab("revision")} />}
               {currentTab === "revision" && (
                 <RevisionQueueView
                   lang={lang}

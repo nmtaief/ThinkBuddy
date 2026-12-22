@@ -44,8 +44,10 @@ function normalizeAllocationTotals(a:any, dailyHours:number, examDate:string){
    const spec=d.special_revision_block_minutes||0;
    if(spec>0 && !items.some((i:any)=>i.subject_slug==="__revision__")) items.push({subject_slug:"__revision__",subject_name_bn:"স্পেসড রিভিশন",subject_name_en:"Spaced revision",total_minutes:spec,study_minutes:0,revision_minutes:spec,quiz_minutes:0});
    const totals=apportion(items.map((i:any)=>i.total_minutes||0),total);
+   const hasRevBlock=items.some((i:any)=>i.subject_slug==="__revision__");
    items=items.map((i:any,idx:number)=>{const t=totals[idx];
      if(i.subject_slug==="__revision__") return {...i,total_minutes:t,study_minutes:0,revision_minutes:t,quiz_minutes:0};
+     if(hasRevBlock){const st=Math.round(t*0.5/0.7);return {...i,total_minutes:t,study_minutes:st,revision_minutes:0,quiz_minutes:Math.max(0,t-st)};}
      const st=Math.round(t*0.5),rv=Math.round(t*0.3);return {...i,total_minutes:t,study_minutes:st,revision_minutes:rv,quiz_minutes:Math.max(0,t-st-rv)};});
    return {...d,items,daily_total_minutes:items.reduce((x:number,i:any)=>x+i.total_minutes,0),
      daily_study_minutes:items.reduce((x:number,i:any)=>x+(i.study_minutes||0),0),
@@ -1765,7 +1767,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                               <div className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                                 <span>আজকের নির্ধারিত বিষয়সমূহ ({day.items.length}টি বিষয় • স্কোর অনুযায়ী সেশন):</span>
                                 <span className="text-[11px] text-slate-400 font-normal">
-                                  প্রতি বিষয়ে ৭৫% নতুন পড়া + ৩০% স্পেসড রিভিশন
+                                  প্রতি বিষয়ে পড়া + রিভিশন + কুইজ (মিনিটসহ)
                                 </span>
                               </div>
 
@@ -1801,6 +1803,11 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                         style={{ width: `${item.total_minutes ? Math.round((item.revision_minutes / item.total_minutes) * 100) : 0}%` }}
                                         title={`রিভিশন: ${item.revision_minutes} মি (${item.total_minutes ? Math.round(item.revision_minutes/item.total_minutes*100) : 0}%)`}
                                       />
+                                      <div
+                                        className="h-full bg-rose-500"
+                                        style={{ width: `${item.total_minutes ? Math.round(((item.quiz_minutes||0) / item.total_minutes) * 100) : 0}%` }}
+                                        title={`কুইজ: ${item.quiz_minutes||0} মি`}
+                                      />
                                     </div>
 
                                     <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 dark:text-slate-300 pt-0.5">
@@ -1809,6 +1816,9 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                       </span>
                                       <span className="text-emerald-600 dark:text-emerald-400">
                                         🔄 রিভিশন: {item.revision_minutes} মি ({item.total_minutes ? Math.round(item.revision_minutes/item.total_minutes*100) : 0}%)
+                                      </span>
+                                      <span className="text-rose-600 dark:text-rose-400">
+                                        🎯 কুইজ: {item.quiz_minutes||0} মি ({item.total_minutes ? Math.round((item.quiz_minutes||0)/item.total_minutes*100) : 0}%)
                                       </span>
                                     </div>
                                   </div>

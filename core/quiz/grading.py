@@ -257,6 +257,11 @@ class QuizGradingService:
                         match = t; break
                     if q.concept_id and str(t.get("id", "")).lower() == str(q.concept_id).lower():
                         match = t; break
+                    if q.concept_id:
+                        _norm = lambda x: re.sub(r"[^a-z0-9\u0980-\u09ff]+", " ", str(x or "").lower()).strip()
+                        _c = _norm(q.concept_id)
+                        if _c and (_c in _norm(t.get("title")) or _c in _norm(t.get("id"))):
+                            match = t; break
                 if match is None:
                     continue
                 diff = "hard" if (q.difficulty or 0.5) >= 0.75 else "easy" if (q.difficulty or 0.5) <= 0.35 else "medium"

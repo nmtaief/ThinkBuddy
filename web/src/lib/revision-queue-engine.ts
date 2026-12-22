@@ -29,10 +29,13 @@ export function getActiveRevisionQueue(): AuthenticRevisionItem[] {
       const parse = (k: string) => { try { const v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
       const scores = parse("tb_study_loop_scores");
       const topics = scores.length ? scores : parse("tb_study_loop_topics");
+      const routine = parse("tb_study_loop_routine");
+      const routineRevIds = new Set<string>((routine?.[0]?.tasks || [])
+        .filter((t: any) => t.kind === "revision").map((t: any) => String(t.topic_id)));
       if (Array.isArray(topics) && topics.length > 0) {
         const today = new Date(); today.setHours(0, 0, 0, 0);
         return topics
-          .filter((t: any) => t && isSelectedTopic(t) && (t.revision_due || (t.answered || 0) > 0))
+          .filter((t: any) => t && isSelectedTopic(t) && (t.revision_due || (t.answered || 0) > 0 || routineRevIds.has(String(t.id))))
           .map((t: any) => {
             const step = Math.min(Math.max(t.revision_step || 0, 0), 3);
             const due = t.revision_due ? new Date(`${String(t.revision_due).slice(0, 10)}T00:00:00`) : null;
@@ -45,7 +48,7 @@ export function getActiveRevisionQueue(): AuthenticRevisionItem[] {
               printed_page_end: 1,
               box: step + 1,
               interval_days: LADDER[step],
-              is_due: !due || due <= today,
+              is_due: routineRevIds.has(String(t.id)) || (!!due && due <= today),
               due_date: t.revision_due || undefined,
               question: {
                 question_bn: `${t.title || ""} — score ${Math.round(t.score || 0)}, ${t.correct || 0}/${t.answered || 0} correct. Revise this chapter, then take its 5-question check in Syllabus & Routine.`,

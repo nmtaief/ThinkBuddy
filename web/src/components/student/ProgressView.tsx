@@ -23,6 +23,7 @@ import { loadStoredRoutine, storeLoopPayload, isSelectedTopic } from "@/lib/rout
 interface ProgressViewProps {
   lang: Language;
   studentId?: string;
+  onNavigateToRevision?: () => void;
 }
 
 interface ChapterMastery {
@@ -43,9 +44,11 @@ interface LastQuizResult {
   timestamp: string;
 }
 
-export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) => {
+export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onNavigateToRevision }) => {
   const t = translations[lang];
   const [inRevisionSession, setInRevisionSession] = useState(false);
+  const [dueRevisionCount, setDueRevisionCount] = useState(0);
+  const goRevision = () => { if (onNavigateToRevision) onNavigateToRevision(); else setInRevisionSession(true); };
   const [coachTipIdx, setCoachTipIdx] = useState(0);
   const [streakDays, setStreakDays] = useState(() => {
     if (typeof window !== "undefined") {
@@ -95,6 +98,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
   useEffect(() => {
     const syncPerformance = () => {
       if (typeof window === "undefined") return;
+      setDueRevisionCount(getActiveRevisionQueue().filter((i) => i.is_due).length);
       const savedStreak = localStorage.getItem("tb_streak_days");
       if (savedStreak !== null) setStreakDays(parseInt(savedStreak, 10) || 0);
       const savedMins = localStorage.getItem("tb_study_minutes_today");
@@ -178,6 +182,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
   if (inRevisionSession) {
     return (
       <RevisionSessionView
+        studentId={studentId}
         lang={lang}
         onBackToProgress={() => setInRevisionSession(false)}
       />
@@ -259,11 +264,11 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
 
         {/* Spaced Revision Quick Action */}
         <button
-          onClick={() => setInRevisionSession(true)}
+          onClick={goRevision}
           className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-xs font-bold rounded-xl shadow-md hover:shadow-lg transition-all self-start sm:self-auto cursor-pointer"
         >
           <RotateCcw className="w-4 h-4" />
-          {lang === "bn" ? "আজকের রিভিশন সেশন শুরু করো (৪টি প্রশ্ন)" : "Start Daily Revision (4 Items)"}
+          {lang === "bn" ? `আজকের রিভিশন শুরু করো (${toBengaliDigits(dueRevisionCount)}টি বাকি)` : `Start Daily Revision (${dueRevisionCount} Due)`}
         </button>
       </div>
 
@@ -302,7 +307,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
 
         <button
           type="button"
-          onClick={() => setInRevisionSession(true)}
+          onClick={goRevision}
           className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
         >
           <TrendingUp className="w-3.5 h-3.5" />
@@ -409,7 +414,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
                 </div>
 
                 <button
-                  onClick={() => setInRevisionSession(true)}
+                  onClick={goRevision}
                   className="px-3 py-1.5 text-xs font-bold text-rose-700 dark:text-rose-200 bg-rose-100 dark:bg-rose-900/60 hover:bg-rose-200 dark:hover:bg-rose-800 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {lang === "bn" ? "অনুশীলন" : "Practice"}

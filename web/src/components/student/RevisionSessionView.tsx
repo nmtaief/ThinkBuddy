@@ -24,12 +24,14 @@ import { useVoiceBuddy } from "@/hooks/useVoiceBuddy";
 import { buildDeepQuestionExplanation } from "@/lib/deep-explanation-engine";
 
 interface RevisionSessionViewProps {
+  studentId?: string;
   onBackToProgress: () => void;
   lang?: "bn" | "en";
   initialItems?: AuthenticRevisionItem[];
 }
 
 export default function RevisionSessionView({
+  studentId,
   onBackToProgress,
   lang = "bn",
   initialItems,
@@ -70,8 +72,30 @@ export default function RevisionSessionView({
       setScore((prev) => prev + 1);
     }
 
-    // Persist real Leitner transition
+    // Persist real Leitner transition locally + backend-first sync:
+    // backend attempt advances/resets ladder and rebuilds routine, so
+    // the next /study-loop fetch cannot overwrite the outcome.
     const { transition } = recordRevisionReviewOutcome(currentItem.id, isCorrect);
+    if (studentId) {
+      (async () => {
+        try {
+          const { csrfHeaders } = await import("@/lib/api-client");
+          const res = await fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
+            body: JSON.stringify({ topic_id: currentItem.id, kind: "revision",
+              attempt_id: `rev-${currentItem.id}-${new Date().toISOString().slice(0,10)}-${currentIndex}`,
+              questions: [{ correct: isCorrect }] }),
+          });
+          if (res.ok) {
+            const json = await res.json().catch(() => null);
+            if (json?.topics) { const { storeLoopPayload } = await import("@/lib/routine-sync"); storeLoopPayload(json); }
+            window.dispatchEvent(new Event("tb_study_loop_updated"));
+            window.dispatchEvent(new Event("tb_performance_updated"));
+          }
+        } catch {}
+      })();
+    }
     setBoxTransitions((prev) => [...prev, transition]);
   };
 
