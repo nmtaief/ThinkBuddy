@@ -42,6 +42,7 @@ def create_access_jwt(
     user_id: uuid.UUID,
     role: str,
     expires_delta: timedelta | None = None,
+    extra_claims: dict[str, Any] | None = None,
 ) -> str:
     """Create short-lived signed JWT access token."""
     delta = expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
@@ -55,6 +56,8 @@ def create_access_jwt(
         "iat": int(utcnow().timestamp()),
         "type": "access",
     }
+    if extra_claims:
+        payload.update(extra_claims)
 
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
