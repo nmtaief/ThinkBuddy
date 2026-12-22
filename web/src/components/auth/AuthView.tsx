@@ -1,12 +1,78 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Language, L } from "@/lib/i18n";
 import { Moon, Sun, Globe } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { EmailPasswordAuthForm } from "@/components/auth/EmailPasswordAuthForm";
 import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
 import { SessionUser } from "@/lib/types";
+
+
+/* Odometer: counts up once when visible; static under reduced-motion. */
+const CountUp: React.FC<{ value: number; suffix?: string }> = ({ value, suffix = "" }) => {
+  const [shown, setShown] = useState(value);
+  const ref = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const el = ref.current; if (!el) return;
+    let raf = 0; let started = false;
+    const io = new IntersectionObserver((entries) => {
+      if (!entries[0].isIntersecting || started) return;
+      started = true; io.disconnect();
+      const t0 = performance.now();
+      const tick = (t: number) => {
+        const k = Math.min(1, (t - t0) / 900);
+        setShown(Math.round(value * (1 - Math.pow(1 - k, 3))));
+        if (k < 1) raf = requestAnimationFrame(tick);
+      };
+      setShown(0); raf = requestAnimationFrame(tick);
+    }, { threshold: 0.4 });
+    io.observe(el);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); };
+  }, [value]);
+  return <b ref={ref}>{shown.toLocaleString("en-US")}{suffix}</b>;
+};
+
+/* Typewriter: real example questions Buddy can answer; static if reduced-motion. */
+const TypewriterPrompts: React.FC<{ lang: Language }> = ({ lang }) => {
+  const prompts = lang === "bn"
+    ? ["ক্লাস ৯ গণিতের ৯.২ এর ৪ নং করে দাও", "পদার্থবিজ্ঞান অধ্যায় ৩ সহজ করে বোঝাও", "Class 8 science, page 42 explain koro"]
+    : ["Solve Class 9 Math exercise 9.2, question 4", "Explain Physics chapter 3 simply", "ক্লাস ৮ বিজ্ঞান, পৃষ্ঠা ৪২ বোঝাও"];
+  const [text, setText] = useState(prompts[0]);
+  useEffect(() => {
+    if (typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let pi = 0, ci = prompts[0].length, deleting = true, timer = 0;
+    const step = () => {
+      const full = prompts[pi];
+      if (deleting) { ci -= 1; if (ci <= 0) { deleting = false; pi = (pi + 1) % prompts.length; ci = 0; } }
+      else { ci += 1; if (ci >= full.length) { deleting = true; timer = window.setTimeout(step, 2200); setText(full); return; } }
+      setText(prompts[pi].slice(0, Math.max(0, ci)));
+      timer = window.setTimeout(step, deleting ? 24 : 55);
+    };
+    timer = window.setTimeout(step, 2200);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
+  return (
+    <p className="tb-typewriter" aria-label={prompts[0]}>
+      <span className="tb-mono">{L(lang, "বাডিকে জিজ্ঞেস করো", "Ask Buddy")}</span>
+      <span aria-hidden="true">{text}</span><span className="caret" aria-hidden="true" />
+    </p>
+  );
+};
+
+const SUBJECT_SLIDES: { bn: string; en: string; bnNote: string; enNote: string }[] = [
+  { bn: "গণিত", en: "Mathematics", bnNote: "বীজগণিত, জ্যামিতি, ত্রিকোণমিতি — অনুশীলনী ধরে ধরে।", enNote: "Algebra, geometry, trigonometry — exercise by exercise." },
+  { bn: "বিজ্ঞান", en: "Science", bnNote: "কোষ থেকে বল ও চাপ, অধ্যায় অনুযায়ী ব্যাখ্যা।", enNote: "From cells to force and pressure, chapter by chapter." },
+  { bn: "বাংলা", en: "Bangla", bnNote: "গদ্য, পদ্য ও ব্যাকরণ, সৃজনশীল প্রশ্নসহ।", enNote: "Prose, poetry and grammar, with creative questions." },
+  { bn: "ইংরেজি", en: "English", bnNote: "Grammar, narration ও writing practice।", enNote: "Grammar, narration and writing practice." },
+  { bn: "পদার্থবিজ্ঞান", en: "Physics", bnNote: "SSC বিজ্ঞান বিভাগের বোর্ড-স্টাইল প্রশ্ন।", enNote: "Board-style questions for SSC Science." },
+  { bn: "রসায়ন", en: "Chemistry", bnNote: "সমীকরণ ও হিসাব, ধাপে ধাপে সমাধান।", enNote: "Equations and calculations, solved step by step." },
+  { bn: "জীববিজ্ঞান", en: "Biology", bnNote: "চিত্র ও বর্ণনামূলক প্রশ্নের প্রস্তুতি।", enNote: "Diagrams and descriptive-question preparation." },
+  { bn: "ICT", en: "ICT", bnNote: "সংখ্যা পদ্ধতি থেকে প্রোগ্রামিংয়ের ভিত্তি।", enNote: "Number systems to programming basics." },
+  { bn: "বাংলাদেশ ও বিশ্বপরিচয়", en: "BGS", bnNote: "ইতিহাস, ভূগোল ও নাগরিক শিক্ষা একসাথে।", enNote: "History, geography and civics together." },
+];
 
 interface AuthViewProps {
   lang: Language;
@@ -110,6 +176,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
               <p className="tb-hero-note">
                 {L(lang, "তুমি যে এনসিটিবি বই পড়ো তার উপরেই তৈরি — বাড়তি কিছু কেনার নেই, সিলেবাসের বাইরে কিছু নেই।", "Built on the NCTB books you already study from — nothing extra to buy, nothing off-syllabus.")}
               </p>
+              <TypewriterPrompts lang={lang} />
               <div className="tb-meet">
                 <ThinkBuddyMascot state="idle" size={92} customBubble={L(lang, "আজকের প্রথম সেশন শুরু করো! ✦", "Let's start today's first session! ✦")} lang={lang} />
                 <div>
@@ -184,9 +251,9 @@ export const AuthView: React.FC<AuthViewProps> = ({
 
         <div className="tb-stats">
           <div className="tb-wrap tb-stats-grid">
-            <div className="tb-stat"><b>67</b><span>{L(lang, "জ্ঞানভাণ্ডারে এনসিটিবি বই", "NCTB books in the knowledge base")}</span></div>
-            <div className="tb-stat"><b>14,283</b><span>{L(lang, "বোর্ড ও অনুশীলনী প্রশ্ন, অধ্যায় অনুযায়ী", "Board and practice questions, mapped to chapters")}</span></div>
-            <div className="tb-stat"><b>20</b><span>{L(lang, "প্রতিটি টপিকের পর MCQ", "MCQs after every topic you study")}</span></div>
+            <div className="tb-stat"><CountUp value={67} /><span>{L(lang, "জ্ঞানভাণ্ডারে এনসিটিবি বই", "NCTB books in the knowledge base")}</span></div>
+            <div className="tb-stat"><CountUp value={14283} /><span>{L(lang, "বোর্ড ও অনুশীলনী প্রশ্ন, অধ্যায় অনুযায়ী", "Board and practice questions, mapped to chapters")}</span></div>
+            <div className="tb-stat"><CountUp value={20} /><span>{L(lang, "প্রতিটি টপিকের পর MCQ", "MCQs after every topic you study")}</span></div>
             <div className="tb-stat"><b>6–10</b><span>{L(lang, "শ্রেণি, বাংলা ও ইংরেজি মাধ্যম", "Classes covered, Bangla and English medium")}</span></div>
           </div>
         </div>
@@ -280,7 +347,21 @@ export const AuthView: React.FC<AuthViewProps> = ({
               <h2>{L(lang, "পুরো সিলেবাস, অধ্যায় অনুযায়ী।", "Your whole syllabus, chapter by chapter.")}</h2>
               <p>{L(lang, "গণিত, বিজ্ঞান, বাংলা, ইংরেজি, বাংলাদেশ ও বিশ্বপরিচয়, ICT ও আরও — এনসিটিবি বই অনুযায়ী, বোর্ড প্রশ্ন বোর্ড, বছর ও কঠিনতা অনুযায়ী চিহ্নিত।", "Mathematics, Science, Bangla, English, BGS, ICT and more — mapped to the NCTB books, board questions labelled by board, year and difficulty.")}</p>
             </div>
-            <a className="tb-btn" href="#login">{L(lang, "পড়া শুরু করো", "Start studying")}</a>
+            <div className="tb-subject-slider" role="list" aria-label={L(lang, "বিষয়সমূহ", "Subjects")}
+              onScroll={(e) => { const el = e.currentTarget; const bar = el.parentElement?.querySelector(".tb-slider-progress i") as HTMLElement | null; if (bar && el.scrollWidth > el.clientWidth) bar.style.transform = `translateX(${(el.scrollLeft / (el.scrollWidth - el.clientWidth)) * 455}%)`; }}>
+              {SUBJECT_SLIDES.map((s, i) => (
+                <a key={s.en} role="listitem" className="tb-subject-slide" href="#login">
+                  <span className="tb-mono">{String(i + 1).padStart(2, "0")}</span>
+                  <strong>{lang === "bn" ? s.bn : s.en}</strong>
+                  <p>{lang === "bn" ? s.bnNote : s.enNote}</p>
+                  <span className="tb-subject-next">{L(lang, "অধ্যায় দেখো, দুর্বল জায়গা থেকে শুরু করো →", "See chapters, start from your weak spot →")}</span>
+                </a>
+              ))}
+            </div>
+            <div className="tb-slider-progress" aria-hidden="true"><i /></div>
+            <p style={{ marginTop: 28 }}>
+              <a className="tb-btn" href="#login">{L(lang, "পড়া শুরু করো", "Start studying")}</a>
+            </p>
           </div>
         </section>
       </main>

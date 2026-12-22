@@ -198,14 +198,14 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
             <option value="creative_part">{lang === "bn" ? "সৃজনশীল" : "Creative (CQ)"}</option>
             <option value="homework">{lang === "bn" ? "বাড়ির কাজ" : "Homework"}</option>
           </select>
-          <select value={wLevel} onChange={(e) => setWLevel(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
-            <option value="">{lang === "bn" ? "সব লেভেল" : "All levels"}</option>
-            <option value="easy">সহজ (Easy)</option><option value="medium">মাঝারি (Medium)</option><option value="hard">কঠিন (Hard)</option>
-          </select>
-          <label style={{ fontSize: "var(--text-xs)", fontWeight: 600, display: "inline-flex", gap: 4, alignItems: "center" }}>
-            <input type="checkbox" checked={wBoard} onChange={(e) => setWBoard(e.target.checked)} />
-            {lang === "bn" ? "বোর্ড-স্টাইল (সৃজনশীল)" : "Board-style (CQ)"}
-          </label>
+          <span className="tb-pill-tabs" role="group" aria-label={lang === "bn" ? "লেভেল" : "Level"}>
+            {([["", lang === "bn" ? "সব লেভেল" : "All levels"], ["easy", lang === "bn" ? "সহজ" : "Easy"], ["medium", lang === "bn" ? "মাঝারি" : "Medium"], ["hard", lang === "bn" ? "কঠিন" : "Hard"]] as const).map(([v, label]) => (
+              <button key={v || "all"} type="button" aria-pressed={wLevel === v} onClick={() => setWLevel(v)}>{label}</button>
+            ))}
+            <button type="button" className="tb-pill-board" aria-pressed={wBoard} onClick={() => setWBoard(!wBoard)}>
+              {lang === "bn" ? "বোর্ড-স্টাইল" : "Board-style"}
+            </button>
+          </span>
           <button onClick={loadWritten} disabled={wLoading} className="btn-primary touch-target" style={{ fontSize: "12px", padding: "8px 16px" }}>
             {wLoading ? "..." : (lang === "bn" ? "প্রশ্ন আনুন" : "Load questions")}
           </button>

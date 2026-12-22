@@ -551,16 +551,14 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                   <option key={sub.slug} value={sub.slug}>{lang === "bn" ? sub.bn : sub.en}</option>
                 ))}
               </select>
-              <select value={qLevel} onChange={(e) => setQLevel(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
-                <option value="">{lang === "bn" ? "সব লেভেল" : "All levels"}</option>
-                <option value="easy">{lang === "bn" ? "সহজ (Easy)" : "Easy"}</option>
-                <option value="medium">{lang === "bn" ? "মাঝারি (Medium)" : "Medium"}</option>
-                <option value="hard">{lang === "bn" ? "কঠিন (Hard)" : "Hard"}</option>
-              </select>
-              <label style={{ fontSize: "var(--text-xs)", fontWeight: 600, display: "inline-flex", gap: 4, alignItems: "center" }}>
-                <input type="checkbox" checked={qBoard} onChange={(e) => setQBoard(e.target.checked)} />
-                {lang === "bn" ? "বোর্ড-স্টাইল (সৃজনশীল)" : "Board-style (CQ)"}
-              </label>
+              <span className="tb-pill-tabs" role="group" aria-label={lang === "bn" ? "লেভেল" : "Level"}>
+                {([["", lang === "bn" ? "সব লেভেল" : "All levels"], ["easy", lang === "bn" ? "সহজ" : "Easy"], ["medium", lang === "bn" ? "মাঝারি" : "Medium"], ["hard", lang === "bn" ? "কঠিন" : "Hard"]] as const).map(([v, label]) => (
+                  <button key={v || "all"} type="button" aria-pressed={qLevel === v} onClick={() => setQLevel(v)}>{label}</button>
+                ))}
+                <button type="button" className="tb-pill-board" aria-pressed={qBoard} onClick={() => setQBoard(!qBoard)}>
+                  {lang === "bn" ? "বোর্ড-স্টাইল" : "Board-style"}
+                </button>
+              </span>
             </div>
           )}
           {!attempt && !review && (
