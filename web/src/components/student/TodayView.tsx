@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { TodayPayload, StudyTask } from "@/lib/types";
 import { Language, translations, toBengaliDigits, L, fmtNum, localizeText } from "@/lib/i18n";
 import { CheckCircle2, Circle, RotateCcw } from "lucide-react";
@@ -46,6 +46,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
   });
 
   const [selectedStudyTask, setSelectedStudyTask] = useState<StudyTask | null>(null);
+  const [pathW, setPathW] = useState(900);
+  const pathRo = useRef<ResizeObserver | null>(null);
+  const pathRef = useCallback((el: HTMLDivElement | null) => {
+    pathRo.current?.disconnect(); pathRo.current = null;
+    if (!el) return;
+    setPathW(el.clientWidth || 900);
+    const ro = new ResizeObserver(() => setPathW(el.clientWidth || 900));
+    ro.observe(el); pathRo.current = ro;
+  }, []);
 
   const [streakDays, setStreakDays] = useState<number>(() => {
     if (typeof window !== "undefined") {
@@ -280,6 +289,43 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const firstName = (studentName || "").trim().split(/\s+/)[0] || studentName;
   const totalHours = Math.round((_totalMins / 60) * 10) / 10;
 
+  // Curved routine path (approved demo): nodes rise, curve, go left, then
+  // right again; Buddy stands on (covers) the current node.
+  const pathItems: any[] = _blocks;
+  const currentIdx = pathItems.findIndex((b) => !completedTaskIds.has(b.id));
+  const buddyIdx = currentIdx === -1 ? pathItems.length - 1 : currentIdx;
+  const POS: [number, number][] = [[15,62],[34,38],[53,16],[72,46],[57,176],[37,204],[21,256],[39,322]];
+  const nodePos = (i: number): [number, number] => [POS[i % 8][0], POS[i % 8][1] + Math.floor(i / 8) * 360];
+  const pathHeight = pathItems.length ? nodePos(pathItems.length - 1)[1] + 190 : 0;
+  const smooth = (pts: {x:number;y:number}[]) => {
+    if (pts.length < 2) return "";
+    let d = `M${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      d += ` C${(p1.x + (p2.x - p0.x) / 6).toFixed(1)} ${(p1.y + (p2.y - p0.y) / 6).toFixed(1)}, ${(p2.x - (p3.x - p1.x) / 6).toFixed(1)} ${(p2.y - (p3.y - p1.y) / 6).toFixed(1)}, ${p2.x} ${p2.y}`;
+    }
+    return d;
+  };
+  const pts = pathItems.map((_, i) => { const [x, y] = nodePos(i); return { x: (x / 100) * pathW, y: y + 22 }; });
+  const startItem = (item: any) => {
+    if (useRoutine) {
+      if (onNavigateTab && item.task_type === "revision") onNavigateTab("revision");
+      else if (onNavigateTab && item.task_type === "quiz") onNavigateTab("quiz");
+      else setSelectedStudyTask(item);
+    } else {
+      setSelectedStudyTask({
+        id: item.id, subject: item.subject_name_bn,
+        title: `${lang === "bn" ? item.subject_name_bn : localizeText(lang, item.subject_name_en || item.subject_name_bn)}: ${lang === "bn" ? item.chapter_title_bn : localizeText(lang, item.chapter_title_en || item.chapter_title_bn)}`,
+        task_type: item.task_type === "remaining_syllabus" ? "study" : "revision",
+        estimated_minutes: item.duration_minutes,
+        status: completedTaskIds.has(item.id) ? "completed" : "pending",
+        guidelines: item.why_sheet_reason, chapter_title: item.chapter_title_bn,
+        book_title: `${lang === "bn" ? item.subject_name_bn : localizeText(lang, item.subject_name_en || item.subject_name_bn)} (NCTB)`,
+        printed_page_start: 1, printed_page_end: 15,
+      } as StudyTask);
+    }
+  };
+
   return (
     <div className="tb-today tb-editorial-home">
       {/* Style A · Editorial: calm landing-like home, same data/handlers */}
@@ -301,14 +347,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <RotateCcw size={14} />
             <span>{lang === "bn" ? "পরিকল্পনা আবার বানাও" : "Replan"}</span>
           </button>
-        </div>
-        <div className="tb-editorial-mascot">
-          <ThinkBuddyMascot
-            state={todayMascotState}
-            performanceTone={dailyProgressPct >= 75 ? "excellent" : undefined}
-            size={112}
-            customBubble={todayMascotBubble}
-          />
         </div>
       </header>
 
@@ -361,88 +399,53 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <h2 className="tb-editorial-heading">
           {isExamMode ? L(lang, "আজকের গ্যাপ মাইক্রো-প্ল্যান", "Today's gap micro-plan") : L(lang, "আজকের রুটিন", "Today's routine")}
         </h2>
-        <div className="tb-editorial-list">
-          {useRoutine ? (
-            routineTasks.map((task) => {
-              const isCompleted = completedTaskIds.has(task.id);
+        {pathItems.length === 0 ? (
+          <p className="tb-editorial-empty">{t.student.noTasksToday}</p>
+        ) : (
+          <div className="tb-pathwrap" ref={pathRef} style={{ height: pathHeight }}>
+            <svg className="tb-path-svg" viewBox={`0 0 ${pathW} ${pathHeight}`} aria-hidden="true">
+              <path d={smooth(pts)} fill="none" stroke="var(--tb-line-strong)" strokeWidth="1.5" strokeLinecap="round" />
+              <path d={smooth(pts.slice(0, buddyIdx + 1))} fill="none" stroke="var(--tb-accent)" strokeWidth="1.5" strokeLinecap="round" opacity="0.55" />
+            </svg>
+            {pathItems.map((item, i) => {
+              const isCompleted = completedTaskIds.has(item.id);
+              const isCurrent = i === currentIdx;
+              const [x, y] = nodePos(i);
+              const title = useRoutine ? localizeText(lang, item.title)
+                : (lang === "bn" ? item.chapter_title_bn : localizeText(lang, item.chapter_title_en || item.chapter_title_bn));
+              const kind = useRoutine
+                ? `${localizeText(lang, item.subject)} · ${localizeText(lang, item.task_type)} · ${fmtNum(lang, item.estimated_minutes || 0)} ${L(lang, "মি", "min")}`
+                : `${lang === "bn" ? item.subject_name_bn : localizeText(lang, item.subject_name_en || item.subject_name_bn)} · ${item.start_time}–${item.end_time} · ${fmtNum(lang, item.duration_minutes)} ${L(lang, "মি", "min")}`;
+              const note = useRoutine ? (item.guidelines ? localizeText(lang, item.guidelines) : "")
+                : (item.why_sheet_reason ? (lang === "bn" ? item.why_sheet_reason : (item.why_sheet_reason_en || localizeText(lang, item.why_sheet_reason))) : "");
               return (
-                <div key={task.id} className={`tb-editorial-row${isCompleted ? " is-done" : ""}`}>
-                  <button onClick={() => handleToggle(task)} className="tb-editorial-check" aria-label={L(lang, "সম্পন্ন হিসেবে চিহ্নিত করুন", "Mark as completed")}>
-                    {isCompleted ? <CheckCircle2 size={22} /> : <Circle size={22} />}
+                <div key={item.id} className={`tb-step${isCompleted ? " is-done" : ""}${isCurrent ? " is-current" : ""}${!isCompleted && !isCurrent ? " is-upcoming" : ""}`} style={{ left: `${x}%`, top: y }}>
+                  <button type="button" className="tb-step-circle" onClick={() => startItem(item)} aria-label={title}>
+                    {isCurrent ? "" : isCompleted ? "✓" : fmtNum(lang, i + 1)}
                   </button>
-                  <div className="tb-editorial-row-main">
-                    <div className="tb-editorial-row-title" style={{ textDecoration: isCompleted ? "line-through" : "none" }}>{localizeText(lang, task.title)}</div>
-                    <div className="tb-editorial-row-sub">
-                      {localizeText(lang, task.subject)} · {fmtNum(lang, task.estimated_minutes || 0)} {L(lang, "মি", "min")} · {localizeText(lang, task.task_type)}
+                  <div className="tb-step-text">
+                    <div className="tb-step-kind">{kind}</div>
+                    <div className="tb-step-title">{title}</div>
+                    {note && <div className="tb-step-desc">{note}</div>}
+                    <div className="tb-step-actions">
+                      <button type="button" className="tb-step-start" onClick={() => startItem(item)}>
+                        {isCompleted ? L(lang, "আবার দেখো", "Review") : L(lang, "শুরু করো", "Start")} →
+                      </button>
+                      <button type="button" className="tb-step-toggle" onClick={() => handleToggleBlock(item.id)}>
+                        {isCompleted ? L(lang, "বাকি রাখো", "Undo") : L(lang, "শেষ", "Mark done")}
+                      </button>
                     </div>
-                    {task.guidelines && <p className="tb-editorial-row-note">{localizeText(lang, task.guidelines)}</p>}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => { if (onNavigateTab && task.task_type === "revision") onNavigateTab("revision"); else if (onNavigateTab && task.task_type === "quiz") onNavigateTab("quiz"); else setSelectedStudyTask(task); }}
-                    className="tb-editorial-start"
-                  >
-                    {isCompleted ? L(lang, "আবার দেখো", "Review") : L(lang, "শুরু করো", "Start")}
-                  </button>
                 </div>
               );
-            })
-          ) : examPlan && examPlan.blocks.length > 0 ? (
-            examPlan.blocks.map((block) => {
-              const isCompleted = completedTaskIds.has(block.id);
-              return (
-                <div key={block.id} className={`tb-editorial-row${isCompleted ? " is-done" : ""}`}>
-                  <button onClick={() => handleToggleBlock(block.id)} className="tb-editorial-check" aria-label={L(lang, "সম্পন্ন হিসেবে চিহ্নিত করুন", "Mark as completed")}>
-                    {isCompleted ? <CheckCircle2 size={22} /> : <Circle size={22} />}
-                  </button>
-                  <div className="tb-editorial-row-main">
-                    <div className="tb-editorial-row-title" style={{ textDecoration: isCompleted ? "line-through" : "none" }}>
-                      {lang === "bn" ? block.chapter_title_bn : localizeText(lang, block.chapter_title_en || block.chapter_title_bn)}
-                    </div>
-                    <div className="tb-editorial-row-sub">
-                      {lang === "bn" ? block.subject_name_bn : localizeText(lang, block.subject_name_en || block.subject_name_bn)} · {block.start_time}–{block.end_time} ({fmtNum(lang, block.duration_minutes)} {L(lang, "মি", "min")}) · {lang === "bn" ? block.type_chip_bn : (block.type_chip_en || block.type_chip_bn)}
-                    </div>
-                    {block.why_sheet_reason && (
-                      <p className="tb-editorial-row-note">{lang === "bn" ? block.why_sheet_reason : (block.why_sheet_reason_en || localizeText(lang, block.why_sheet_reason))}</p>
-                    )}
-                    {block.math_exercise_label && (
-                      <p className="tb-editorial-row-note">
-                        {L(lang, "পাঠ্যবইয়ের অনুশীলন:", "Textbook exercise:")} {localizeText(lang, block.math_exercise_label)} {L(lang, "(নমুনা ৩–৫টি বহুনির্বাচনি ও সৃজনশীল প্রশ্ন)", "(sample 3–5 MCQ & creative questions)")}
-                      </p>
-                    )}
-                    <p className="tb-editorial-row-note">
-                      {isCompleted ? L(lang, "আলহামদুলিল্লাহ, এই ব্লক সম্পন্ন হয়েছে!", "This block is complete!") : L(lang, "৫০ মিনিট মনোযোগ + ১০ মিনিট বিরতি", "50 minutes focus + 10 minutes break")}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const studyTaskAdapter: StudyTask = {
-                        id: block.id,
-                        subject: block.subject_name_bn,
-                        title: `${lang === "bn" ? block.subject_name_bn : localizeText(lang, block.subject_name_en || block.subject_name_bn)}: ${lang === "bn" ? block.chapter_title_bn : localizeText(lang, block.chapter_title_en || block.chapter_title_bn)}`,
-                        task_type: block.task_type === "remaining_syllabus" ? "study" : "revision",
-                        estimated_minutes: block.duration_minutes,
-                        status: isCompleted ? "completed" : "pending",
-                        guidelines: block.why_sheet_reason,
-                        chapter_title: block.chapter_title_bn,
-                        book_title: `${lang === "bn" ? block.subject_name_bn : localizeText(lang, block.subject_name_en || block.subject_name_bn)} (NCTB)`,
-                        printed_page_start: 1,
-                        printed_page_end: 15,
-                      };
-                      setSelectedStudyTask(studyTaskAdapter);
-                    }}
-                    className="tb-editorial-start"
-                  >
-                    {isCompleted ? L(lang, "আবার দেখো", "Review") : L(lang, "শুরু করো", "Start")}
-                  </button>
-                </div>
-              );
-            })
-          ) : (
-            <p className="tb-editorial-empty">{t.student.noTasksToday}</p>
-          )}
-        </div>
+            })}
+            {buddyIdx >= 0 && (
+              <div className="tb-path-buddy" style={{ left: `${nodePos(buddyIdx)[0]}%`, top: nodePos(buddyIdx)[1] + 22 }}>
+                <ThinkBuddyMascot state={todayMascotState} performanceTone={dailyProgressPct >= 75 ? "excellent" : undefined} size={72} customBubble={todayMascotBubble} />
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
     </div>
