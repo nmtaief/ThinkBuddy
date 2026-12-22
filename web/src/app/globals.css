@@ -773,8 +773,8 @@ body { font-size: 1.0625rem; line-height: 1.6; }
 .tb-today>div:nth-of-type(3) .card{border-left:1px solid var(--tb-line)!important;padding:22px 26px!important}
 .tb-today>div:nth-of-type(3) .card>div:first-child{width:auto!important;height:auto!important;background:transparent!important;border-radius:0!important}
 .tb-today>div:nth-of-type(3) svg{width:22px;height:22px;color:var(--tb-highlight)!important}
-/* feasibility: quiet surface, orange edge only */
-.tb-today>div:nth-of-type(4).card{background:var(--tb-surface)!important;border-left:3px solid var(--tb-pop)!important}
+/* feasibility: quiet surface, blue edge only */
+.tb-today>div:nth-of-type(4).card{background:var(--tb-surface)!important;border-left:3px solid var(--tb-highlight)!important}
 /* tasks: one demo app-card, hairline rows instead of stacked cards */
 .tb-today-list{background:var(--tb-surface);border:1px solid var(--tb-line);border-radius:16px;padding:6px 26px}
 .tb-today-task{padding:20px 0;border-bottom:1px solid var(--tb-line);background:transparent!important}
