@@ -503,10 +503,13 @@ async def written_questions(
     subject / easy-medium-hard / board-style (creative CQ)."""
     from sqlalchemy import func as _func
     from core.quiz.models import Question, QuestionKey
-    from core.quiz.seed_bank import ensure_class6_10_qbank, ensure_drive_qbank
+    from core.quiz.seed_bank import (
+        ensure_class6_10_qbank, ensure_drive_qbank, ensure_open_qbanks,
+    )
     try:
         await ensure_drive_qbank(db)
         await ensure_class6_10_qbank(db)
+        await ensure_open_qbanks(db)
         await db.commit()
     except Exception:
         await db.rollback()
@@ -514,7 +517,8 @@ async def written_questions(
     stmt = (select(Question, QuestionKey)
             .join(QuestionKey, QuestionKey.question_id == Question.id, isouter=True)
             .where(Question.type == "broad",
-                   Question.origin.in_(["drive-qbank", "class6-10-qbank"]),
+                   Question.origin.in_(["drive-qbank", "class6-10-qbank",
+                                "nctbench-qbank", "benqa-qbank"]),
                    Question.review_status == "approved"))
     if subject:
         stmt = stmt.where(Question.rubric["subject"].astext == subject)
@@ -535,5 +539,9 @@ async def written_questions(
         "format": (q.rubric or {}).get("format"), "part": (q.rubric or {}).get("part"),
         "class_level": (q.rubric or {}).get("class_level"),
         "model_answer": (k.correct_text if k else None) or (q.explanation or {}).get("text", ""),
+        "attribution": (q.rubric or {}).get("attribution"),
+        "license": (q.rubric or {}).get("license"),
+        "source_dataset": (q.rubric or {}).get("source_dataset"),
+        "source_url": (q.rubric or {}).get("source_url"),
     } for q, k in rows]
     return {"total": total, "items": items}

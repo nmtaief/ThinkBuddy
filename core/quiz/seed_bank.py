@@ -234,3 +234,110 @@ async def ensure_class6_10_qbank(db: AsyncSession) -> int:
                          .on_conflict_do_nothing(index_elements=["question_id"]))
     await db.flush()
     return len(q_values)
+
+
+# --- Open NCTB datasets (segregated by origin + license) ----------------
+# NCTBench (CC BY 4.0, 9,106 short, class 6-9 science/ict) and BEnQA
+# (CC BY-SA 4.0 per paper, 2,087 board MCQ, class 8/10) are approved for
+# the practice pool. SOMAJGYAAN (198 MCQ) and BLUCK (27 MCQ) are imported
+# as review_status="pending" ONLY: their license chains have gaps
+# (SOMAJGYAAN CDLA asserted on the Kaggle copy only, guide provenance;
+# BLUCK CC BY-SA in the paper only, job-exam provenance), so builder and
+# written-questions (both approved-only) must never serve them until the
+# license/provenance gaps are resolved and they are explicitly approved.
+# Each bank stays in its own data file/origin so ShareAlike pools remain
+# segregated and attributable; rubric carries license/attribution/
+# source_url per item. Adaptation: NCTBench evidence-sentence
+# explanations longer than 300 chars were truncated (56 items, answer
+# kept intact); 1 duplicate BEnQA stem was dropped at integration.
+_OPEN_BANKS = {
+    "nctbench": (("nctbench_qbank_1.json", "nctbench_qbank_2.json",
+                  "nctbench_qbank_3.json", "nctbench_qbank_4.json"), "nctbench-qbank",
+                 uuid.UUID("a9110765-3835-4316-abf4-b4e6238dc8c1"), "approved"),
+    "benqa": ("benqa_qbank.json", "benqa-qbank",
+              uuid.UUID("35017c58-b4f1-4d41-bf85-7c0dc5d0931d"), "approved"),
+    "somajgyaan": ("somajgyaan_qbank.json", "somajgyaan-qbank",
+                   uuid.UUID("281458f3-5c42-46cd-9bab-bafe40e37223"), "pending"),
+    "bluck": ("bluck_qbank.json", "bluck-qbank",
+              uuid.UUID("2130a043-5fc3-49cc-b24e-59ef5ece42fd"), "pending"),
+}
+_open_cache: dict[str, list[dict]] = {}
+
+
+def _load_open_bank(key: str) -> list[dict]:
+    if key not in _open_cache:
+        # A bank file may be split into part files (NCTBench: 4 parts,
+        # one logical bank) to stay under push/deploy file-size limits.
+        names = _OPEN_BANKS[key][0]
+        rows: list[dict] = []
+        for name in (names if isinstance(names, tuple) else (names,)):
+            path = _os.path.join(_os.path.dirname(__file__), "data", name)
+            with open(path, encoding="utf-8") as fh:
+                rows.extend(_json.load(fh))
+        _open_cache[key] = rows
+    return _open_cache[key]
+
+
+async def ensure_open_qbank(db: AsyncSession, key: str) -> int:
+    """Idempotently seed one open-dataset bank; returns rows inserted."""
+    _fname, origin, ns, review_status = _OPEN_BANKS[key]
+    existing = (
+        await db.execute(
+            select(Question.id).where(Question.origin == origin).limit(1)
+        )
+    ).scalar_one_or_none()
+    if existing:
+        return 0
+    rows = _load_open_bank(key)
+    q_values, k_values = [], []
+    for r in rows:
+        qid = uuid.uuid5(ns, f"{key}:" + r["id"])
+        is_mcq = r["format"] == "mcq"
+        # Same mapping as class6-10: MCQ -> practice quiz; short ->
+        # type=broad served by /written-questions, rubric.format="short".
+        expl = r["answer"]
+        extra = (r.get("explanation") or "").strip()
+        if extra and extra not in expl and not extra.startswith("সঠিক উত্তর"):
+            expl = expl + "\n" + extra
+        q_values.append(dict(
+            id=qid, type="mcq" if is_mcq else "broad",
+            concept_id=(r["subject"] + ":" + r["chapter"])[:64],
+            difficulty=_LEVEL_DIFF.get(r["level"], 0.5),
+            language=r.get("language", "bn"),
+            stem={"text": r["question"]},
+            options=[{"id": f"opt_{j}", "text": t}
+                     for j, t in enumerate(r["options"] or [])],
+            rubric={"subject": r["subject"], "level": r["level"],
+                    "board": bool(r["board"]), "chapter": r["chapter"],
+                    "format": r["format"], "class_level": r["class_level"],
+                    "source_id": r["id"], "origin_kind": f"open-dataset:{key}",
+                    "source_dataset": r.get("source_dataset"),
+                    "license": r.get("license"),
+                    "attribution": r.get("attribution"),
+                    "source_url": r.get("source_url")},
+            explanation={"text": expl}, source_chunk_ids=[],
+            origin=origin, review_status=review_status, pool="practice",
+        ))
+        k_values.append(dict(
+            id=uuid.uuid5(ns, f"{key}:" + r["id"] + ":key"), question_id=qid,
+            correct_option_id=(f"opt_{r['correct_index']}" if is_mcq else None),
+            correct_text=None if is_mcq else r["answer"],
+            accepted_answers=[r["answer"]] if not is_mcq else [],
+            grading_rules={}, explanation={"text": expl},
+        ))
+    for i in range(0, len(q_values), 500):
+        await db.execute(pg_insert(Question).values(q_values[i:i + 500])
+                         .on_conflict_do_nothing(index_elements=["id"]))
+    for i in range(0, len(k_values), 500):
+        await db.execute(pg_insert(QuestionKey).values(k_values[i:i + 500])
+                         .on_conflict_do_nothing(index_elements=["question_id"]))
+    await db.flush()
+    return len(q_values)
+
+
+async def ensure_open_qbanks(db: AsyncSession) -> int:
+    """Seed all open-dataset banks (approved + pending-segregated)."""
+    total = 0
+    for key in _OPEN_BANKS:
+        total += await ensure_open_qbank(db, key)
+    return total
