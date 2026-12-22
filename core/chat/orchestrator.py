@@ -43,6 +43,15 @@ from core.quiz.service import QuizService
 
 logger = logging.getLogger(__name__)
 
+_CHAT_SEM: asyncio.Semaphore | None = None
+
+
+def _chat_semaphore() -> asyncio.Semaphore:
+    global _CHAT_SEM
+    if _CHAT_SEM is None:
+        _CHAT_SEM = asyncio.Semaphore(8)
+    return _CHAT_SEM
+
 
 def sanitize_chunk_text(text: str) -> str:
     """Escape or strip delimiter strings and adversarial injection tokens before prompt assembly.
@@ -1130,6 +1139,34 @@ class ChatOrchestrator:
             )
 
     async def stream_chat_turn(
+        self, student_id, session_id, payload, request=None,
+        student_profile=None, idempotency_key=None,
+    ) -> AsyncIterator[str]:
+        # Bounded concurrency queue: 100 simultaneous streams crashed Core
+        # (OOM/503). 8 active, rest queued with heartbeat status.
+        yield ("event: meta\ndata: " + json.dumps(
+            {"session_id": str(session_id), "status": "queued",
+             "retrieval_confidence": None}) + "\n\n")
+        sem = _chat_semaphore()
+        acquired = False
+        try:
+            while not acquired:
+                try:
+                    await asyncio.wait_for(sem.acquire(), timeout=5.0)
+                    acquired = True
+                except TimeoutError:
+                    yield ("event: meta\ndata: " + json.dumps(
+                        {"session_id": str(session_id), "status": "queued",
+                         "retrieval_confidence": None}) + "\n\n")
+            async for chunk in self._stream_chat_turn_inner(
+                student_id, session_id, payload, request=request,
+                student_profile=student_profile, idempotency_key=idempotency_key):
+                yield chunk
+        finally:
+            if acquired:
+                sem.release()
+
+    async def _stream_chat_turn_inner(
         self,
         student_id: uuid.UUID,
         session_id: uuid.UUID,
@@ -1145,14 +1182,6 @@ class ChatOrchestrator:
         """
         start_time = time.perf_counter()
         message_id = uuid.uuid4()
-        # Early meta: first byte immediately, retrieval/DeepSeek follow.
-        # (Final meta with confidence is still sent before tokens.)
-        yield (
-            "event: meta\ndata: "
-            + json.dumps({"message_id": str(message_id), "session_id": str(session_id),
-                          "status": "searching", "retrieval_confidence": None})
-            + "\n\n"
-        )
 
         # Quiz lockout + quota already checked in router before stream opens
         # (duplicate DB round-trips here added seconds on Neon).
