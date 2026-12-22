@@ -318,7 +318,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     }
     return d;
   };
-  const pts = pathItems.map((_, i) => { const [x, y] = nodePos(i); return { x: (x / 100) * pathW, y: y + 22 }; });
+  const pts = pathItems.map((_, i) => { const [x, y] = nodePos(i); return { x: (x / 100) * pathW, y: y + 28 }; });
   const itemTitle = (item: any) => useRoutine ? localizeText(lang, item.title)
     : (lang === "bn" ? item.chapter_title_bn : localizeText(lang, item.chapter_title_en || item.chapter_title_bn));
   const startItem = (item: any) => {
@@ -416,8 +416,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
         ) : (
           <div className="tb-pathwrap" ref={pathRef} style={{ height: pathHeight }}>
             <svg className="tb-path-svg" viewBox={`0 0 ${pathW} ${pathHeight}`} aria-hidden="true">
-              <path d={smooth(pts)} fill="none" stroke="var(--tb-line-strong)" strokeWidth="1.5" strokeLinecap="round" />
-              <path d={smooth(pts.slice(0, buddyIdx + 1))} fill="none" stroke="var(--tb-accent)" strokeWidth="1.5" strokeLinecap="round" opacity="0.55" />
+              <path d={smooth(pts)} fill="none" stroke="var(--tb-trail)" strokeWidth="4" strokeLinecap="round" strokeDasharray="0.1 11" />
+              <path d={smooth(pts.slice(0, buddyIdx + 1))} fill="none" stroke="var(--tb-accent)" strokeWidth="4" strokeLinecap="round" strokeDasharray="0.1 11" opacity="0.75" />
             </svg>
             {pathItems.map((item, i) => {
               const isCompleted = completedTaskIds.has(item.id);
@@ -429,10 +429,21 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 : `${lang === "bn" ? item.subject_name_bn : localizeText(lang, item.subject_name_en || item.subject_name_bn)} · ${item.start_time}–${item.end_time} · ${fmtNum(lang, item.duration_minutes)} ${L(lang, "মি", "min")}`;
               const note = useRoutine ? (item.guidelines ? localizeText(lang, item.guidelines) : "")
                 : (item.why_sheet_reason ? (lang === "bn" ? item.why_sheet_reason : (item.why_sheet_reason_en || localizeText(lang, item.why_sheet_reason))) : "");
+              const discType = useRoutine ? item.task_type : (item.task_type === "remaining_syllabus" ? "study" : "revision");
+              // Ring progress: done = full, upcoming = empty (faint track).
+              // No per-session progress is persisted, so the current node's
+              // arc shows today's overall completion proportion -- honest
+              // day progress, not faked per-session precision.
+              const ringFrac = isCompleted ? 1 : isCurrent ? dailyProgressPct / 100 : 0;
+              const ringC = 2 * Math.PI * 33;
               return (
-                <div key={item.id} className={`tb-step${isCompleted ? " is-done" : ""}${isCurrent ? " is-current" : ""}${i === buddyShownIdx ? " is-buddy" : ""}${!isCompleted && !isCurrent ? " is-upcoming" : ""}`} style={{ left: `${x}%`, top: y }} onClick={() => startItem(item)}>
+                <div key={item.id} data-type={discType} className={`tb-step${isCompleted ? " is-done" : ""}${isCurrent ? " is-current" : ""}${i === buddyShownIdx ? " is-buddy" : ""}${!isCompleted && !isCurrent ? " is-upcoming" : ""}`} style={{ left: `${x}%`, top: y }} onClick={() => startItem(item)}>
                   <button type="button" className="tb-step-circle" onClick={(e) => { e.stopPropagation(); startItem(item); }} aria-label={`${L(lang, "শুরু করো", "Start")}: ${title}`}>
-                    {isCurrent ? "" : isCompleted ? "✓" : fmtNum(lang, i + 1)}
+                    <svg className="tb-step-ring" viewBox="0 0 72 72" aria-hidden="true">
+                      <circle className="tb-ring-track" cx="36" cy="36" r="33" />
+                      <circle className="tb-ring-arc" cx="36" cy="36" r="33" strokeLinecap="round" strokeDasharray={`${(ringC * Math.max(ringFrac, 0.001)).toFixed(1)} ${ringC.toFixed(1)}`} />
+                    </svg>
+                    <span className="tb-step-num">{isCurrent ? "" : isCompleted ? "✓" : fmtNum(lang, i + 1)}</span>
                   </button>
                   <div className="tb-step-text">
                     <div className="tb-step-kind">{kind}</div>
@@ -448,7 +459,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 tabIndex={0}
                 aria-label={`${L(lang, "শুরু করো", "Start")}: ${itemTitle(pathItems[buddyIdx])}`}
                 title={itemTitle(pathItems[buddyIdx])}
-                style={{ left: `${nodePos(buddyShownIdx)[0]}%`, top: nodePos(buddyShownIdx)[1] + 22 }}
+                style={{ left: `${nodePos(buddyShownIdx)[0]}%`, top: nodePos(buddyShownIdx)[1] + 28 }}
                 onClick={() => startItem(pathItems[buddyIdx])}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); startItem(pathItems[buddyIdx]); } }}
               >
