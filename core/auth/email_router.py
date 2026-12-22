@@ -62,7 +62,7 @@ async def _issue_session_tokens(
     """Create a DB session and return TokenResponse-compatible dict."""
     refresh_token = generate_secure_token(32)
     refresh_hash = hash_token(refresh_token)
-    expires_at = utcnow() + timedelta(days=settings.jwt_refresh_expire_days)
+    expires_at = utcnow() + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
 
     db_session = DbSession(
         user_id=user.id,
@@ -75,13 +75,13 @@ async def _issue_session_tokens(
     access_token = create_access_jwt(
         user_id=user.id,
         role=user.role,
-        session_id=db_session.id,
+        extra_claims={"session_id": str(db_session.id)},
     )
     return {
         "access_token": access_token,
         "refresh_token": refresh_token,
         "token_type": "bearer",
-        "expires_in": settings.jwt_access_expire_minutes * 60,
+        "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         "user_id": user.id,
         "role": user.role,
         "onboarding_completed": user.onboarding_completed,
