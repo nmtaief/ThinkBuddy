@@ -777,6 +777,26 @@ async def submit_student_change_request(
     return await forward_to_core(request, json_body=payload.model_dump(mode="json"))
 
 
+@router.put("/students/{student_id}/study-loop/setup", tags=["Study Loop"])
+async def study_loop_setup(student_id: uuid.UUID, request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/students/{student_id}/study-loop", tags=["Study Loop"])
+async def study_loop_get(student_id: uuid.UUID, request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.post("/students/{student_id}/study-loop/attempts", tags=["Study Loop"])
+async def study_loop_attempt(student_id: uuid.UUID, request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.post("/students/{student_id}/study-loop/studied", tags=["Study Loop"])
+async def study_loop_studied(student_id: uuid.UUID, request: Request) -> Response:
+    return await forward_to_core(request)
+
+
 @router.get(
     "/students/{student_id}/plan",
     response_model=PlanResponse,
