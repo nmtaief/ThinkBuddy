@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 
@@ -16,7 +16,12 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 const fmt = (n: any) => (n === null || n === undefined ? "—" : Number(n).toLocaleString("en-US"));
 const cost = (usd: any, bdt?: any) => usd === null || usd === undefined ? "—" : `$${Number(usd).toFixed(4)} · ৳${Number(bdt ?? Number(usd) * 122).toFixed(2)}`;
 const date = (v: any) => (v ? new Date(v).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
-async function getJson(url: string) { const r = await fetch(url); return r.ok ? r.json().catch(() => null) : null; }
+async function getJson(url: string) {
+  try {
+    const r = await fetch(url, { cache: "no-store" });
+    return r.ok ? await r.json().catch(() => null) : null;
+  } catch { return null; }
+}
 
 export default function AdminPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
@@ -27,6 +32,11 @@ export default function AdminPage() {
   const [usage, setUsage] = useState<any>(null); const [config, setConfig] = useState<any>(null);
   const [graph, setGraph] = useState<any>(null); const [system, setSystem] = useState<any>(null);
   const [notice, setNotice] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
+  const userQRef = useRef(""); userQRef.current = userQ;
+  const tabRef = useRef<Tab>("overview"); tabRef.current = tab;
+  const refreshingRef = useRef(false);
   // API form
   const [provider, setProvider] = useState("deepseek"); const [model, setModel] = useState("deepseek-chat");
   const [apiKey, setApiKey] = useState(""); const [temperature, setTemperature] = useState(0.3);
@@ -34,19 +44,40 @@ export default function AdminPage() {
 
   const loadUsers = useCallback(async (q = "") => {
     const u = await getJson(`/api/admin/users?limit=100${q ? `&q=${encodeURIComponent(q)}` : ""}`);
-    setUsers(u?.users || (Array.isArray(u) ? u : [])); setUsersTotal(u?.total ?? (Array.isArray(u) ? u.length : 0));
+    if (u) { setUsers(u?.users || (Array.isArray(u) ? u : [])); setUsersTotal(u?.total ?? (Array.isArray(u) ? u.length : 0)); }
+    return !!u;
   }, []);
+  // Refresh every section: overview, users, requests, tokens, api, graph, system.
   const load = useCallback(async () => {
-    const [d, r, t, c, g, s] = await Promise.all([
-      getJson("/api/admin/dashboard"), getJson("/api/admin/requests?limit=50"),
-      getJson("/api/admin/token-usage?days=30"), getJson("/api/admin/ai-tutor/config"),
-      getJson("/api/admin/graph"), getJson("/api/admin/system"),
-    ]);
-    setDash(d); setRequests(r); setUsage(t); setGraph(g); setSystem(s);
-    if (c) { setConfig(c); setProvider(["deepseek","openrouter","openai","groq","custom"].includes(c.llm_provider) && !(c.primary_model||"").startsWith("deepseek") ? c.llm_provider : "deepseek"); setModel(c.primary_model || "deepseek-chat"); setTemperature(c.temperature ?? 0.3); }
-    loadUsers();
+    if (refreshingRef.current) return;
+    refreshingRef.current = true; setRefreshing(true);
+    try {
+      const [d, r, t, c, g, s, usersOk] = await Promise.all([
+        getJson("/api/admin/dashboard"), getJson("/api/admin/requests?limit=50"),
+        getJson("/api/admin/token-usage?days=30"), getJson("/api/admin/ai-tutor/config"),
+        getJson("/api/admin/graph"), getJson("/api/admin/system"),
+        loadUsers(userQRef.current),
+      ]);
+      // Keep last good data for a section that failed instead of blanking it.
+      if (d) setDash(d); if (r) setRequests(r); if (t) setUsage(t);
+      if (g) setGraph(g); if (s) setSystem(s);
+      if (c) {
+        setConfig(c);
+        // Don't clobber provider/model/temperature while editing the API tab.
+        if (tabRef.current !== "api") {
+          setProvider(["deepseek","openrouter","openai","groq","custom"].includes(c.llm_provider) && !(c.primary_model||"").startsWith("deepseek") ? c.llm_provider : "deepseek");
+          setModel(c.primary_model || "deepseek-chat"); setTemperature(c.temperature ?? 0.3);
+        }
+      }
+      const failed = [["Overview", d], ["Users", usersOk || null], ["Requests", r], ["Token Usage", t], ["API / DeepSeek", c], ["Graph", g], ["System", s]]
+        .filter(([, v]) => !v).map(([k]) => k);
+      setLastRefreshed(new Date());
+      setNotice(prev => failed.length ? `Refresh incomplete — could not load: ${failed.join(", ")}. Showing last good data for those sections.` : (prev.startsWith("Refresh incomplete") ? "" : prev));
+    } finally {
+      refreshingRef.current = false; setRefreshing(false);
+    }
   }, [loadUsers]);
-  useEffect(() => { fetch("/api/admin/verify-pin").then(r => r.json()).then(j => { setAuthed(!!j.authenticated); if (j.authenticated) load(); }).catch(() => setAuthed(false)); }, [load]);
+  useEffect(() => { fetch("/api/admin/verify-pin", { cache: "no-store" }).then(r => r.json()).then(j => { setAuthed(!!j.authenticated); if (j.authenticated) load(); }).catch(() => setAuthed(false)); }, [load]);
 
   async function login(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError("");
@@ -101,10 +132,11 @@ export default function AdminPage() {
     <div className="adm"><style>{CSS}</style>
       <aside className="adm-side">
         <div className="adm-brand"><Logo size={44} /><div><b>ThinkBuddy</b><span>Admin Panel</span></div></div>
-        <nav>{TABS.map(t => <button key={t.id} onClick={() => setTab(t.id)} className={tab === t.id ? "active" : ""}><span>{t.icon}</span>{t.label}</button>)}</nav>
+        <nav>{TABS.map(t => <button key={t.id} onClick={() => { setTab(t.id); load(); }} className={tab === t.id ? "active" : ""}><span>{t.icon}</span>{t.label}</button>)}</nav>
         <div className="adm-side-foot">
           <span className={dash?.deepseek?.configured ? "dot ok" : "dot bad"} /> DeepSeek {dash?.deepseek?.configured ? "on" : "off"}
-          <button onClick={load}>↻ Refresh</button>
+          <button onClick={load} disabled={refreshing}>{refreshing ? "↻ Refreshing…" : "↻ Refresh"}</button>
+          {lastRefreshed && <span>Updated {lastRefreshed.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>}
           <button onClick={async () => { await fetch("/api/admin/verify-pin", { method: "DELETE" }); setAuthed(false); }}>Logout</button>
           <Link href="/">← Site</Link>
         </div>
@@ -196,7 +228,7 @@ const CSS = `
 .adm-brand{display:flex;gap:10px;align-items:center;padding:4px 8px}.adm-brand b{display:block;font-size:17px}.adm-brand span{color:#94a3b8;font-size:12px}
 .adm-side nav{display:grid;gap:4px}.adm-side nav button{display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;color:#cbd5e1;padding:11px 12px;border-radius:12px;cursor:pointer;font-size:14px}
 .adm-side nav button:hover{background:#1e293b}.adm-side nav button.active{background:#2563eb;color:#fff;font-weight:700}
-.adm-side-foot{margin-top:auto;display:grid;gap:8px;font-size:13px;color:#94a3b8}.adm-side-foot button,.adm-side-foot a{background:#1e293b;color:#e2e8f0;border:0;border-radius:10px;padding:9px;text-align:center;cursor:pointer;text-decoration:none}
+.adm-side-foot{margin-top:auto;display:grid;gap:8px;font-size:13px;color:#94a3b8}.adm-side-foot button:disabled{opacity:.55;cursor:wait}.adm-side-foot button,.adm-side-foot a{background:#1e293b;color:#e2e8f0;border:0;border-radius:10px;padding:9px;text-align:center;cursor:pointer;text-decoration:none}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#f43f5e}.dot.ok{background:#22c55e}
 .adm-main{flex:1;padding:28px;max-width:1180px;margin:0 auto;width:100%;box-sizing:border-box}
 .adm-main header h1{margin:0;font-size:28px}.adm-main header p{color:#64748b;margin:4px 0 20px}
