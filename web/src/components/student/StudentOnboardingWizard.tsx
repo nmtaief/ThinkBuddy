@@ -5,6 +5,7 @@ import { Language, translations, toBengaliDigits } from "@/lib/i18n";
 import { getSubjectsForClassAndGroup, SubjectItem, ChapterItem } from "@/lib/curriculum-data";
 import { computeClientAllocation, RoutineStrategy, DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
 import { csrfHeaders } from "@/lib/api-client";
+import { routineToSchedule, storeLoopPayload } from "@/lib/routine-sync";
 import { getCQQuestions, CQQuestionItem } from "@/lib/cq-topic-mapping";
 import {
   BookOpen,
@@ -267,21 +268,50 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json?.error?.message || "Score update failed");
     setLoopData(json);
-    try {
-      localStorage.setItem("tb_study_loop_scores", JSON.stringify(json.topics || []));
-      localStorage.setItem("tb_study_loop_topics", JSON.stringify(json.topics || []));
-    } catch {}
-    window.dispatchEvent(new Event("tb_study_loop_updated"));
-    window.dispatchEvent(new Event("tb_performance_updated"));
+    storeLoopPayload(json);
     return json;
   };
   useEffect(() => { loopCall("", "GET").catch(() => {}); }, [studentId]);
   const loopStudied = (topic_id: string) =>
     loopCall("/studied", "POST", { topic_id }).catch((e: any) => setErrorMsg(e.message));
-  const loopCheck = (topic_id: string, correct: number) =>
-    loopCall("/attempts", "POST", { topic_id, kind: "check",
-      questions: Array.from({ length: 5 }, (_, i) => ({ correct: i < correct })) })
-      .catch((e: any) => setErrorMsg(e.message));
+  // Current wizard selection -> loop topics. Selection is the source:
+  // Step 2 marks, Step 5 routine, Today and Plan all derive from these.
+  const buildLoopTopics = () => {
+    const topics: any[] = []; const seen = new Set<string>();
+    catalogSubjects.filter((sub) => selectedSubjects.includes(sub.slug)).forEach((sub) => {
+      (sub.chapters || []).filter((ch) => chapterStatuses[sub.slug]?.[ch.number] !== "excluded").forEach((ch) => {
+        const key = `${sub.slug}-${ch.number}`;
+        if (seen.has(key)) return; seen.add(key);
+        const st = chapterStatuses[sub.slug]?.[ch.number];
+        topics.push({ id: key, subject: sub.name_en || sub.name_bn || sub.slug,
+          title: ch.title_en || ch.title_bn || `Chapter ${ch.number}`,
+          mark: st === "completed" ? "done" : weakSubjects.includes(sub.slug) || st === "weak" ? "shaky" : "not_started",
+          exam_importance: focusSubjects.includes(sub.slug) ? 1.5 : 1.0 });
+      });
+    });
+    return topics.slice(0, 300);
+  };
+  const syncLoopSetup = async () => {
+    const topics = buildLoopTopics();
+    if (!studentId || !examDate || topics.length === 0) return null;
+    return loopCall("/setup", "PUT", {
+      class_level: selectedClass, exam_date: examDate, daily_hours: dailyHours,
+      focus_subjects: focusSubjects.slice(0, 2).map((slug) => {
+        const sub = catalogSubjects.find((x) => x.slug === slug);
+        return sub?.name_en || sub?.name_bn || slug;
+      }),
+      topics,
+    });
+  };
+  const loopCheck = async (topic_id: string, correct: number) => {
+    try {
+      // 5Q works before first activation too: sync selection first so the
+      // topic exists, then record the check (score + rebuilt routine).
+      if (!(loopData?.topics || []).some((t: any) => t.id === topic_id)) await syncLoopSetup();
+      await loopCall("/attempts", "POST", { topic_id, kind: "check",
+        questions: Array.from({ length: 5 }, (_, i) => ({ correct: i < correct })) });
+    } catch (e: any) { setErrorMsg(e.message); }
+  };
 
   // Handle Freeform AI Study Plan Generation
   const handleGenerateAIPlan = async () => {
@@ -465,11 +495,19 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   useEffect(() => {
     if (currentStep === 5) {
       calculateAllocation();
+      // Selection drives Step 5: re-sync marks/subjects/hours/exam so the
+      // routine shown here is the same one Today and Plan will render.
+      syncLoopSetup().catch((e: any) => setErrorMsg(e.message));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStep]);
 
   // Day-by-Day schedule helper (ensures Friday/Saturday = No School & 2 hr revision, 25% daily revision)
   const activeSchedule: DayPlan[] = useMemo(() => {
+    // Same backend routine Today/Plan render; allocation is only a
+    // pre-setup preview fallback.
+    const fromRoutine = routineToSchedule(loopData?.routine);
+    if (fromRoutine.length > 0) return fromRoutine;
     if (allocation?.weekly_schedule && allocation.weekly_schedule.length > 0) {
       return allocation.weekly_schedule;
     }
@@ -570,7 +608,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         items: dayItems,
       };
     });
-  }, [allocation]);
+  }, [allocation, loopData]);
 
   const toggleSubject = (slug: string) => {
     if (selectedSubjects.includes(slug)) {
@@ -670,46 +708,9 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
       localStorage.setItem("tb_daily_hours", String(dailyHours));
       localStorage.setItem("tb_class_level", String(selectedClass));
       localStorage.setItem("tb_focus_subjects", JSON.stringify(focusSubjects.slice(0, 2)));
-      const loopTopics: any[] = [];
-      const seenTopic = new Set<string>();
-      catalogSubjects
-        .filter((sub) => selectedSubjects.includes(sub.slug))
-        .forEach((sub) => {
-          (sub.chapters || []).filter((ch) => chapterStatuses[sub.slug]?.[ch.number] !== "excluded").forEach((ch) => {
-            const key = `${sub.slug}-${ch.number}`;
-            if (seenTopic.has(key)) return;
-            seenTopic.add(key);
-            const st = chapterStatuses[sub.slug]?.[ch.number];
-            loopTopics.push({
-              id: key,
-              subject: sub.name_en || sub.name_bn || sub.slug,
-              title: ch.title_en || ch.title_bn || `Chapter ${ch.number}`,
-              mark: st === "completed" ? "done" : weakSubjects.includes(sub.slug) || st === "weak" ? "shaky" : "not_started",
-              exam_importance: focusSubjects.includes(sub.slug) ? 1.5 : 1.0,
-            });
-          });
-        });
+      const loopTopics = buildLoopTopics();
       localStorage.setItem("tb_study_loop_topics", JSON.stringify(loopTopics));
-      if (studentId && examDate && loopTopics.length > 0) {
-        try {
-          const setupRes = await fetch(`/api/proxy/students/${studentId}/study-loop/setup`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
-            body: JSON.stringify({
-              class_level: selectedClass,
-              exam_date: examDate,
-              daily_hours: dailyHours,
-              focus_subjects: focusSubjects.slice(0, 2).map((slug) => {
-                const sub = catalogSubjects.find((x) => x.slug === slug);
-                return sub?.name_en || sub?.name_bn || slug;
-              }),
-              topics: loopTopics.slice(0, 300),
-            }),
-          });
-          if (setupRes.ok) setLoopData(await setupRes.json().catch(() => null));
-          window.dispatchEvent(new Event("tb_study_loop_updated"));
-        } catch {}
-      }
+      try { await syncLoopSetup(); } catch {}
       localStorage.setItem("tb_student_onboarding_done", "true"); window.dispatchEvent(new Event("tb_study_loop_updated")); window.dispatchEvent(new Event("tb_performance_updated"));
       // Reset streak and today stats for the newly activated routine
       localStorage.setItem("tb_streak_days", "0");
@@ -1206,12 +1207,12 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                       <div className="text-[11px] text-slate-400">
                                         {ch.title_en} • আনুমানিক {ch.estimated_study_hours} ঘণ্টা
                                       </div>
-                                      {(() => { const lt = loopTopic(sub.slug, ch.number); return lt ? (
+                                      {(() => { const lt = loopTopic(sub.slug, ch.number); return (
                                         <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                                          {lt.status === "not_enough_data" ? "not enough data" : `score ${Math.round(lt.score)} · ${String(lt.status).replace(/_/g, " ")}`}
-                                          {` · ${lt.correct}/${lt.answered} correct`}
-                                          {lt.revision_due ? ` · revise ${lt.revision_due}` : ""}
-                                        </div>) : null; })()}
+                                          {!lt || lt.status === "not_enough_data" ? "not enough data" : `score ${Math.round(lt.score)} · ${String(lt.status).replace(/_/g, " ")}`}
+                                          {` · ${lt?.correct || 0}/${lt?.answered || 0} correct`}
+                                          {lt?.revision_due ? ` · revise ${lt.revision_due}` : ""}
+                                        </div>); })()}
                                     </div>
                                   </div>
 
@@ -1259,7 +1260,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                         >
                                           ⚠ {lang === "bn" ? "দুর্বল" : "Shaky"}
                                         </button>
-                                        {loopTopic(sub.slug, ch.number) && (
+                                        {(
                                           <span className="flex items-center gap-0.5" title="5-question check: how many correct?">
                                             <span className="text-[10px] text-slate-400">5Q:</span>
                                             {[0, 1, 2, 3, 4, 5].map((n) => (
@@ -1373,22 +1374,22 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                 </div>
                 <input
                   type="range"
-                  min="3.0"
+                  min="0.5"
                   max="8.0"
                   step="0.5"
                   value={dailyHours}
-                  onChange={(e) => setDailyHours(Math.max(3.0, parseFloat(e.target.value)))}
+                  onChange={(e) => setDailyHours(Math.max(0.5, parseFloat(e.target.value) || 0.5))}
                   className="w-full accent-blue-600 cursor-pointer"
                 />
                 <div className="flex justify-between text-[10px] text-slate-400 font-medium">
-                  <span>৩ ঘণ্টা (সর্বনিম্ন)</span>
+                  <span>০.৫ ঘণ্টা</span>
                   <span>৪.৫ ঘণ্টা (প্রস্তাবিত)</span>
                   <span>৮ ঘণ্টা</span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   {lang === "bn"
-                    ? "💡 নিয়ম: প্রতিটি বিষয়ের গভীর মনোযোগের জন্য দৈনিক ন্যূনতম ৩ ঘণ্টা এবং বিষয়প্রতি কমপক্ষে ৩০ মিনিট বরাদ্দ রাখা হয়।"
-                    : "💡 Policy: Minimum 3.0 hours daily and at least 30 minutes per subject session to ensure deep focus."}
+                    ? "💡 তোমার সময় অনুযায়ী বেছে নাও — রুটিন ঠিক এই বাজেটেই তৈরি হবে (৫০% পড়া, ৩০% রিভিশন, ২০% কুইজ)।"
+                    : "💡 Pick what fits your day — the routine is built to exactly this budget (50% study, 30% revision, 20% quiz)."}
                 </p>
               </div>
 
@@ -1585,7 +1586,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                     <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900">
                       <div className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold">শুক্র ও শনি রিভিশন</div>
                       <div className="text-base font-black text-amber-800 dark:text-amber-200">
-                        ১২০ মি (২ ঘণ্টা)
+                        {allocation.breakdown_shares?.spaced_revision_minutes ?? 0} মি
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900">
@@ -1924,7 +1925,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                   {s.daily_total_minutes} মি
                                 </td>
                                 <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                                  {(s.revision_box_interval_days || [1, 3, 7, 14]).join("-")} দিন
+                                  {(s.revision_box_interval_days || [1, 3, 7, 16]).join("-")} দিন
                                 </td>
                               </tr>
                             );

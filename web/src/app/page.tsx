@@ -23,6 +23,7 @@ import { AuthView } from "@/components/auth/AuthView";
 import { Logo } from "@/components/Logo";
 import { Language, translations } from "@/lib/i18n";
 import { apiClient, csrfHeaders } from "@/lib/api-client";
+import { storeLoopPayload } from "@/lib/routine-sync";
 import { enrichStudyTaskWithCurriculumData } from "@/lib/curriculum-study-engine";
 import { SessionUser, ClientConfig, TodayPayload, ChildSummary, StudyTask } from "@/lib/types";
 
@@ -147,7 +148,7 @@ function normalizeTodayPayload(raw: any, studentId: string): TodayPayload {
 async function withStudyLoopTasks(td:any, sid:string){
   try{
     const res=await fetch(`/api/proxy/students/${sid}/study-loop`,{credentials:"same-origin"});
-    if(!res.ok) return td; const json=await res.json(); const day=json?.routine?.[0];
+    if(!res.ok) return td; const json=await res.json(); storeLoopPayload(json); const day=json?.routine?.[0];
     if(!day?.tasks?.length) return td;
     const tasks=day.tasks.map((t:any,i:number)=>enrichStudyTaskWithCurriculumData({id:`loop_${t.topic_id}_${i}`,subject:t.subject,title:`${t.subject} — ${t.title}`,task_type:t.kind==="revision"?"revision":t.kind==="quiz"?"quiz":"study",estimated_minutes:t.minutes,status:"pending",guidelines:t.reason} as StudyTask));
     return {...td,tasks,tasks_total_count:tasks.length,tasks_completed_count:0,remaining_minutes:tasks.reduce((a:number,t:any)=>a+(t.estimated_minutes||0),0),exam_countdown:syncedExamCountdown(td?.exam_countdown?.days_left??60)};
@@ -234,10 +235,16 @@ export default function Home() {
 
 
   useEffect(() => {
-    const syncExam = () => setTodayData((td:any)=> td ? {...td, exam_countdown: syncedExamCountdown(td.exam_countdown?.days_left ?? 60)} : td);
+    const syncExam = () => {
+      setTodayData((td:any)=> td ? {...td, exam_countdown: syncedExamCountdown(td.exam_countdown?.days_left ?? 60)} : td);
+      if (user?.role === "student") {
+        const sid = user.student_id || user.id;
+        setTodayData((td:any)=>{ if (td) withStudyLoopTasks(td, sid).then(setTodayData); return td; });
+      }
+    };
     window.addEventListener("tb_study_loop_updated", syncExam);
     return () => window.removeEventListener("tb_study_loop_updated", syncExam);
-  }, []);
+  }, [user]);
   // Load tab data
   useEffect(() => {
     if (!user) return;
@@ -419,7 +426,7 @@ export default function Home() {
         });
         if (res.ok) {
           const json = await res.json().catch(() => ({}));
-          try { localStorage.setItem("tb_study_loop_scores", JSON.stringify(json.topics || [])); } catch {}
+          storeLoopPayload(json);
           window.dispatchEvent(new Event("tb_study_loop_updated"));
           window.dispatchEvent(new Event("tb_performance_updated"));
         }

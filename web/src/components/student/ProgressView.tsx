@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import RevisionSessionView from "./RevisionSessionView";
 import { getActiveRevisionQueue } from "@/lib/revision-queue-engine";
+import { loadStoredRoutine, storeLoopPayload } from "@/lib/routine-sync";
 
 interface ProgressViewProps {
   lang: Language;
@@ -102,7 +103,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
       if (savedTasks !== null) setTasksCompleted(parseInt(savedTasks, 10) || 0);
       try {
         const done = JSON.parse(localStorage.getItem(`tb_completed_task_ids_${new Date().toISOString().split("T")[0]}`) || "[]");
-        if (Array.isArray(done)) { setTasksCompleted(done.length); setTotalTasks(Math.max(done.length, 1)); }
+        const routineToday = loadStoredRoutine()[0];
+        if (Array.isArray(done)) { setTasksCompleted(done.length); setTotalTasks(Math.max(done.length, routineToday?.tasks?.length || 1)); }
       } catch {}
       try {
         const rawQuiz = localStorage.getItem("tb_last_quiz_result");
@@ -129,7 +131,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
                 score: Math.round(t.score || 0),
                 confidence: Math.min(1, (t.answered || 0) / 10),
                 state: (t.answered||0) < 5 ? "not_enough_data" : t.status === "strong" ? "mastered" : "needs_practice",
-                box: Math.min(5, (t.revision_step || 0) + 1),
+                box: Math.min(4, (t.revision_step || 0) + 1),
               }))
           );
           return;
@@ -151,10 +153,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId }) =
       fetch(`/api/proxy/students/${studentId}/study-loop`)
         .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
-          if (json?.topics) {
-            localStorage.setItem("tb_study_loop_scores", JSON.stringify(json.topics));
-            syncPerformance();
-          }
+          if (json?.topics) { storeLoopPayload(json); syncPerformance(); }
         })
         .catch(() => {});
     } };

@@ -106,17 +106,30 @@ export function enqueueCompletedStudySession(_payload: unknown): void {
 }
 
 export function recordRevisionReviewOutcome(id: string, isCorrect: boolean) {
-  const item = DEFAULT_QUEUE.find((i) => i.id === id) || DEFAULT_QUEUE[0];
-  const oldBox = item.box;
-  const newBox = isCorrect ? Math.min(5, oldBox + 1) : 1;
-  item.box = newBox;
-  return {
-    transition: {
-      id,
-      oldBox,
-      newBox,
-      nextDueDate: new Date(Date.now() + newBox * 86400000).toISOString(),
-      isCorrect,
-    },
-  };
+  // Ladder 1/3/7/16 days = Boxes 1-4. Correct advances, wrong resets to
+  // Box 1 (+1 day). Persists to the same scored topics Progress reads.
+  const LADDER_DAYS = [1, 3, 7, 16];
+  let oldBox = 1, newBox = 1;
+  if (typeof window !== "undefined") {
+    try {
+      const topics = JSON.parse(localStorage.getItem("tb_study_loop_scores") || "[]");
+      if (Array.isArray(topics)) {
+        const t = topics.find((x: any) => String(x.id) === id);
+        if (t) {
+          oldBox = Math.min(4, (t.revision_step || 0) + 1);
+          const step = isCorrect ? Math.min(3, (t.revision_step || 0) + 1) : 0;
+          t.revision_step = step;
+          const due = new Date(); due.setDate(due.getDate() + LADDER_DAYS[step]);
+          t.revision_due = due.toISOString().split("T")[0];
+          newBox = step + 1;
+          localStorage.setItem("tb_study_loop_scores", JSON.stringify(topics));
+          localStorage.setItem("tb_study_loop_topics", JSON.stringify(topics));
+          window.dispatchEvent(new Event("tb_study_loop_updated"));
+          window.dispatchEvent(new Event("tb_performance_updated"));
+        }
+      }
+    } catch {}
+  }
+  return { transition: { id, oldBox, newBox,
+    nextDueDate: new Date(Date.now() + LADDER_DAYS[newBox - 1] * 86400000).toISOString(), isCorrect } };
 }
