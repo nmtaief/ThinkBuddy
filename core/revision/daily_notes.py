@@ -140,8 +140,8 @@ def personal_messages(signals, base_excerpt, style, locale):
         f"note, in {language}. Use ONLY the student signals and note "
         "excerpt given: never invent marks, dates, or textbook facts "
         "beyond the excerpt. Output markdown with exactly these headings: "
-        "## Weakness focus / ## Extra practice / ## Skip for now. "
-        "Weakness focus: name the weak topics with their scores and the "
+        "## Your focus today / ## One more practice / ## Lighten today. "
+        "Your focus today: name the weak topics with their scores and the "
         "one thing to fix first. Extra practice: extra example/practice "
         "for weak topics and recent mistakes only. Skip for now: strong "
         "topics to compress or skip today (say none if there are none). "
@@ -162,17 +162,25 @@ def personal_messages(signals, base_excerpt, style, locale):
 
 def demo_personal_sample(locale, style):
     """Labelled deterministic sample for the demo account (no AI spend)."""
-    if locale == "en":
-        md = ("## Weakness focus\n- Sample: Algebra 38/100 — fix sign "
-              "rules first.\n## Extra practice\n- Sample practice: "
-              "simplify 3x - (2x - 5). Answer: x + 5.\n"
-              "## Skip for now\n- Sample: strong topics are compressed "
-              "so weak topics get the time.\n")
+    if locale == "en" and style != "simple_bn":
+        md = ("## Your focus today\n"
+              "- **Algebraic formulas** — the middle term 2ab is where "
+              "marks leak. Fix that one habit first.\n"
+              "## One more practice\n"
+              "- Expand (4x − 3)², then check: 16x² − 24x + 9.\n"
+              "## Lighten today\n"
+              "- Pressure (P = F / A) is already solid in this sample — "
+              "one quick revision is enough.\n")
     else:
-        md = ("## দুর্বলতায় মনোযোগ\n- নমুনা: বীজগণিত ৩৮/১০০ — আগে চিহ্নের "
-              "নিয়ম ঠিক করো।\n## বাড়তি অনুশীলন\n- নমুনা: 3x - (2x - 5) "
-              "সরল করো। উত্তর: x + 5।\n## আজ বাদ\n- নমুনা: শক্তিশালী "
-              "বিষয় ছোট করে দুর্বল বিষয়ে সময় দাও।\n")
+        md = ("## আজ তোমার ফোকাস\n"
+              "- **বীজগণিতীয় সূত্র** — মাঝের পদ 2ab-তেই নম্বর ঝরে। "
+              "আগে এই একটা অভ্যাস ঠিক করো।\n"
+              "## আরেকটা অনুশীলন\n"
+              "- (4x − 3)² বিস্তার করো, তারপর মিলিয়ে দেখো: "
+              "16x² − 24x + 9।\n"
+              "## আজ হালকা রাখো\n"
+              "- চাপ (P = F / A) এই নমুনায় ইতিমধ্যে শক্ত — একবার "
+              "রিভিশনই যথেষ্ট।\n")
     return {"markdown": md, "style": style, "styles": list(PERSONAL_STYLES),
             "generated_by": "demo_sample", "cached": True,
             "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0,
@@ -291,17 +299,335 @@ def _study_note_sections(tasks: list[dict[str, Any]],
         return [], []
 
 
+
+# ---------------------------------------------------------------------------
+# Beautiful topic-note rendering (2026-12-23 redesign)
+# Today's Note is a STUDY note on today's topics -- not a report. Raw
+# extractive bullets are cleaned (OCR junk, duplicates, generic warnings
+# dropped) and laid out as: why today -> core concepts -> definitions &
+# formulas -> worked example -> common mistakes -> quick revision ->
+# practice (answers hidden in an appendix).
+# ---------------------------------------------------------------------------
+
+_JUNK_RE = re.compile(
+    r"(generic study warning|not from the textbook|chapter opening|"
+    r"note_id:|ACME|�|\b\w{1,2}ের\s*$)", re.I)
+_SECTION_KEYS = (
+    ("core", ("key concept", "core concept", "মূল ধারণা")),
+    ("defs", ("definition", "formula", "rules", "সংজ্ঞা", "সূত্র")),
+    ("example", ("worked example", "example", "important question",
+                 "উদাহরণ", "গুরুত্বপূর্ণ প্রশ্ন")),
+    ("mistakes", ("common mistake", "mistake", "সাধারণ ভুল", "ভুল")),
+    ("revision", ("quick revision", "revision", "রিভিশন", "মনে রাখ")),
+)
+
+
+def _clean_bullet(text: str) -> str:
+    text = re.sub(r"\s+", " ", str(text or "")).strip(" -•*")
+    text = re.sub(r"^⚠️\s*", "", text)
+    return text
+
+
+def _good_bullet(text: str) -> bool:
+    if len(text) < 18 or len(text) > 340:
+        return False
+    if _JUNK_RE.search(text):
+        return False
+    letters = sum(ch.isalpha() for ch in text)
+    if letters < len(text) * 0.55:  # OCR symbol soup
+        return False
+    if text.count("।") + text.count(".") > 6:  # run-on paragraph blob
+        return False
+    return True
+
+
+def parse_note_sections(markdown: str) -> dict[str, list[str]]:
+    """Split a study-note markdown into clean section bullet lists."""
+    sections: dict[str, list[str]] = {k: [] for k, _ in _SECTION_KEYS}
+    current = "core"
+    seen: set[str] = set()
+    for raw in (markdown or "").splitlines():
+        line = raw.strip()
+        if line.startswith("## "):
+            head = line[3:].lower()
+            current = "core"
+            for key, needles in _SECTION_KEYS:
+                if any(n in head for n in needles):
+                    current = key
+                    break
+            continue
+        if line.startswith("#") or line.startswith("**Class"):
+            continue
+        if line.startswith(("- ", "* ", "• ")):
+            bullet = _clean_bullet(line[2:])
+        elif re.match(r"^\d+[.)]\s", line):
+            bullet = _clean_bullet(re.sub(r"^\d+[.)]\s*", "", line))
+        else:
+            continue
+        key = bullet.lower()[:80]
+        if key in seen or not _good_bullet(bullet):
+            continue
+        seen.add(key)
+        sections[current].append(bullet)
+    return sections
+
+
+def _hsc_full_notes(topics, class_level, limit):
+    """HSC/admission (11-13) original notes matched by subject/title."""
+    try:
+        from core.hsc.router import hsc_notes
+    except Exception:
+        return []
+    out, used = [], set()
+    for topic in topics:
+        if len(out) >= limit:
+            break
+        rows = hsc_notes(class_level=class_level,
+                         subject=topic.get("subject")) or []
+        title = str(topic.get("title") or "").lower()
+        best = None
+        for row in rows:
+            if row.get("id") in used:
+                continue
+            hay = f"{row.get('chapter','')} {row.get('title','')}".lower()
+            score = sum(1 for w in title.split() if len(w) > 3 and w in hay)
+            if best is None or score > best[0]:
+                best = (score, row)
+        if best is None:
+            continue
+        row = best[1]
+        used.add(row.get("id"))
+        out.append({"note_id": row.get("id"), "title": row.get("title"),
+                    "subject": row.get("subject"),
+                    "chapter": row.get("chapter"), "part": row.get("part"),
+                    "class": class_level, "thin": False,
+                    "source_pages": [], "markdown": row.get("markdown", ""),
+                    "excerpt": "", "task_title": topic.get("title"),
+                    "task_reason": topic.get("reason"),
+                    "task_kind": topic.get("kind"),
+                    "task_minutes": topic.get("minutes")})
+    return out
+
+
+def _topic_notes(tasks, weak, class_level, limit):
+    topics = [{"title": t.get("title"), "subject": t.get("subject"),
+               "reason": t.get("reason"), "kind": t.get("kind"),
+               "minutes": t.get("minutes")} for t in tasks]
+    topics += [{"title": t.get("title"),
+                "subject": t.get("subject_slug") or t.get("subject"),
+                "reason": None, "kind": "weak", "minutes": None}
+               for t in weak]
+    if class_level is not None and class_level >= 11:
+        notes = _hsc_full_notes(topics, class_level, limit)
+        if notes:
+            return notes
+    try:
+        from core.revision.study_notes import matched_full_notes
+        return matched_full_notes(topics, class_level, limit)
+    except Exception:
+        logger.exception("daily notes: full-note matching failed")
+        return []
+
+
+def demo_sample_markdown(today: date, locale: str, style: str = "bullet") -> str:
+    """Hand-crafted demo note: genuinely good, sample topics, 0 tokens."""
+    en = locale == "en" and style != "simple_bn"
+    if en:
+        body = f"""# Today's Note — {today.isoformat()}
+
+> **Demo sample.** Sign in with your own account and this note is built
+> from *your* routine topics, weak spots and quiz mistakes.
+
+**Today's topics:** Mathematics · Algebraic formulas — Science · Force and pressure
+
+## Why these topics today
+Algebraic formulas unlock almost every Class 8 algebra chapter after this
+one, and force/pressure is where most students lose easy science marks.
+Master these two and tomorrow's sessions get much lighter.
+
+## 1. Mathematics — Algebraic formulas
+
+### Core concepts
+- A formula is a shortcut: it replaces a long multiplication with one
+  memorised pattern.
+- The three squares you must know cold: **(a + b)²**, **(a − b)²** and
+  **a² − b²**.
+- Every formula works both ways — expand with it, factorise with it.
+
+### Definitions & formulas
+- **(a + b)² = a² + 2ab + b²**
+- **(a − b)² = a² − 2ab + b²**
+- **a² − b² = (a + b)(a − b)**
+- **(a + b)² + (a − b)² = 2(a² + b²)** and
+  **(a + b)² − (a − b)² = 4ab**
+
+### Worked example
+**Simplify (3x + 2)².**
+Here a = 3x and b = 2, so (3x + 2)² = (3x)² + 2·(3x)(2) + 2²
+= **9x² + 12x + 4**. Notice the middle term 2ab — it is the part
+students forget.
+
+### Common mistakes
+- Writing (a + b)² = a² + b². The middle term **2ab** is never optional.
+- Squaring only the letter: (3x)² = 9x², not 3x².
+- Sign slip in (a − b)²: the last term is **+ b²**, always positive.
+
+### Quick revision
+- [ ] Say all three formulas out loud without looking.
+- [ ] Expand (2x − 5)² in under 30 seconds.
+
+## 2. Science — Force and pressure
+
+### Core concepts
+- **Force** is a push or pull; it can start, stop or bend motion.
+- **Pressure** is force spread over an area — same force, smaller area,
+  bigger pressure. That is why a knife cuts and a spoon does not.
+
+### Definitions & formulas
+- **Pressure = Force ÷ Area**, written **P = F / A**.
+- Unit of pressure: **pascal (Pa)** = newton per square metre (N/m²).
+
+### Worked example
+**A box pushes down with 200 N on an area of 0.5 m². Find the pressure.**
+P = F / A = 200 ÷ 0.5 = **400 Pa**. Halve the area and the pressure
+doubles — area is in the denominator.
+
+### Common mistakes
+- Mixing up force and pressure: force is the push, pressure is push
+  *per unit area*.
+- Forgetting to convert cm² to m² before dividing.
+
+### Quick revision
+- [ ] Explain in one line why a camel walks on sand easily.
+- [ ] Write P = F / A and name every symbol with its unit.
+
+## Practice — try before you peek
+1. Expand (x + 7)².
+2. Factorise 25x² − 9.
+3. A force of 60 N acts on 0.2 m². What is the pressure?
+
+<details>
+<summary>Answers</summary>
+
+1. x² + 14x + 49
+2. (5x + 3)(5x − 3)
+3. P = 60 ÷ 0.2 = 300 Pa
+
+</details>
+
+---
+*Made for you by ThinkBuddy · base note 0 AI tokens*
+"""
+    else:
+        body = f"""# আজকের নোট — {today.isoformat()}
+
+> **ডেমো নমুনা।** নিজের অ্যাকাউন্টে সাইন ইন করলে এই নোট তৈরি হবে
+> *তোমার* রুটিনের টপিক, দুর্বল জায়গা আর কুইজের ভুল থেকে।
+
+**আজকের টপিক:** গণিত · বীজগণিতীয় সূত্র — বিজ্ঞান · বল ও চাপ
+
+## কেন আজ এই টপিক
+বীজগণিতীয় সূত্র জানলে পরের প্রায় সব বীজগণিত অধ্যায় সহজ হয়ে যায়,
+আর বল ও চাপে বেশিরভাগ শিক্ষার্থী সহজ নম্বর হারায়। এই দুটো আয়ত্ত
+করলে আগামীকালের পড়া অনেক হালকা লাগবে।
+
+## ১. গণিত — বীজগণিতীয় সূত্র
+
+### মূল ধারণা
+- সূত্র হলো শর্টকাট: লম্বা গুণের বদলে একটা মুখস্থ প্যাটার্ন।
+- তিনটা বর্গ মুখস্থ থাকতেই হবে: **(a + b)²**, **(a − b)²** আর
+  **a² − b²**।
+- প্রতিটা সূত্র দুই দিকেই কাজ করে — বিস্তারেও, উৎপাদকেও।
+
+### সংজ্ঞা ও সূত্র
+- **(a + b)² = a² + 2ab + b²**
+- **(a − b)² = a² − 2ab + b²**
+- **a² − b² = (a + b)(a − b)**
+
+### উদাহরণ
+**(3x + 2)² সরল করো।**
+এখানে a = 3x, b = 2, তাই (3x + 2)² = (3x)² + 2·(3x)(2) + 2²
+= **9x² + 12x + 4**। মাঝের পদ 2ab — এটাই সবাই ভুলে যায়।
+
+### সাধারণ ভুল
+- (a + b)² = a² + b² লেখা। মাঝের **2ab** কখনো বাদ দেওয়া যাবে না।
+- শুধু অক্ষরের বর্গ করা: (3x)² = 9x², 3x² নয়।
+
+### দ্রুত রিভিশন
+- [ ] না দেখে তিনটা সূত্র মুখে বলো।
+- [ ] ৩০ সেকেন্ডে (2x − 5)² বিস্তার করো।
+
+## ২. বিজ্ঞান — বল ও চাপ
+
+### মূল ধারণা
+- **বল** হলো ধাক্কা বা টান; এটি গতি শুরু, বন্ধ বা বাঁকাতে পারে।
+- **চাপ** হলো ক্ষেত্রফলের উপর ছড়িয়ে থাকা বল — একই বল, ছোট
+  ক্ষেত্রফল, বেশি চাপ। তাই ছুরি কাটে, চামচ কাটে না।
+
+### সংজ্ঞা ও সূত্র
+- **চাপ = বল ÷ ক্ষেত্রফল**, অর্থাৎ **P = F / A**।
+- চাপের একক: **প্যাসকেল (Pa)** = নিউটন প্রতি বর্গমিটার (N/m²)।
+
+### উদাহরণ
+**একটা বাক্স 0.5 m² ক্ষেত্রফলে 200 N বল দেয়। চাপ কত?**
+P = F / A = 200 ÷ 0.5 = **400 Pa**।
+
+### সাধারণ ভুল
+- বল আর চাপ গুলিয়ে ফেলা: বল হলো ধাক্কা, চাপ হলো প্রতি একক
+  ক্ষেত্রফলে ধাক্কা।
+- cm² কে m²-এ বদলাতে ভুলে যাওয়া।
+
+### দ্রুত রিভিশন
+- [ ] এক লাইনে বলো উট বালিতে সহজে হাঁটে কেন।
+- [ ] P = F / A লিখে প্রতিটা চিহ্নের একক বলো।
+
+## অনুশীলন — আগে নিজে চেষ্টা করো
+1. (x + 7)² বিস্তার করো।
+2. 25x² − 9 উৎপাদকে বিশ্লেষণ করো।
+3. 0.2 m²-এ 60 N বল দিলে চাপ কত?
+
+<details>
+<summary>উত্তর</summary>
+
+1. x² + 14x + 49
+2. (5x + 3)(5x − 3)
+3. P = 60 ÷ 0.2 = 300 Pa
+
+</details>
+
+---
+*ThinkBuddy তোমার জন্য বানিয়েছে · বেস নোটে ০ AI টোকেন*
+"""
+    if style == "short":
+        keep, out = True, []
+        for line in body.splitlines():
+            if line.startswith("## 2.") or line.startswith("## ২."):
+                keep = False
+            if line.startswith("## Practice") or line.startswith("## অনুশীলন"):
+                keep = True
+            if keep:
+                out.append(line)
+        body = "\n".join(out) + "\n"
+    return body
+
 def build_note(*, student_id: uuid.UUID, display_name: str,
                class_level: int | None, locale: str, today: date,
                state: dict[str, Any] | None,
                progress: list[ProgressDaily],
                is_demo_sample: bool = False,
                mistakes: list[dict[str, Any]] | None = None,
+               style: str = "bullet",
                ) -> dict[str, Any]:
-    """Pure templating: student state in, markdown note out. No AI."""
-    en = locale == "en"
-    cards = daily_cards(student_id, class_level or (9 if is_demo_sample else None),
-                        None, 3, today)
+    """Beautiful topic study note. Deterministic, 0 AI tokens.
+
+    Structure: title + today's topics -> why today -> one section per
+    routine topic (core concepts / definitions & formulas / worked
+    example / common mistakes / quick revision) -> practice with
+    answers hidden in an appendix. Weakness focus and recent mistakes
+    are woven in naturally; no plan/progress/stats report, no raw
+    excerpt blobs, no note_ids.
+    """
+    en = locale == "en" and style != "simple_bn"
     weak = _weak_topics(state)
     due = _due_topics(state, today)
     tasks = _routine_tasks(state, today)
@@ -312,108 +638,164 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
             days_to_exam = (date.fromisoformat(str(exam_date)) - today).days
         except ValueError:
             days_to_exam = None
-    recent = progress[0] if progress else None
+    limit = 2 if style == "short" else 3
+    notes = [] if is_demo_sample else _topic_notes(
+        tasks, weak, class_level, limit)
+    cards = daily_cards(student_id,
+                        class_level or (9 if is_demo_sample else None),
+                        None, 4, today)
+
+    if is_demo_sample:
+        markdown = demo_sample_markdown(today, locale, style)
+        return {
+            "date": today.isoformat(), "student_id": str(student_id),
+            "class_level": class_level, "is_demo_sample": True,
+            "generated_by": "deterministic", "ai_tokens": 0,
+            "cost_usd": 0.0, "enabled": True, "markdown": markdown,
+            "sections": {"tasks": [], "weak_topics": [],
+                         "revision_due": [], "card_ids": [],
+                         "study_notes": [], "quiz_mistakes": [],
+                         "strong_topics": [], "repeated_questions": [],
+                         "days_to_exam": None,
+                         "topics": ["Algebraic formulas",
+                                    "Force and pressure"]},
+        }
+
+    per_section = {"short": 3, "bullet": 5, "example": 4,
+                   "simple_bn": 4}.get(style, 5)
+    topic_names = []
+    for note in notes:
+        label = note.get("chapter") or note.get("title") or ""
+        subject = str(note.get("subject") or "").replace("_", " ").title()
+        topic_names.append(f"{subject} · {label}" if subject else label)
 
     lines: list[str] = []
-    title = (f"# Daily note — {today.isoformat()}" if en
-             else f"# আজকের নোট — {today.isoformat()}")
-    lines.append(title)
-    if is_demo_sample:
-        lines.append("")
-        lines.append("> Demo sample note. Sign in with your own account "
-                     "for a note built from your study data." if en else
-                     "> এটি ডেমো নমুনা নোট। নিজের অ্যাকাউন্টে সাইন ইন করলে "
-                     "তোমার পড়ার তথ্য থেকে নোট তৈরি হবে।")
+    lines.append(f"# {'Today\'s Note' if en else 'আজকের নোট'}"
+                 f" — {today.isoformat()}")
     if display_name:
-        lines += ["", (f"Hello, {display_name}." if en
-                       else f"হ্যালো, {display_name}।")]
-    if days_to_exam is not None and days_to_exam >= 0:
-        lines.append(f"Exam in {days_to_exam} day(s) ({exam_date})." if en
-                     else f"পরীক্ষার বাকি {days_to_exam} দিন ({exam_date})।")
+        lines += ["", (f"Made for {display_name}." if en
+                       else f"{display_name}-এর জন্য তৈরি।")]
+    if topic_names:
+        lines += ["", f"**{'Today\'s topics' if en else 'আজকের টপিক'}:** "
+                  + " — ".join(topic_names)]
+    if days_to_exam is not None and 0 <= days_to_exam <= 60:
+        lines.append(f"*{days_to_exam} "
+                     + ("days to your exam — small daily wins count.*"
+                        if en else "দিন বাকি পরীক্ষার — প্রতিদিনের ছোট "
+                        "জয়ই বড় হয়।*"))
 
-    lines += ["", "## " + ("Today's plan" if en else "আজকের পরিকল্পনা")]
-    if tasks:
-        for task in tasks[:6]:
-            lines.append(f"- **{task.get('title')}** ({task.get('subject')}, "
-                         f"{task.get('kind')}, {task.get('minutes')} min) — "
-                         f"{task.get('reason')}")
-    elif weak:
-        for topic in weak:
-            lines.append(f"- **{topic.get('title')}** ({topic.get('subject')}) — "
-                         + (f"score {float(topic.get('score') or 0):.0f}/100"
-                            if en else
-                            f"স্কোর {float(topic.get('score') or 0):.0f}/১০০"))
-    else:
-        lines.append("- " + ("Set up your syllabus in Syllabus & Routine "
-                             "to get a personal plan here." if en else
-                             "Syllabus & Routine-এ তোমার সিলেবাস সেট আপ "
-                             "করলেই এখানে ব্যক্তিগত পরিকল্পনা আসবে।"))
+    # Why today: reasons + weakness, in plain words.
+    why: list[str] = []
+    for task in tasks[:3]:
+        if task.get("reason"):
+            why.append(f"**{task.get('title')}** — {task['reason']}")
+    for topic in weak[:2]:
+        score = float(topic.get("score") or 0)
+        if int(topic.get("answered") or 0) >= 3 and score < 60:
+            why.append(
+                f"**{topic.get('title')}** "
+                + (f"is at {score:.0f}/100 right now, so it gets extra "
+                   "care below." if en else
+                   f"এখন {score:.0f}/১০০-এ আছে, তাই নিচে এটাতে বাড়তি "
+                   "যত্ন দেওয়া হয়েছে।"))
+    for topic in due[:2]:
+        why.append(f"**{topic.get('title')}** "
+                   + ("is due for revision today — spacing beats cramming."
+                      if en else "আজ রিভিশনের সময় — অল্প অল্প করে "
+                      "বারবার পড়াই কাজ করে।"))
+    if why:
+        lines += ["", "## " + ("Why these topics today" if en
+                               else "কেন আজ এই টপিক")]
+        lines += [f"- {w}" for w in why[:5]]
 
-    if due:
-        lines += ["", "## " + ("Revision due" if en else "রিভিশন বাকি")]
-        for topic in due[:5]:
-            lines.append(f"- {topic.get('title')} ({topic.get('subject')}) — "
-                         f"{topic.get('revision_due')}")
+    practice: list[tuple[str, str]] = []
+    headings = {
+        "core": "Core concepts" if en else "মূল ধারণা",
+        "defs": "Definitions & formulas" if en else "সংজ্ঞা ও সূত্র",
+        "example": "Worked example" if en else "উদাহরণ",
+        "mistakes": "Common mistakes" if en else "সাধারণ ভুল",
+        "revision": "Quick revision" if en else "দ্রুত রিভিশন",
+    }
+    for idx, note in enumerate(notes, 1):
+        subject = str(note.get("subject") or "").replace("_", " ").title()
+        chapter = note.get("chapter") or note.get("title") or ""
+        part = note.get("part") or ""
+        title = chapter
+        if part and part.lower() not in chapter.lower() \
+                and "opening" not in part.lower():
+            title = f"{chapter} — {part}"
+        pages = note.get("source_pages") or []
+        page_text = (f" · pp. {pages[0]}–{pages[-1]}" if len(pages) > 1
+                     else f" · p. {pages[0]}" if pages else "")
+        lines += ["", f"## {idx}. {subject} — {title}{page_text}"]
+        sections = parse_note_sections(note.get("markdown", ""))
+        if not any(sections.values()) and note.get("excerpt"):
+            sections["core"] = [_clean_bullet(note["excerpt"])]
+        for key in ("core", "defs", "example", "mistakes", "revision"):
+            bullets = sections.get(key) or []
+            if key == "example" and style != "example":
+                bullets = bullets[:2]
+            bullets = bullets[:per_section]
+            if not bullets:
+                continue
+            lines += ["", f"### {headings[key]}"]
+            if key == "revision":
+                lines += [f"- [ ] {b}" for b in bullets]
+            elif key == "example":
+                lines += [f"> {b}" for b in bullets]
+            else:
+                lines += [f"- {b}" for b in bullets]
 
-    lines += ["", "## " + ("Revision cards" if en else "রিভিশন কার্ড")]
-    if cards:
-        for card in cards:
-            lines.append(f"### {card.get('topic')} · {card.get('chapter')}")
-            for point in card.get("back_points") or []:
-                lines.append(f"- {point}")
-    else:
-        lines.append("- " + ("No cards for this class yet." if en
-                             else "এই শ্রেণির জন্য এখনো কার্ড নেই।"))
+    # Recent mistakes woven in as fix-it practice.
+    listed_mistakes = []
+    for mistake in list(reversed(mistakes or []))[:3]:
+        stem = str(mistake.get("stem") or "").strip()
+        if stem:
+            listed_mistakes.append(mistake)
+            practice.append((stem[:220],
+                             str(mistake.get("correct_answer")
+                                 or mistake.get("answer") or "").strip()))
+    for card in cards:
+        front = str(card.get("front") or card.get("topic") or "").strip()
+        back = "; ".join(card.get("back_points") or [])
+        if front and back:
+            practice.append((front, back))
+    practice = [(q, a) for q, a in practice if q][:5]
+    if practice:
+        lines += ["", "## " + ("Practice — try before you peek" if en
+                               else "অনুশীলন — আগে নিজে চেষ্টা করো")]
+        lines += [f"{i}. {q}" for i, (q, _a) in enumerate(practice, 1)]
+        answers = [(i, a) for i, (_q, a) in enumerate(practice, 1) if a]
+        if answers:
+            lines += ["", "<details>",
+                      f"<summary>{'Answers' if en else 'উত্তর'}</summary>",
+                      ""]
+            lines += [f"{i}. {a}" for i, a in answers]
+            lines += ["", "</details>"]
+    if not notes and not practice:
+        lines += ["", "## " + ("Start here" if en else "এখান থেকে শুরু করো"),
+                  "- " + ("Set up your syllabus in Syllabus & Routine and "
+                          "tomorrow's note will be built on your real "
+                          "topics." if en else
+                          "Syllabus & Routine-এ সিলেবাস সেট আপ করো, "
+                          "কালকের নোট তোমার আসল টপিক দিয়ে তৈরি হবে।")]
+    lines += ["", "---",
+              "*" + ("Made for you by ThinkBuddy · base note 0 AI tokens"
+                     if en else
+                     "ThinkBuddy তোমার জন্য বানিয়েছে · বেস নোটে ০ AI টোকেন")
+              + "*"]
 
-    study_excerpts, listed_mistakes = _study_note_sections(
-        tasks, weak, mistakes or [], class_level, is_demo_sample)
-    if study_excerpts:
-        lines += ["", "## " + ("Study notes for today" if en
-                               else "আজকের পড়ার নোট")]
-        for item in study_excerpts:
-            pages = item.get("source_pages") or []
-            page_text = (f" (pp. {pages[0]}–{pages[-1]})" if len(pages) > 1
-                         else f" (p. {pages[0]})" if pages else "")
-            lines.append(f"### {item.get('title')}{page_text}")
-            if item.get("excerpt"):
-                lines.append(item["excerpt"])
-            lines.append(f"`note_id: {item.get('note_id')}`")
-    if listed_mistakes:
-        lines += ["", "## " + ("Recent quiz mistakes" if en
-                               else "সাম্প্রতিক কুইজের ভুল")]
-        for mistake in listed_mistakes:
-            stem = str(mistake.get("stem") or "").strip()
-            label = stem[:160] if stem else (
-                f"{mistake.get('subject')} · {mistake.get('chapter')}")
-            lines.append(f"- {label} ({mistake.get('date')})")
-            if mistake.get("note_excerpt"):
-                lines.append(f"  - {mistake['note_title']}: "
-                             f"{mistake['note_excerpt']} "
-                             f"`note_id: {mistake.get('note_id')}`")
-
-    lines += ["", "## " + ("Progress" if en else "অগ্রগতি")]
-    if recent is not None:
-        quiz = (f", quiz average {recent.quiz_avg:.0f}%"
-                if recent.quiz_avg is not None else "")
-        lines.append(
-            f"- {recent.date.isoformat()}: {recent.minutes} min, "
-            f"{recent.tasks_done}/{recent.tasks_total} tasks, "
-            f"streak {recent.streak}{quiz}." if en else
-            f"- {recent.date.isoformat()}: {recent.minutes} মিনিট, "
-            f"{recent.tasks_done}/{recent.tasks_total} কাজ, "
-            f"স্ট্রিক {recent.streak}{quiz}।")
-    else:
-        lines.append("- " + ("No study activity recorded yet. "
-                             "Finish one session today to start your streak."
-                             if en else
-                             "এখনো পড়ার রেকর্ড নেই। আজ একটি সেশন শেষ "
-                             "করলেই স্ট্রিক শুরু হবে।"))
-
+    study_excerpts = [{"note_id": n.get("note_id"), "title": n.get("title"),
+                       "subject": n.get("subject"),
+                       "chapter": n.get("chapter"), "part": n.get("part"),
+                       "class": n.get("class"), "thin": n.get("thin"),
+                       "source_pages": n.get("source_pages") or [],
+                       "excerpt": n.get("excerpt", "")} for n in notes]
     return {
         "date": today.isoformat(),
         "student_id": str(student_id),
         "class_level": class_level,
-        "is_demo_sample": is_demo_sample,
+        "is_demo_sample": False,
         "generated_by": "deterministic",
         "ai_tokens": 0,
         "cost_usd": 0.0,
@@ -425,7 +807,8 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
                              "score": t.get("score")} for t in weak],
             "revision_due": [{"title": t.get("title"),
                               "subject": t.get("subject"),
-                              "revision_due": t.get("revision_due")} for t in due[:5]],
+                              "revision_due": t.get("revision_due")}
+                             for t in due[:5]],
             "card_ids": [c.get("id") for c in cards],
             "study_notes": study_excerpts,
             "quiz_mistakes": listed_mistakes,
@@ -435,6 +818,7 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
                               for t in _strong_topics(state)],
             "repeated_questions": _repeated_questions(state),
             "days_to_exam": days_to_exam,
+            "topics": topic_names,
         },
     }
 
@@ -585,7 +969,11 @@ async def _note_for(db: AsyncSession, current_user: User,
                 "size_bytes": 0, "markdown": "", "sections": {}}
     mistakes = (((row.ai_adjustments or {}).get(MISTAKES_KEY) or [])
                 if row is not None else [])
-    note = build_note(
+    style = str((row.ai_adjustments or {}).get(STYLE_KEY) or "bullet") \
+        if row is not None else "bullet"
+    if style not in PERSONAL_STYLES:
+        style = "bullet"
+    note = build_note(style=style,
         mistakes=[m for m in mistakes if isinstance(m, dict)],
         student_id=student_id,
         display_name=current_user.display_name if own else "",
@@ -595,10 +983,6 @@ async def _note_for(db: AsyncSession, current_user: User,
         today=today, state=state, progress=progress,
         is_demo_sample=is_demo_sample,
     )
-    style = str((row.ai_adjustments or {}).get(STYLE_KEY) or "bullet") \
-        if row is not None else "bullet"
-    if style not in PERSONAL_STYLES:
-        style = "bullet"
     note["style"] = style
     note["personal"] = await _personal_layer(
         db, current_user=current_user, target_id=student_id, row=row,

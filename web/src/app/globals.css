@@ -1862,3 +1862,19 @@ html{scrollbar-width:thin;scrollbar-color:var(--tb-line) transparent}
   .tb-home-bottom{grid-template-columns:1fr}
   .tb-home-bottom-drag{display:none}
 }
+
+/* Today's Note beautiful typography (2026-12-23) */
+.tb-note-md{font-size:15.5px;line-height:1.75;color:var(--tb-ink);word-break:break-word}
+.tb-note-md p{margin:8px 0}
+.tb-note-h{line-height:1.35;color:var(--tb-ink)}
+.tb-note-h1{font-size:21px;font-weight:700;margin:4px 0 6px}
+.tb-note-h2{font-size:17.5px;font-weight:700;margin:20px 0 6px;padding-top:14px;border-top:1px solid var(--tb-line)}
+.tb-note-h3{font-size:15px;font-weight:700;margin:14px 0 4px;color:var(--tb-accent)}
+.tb-note-md ul,.tb-note-md ol{margin:6px 0 10px;padding-left:22px}
+.tb-note-md li{margin:4px 0}
+.tb-note-md blockquote{margin:10px 0;padding:10px 14px;border-left:3px solid var(--tb-accent);background:var(--tb-wash,var(--tb-surface));border-radius:0 12px 12px 0}
+.tb-note-md code{font-family:ui-monospace,monospace;font-size:.92em;background:var(--tb-wash,var(--tb-surface));padding:1px 5px;border-radius:6px}
+.tb-note-md hr{border:0;border-top:1px solid var(--tb-line);margin:16px 0}
+.tb-note-answers{margin:10px 0;padding:10px 14px;border:1px dashed var(--tb-line);border-radius:12px}
+.tb-note-answers summary{cursor:pointer;font-weight:600;color:var(--tb-highlight);min-height:36px}
+.tb-dailynotes-body{white-space:normal;font-family:inherit}

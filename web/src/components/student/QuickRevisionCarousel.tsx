@@ -328,6 +328,96 @@ export function QuickRevisionRail({
   );
 }
 
+
+/** Safe mini-markdown renderer for Today's Note (no raw HTML injection).
+ * Supports headings, bullets, checklists, numbered lists, quotes,
+ * bold/italic/code, hr and <details> answer appendix. */
+function inlineMd(text: string, keyPrefix: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    const key = `${keyPrefix}-${i}`;
+    if (part.startsWith("**") && part.endsWith("**"))
+      return <strong key={key}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2)
+      return <em key={key}>{part.slice(1, -1)}</em>;
+    if (part.startsWith("`") && part.endsWith("`"))
+      return <code key={key}>{part.slice(1, -1)}</code>;
+    return <React.Fragment key={key}>{part}</React.Fragment>;
+  });
+}
+
+export function NoteMarkdown({ markdown }: { markdown: string }) {
+  const blocks: React.ReactNode[] = [];
+  const lines = (markdown || "").split("\n");
+  let list: string[] = [];
+  let listKind: "ul" | "ol" | "check" | null = null;
+  let details: string[] | null = null;
+  let summary = "Answers";
+  const flushList = () => {
+    if (!list.length || !listKind) return;
+    const items = list.map((item, i) => (
+      <li key={i} className={listKind === "check" ? "tb-note-check" : undefined}>
+        {listKind === "check" ? <span aria-hidden="true">☐ </span> : null}
+        {inlineMd(item, `li${blocks.length}-${i}`)}
+      </li>
+    ));
+    blocks.push(listKind === "ol"
+      ? <ol key={blocks.length}>{items}</ol>
+      : <ul key={blocks.length}>{items}</ul>);
+    list = []; listKind = null;
+  };
+  lines.forEach((raw, idx) => {
+    const line = raw.trimEnd();
+    const t = line.trim();
+    if (details !== null) {
+      if (t.startsWith("</details>")) {
+        blocks.push(
+          <details key={blocks.length} className="tb-note-answers">
+            <summary>{summary}</summary>
+            <NoteMarkdown markdown={details.join("\n")} />
+          </details>);
+        details = null;
+      } else if (t.startsWith("<summary>")) {
+        summary = t.replace(/<\/?summary>/g, "");
+      } else details.push(raw);
+      return;
+    }
+    if (t.startsWith("<details>")) { flushList(); details = []; return; }
+    if (!t) { flushList(); return; }
+    if (t === "---") { flushList(); blocks.push(<hr key={blocks.length} />); return; }
+    const head = t.match(/^(#{1,4})\s+(.*)$/);
+    if (head) {
+      flushList();
+      const level = head[1].length;
+      const Tag = (`h${Math.min(level + 2, 6)}`) as "h3" | "h4" | "h5" | "h6";
+      blocks.push(<Tag key={blocks.length}
+        className={`tb-note-h tb-note-h${level}`}>
+        {inlineMd(head[2], `h${idx}`)}</Tag>);
+      return;
+    }
+    if (t.startsWith("> ")) {
+      flushList();
+      blocks.push(<blockquote key={blocks.length}>
+        {inlineMd(t.slice(2), `q${idx}`)}</blockquote>);
+      return;
+    }
+    const check = t.match(/^- \[ \]\s+(.*)$/);
+    const bullet = t.match(/^[-*•]\s+(.*)$/);
+    const numbered = t.match(/^\d+[.)]\s+(.*)$/);
+    if (check || bullet || numbered) {
+      const kind = check ? "check" : numbered ? "ol" : "ul";
+      if (listKind && listKind !== kind) flushList();
+      listKind = kind;
+      list.push((check || bullet || numbered)![1]);
+      return;
+    }
+    flushList();
+    blocks.push(<p key={blocks.length}>{inlineMd(t, `p${idx}`)}</p>);
+  });
+  flushList();
+  return <div className="tb-note-md">{blocks}</div>;
+}
+
 /**
  * Today's notes — very bottom of the homepage, after the circular path.
  * Base note deterministic (0 tokens) + capped DeepSeek personal layer
@@ -490,7 +580,7 @@ export function DailyNotesCard({
           <p className="tb-note-personal-title">
             {L(lang, "তোমার জন্য ব্যক্তিগত স্তর", "Personal layer for you")}
           </p>
-          <pre className={`tb-dailynotes-body${personalOpen ? "" : " is-compact"}`}>{personal.markdown}</pre>
+          <div className={`tb-dailynotes-body${personalOpen ? "" : " is-compact"}`}><NoteMarkdown markdown={personal.markdown} /></div>
           <button type="button" className="tb-note-expand" aria-expanded={personalOpen}
                   onClick={() => setPersonalOpen((v) => !v)}>
             {personalOpen ? L(lang, "কম দেখাও", "Show less") : L(lang, "আরো দেখাও", "Show more")}
@@ -498,9 +588,9 @@ export function DailyNotesCard({
         </div>
       )}
       {enabled ? (
-        <details className="tb-dailynotes-details">
+        <details className="tb-dailynotes-details" open>
           <summary>{L(lang, "নোট দেখো", "View notes")}</summary>
-          <pre className="tb-dailynotes-body">{notes.markdown}</pre>
+          <div className="tb-dailynotes-body"><NoteMarkdown markdown={notes.markdown} /></div>
         </details>
       ) : (
         <p className="tb-dailynotes-off">

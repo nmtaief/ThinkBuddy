@@ -335,3 +335,29 @@ async def test_personal_success_cache_and_daily_cap(monkeypatch):
 def test_personal_token_cap_env(monkeypatch):
     monkeypatch.setenv("DAILY_NOTE_PERSONAL_MAX_TOKENS", "5000")
     assert dn.personal_max_tokens() == 600
+
+
+def test_daily_note_is_beautiful_topic_note_not_report():
+    import uuid as _uuid
+    from core.revision.daily_notes import build_note, parse_note_sections
+    demo = build_note(student_id=_uuid.uuid4(), display_name="Tahmid",
+                      class_level=8, locale="en", today=date(2026, 12, 23),
+                      state=None, progress=[], is_demo_sample=True)
+    md = demo["markdown"]
+    for needle in ("Why these topics today", "Core concepts",
+                   "Definitions & formulas", "Worked example",
+                   "Common mistakes", "Quick revision",
+                   "Practice — try before you peek", "<details>"):
+        assert needle in md, needle
+    assert "note_id:" not in md and "Progress" not in md
+    assert "Algebraic formulas" in md and "(a + b)²" in md
+    short = build_note(student_id=_uuid.uuid4(), display_name="",
+                       class_level=8, locale="en", today=date(2026, 12, 23),
+                       state=None, progress=[], is_demo_sample=True,
+                       style="short")
+    assert len(short["markdown"]) < len(md)
+    sections = parse_note_sections(
+        "## Key concepts\n- A good long concept bullet here for students.\n"
+        "- ⚠️ Generic study warning (not from the textbook): junk junk.\n"
+        "## Common mistakes\n- Forgetting the middle term in expansions.\n")
+    assert len(sections["core"]) == 1 and len(sections["mistakes"]) == 1
