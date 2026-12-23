@@ -11,6 +11,7 @@ import { buildDeepQuestionExplanation } from "@/lib/deep-explanation-engine";
 import { StudySessionRoomView } from "@/components/student/StudySessionRoomView";
 import { ThinkBuddyMascot, MascotState } from "@/components/student/ThinkBuddyMascot";
 import { enqueueCompletedStudySession } from "@/lib/revision-queue-engine";
+import { examTimetableEntry } from "@/lib/exam-target";
 import {
   detectPlannerPhase,
   generateExamModeDayPlan,
@@ -140,18 +141,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
         if (stored) return JSON.parse(stored);
       } catch {}
     }
-    const examDate = typeof window !== "undefined" ? localStorage.getItem("tb_exam_date") : null;
-    return examDate ? [{
-        id: "tt_wizard_exam",
-        series: "school_exam" as const,
-        subject_slug: "exam",
-        subject_name_bn: (typeof window !== "undefined" && localStorage.getItem("tb_exam_name")) || "টার্গেট পরীক্ষা",
-        subject_name_en: "Target Exam",
-        date: examDate,
-        start_time: "10:00",
-        end_time: "13:00",
-        marks_weight: 100,
-      }] : [];
+    const entry = examTimetableEntry();
+    return entry ? [entry] : [];
   });
 
   const [syllabusList, setSyllabusList] = useState<SubjectSyllabusInput[]>(() => {

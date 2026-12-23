@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 // @ts-ignore plain-JS module with unit tests
 import { buildAdminSheets, buildXlsx } from "@/lib/admin-export";
+import { applyTheme, initialTheme, readStoredTheme, Theme } from "@/lib/theme";
 
 type Tab = "overview" | "users" | "requests" | "tokens" | "api" | "graph" | "system";
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -35,11 +36,10 @@ export default function AdminPage() {
   const [graph, setGraph] = useState<any>(null); const [system, setSystem] = useState<any>(null);
   const [notice, setNotice] = useState("");
   const [refreshing, setRefreshing] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">(() => (typeof document !== "undefined" && document.documentElement.dataset.theme === "dark" ? "dark" : "light"));
-  useEffect(() => { try { setTheme(localStorage.getItem("tb_theme") === "dark" ? "dark" : "light"); } catch {} }, []);
+  const [theme, setTheme] = useState<Theme>(initialTheme);
+  useEffect(() => { setTheme(readStoredTheme()); }, []);
   const toggleTheme = () => setTheme(prev => { const next = prev === "light" ? "dark" : "light";
-    document.documentElement.setAttribute("data-theme", next); document.documentElement.classList.toggle("dark", next === "dark");
-    document.documentElement.style.colorScheme = next; try { localStorage.setItem("tb_theme", next); } catch {} return next; });
+    applyTheme(next, { persist: true }); return next; });
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const userQRef = useRef(""); userQRef.current = userQ;
   const tabRef = useRef<Tab>("overview"); tabRef.current = tab;
