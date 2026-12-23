@@ -661,13 +661,13 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
               <div className="text-xs text-slate-500 font-semibold">{L(lang, "শ্রেণি ও মাধ্যম", "Class & Medium")}</div>
               <div className="text-sm font-bold text-slate-900 dark:text-white">
-                {selectedClass}ম শ্রেণি ({selectedMedium === "en" ? "English" : "বাংলা"})
+                {lang === "bn" ? `${fmtNum(lang, selectedClass)}ম শ্রেণি (${selectedMedium === "en" ? "English" : "বাংলা"})` : `Class ${selectedClass} (${selectedMedium === "en" ? "English" : "Bangla"} medium)`}
               </div>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
               <div className="text-xs text-slate-500 font-semibold">{L(lang, "দৈনিক পড়ার বাজেট", "Daily Study Budget")}</div>
               <div className="text-sm font-bold text-blue-600 dark:text-blue-400">
-                {dailyHours} ঘণ্টা / দিন
+                {fmtNum(lang, dailyHours)} {L(lang, "ঘণ্টা / দিন", "hours / day")}
               </div>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
@@ -679,7 +679,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
               <div className="text-xs text-slate-500 font-semibold">{L(lang, "ছুটির দিন রিভিশন", "Holiday Revision")}</div>
               <div className="text-sm font-bold text-amber-600 dark:text-amber-400">
-                {Math.round(dailyHours*60*0.3)} মিনিট (শুক্র ও শনি)
+                {fmtNum(lang, Math.round(dailyHours*60*0.3))} {L(lang, "মিনিট (শুক্র ও শনি)", "minutes (Fri & Sat)")}
               </div>
             </div>
           </div>
@@ -932,9 +932,9 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                           <div>
                             <div className="flex flex-wrap items-center gap-2 min-w-0">
                               <span className="font-bold text-sm text-slate-900 dark:text-white break-words">
-                                {sub.name_bn}
+                                {lang === "bn" ? sub.name_bn : (sub.name_en || localizeText(lang, sub.name_bn))}
                               </span>
-                              <span className="text-xs text-slate-500 dark:text-slate-400">({sub.name_en})</span>
+                              <span className="text-xs text-slate-500 dark:text-slate-400">({lang === "bn" ? sub.name_en : sub.name_bn})</span>
                               {sub.is_stem && (
                                 <span className="px-2 py-0.5 rounded text-xs font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                                   STEM
@@ -942,7 +942,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                               )}
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-slate-800 dark:text-slate-200">{L(lang, "সিলেবাসে অন্তর্ভুক্ত:", "In syllabus:")} {includedCount}/{sub.total_chapters}</span>
+                              <span className="font-bold text-slate-800 dark:text-slate-200">{L(lang, "সিলেবাসে অন্তর্ভুক্ত:", "In syllabus:")} {fmtNum(lang, includedCount)}/{fmtNum(lang, sub.total_chapters)}</span>
                               <span>•</span>
                               <span className="text-emerald-600 font-bold">{doneCount}{L(lang, "টি পড়া শেষ", " done")}</span>
                               <span>•</span>
@@ -1056,14 +1056,14 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                     <div className="min-w-0 flex-1">
                                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                                         <span className="font-bold text-slate-900 dark:text-white shrink-0">
-                                          {L(lang, "অধ্যায়", "Chapter")} {ch.number}:
+                                          {L(lang, "অধ্যায়", "Chapter")} {fmtNum(lang, ch.number)}:
                                         </span>
                                         <span className="text-slate-800 dark:text-slate-200 font-semibold break-words min-w-0">
-                                          {ch.title_bn}
+                                          {lang === "bn" ? ch.title_bn : (ch.title_en || localizeText(lang, ch.title_bn))}
                                         </span>
                                       </div>
                                       <div className="text-[11px] text-slate-400">
-                                        {ch.title_en} • {L(lang, "আনুমানিক", "approx.")} {ch.estimated_study_hours} {L(lang, "ঘণ্টা", "hours")}
+                                        {lang === "bn" ? ch.title_en : ch.title_bn} • {L(lang, "আনুমানিক", "approx.")} {ch.estimated_study_hours} {L(lang, "ঘণ্টা", "hours")}
                                       </div>
                                       {(() => { const lt = loopTopic(sub.slug, ch.number); return (
                                         <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
@@ -1394,9 +1394,9 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                       {lang === "bn" ? "৫. তোমার ব্যক্তিগত স্টাডি প্ল্যান পর্যালোচনা" : "5. Plan Review & Allocation Summary"}
                     </h3>
                     <p className="text-xs text-slate-500 mt-1">
-                      {allocation.days_remaining} {lang === "bn" ? "দিন বাকি" : "days left"} •{" "}
-                      {allocation.total_unread_chapters} {lang === "bn" ? "টি অধ্যায় নতুন পড়া" : "new chapters"} •{" "}
-                      {allocation.total_completed_chapters} {lang === "bn" ? "টি অধ্যায় রিভিশন" : "revision chapters"}
+                      {fmtNum(lang, allocation.days_remaining)} {lang === "bn" ? "দিন বাকি" : "days left"} •{" "}
+                      {fmtNum(lang, allocation.total_unread_chapters)} {lang === "bn" ? "টি অধ্যায় নতুন পড়া" : "new chapters"} •{" "}
+                      {fmtNum(lang, allocation.total_completed_chapters)} {lang === "bn" ? "টি অধ্যায় রিভিশন" : "revision chapters"}
                     </p>
                   </div>
 
@@ -1405,64 +1405,28 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                     <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900">
                       <div className="text-xs text-blue-600 dark:text-blue-400 font-semibold">{L(lang, "দুর্বল/নতুন পড়া (৫০%)", "Weak/New Study (50%)")}</div>
                       <div className="text-base font-black text-blue-700 dark:text-blue-300">
-                        {allocation.breakdown_shares?.new_study_minutes ?? allocation.breakdown_shares?.new_study ?? allocation.breakdown_shares?.study ?? 0} {L(lang, "মি", "min")}
+                        {fmtNum(lang, allocation.breakdown_shares?.new_study_minutes ?? allocation.breakdown_shares?.new_study ?? allocation.breakdown_shares?.study ?? 0)} {L(lang, "মি", "min")}
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900">
                       <div className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">{L(lang, "দৈনিক রিভিশন (৩০%)", "Daily Revision (30%)")}</div>
                       <div className="text-base font-black text-emerald-700 dark:text-emerald-300">
-                        {allocation.breakdown_shares?.spaced_revision_minutes ?? allocation.breakdown_shares?.spaced_revision ?? allocation.breakdown_shares?.revision ?? 0} {L(lang, "মি", "min")}
+                        {fmtNum(lang, allocation.breakdown_shares?.spaced_revision_minutes ?? allocation.breakdown_shares?.spaced_revision ?? allocation.breakdown_shares?.revision ?? 0)} {L(lang, "মি", "min")}
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900">
                       <div className="text-xs text-amber-700 dark:text-amber-300 font-semibold">{L(lang, "মোট (১০০%)", "Total (100%)")}</div>
                       <div className="text-base font-black text-amber-800 dark:text-amber-200">
-                        {allocation.daily_total_minutes} {L(lang, "মি", "min")}
+                        {fmtNum(lang, allocation.daily_total_minutes)} {L(lang, "মি", "min")}
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900">
                       <div className="text-xs text-rose-600 dark:text-rose-400 font-semibold">{L(lang, "কুইজ (২০%)", "Quiz (20%)")}</div>
                       <div className="text-base font-black text-rose-700 dark:text-rose-300">
-                        {allocation.breakdown_shares?.quiz_minutes ?? allocation.breakdown_shares?.quizzes ?? allocation.breakdown_shares?.quiz ?? 0} {L(lang, "মি", "min")}
+                        {fmtNum(lang, allocation.breakdown_shares?.quiz_minutes ?? allocation.breakdown_shares?.quizzes ?? allocation.breakdown_shares?.quiz ?? 0)} {L(lang, "মি", "min")}
                       </div>
                     </div>
                   </div>
-
-                  {/* Today's tasks from topic scores, with the reason for each */}
-                  {loopData?.routine?.[0]?.tasks?.length > 0 && (
-                    <div className="space-y-2">
-                      <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        {lang === "bn" ? "আজকের কাজ (স্কোর অনুযায়ী)" : "Today's tasks (by topic score)"}
-                        {loopData.routine[0].exam_fortnight ? " · exam fortnight: revision + mock focus" : ""}
-                        {` · ${loopData.routine[0].planned_minutes} min`}
-                      </div>
-                      <ul className="space-y-1.5">
-                        {loopData.routine[0].tasks.map((t: any, i: number) => (
-                          <li key={i} className="flex flex-wrap items-center gap-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2">
-                            <span className="font-bold capitalize">{t.kind}</span>
-                            <span>{t.minutes} min</span>
-                            <span className="text-slate-600 dark:text-slate-300">{t.reason}</span>
-                            <span className="text-slate-400">score {Math.round(t.score)} · {String(t.status).replace(/_/g, " ")}</span>
-                            <button type="button" className="underline font-semibold cursor-pointer" onClick={() => loopStudied(t.topic_id)}>
-                              {lang === "bn" ? "পড়া হয়েছে ✓" : "Studied ✓"}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                      {(loopData?.nightly?.recommendation || loopData?.nightly?.weak_subjects?.length > 0 || loopData?.nightly?.focus_subjects?.length > 0) && (
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {lang === "bn" ? "রাতের আপডেট" : "Nightly update"}
-                          {loopData.nightly.last_run_date ? ` · ${loopData.nightly.last_run_date}` : ""}
-                          {loopData.nightly.recommendation ? `: ${loopData.nightly.recommendation}` : ""}
-                          {loopData.nightly.weak_subjects?.length > 0 ? ` · ${lang === "bn" ? "দুর্বল" : "Weak"}: ${loopData.nightly.weak_subjects.join(", ")}` : ""}
-                          {loopData.nightly.focus_subjects?.length > 0 ? ` · ${lang === "bn" ? "ফোকাস" : "Focus"}: ${loopData.nightly.focus_subjects.join(", ")}` : ""}
-                        </p>
-                      )}
-                      <p className="text-[11px] text-slate-400">
-                        Revision after studying: 1, 3, 7, 16 days · missed work spreads over later days · daily ≈ 50% weak/new, 30% revision, 20% quiz.
-                      </p>
-                    </div>
-                  )}
 
                   {/* View Mode Switcher */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
@@ -1518,7 +1482,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                             >
                               <span className="text-xs font-bold leading-tight">{lang === "bn" ? day.day_name_bn : localizeText(lang, day.day_name_en || day.day_name_bn)}</span>
                               <span className={`text-xs font-normal leading-tight ${isSelected ? "text-blue-100" : "opacity-80"}`}>
-                                {day.is_weekend ? ` ছুটি (${day.daily_revision_minutes}মি রিভিশন)` : ` ${day.items.length}টি বিষয়`}
+                                {day.is_weekend ? L(lang, ` ছুটি (${fmtNum(lang, day.daily_revision_minutes)}মি রিভিশন)`, ` Holiday (${day.daily_revision_minutes} min revision)`) : L(lang, ` ${fmtNum(lang, day.items.length)}টি বিষয়`, ` ${day.items.length} subjects`)}
                               </span>
                             </button>
                           );
@@ -1575,9 +1539,9 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                             {/* Subjects Allocated for this Day */}
                             <div className="space-y-2.5">
                               <div className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                                <span>আজকের নির্ধারিত বিষয়সমূহ ({day.items.length}টি বিষয় • স্কোর অনুযায়ী সেশন):</span>
+                                <span>{L(lang, `আজকের নির্ধারিত বিষয়সমূহ (${fmtNum(lang, day.items.length)}টি বিষয় • স্কোর অনুযায়ী সেশন):`, `Subjects for this day (${day.items.length} subjects, by score):`)}</span>
                                 <span className="text-[11px] text-slate-400 font-normal">
-                                  প্রতি বিষয়ে পড়া + রিভিশন + কুইজ (মিনিটসহ)
+                                  {L(lang, "প্রতি বিষয়ে পড়া + রিভিশন + কুইজ (মিনিটসহ)", "Study + revision + quiz per subject (minutes)")}
                                 </span>
                               </div>
 
@@ -1592,12 +1556,12 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                         {lang === "bn" ? item.subject_name_bn : localizeText(lang, item.subject_name_en || item.subject_name_bn)}
                                         {item.is_weak && (
                                           <span className="px-1.5 py-0.5 rounded text-[9px] bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold">
-                                            দুর্বল (+৪০%)
+                                            {L(lang, "দুর্বল (+৪০%)", "Weak (+40%)")}
                                           </span>
                                         )}
                                       </span>
                                       <span className="text-xs font-black text-blue-600 dark:text-blue-400">
-                                        {item.total_minutes} {L(lang, "মি", "min")}
+                                        {fmtNum(lang, item.total_minutes)} {L(lang, "মি", "min")}
                                       </span>
                                     </div>
 
@@ -1606,29 +1570,29 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                       <div
                                         className="h-full bg-blue-500"
                                         style={{ width: `${item.total_minutes ? Math.round((item.study_minutes / item.total_minutes) * 100) : 0}%` }}
-                                        title={`নতুন পড়া: ${item.study_minutes} মি`}
+                                        title={L(lang, `নতুন পড়া: ${fmtNum(lang, item.study_minutes)} মি`, `New study: ${item.study_minutes} min`)}
                                       />
                                       <div
                                         className="h-full bg-emerald-500"
                                         style={{ width: `${item.total_minutes ? Math.round((item.revision_minutes / item.total_minutes) * 100) : 0}%` }}
-                                        title={`রিভিশন: ${item.revision_minutes} মি (${item.total_minutes ? Math.round(item.revision_minutes/item.total_minutes*100) : 0}%)`}
+                                        title={L(lang, `রিভিশন: ${fmtNum(lang, item.revision_minutes)} মি`, `Revision: ${item.revision_minutes} min`)}
                                       />
                                       <div
                                         className="h-full bg-rose-500"
                                         style={{ width: `${item.total_minutes ? Math.round(((item.quiz_minutes||0) / item.total_minutes) * 100) : 0}%` }}
-                                        title={`কুইজ: ${item.quiz_minutes||0} মি`}
+                                        title={L(lang, `কুইজ: ${fmtNum(lang, item.quiz_minutes||0)} মি`, `Quiz: ${item.quiz_minutes||0} min`)}
                                       />
                                     </div>
 
                                     <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 dark:text-slate-300 pt-0.5">
                                       <span className="text-blue-600 dark:text-blue-400">
-                                         পড়া: {item.study_minutes} মি ({item.total_minutes ? Math.round(item.study_minutes/item.total_minutes*100) : 0}%)
+                                         {L(lang, "পড়া", "Study")}: {fmtNum(lang, item.study_minutes)} {L(lang, "মি", "min")} ({item.total_minutes ? Math.round(item.study_minutes/item.total_minutes*100) : 0}%)
                                       </span>
                                       <span className="text-emerald-600 dark:text-emerald-400">
-                                         রিভিশন: {item.revision_minutes} মি ({item.total_minutes ? Math.round(item.revision_minutes/item.total_minutes*100) : 0}%)
+                                         {L(lang, "রিভিশন", "Revision")}: {fmtNum(lang, item.revision_minutes)} {L(lang, "মি", "min")} ({item.total_minutes ? Math.round(item.revision_minutes/item.total_minutes*100) : 0}%)
                                       </span>
                                       <span className="text-rose-600 dark:text-rose-400">
-                                         কুইজ: {item.quiz_minutes||0} মি ({item.total_minutes ? Math.round((item.quiz_minutes||0)/item.total_minutes*100) : 0}%)
+                                         {L(lang, "কুইজ", "Quiz")}: {fmtNum(lang, item.quiz_minutes||0)} {L(lang, "মি", "min")} ({item.total_minutes ? Math.round((item.quiz_minutes||0)/item.total_minutes*100) : 0}%)
                                       </span>
                                     </div>
                                   </div>
@@ -1642,17 +1606,17 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                       {/* Full Week At-a-Glance Table */}
                       <div className="space-y-2 pt-2">
                         <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          পুরো সপ্তাহের রুটিন এক নজরে (Full Week Schedule):
+                          {L(lang, "পুরো সপ্তাহের রুটিন এক নজরে:", "Full week schedule at a glance:")}
                         </div>
                         <div className="overflow-x-auto">
                           <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                             <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                               <tr>
-                                <th className="py-2.5 px-3">বার</th>
-                                <th className="py-2.5 px-3">স্কুল স্ট্যাটাস</th>
-                                <th className="py-2.5 px-3">নির্ধারিত বিষয়সমূহ (কমপক্ষে ৩০মি/সেশন)</th>
-                                <th className="py-2.5 px-3">রিভিশন সময়</th>
-                                <th className="py-2.5 px-3">মোট সময়</th>
+                                <th className="py-2.5 px-3">{L(lang, "বার", "Day")}</th>
+                                <th className="py-2.5 px-3">{L(lang, "স্কুল স্ট্যাটাস", "School status")}</th>
+                                <th className="py-2.5 px-3">{L(lang, "নির্ধারিত বিষয়সমূহ (কমপক্ষে ৩০মি/সেশন)", "Subjects (min 30 min/session)")}</th>
+                                <th className="py-2.5 px-3">{L(lang, "রিভিশন সময়", "Revision time")}</th>
+                                <th className="py-2.5 px-3">{L(lang, "মোট সময়", "Total time")}</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
@@ -1685,21 +1649,21 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                           key={it.subject_slug}
                                           className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold text-[11px]"
                                         >
-                                          {lang === "bn" ? it.subject_name_bn : localizeText(lang, it.subject_name_en || it.subject_name_bn)} ({it.total_minutes}মি)
+                                          {lang === "bn" ? it.subject_name_bn : localizeText(lang, it.subject_name_en || it.subject_name_bn)} ({fmtNum(lang, it.total_minutes)}{L(lang, "মি", " min")})
                                         </span>
                                       ))}
                                       {d.is_weekend && (
                                         <span className="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px]">
-                                          + ২ঘণ্টা মেগা রিভিশন
+                                          {L(lang, "+ ২ঘণ্টা মেগা রিভিশন", "+ 2h mega revision")}
                                         </span>
                                       )}
                                     </div>
                                   </td>
                                   <td className="py-2.5 px-3 text-emerald-600 font-bold">
-                                    {d.daily_revision_minutes} {L(lang, "মি", "min")}
+                                    {fmtNum(lang, d.daily_revision_minutes)} {L(lang, "মি", "min")}
                                   </td>
                                   <td className="py-2.5 px-3 font-black text-slate-900 dark:text-white">
-                                    {Math.floor(d.daily_total_minutes / 60)}ঘ {d.daily_total_minutes % 60}মি
+                                    {fmtNum(lang, Math.floor(d.daily_total_minutes / 60))}{L(lang, "ঘ", "h")} {fmtNum(lang, d.daily_total_minutes % 60)}{L(lang, "মি", "m")}
                                   </td>
                                 </tr>
                               ))}
@@ -1716,12 +1680,12 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                       <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
                         <thead className="bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                           <tr>
-                            <th className="py-2.5 px-3">বিষয়</th>
-                            <th className="py-2.5 px-3">সিলেবাসে অধ্যায়</th>
-                            <th className="py-2.5 px-3">পড়ার দিন ও শিডিউল</th>
-                            <th className="py-2.5 px-3">সেশনের সময়</th>
-                            <th className="py-2.5 px-3">দৈনিক গড় মোট</th>
-                            <th className="py-2.5 px-3">স্পেসড রিভিশন সাইকেল</th>
+                            <th className="py-2.5 px-3">{L(lang, "বিষয়", "Subject")}</th>
+                            <th className="py-2.5 px-3">{L(lang, "সিলেবাসে অধ্যায়", "Syllabus chapters")}</th>
+                            <th className="py-2.5 px-3">{L(lang, "পড়ার দিন ও শিডিউল", "Study days & schedule")}</th>
+                            <th className="py-2.5 px-3">{L(lang, "সেশনের সময়", "Session time")}</th>
+                            <th className="py-2.5 px-3">{L(lang, "দৈনিক গড় মোট", "Daily average total")}</th>
+                            <th className="py-2.5 px-3">{L(lang, "স্পেসড রিভিশন সাইকেল", "Spaced revision cycle")}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1733,28 +1697,28 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                             const newCh = Math.max(0, totalSyllabusCh - completedCh);
 
                             const durationMins = s.session_duration_minutes || Math.max(30, s.daily_total_minutes);
-                            const daysLabel = s.days_schedule_label || (s.sessions_per_week ? `সপ্তাহে ${s.sessions_per_week} দিন` : "প্রতিদিন");
+                            const daysLabel = s.days_schedule_label ? localizeText(lang, s.days_schedule_label) : (s.sessions_per_week ? L(lang, `সপ্তাহে ${fmtNum(lang, s.sessions_per_week)} দিন`, `${s.sessions_per_week} days/week`) : L(lang, "প্রতিদিন", "Every day"));
 
                             return (
                               <tr key={s.slug} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
                                 <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">
                                   <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span>{s.name_bn}</span>
+                                    <span>{lang === "bn" ? s.name_bn : localizeText(lang, s.name_en || s.name_bn)}</span>
                                     {s.is_weak && (
                                       <span className="px-1.5 py-0.5 rounded text-xs bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 font-bold">
-                                        দুর্বল
+                                        {L(lang, "দুর্বল", "Weak")}
                                       </span>
                                     )}
                                     {s.is_focus && !s.is_weak && (
                                       <span className="px-1.5 py-0.5 rounded text-xs bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-bold">
-                                        ফোকাস
+                                        {L(lang, "ফোকাস", "Focus")}
                                       </span>
                                     )}
                                   </div>
                                 </td>
                                 <td className="py-2.5 px-3">
-                                  <span className="text-blue-600 font-medium">{newCh}টি বাকি</span> •{" "}
-                                  <span className="text-emerald-600 font-medium">{completedCh}টি শেষ</span>
+                                  <span className="text-blue-600 font-medium">{fmtNum(lang, newCh)}{L(lang, "টি বাকি", " remaining")}</span> •{" "}
+                                  <span className="text-emerald-600 font-medium">{fmtNum(lang, completedCh)}{L(lang, "টি শেষ", " done")}</span>
                                 </td>
                                 <td className="py-2.5 px-3">
                                   <span className="font-medium text-slate-800 dark:text-slate-200">
@@ -1763,17 +1727,17 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                 </td>
                                 <td className="py-2.5 px-3">
                                   <span className="font-bold text-blue-600 dark:text-blue-400">
-                                    {durationMins} {L(lang, "মি", "min")}
+                                    {fmtNum(lang, durationMins)} {L(lang, "মি", "min")}
                                   </span>
                                   <span className="text-xs text-slate-400 block font-normal">
-                                    (ন্যূনতম ৩০ মি)
+                                    {L(lang, "(ন্যূনতম ৩০ মি)", "(minimum 30 min)")}
                                   </span>
                                 </td>
                                 <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-white">
-                                  {s.daily_total_minutes} {L(lang, "মি", "min")}
+                                  {fmtNum(lang, s.daily_total_minutes)} {L(lang, "মি", "min")}
                                 </td>
                                 <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                                  {(s.revision_box_interval_days || [1, 3, 7, 16]).join("-")} দিন
+                                  {fmtNum(lang, (s.revision_box_interval_days || [1, 3, 7, 16]).join("-"))} {L(lang, "দিন", "days")}
                                 </td>
                               </tr>
                             );

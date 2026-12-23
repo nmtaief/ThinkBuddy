@@ -680,6 +680,13 @@ export default function Home() {
                   <div className="tb-setup-shell">
                     <div className="tb-setup-bar">
                       <span>{lang === "bn" ? "তোমার রুটিন বানাও" : "Build your routine"}</span>
+                      <div className="tb-setup-tools">
+                      <div className="tb-lang-toggle" role="group" aria-label="Language / ভাষা">
+                        <button type="button" className={lang === "bn" ? "is-on" : ""} aria-pressed={lang === "bn"}
+                          onClick={() => { setLang("bn"); document.documentElement.lang = "bn"; try { localStorage.setItem("tb_lang", "bn"); } catch {} }}>বাংলা</button>
+                        <button type="button" className={lang === "en" ? "is-on" : ""} aria-pressed={lang === "en"}
+                          onClick={() => { setLang("en"); document.documentElement.lang = "en"; try { localStorage.setItem("tb_lang", "en"); } catch {} }}>English</button>
+                      </div>
                       <button type="button" className="tb-setup-later touch-target"
                         onClick={() => {
                           try { localStorage.setItem(`tb_setup_seen_${user.student_id || user.id}`, "1"); } catch {}
@@ -687,6 +694,7 @@ export default function Home() {
                         }}>
                         {lang === "bn" ? "পরে করবো" : "Do later"}
                       </button>
+                      </div>
                     </div>
                     <StudentOnboardingWizard
                       lang={lang}
