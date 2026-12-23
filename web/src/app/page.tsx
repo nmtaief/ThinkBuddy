@@ -6,7 +6,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { TodayView } from "@/components/student/TodayView";
-import { PracticeQuizRunner } from "@/components/student/PracticeQuizRunner";
+import { PracticeView, PracticeMode } from "@/components/student/PracticeView";
 import { AIChatView } from "@/components/student/AIChatView";
 import { ProgressView } from "@/components/student/ProgressView";
 import RevisionQueueView from "@/components/student/RevisionQueueView";
@@ -16,7 +16,6 @@ import { StudySetupEditorView } from "@/components/parent/StudySetupEditorView";
 import { ParentSuggestionsView } from "@/components/parent/ParentSuggestionsView";
 import { ParentOnboardingView } from "@/components/parent/ParentOnboardingView";
 import { NotificationPreferencesView } from "@/components/parent/NotificationPreferencesView";
-import { BroadAnswerView } from "@/components/student/BroadAnswerView";
 import { ProfileView } from "@/components/student/ProfileView";
 import { ParentView } from "@/components/parent/ParentView";
 import { StudentOnboardingWizard } from "@/components/student/StudentOnboardingWizard";
@@ -30,7 +29,7 @@ import { enrichStudyTaskWithCurriculumData } from "@/lib/curriculum-study-engine
 import { SessionUser, ClientConfig, TodayPayload, ChildSummary, StudyTask } from "@/lib/types";
 import { applyTheme, initialTheme, readStoredTheme, Theme } from "@/lib/theme";
 import { clearUserProgressStorage } from "@/lib/storage-keys";
-import { examCountdown as syncedExamCountdown, storedExamCountdown } from "@/lib/exam-target";
+import { examCountdown as syncedExamCountdown } from "@/lib/exam-target";
 
 
 /** Local starter plan so Today is never blank (judge/demo first-run). */
@@ -168,8 +167,13 @@ function HomeSkeleton({ lang }: { lang: string }) {
   );
 }
 
-const STUDENT_TABS = ["today", "onboarding", "plan", "revision", "quiz",
-  "broad-answer", "chat", "progress", "profile", "parent", "change-request"];
+// Setup wizard is not a tab/panel: first-login onboarding + Plan -> Replan.
+// Quiz + Written Answer merged into the one Practice panel.
+const STUDENT_TABS = ["today", "plan", "revision", "practice",
+  "chat", "progress", "profile", "parent", "change-request"];
+const LEGACY_STUDENT_TABS: Record<string, string> = {
+  quiz: "practice", "broad-answer": "practice", onboarding: "plan",
+};
 const PARENT_TABS = ["children", "dashboard", "study-setup", "suggestions",
   "auto-adjustments", "change-requests", "notifications"];
 
@@ -204,6 +208,17 @@ export default function Home() {
     ],
   });
   const [currentTab, setCurrentTab] = useState<string>("today");
+  const [showSetup, setShowSetup] = useState(false);
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>("quiz");
+
+  // Single navigation entry: legacy ids and the setup wizard are
+  // intercepted here so no sidebar/panel entry for them exists.
+  const handleSelectTab = (tab: string) => {
+    if (tab === "onboarding") { setShowSetup(true); return; }
+    if (tab === "quiz") { setPracticeMode("quiz"); setCurrentTab("practice"); return; }
+    if (tab === "broad-answer") { setPracticeMode("written"); setCurrentTab("practice"); return; }
+    setCurrentTab(tab);
+  };
 
   // Mock domain data
   const [todayData, setTodayData] = useState<TodayPayload | null>(null);
@@ -247,8 +262,10 @@ export default function Home() {
       const tabParam = new URLSearchParams(window.location.search).get("tab");
       if (tabParam && authStatus.authenticated && authStatus.user) {
         const valid = authStatus.user.role === "parent" ? PARENT_TABS : STUDENT_TABS;
+        const mapped = LEGACY_STUDENT_TABS[tabParam] || tabParam;
+        if (tabParam === "broad-answer") setPracticeMode("written");
         // Invalid ?tab= must fall back, never render a blank page.
-        setCurrentTab(valid.includes(tabParam) ? tabParam
+        setCurrentTab(valid.includes(mapped) ? mapped
           : authStatus.user.role === "parent" ? "dashboard" : "today");
       }
     }
@@ -262,8 +279,9 @@ export default function Home() {
     const onNavigate = (e: Event) => {
       const tab = (e as CustomEvent).detail;
       if (typeof tab === "string" && tab
-          && (STUDENT_TABS.includes(tab) || PARENT_TABS.includes(tab))) {
-        setCurrentTab(tab);
+          && (STUDENT_TABS.includes(tab) || PARENT_TABS.includes(tab)
+              || tab in LEGACY_STUDENT_TABS)) {
+        handleSelectTab(tab);
       }
     };
     window.addEventListener("tb_navigate_tab", onNavigate);
@@ -281,6 +299,32 @@ export default function Home() {
     window.addEventListener("tb_study_loop_updated", syncExam);
     return () => window.removeEventListener("tb_study_loop_updated", syncExam);
   }, [user]);
+  // First login: a new student (no routine setup yet) gets the setup
+  // wizard immediately, panel by panel. Demo and students who already
+  // have a routine never see it forced; "Do later" is remembered.
+  useEffect(() => {
+    if (!user || user.role !== "student" || user.is_demo) return;
+    const sid = user.student_id || user.id;
+    try {
+      if (localStorage.getItem(`tb_setup_seen_${sid}`) === "1") return;
+      if (localStorage.getItem("tb_student_onboarding_done") === "true"
+          && user.onboarding_completed) return;
+    } catch {}
+    let cancelled = false;
+    fetch(`/api/proxy/students/${sid}/study-loop`, { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled) return;
+        const hasSetup = Boolean(json?.setup?.exam_date)
+          || (Array.isArray(json?.topics) && json.topics.length > 0);
+        if (!hasSetup && !user.onboarding_completed) setShowSetup(true);
+      })
+      .catch(() => {
+        if (!cancelled && user.onboarding_completed === false) setShowSetup(true);
+      });
+    return () => { cancelled = true; };
+  }, [user]);
+
   // Load tab data
   useEffect(() => {
     if (!user) return;
@@ -600,7 +644,7 @@ export default function Home() {
           <Sidebar
             role={user.role}
             currentTab={currentTab}
-            onSelectTab={setCurrentTab}
+            onSelectTab={handleSelectTab}
             lang={lang}
           />
         )}
@@ -616,7 +660,7 @@ export default function Home() {
               lang={lang}
               studentName={user.name}
               onToggleTask={handleToggleTask}
-              onNavigateTab={setCurrentTab}
+              onNavigateTab={handleSelectTab}
             />
           )}
           {user?.role === "parent" && !PARENT_TABS.includes(currentTab) && (
@@ -629,70 +673,36 @@ export default function Home() {
           {/* STUDENT VIEWS */}
           {user?.role === "student" && (
             <>
-              {currentTab === "onboarding" && (<>
-                <StudentOnboardingWizard
-                  lang={lang}
-                  studentId={user.student_id || user.id}
-                  onComplete={() => {
-                    if (typeof window !== "undefined") {
-                      window.history.replaceState({}, '', window.location.pathname);
-                    }
-                    setCurrentTab("today");
-                    // Refresh today data from localStorage active schedule
-                    try {
-                      const rawSched = typeof window !== "undefined" ? localStorage.getItem("tb_active_schedule") : null;
-                      if (rawSched && user) {
-                        const sched = JSON.parse(rawSched);
-                        const dayMap = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-                        const todayId = dayMap[new Date().getDay()];
-                        const todayPlan = sched.find((d: any) => d.day_id === todayId) || sched[0];
-                        if (todayPlan) {
-                          const customTasks: any[] = [];
-                          if (todayPlan.is_weekend && todayPlan.special_revision_block_minutes) {
-                            customTasks.push(
-                              enrichStudyTaskWithCurriculumData({
-                                id: "task_mega_rev",
-                                subject: "মেগা স্পেসড রিভিশন",
-                                title: "সাপ্তাহিক লাইটনার বক্স রিভিশন ও প্র্যাকটিস টেস্ট",
-                                task_type: "revision",
-                                estimated_minutes: todayPlan.special_revision_block_minutes,
-                                status: "pending",
-                                guidelines: "সারা সপ্তাহের সব অধ্যায়ের রিভিশন ও কুইজ সম্পন্ন করো।",
-                              })
-                            );
-                          }
-                          (todayPlan.items || []).forEach((it: any, idx: number) => {
-                            customTasks.push(
-                              enrichStudyTaskWithCurriculumData({
-                                id: `task_${it.subject_slug}_${idx}`,
-                                subject: it.subject_name_bn,
-                                title: `${it.subject_name_bn} - নতুন পড়া ও স্পেসড রিভিশন`,
-                                task_type: "study",
-                                estimated_minutes: it.total_minutes,
-                                status: "pending",
-                                guidelines: ` পড়া: ${it.study_minutes} মি • রিভিশন: ${it.revision_minutes} মি`,
-                              })
-                            );
-                          });
-                          const savedStreak = typeof window !== "undefined" ? localStorage.getItem("tb_streak_days") : null;
-                          const currentStreak = savedStreak !== null ? parseInt(savedStreak, 10) || 0 : 0;
-                          setTodayData({
-                            student_id: user.student_id || user.id,
-                            date: new Date().toISOString().split("T")[0],
-                            day_type: todayPlan.is_weekend ? "holiday" : "school_day",
-                            streak_days: currentStreak,
-                            tasks_completed_count: 0,
-                            tasks_total_count: customTasks.length,
-                            remaining_minutes: customTasks.reduce((acc: number, t: any) => acc + (t.estimated_minutes || 0), 0),
-                            exam_countdown: storedExamCountdown(),
-                            tasks: customTasks,
-                          });
-                        }
-                      }
-                    } catch {}
-                  }}
-                />
-              </>)}
+              {showSetup && (
+                <div className="tb-setup-overlay" role="dialog" aria-modal="true"
+                  aria-label={lang === "bn" ? "পড়ার রুটিন সেটআপ" : "Study routine setup"}>
+                  <div className="tb-setup-shell">
+                    <div className="tb-setup-bar">
+                      <span>{lang === "bn" ? "তোমার রুটিন বানাও" : "Build your routine"}</span>
+                      <button type="button" className="tb-setup-later touch-target"
+                        onClick={() => {
+                          try { localStorage.setItem(`tb_setup_seen_${user.student_id || user.id}`, "1"); } catch {}
+                          setShowSetup(false);
+                        }}>
+                        {lang === "bn" ? "পরে করবো" : "Do later"}
+                      </button>
+                    </div>
+                    <StudentOnboardingWizard
+                      lang={lang}
+                      studentId={user.student_id || user.id}
+                      onComplete={() => {
+                        try {
+                          localStorage.setItem(`tb_setup_seen_${user.student_id || user.id}`, "1");
+                          localStorage.setItem("tb_student_onboarding_done", "true");
+                        } catch {}
+                        setShowSetup(false);
+                        setCurrentTab("today");
+                        window.dispatchEvent(new Event("tb_study_loop_updated"));
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
               {currentTab === "today" && !todayData && <HomeSkeleton lang={lang} />}
               {currentTab === "today" && todayData && (
                 <TodayView
@@ -701,18 +711,20 @@ export default function Home() {
                   lang={lang}
                             studentName={user.name}
                   onToggleTask={handleToggleTask}
-                  onNavigateTab={setCurrentTab}
+                  onNavigateTab={handleSelectTab}
                 />
               )}
               {currentTab === "plan" && (
                 <PlanTimelineView
                   todayData={todayData}
                   lang={lang}
-                  onNavigateTab={setCurrentTab}
+                  onNavigateTab={handleSelectTab}
                 />
               )}
-              {currentTab === "quiz" && <PracticeQuizRunner lang={lang} config={config} studentId={user.student_id || user.id} />}
-              {currentTab === "broad-answer" && <BroadAnswerView lang={lang} />}
+              {currentTab === "practice" && (
+                <PracticeView key={practiceMode} lang={lang} config={config}
+                  studentId={user.student_id || user.id} initialMode={practiceMode} />
+              )}
               {currentTab === "chat" && (
                 <AIChatView lang={lang} initialClass={user.class_level} isDemo={!!user.is_demo} />
               )}
@@ -728,7 +740,7 @@ export default function Home() {
               {currentTab === "profile" && (
                 <ProfileView lang={lang} user={user} theme={theme}
                   onToggleLang={toggleLang} onToggleTheme={() => toggleTheme()}
-                  onNavigateTab={setCurrentTab} />
+                  onNavigateTab={handleSelectTab} />
               )}
               {currentTab === "parent" && (
                 <ParentView lang={lang} studentId={user.student_id || user.id}
@@ -805,7 +817,7 @@ export default function Home() {
         <BottomNav
           role={user.role}
           currentTab={currentTab}
-          onSelectTab={setCurrentTab}
+          onSelectTab={handleSelectTab}
           lang={lang}
         />
       )}

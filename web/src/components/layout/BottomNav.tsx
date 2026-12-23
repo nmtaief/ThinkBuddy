@@ -5,7 +5,7 @@ import { Language, translations } from "@/lib/i18n";
 import { UserRole } from "@/lib/types";
 import {
   Calendar, RotateCcw, HelpCircle, MessageSquare, BarChart2, Users,
-  Sliders, MoreHorizontal, User, Sparkles, Clock, FileText, Bell, CheckCircle, X,
+  Sliders, MoreHorizontal, User, Sparkles, Clock, Bell, CheckCircle, X,
 } from "lucide-react";
 
 interface BottomNavProps {
@@ -23,15 +23,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({ role, currentTab, onSelect
   const studentLinks = [
     { id: "today", label: t.nav.today, icon: Calendar },
     { id: "revision", label: t.nav.revision, icon: RotateCcw },
-    { id: "quiz", label: t.nav.quiz, icon: HelpCircle },
+    { id: "practice", label: bn ? "অনুশীলন" : "Practice", icon: HelpCircle },
     { id: "chat", label: t.nav.chat, icon: MessageSquare },
   ];
-  // Phone users could not reach Syllabus & Routine, Plan or Written at
-  // all (sidebar is hidden on phones): they live behind More.
+  // Setup wizard is not a nav panel (first login + Plan -> Replan).
+  // Quiz + Written live inside the one Practice panel.
   const studentMore = [
-    { id: "onboarding", label: bn ? "সিলেবাস ও রুটিন" : "Syllabus & Routine", icon: Sparkles },
     { id: "plan", label: t.nav.plan, icon: Clock },
-    { id: "broad-answer", label: t.nav.broadAnswer, icon: FileText },
     { id: "progress", label: t.nav.progress, icon: BarChart2 },
     { id: "profile", label: bn ? "প্রোফাইল" : "Profile", icon: User },
     { id: "parent", label: bn ? "অভিভাবক" : "Parent", icon: Users },

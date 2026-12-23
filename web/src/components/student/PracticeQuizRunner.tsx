@@ -18,12 +18,14 @@ interface PracticeQuizRunnerProps {
   lang: Language;
   config?: ClientConfig;
   studentId?: string;
+  initialTab?: "practice" | "cq_exam";
+  hideModeSelector?: boolean;
 }
 
-export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, studentId }) => {
+export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, studentId, initialTab = "practice", hideModeSelector = false }) => {
   const t = translations[lang];
 
-  const [activeTab, setActiveTab] = useState<"practice" | "cq_exam">("practice");
+  const [activeTab, setActiveTab] = useState<"practice" | "cq_exam">(initialTab);
   const [attempt, setAttempt] = useState<QuizAttempt | null>(null);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ isCorrect: boolean } | null>(null);
@@ -215,7 +217,9 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
 
   return (
     <div className="tb-quiz-page" style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
-      {/* Quiz Mode Selector Header */}
+      {/* Quiz Mode Selector Header (hidden inside the Practice panel,
+          which owns the three-way choice) */}
+      {!hideModeSelector && (
       <div className="tb-quiz-modes" style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap" }}>
         <button
           onClick={() => setActiveTab("practice")}
@@ -232,6 +236,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
           <span>{lang === "bn" ? "সৃজনশীল ক ও খ" : "CQ ক & খ"}</span>
         </button>
       </div>
+      )}
 
       {/* CQ Exam Flow with Topic Tagging & Short Answer Evaluation */}
       {activeTab === "cq_exam" && (

@@ -421,8 +421,16 @@ export default function PlanTimelineView({
         {/* Quick Actions */}
         <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
           <button
+            onClick={() => onNavigateTab("onboarding")}
+            data-testid="plan-replan"
+            className="flex items-center gap-1.5 px-4 py-2.5 border border-emerald-600 text-emerald-700 dark:text-emerald-300 text-xs font-bold rounded-xl transition-all cursor-pointer min-h-[44px]"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>{lang === "bn" ? "রুটিন আবার বানাও (Replan)" : "Replan routine"}</span>
+          </button>
+          <button
             onClick={() => onNavigateTab("today")}
-            className="flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer min-h-[44px]"
           >
             <Calendar className="w-4 h-4" />
             <span>{lang === "bn" ? "আজকের পড়ার কাজ" : "Go to Today's Tasks"}</span>
