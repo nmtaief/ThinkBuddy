@@ -551,10 +551,7 @@ async def refresh_session(
     _revoked_at = old_session.revoked_at
     if _revoked_at is not None and _revoked_at.tzinfo is None:
         _revoked_at = _revoked_at.replace(tzinfo=UTC)
-    _concurrent_rotation = (
-        _revoked_at is not None
-        and (utcnow() - _revoked_at).total_seconds() <= 120
-    )
+    _concurrent_rotation = _revoked_at is not None and (utcnow() - _revoked_at).total_seconds() <= 120
     if old_session.revoked_at is not None and not _concurrent_rotation:
         # Compromised refresh token reuse detected!
         # Revoke ALL active sessions for this user immediately
