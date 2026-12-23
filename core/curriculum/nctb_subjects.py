@@ -828,7 +828,25 @@ def get_subjects_for_class_and_group(
 ) -> list[NCTBSubjectMeta]:
     """Retrieve subjects matching student's class and study group."""
     effective_class = 9 if class_level in (9, 10) else class_level
-    target_group = group.lower() if class_level in (9, 10) else "general"
+    # Profile/setup vocabulary (science/commerce/arts) differs from the
+    # catalog vocabulary (science/business_studies/humanities). Without
+    # this alias map commerce/arts matched nothing and silently fell
+    # back to the science subject list below.
+    _GROUP_ALIASES = {
+        "science": "science",
+        "commerce": "business_studies",
+        "business": "business_studies",
+        "business_studies": "business_studies",
+        "arts": "humanities",
+        "humanities": "humanities",
+        "general": "general",
+        "not_applicable": "general",
+    }
+    target_group = (
+        _GROUP_ALIASES.get((group or "general").strip().lower(), "general")
+        if class_level in (9, 10)
+        else "general"
+    )
 
     matches = [
         s
