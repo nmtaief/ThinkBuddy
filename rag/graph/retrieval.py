@@ -797,6 +797,31 @@ def _clean_hit(props: dict[str, Any], score: float, source: str) -> dict[str, An
     }
 
 
+_TYPE_PHRASES = {
+    "example": "example উদাহরণ",
+    "exercise": "exercise অনুশীলনী",
+    "formula": "formula সূত্র",
+}
+
+
+def _wanted_node_type(query: str) -> str | None:
+    """Typed-node kind a student named, or None.
+
+    "example on page 30" / "পৃষ্ঠা ৩০ এর উদাহরণ" / "formula dao":
+    the ask is for the Example/Exercise/Formula node, whose text
+    lives in its linked chunk (tagged at index build). Without
+    this, page search returned any chunk on that page.
+    """
+    q = _ascii(query)
+    if re.search(r"\bexample\b|উদাহরণ|udahoron|udhahoron", q):
+        return "example"
+    if re.search(r"\bformula\b|সূত্র|sutro", q):
+        return "formula"
+    if re.search(r"\bexercise\b|অনুশীলনী|onushiloni|onushilony|onusiloni|anushiloni", q):
+        return "exercise"
+    return None
+
+
 class HybridGraphRetriever:
     """Graph-only retriever. Name kept for call-site compatibility."""
 
@@ -845,6 +870,13 @@ class HybridGraphRetriever:
         # deduped Chunk nodes in index order (the exact set the old
         # full scan filtered down to, precomputed once).
         self._scope_chunks: dict[tuple, list[tuple[int, Node]]] = {}
+        # chunk node id -> {"example"|"exercise"|"formula"} from the
+        # typed graph nodes linked to that chunk. Example/Exercise
+        # nodes carry no text of their own (audit: 43%/37% pass), so
+        # the linked chunk IS their indexed text; this tag is what
+        # lets a type-named ask ("example on page 30") rank that
+        # chunk above other chunks on the same page. ~3.5k entries.
+        self._types_by_node_id: dict[str, frozenset] = {}
 
     # Shared index per graph version: previously every chat request
     # rebuilt/tokenized all 37k seed nodes (main OOM/latency risk).
@@ -874,7 +906,7 @@ class HybridGraphRetriever:
              self._page_offset, self._postings, self._posting_starts,
              self._posting_docs, self._posting_tf, self._vocab,
              self._ct_postings, self._ct_vocab,
-             self._scope_chunks) = cached
+             self._scope_chunks, self._types_by_node_id) = cached
             return
         self._build_index()
         if key:
@@ -883,7 +915,8 @@ class HybridGraphRetriever:
                 self._index, self._avg_len, self._meta,
                 self._page_offset, self._postings, self._posting_starts,
                 self._posting_docs, self._posting_tf, self._vocab,
-                self._ct_postings, self._ct_vocab, self._scope_chunks)
+                self._ct_postings, self._ct_vocab, self._scope_chunks,
+                self._types_by_node_id)
 
     def _build_index(self) -> None:
         # Single streaming pass. The old build retained a Counter per
@@ -913,6 +946,11 @@ class HybridGraphRetriever:
                 _cid = str(_n.properties.get("chunk_node_id") or "")
                 if _cid:
                     _types_by_chunk.setdefault(_cid, set()).add(_n.type.lower())
+        _shared_types: dict[frozenset, frozenset] = {}
+        self._types_by_node_id = {
+            cid: _shared_types.setdefault(frozenset(ts), frozenset(ts))
+            for cid, ts in _types_by_chunk.items()
+        }
         for node in self.store.all_nodes():
             if node.type not in SEED_TYPES:
                 continue
@@ -955,10 +993,18 @@ class HybridGraphRetriever:
                     (f"onushiloni {props.get('exercise_id')} exercise {props.get('exercise_id')} "
                      f"অনুশীলনী {props.get('exercise_id')}" if props.get("exercise_id") else ""),
                     " ".join(f"question {n} প্রশ্ন {n} {n} no" for n in (props.get("question_numbers") or [])),
+                    # Both span pages always (the old conditional
+                    # dropped true_page_end for untagged chunks, so
+                    # an end-page ask could not BM25-match them),
+                    # plus the linked typed-node kind repeated as a
+                    # field boost: this chunk is the Example/
+                    # Exercise/Formula node's indexed text.
                     f"page {props.get('true_page_start','')} পৃষ্ঠা {props.get('true_page_start','')} "
-                    f"page {props.get('true_page_end','')} পৃষ্ঠা {props.get('true_page_end','')} "
-                    " ".join(sorted(_types_by_chunk.get(node.id, ()))) + " উদাহরণ অনুশীলনী" if _types_by_chunk.get(node.id) else
-                    f"page {props.get('true_page_start','')} পৃষ্ঠা {props.get('true_page_start','')}",
+                    f"page {props.get('true_page_end','')} পৃষ্ঠা {props.get('true_page_end','')}",
+                    " ".join(
+                        [_TYPE_PHRASES[t]] * 3
+                        for t in sorted(_types_by_chunk.get(node.id, ()))
+                    ),
                     # Effective chapter / unit / lesson / header pages:
                     # bucket chapter_number and offset printed_page are
                     # not coordinates a student can ask by.
@@ -1021,7 +1067,10 @@ class HybridGraphRetriever:
                        str(props.get("subject") or "").lower())
                 seen = seen_by_scope.setdefault(key, set())
                 text_key = hash(str(props.get("text", ""))[:400])
-                if text_key not in seen:
+                # A typed-node chunk must survive dedupe even when
+                # an earlier chunk shares its text prefix, or the
+                # example/exercise tag is lost to structured search.
+                if text_key not in seen or node.id in self._types_by_node_id:
                     seen.add(text_key)
                     scope.setdefault(key, []).append((idx, node))
         del _types_by_chunk, _ct_cache, _tt_cache, _st_cache, seen_by_scope
@@ -1132,6 +1181,7 @@ class HybridGraphRetriever:
         bigrams = [" ".join(qset[k:k + 2]) for k in range(len(qset) - 1)]
         _is_summary = bool(_SUMMARY_RE.search(query))
         _is_solve = bool(_SOLVE_RE.search(query))
+        _want_type = _wanted_node_type(query)
         # Inverted-index candidate generation. A doc can only score
         # > 0 via (a) an exact query-token posting, (b) a prefix-
         # stemmed posting (Bangla suffix: পিথাগোরাস matches
@@ -1239,6 +1289,12 @@ class HybridGraphRetriever:
                         score *= 0.3  # summary wants chapter body, not questions
                 if _is_solve and (_p.get("exercise_id") or _p.get("content_type") == "exercise_question"):
                     score += 2.0
+                if _want_type:
+                    _doc_types = self._types_by_node_id.get(node.id, ())
+                    if _want_type in _doc_types:
+                        score += 3.0  # linked Example/Exercise/Formula chunk
+                    elif _doc_types:
+                        score -= 1.0  # typed, but the other kind
                 scored.append((node, score / (score + 0.5)))
         scored.sort(key=lambda item: -item[1])
         return scored
@@ -1265,6 +1321,9 @@ class HybridGraphRetriever:
         chunks = self._scope_pool(cls, subj)
         if not chunks:
             return []
+        # "example/exercise/formula on page N": the typed node's
+        # linked chunk, not any chunk that happens to share the page.
+        _want_type = _wanted_node_type(query)
         # Topic named beside a chapter coordinate ("chapter 2
         # subset"): the topic may live in another chapter. Score
         # topic-bearing chunks deterministically so the correct
@@ -1319,6 +1378,15 @@ class HybridGraphRetriever:
                     score += 5
                 if _actual_page_in_text(text, intent.page):
                     score += 40  # running-header corroboration
+                if _want_type:
+                    _doc_types = self._types_by_node_id.get(node.id, ())
+                    if _want_type in _doc_types:
+                        # Below exact-span 120 so a typed neighbour
+                        # never beats the exact asked page, above
+                        # neighbour 20 so it ranks next as context.
+                        score += 70
+                    elif _doc_types:
+                        score -= 25  # typed, but the other kind
                 if intent.chapter is not None:
                     _meta_ch = effective_chapter(props)
                     if _meta_ch == intent.chapter:
@@ -1438,6 +1506,12 @@ class HybridGraphRetriever:
                     score -= 80
                 if props.get("is_answer_key"):
                     score -= 100
+                if _want_type:
+                    _doc_types = self._types_by_node_id.get(node.id, ())
+                    if _want_type in _doc_types:
+                        score += 40  # linked typed-node chunk
+                    elif _doc_types:
+                        score -= 15
                 # Graph v6 identity fields (were ignored: exercise 1/10)
                 _exid = str(props.get("exercise_id") or "")
                 if intent.kind == "exercise" and _exid:
@@ -1592,7 +1666,12 @@ class HybridGraphRetriever:
                 _eff2 = _tp if _tp is not None else (_sp + _off2 if _sp is not None and _off2 else _sp)
                 _end2 = _as_int(node.properties.get("true_page_end")) or _eff2
                 exact = bool(_eff2 is not None and _end2 is not None
-                             and _eff2 <= intent.page <= _end2)
+                             and _eff2 <= intent.page <= _end2
+                             # Type named: only the linked typed
+                             # chunk chips as exact, never a plain
+                             # chunk sharing the page.
+                             and (not _want_type or _want_type in
+                                  self._types_by_node_id.get(node.id, ())))
             elif intent.kind == "exercise" and not is_neighbour:
                 # Exact chip only with corroborating context: the same
                 # problem number repeats in every chapter/sample set,
