@@ -888,23 +888,21 @@ class HybridGraphRetriever:
     def _build_index(self) -> None:
         docs: list[tuple[Node, Counter[str], int]] = []  # counters folded into postings below
         total = 0
-        # Audit: 1,582 Example + 1,479 Exercise nodes mostly carry no
-        # text of their own (only "Example on page N"); their content
-        # lives in the linked Chunk. Index that text under the typed
-        # node too, sharing the string object (no copy), so example/
-        # exercise/formula content is directly searchable.
-        _chunk_by_id = {n.id: n for n in self.store.all_nodes() if n.type == "Chunk"}
+        # Audit: Example/Exercise/Formula nodes mostly carry no text;
+        # content lives in linked Chunk. Do NOT index duplicate full-text
+        # docs (OOM on 1GB); tag linked chunk doc with type instead.
+        _types_by_chunk: dict[str, set] = {}
+        for _n in self.store.all_nodes():
+            if _n.type in ("Example", "Exercise", "Formula"):
+                _cid = str(_n.properties.get("chunk_node_id") or "")
+                if _cid:
+                    _types_by_chunk.setdefault(_cid, set()).add(_n.type.lower())
         for node in self.store.all_nodes():
-            if node.type in ("Example", "Exercise", "Formula") and not node.properties.get("text"):
-                _linked = _chunk_by_id.get(str(node.properties.get("chunk_node_id") or ""))
-                if _linked is not None:
-                    for _k in ("text", "true_page_start", "true_page_end",
-                               "exercise_id", "exercise_kind", "question_numbers",
-                               "subsection_id", "subsection_title", "effective_chapter"):
-                        if _k not in node.properties and _linked.properties.get(_k) is not None:
-                            node.properties[_k] = _linked.properties[_k]
             if node.type not in SEED_TYPES:
                 continue
+            if node.type in ("Example", "Exercise", "Formula") and \
+                    str(node.properties.get("chunk_node_id") or "") in _types_by_chunk:
+                continue  # represented by linked chunk doc, tagged below
             props = node.properties
             if props.get("is_toc") or props.get("is_front_matter") or props.get("is_answer_key"):
                 continue  # TOC/answer-key chunks polluted chapter summary
@@ -943,7 +941,7 @@ class HybridGraphRetriever:
                     " ".join(f"question {n} প্রশ্ন {n} {n} no" for n in (props.get("question_numbers") or [])),
                     f"page {props.get('true_page_start','')} পৃষ্ঠা {props.get('true_page_start','')} "
                     f"page {props.get('true_page_end','')} পৃষ্ঠা {props.get('true_page_end','')} "
-                    f"{node.type.lower()} উদাহরণ অনুশীলনী" if node.type in ("Example", "Exercise") else
+                    " ".join(sorted(_types_by_chunk.get(node.id, ()))) + " উদাহরণ অনুশীলনী" if _types_by_chunk.get(node.id) else
                     f"page {props.get('true_page_start','')} পৃষ্ঠা {props.get('true_page_start','')}",
                     # Effective chapter / unit / lesson / header pages:
                     # bucket chapter_number and offset printed_page are
