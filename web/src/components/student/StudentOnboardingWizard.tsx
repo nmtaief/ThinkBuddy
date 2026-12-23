@@ -150,6 +150,9 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   const [selectedClass, setSelectedClass] = useState<number>(8);
   const [selectedMedium, setSelectedMedium] = useState<string>("bn");
   const [selectedGroup, setSelectedGroup] = useState<string>("general");
+  const [admissionCandidate, setAdmissionCandidate] = useState<boolean>(() => typeof window !== "undefined" && localStorage.getItem("tb_admission_candidate") === "true");
+  const [targetTrack, setTargetTrack] = useState<string>(() => typeof window !== "undefined" ? localStorage.getItem("tb_target_track") || "" : "");
+  const [targetUniversity, setTargetUniversity] = useState<string>(() => typeof window !== "undefined" ? localStorage.getItem("tb_target_university") || "" : "");
 
   // Step 2: Subjects, Chapters, Weakness, Focus, Priorities
   // Initialize with authoritative NCTB curriculum data immediately (ZERO empty state)
@@ -320,6 +323,8 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         const sub = catalogSubjects.find((x) => x.slug === slug);
         return sub?.name_en || sub?.name_bn || slug;
       }),
+      admission_candidate: admissionCandidate || selectedClass === 13,
+      target_track: targetTrack || null, target_university: targetUniversity || null,
       topics,
     });
   };
@@ -718,6 +723,9 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
       localStorage.setItem("tb_daily_hours", String(dailyHours));
       localStorage.setItem("tb_class_level", String(selectedClass));
       localStorage.setItem("tb_focus_subjects", JSON.stringify(focusSubjects.slice(0, 2)));
+      localStorage.setItem("tb_admission_candidate", String(admissionCandidate || selectedClass === 13));
+      localStorage.setItem("tb_target_track", targetTrack);
+      localStorage.setItem("tb_target_university", targetUniversity);
       const loopTopics = buildLoopTopics();
       localStorage.setItem("tb_selected_subject_slugs", JSON.stringify(selectedSubjects));
       localStorage.setItem("tb_selected_subject_names", JSON.stringify(Array.from(new Set(loopTopics.map((t:any)=>t.subject)))));
@@ -1003,6 +1011,30 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                 </div>
               )}
 
+              {selectedClass >= 11 && (
+                <div className="space-y-3">
+                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                    {lang === "bn" ? "ভর্তি পরীক্ষার লক্ষ্য (Admission target)" : "Admission target"}
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={admissionCandidate || selectedClass === 13}
+                      onChange={(e) => setAdmissionCandidate(e.target.checked)} />
+                    {lang === "bn" ? "আমি ভর্তি পরীক্ষার্থী" : "I am an admission candidate"}
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <select value={targetTrack} onChange={(e) => setTargetTrack(e.target.value)}
+                      className="p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm min-h-[44px]">
+                      <option value="">{lang === "bn" ? "ট্র্যাক বেছে নাও" : "Choose track"}</option>
+                      {[["medical","Medical / Dental"],["gst","GST Cluster"],["du","University of Dhaka"],["du-iba","DU IBA (BBA)"],["buet","BUET / CKRUET"],["nsu","North South (NSU)"],["bracu","BRAC University"],["ewu","East West (EWU)"],["aiub","AIUB"],["uap","UAP"],["diu","Daffodil (DIU)"],["iub","IUB"],["uiu","UIU"],["aust","AUST"],["iut","IUT"],["private-general","Private University (general)"]].map(([id,name]) => (
+                        <option key={id} value={id}>{name}</option>))}
+                    </select>
+                    <input value={targetUniversity} onChange={(e) => setTargetUniversity(e.target.value)}
+                      placeholder={lang === "bn" ? "লক্ষ্য বিশ্ববিদ্যালয় (ঐচ্ছিক)" : "Target university (optional)"}
+                      className="p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm min-h-[44px]" />
+                  </div>
+                  <p className="text-xs text-slate-500">{lang === "bn" ? "রুটিন, কুইজ ও নোট এই লক্ষ্য অনুযায়ী সাজবে। Class 11 ও 12 আলাদাই থাকবে।" : "Routine, quiz and notes will follow this target. Class 11 and 12 stay separate."}</p>
+                </div>
+              )}
               {/* Medium */}
               <div className="space-y-3">
                 <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">

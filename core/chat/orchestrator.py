@@ -823,8 +823,8 @@ def _knowledge_fallback_messages(content: str, language: str, chunks, chapter_hi
                 "language), AND still explain the likely topic now if it can be "
                 "inferred. When a topic is given, explain beautifully and structured: "
                 "definition/formula first, symbols/terms, intuition, one worked "
-                "example, one common mistake, and one short admission tip (which "
-                "admission track asks it / negative-marking caution) when relevant. "
+                "example, and one common mistake. End with the explanation itself: "
+                "no trailing generic/clarifying/textbook-location last line. "
                 f"{_language_instruction(language)} {_register_instruction(content, language)} "
                 f"{_length_instruction(content)} Use only the student language script. "
                 "Never mention retrieval, chunks, context, metadata or confidence.")},
@@ -876,10 +876,9 @@ def _concept_messages(content: str, language: str, matches, class_level=None, su
         _hsc_ctx = ""
     _hsc_line = (
         "This is an HSC/admission topic: explain from your own knowledge grounded in "
-        "the syllabus context in the user message, add one short admission tip at the "
-        "end, and never claim to quote a private-author book. If the topic is vague, "
-        "end by warmly asking the student to tell the book topic/chapter name so you "
-        "can explain it beautifully. "
+        "the syllabus context in the user message, and never claim to quote a "
+        "private-author book. End with the explanation itself: no trailing "
+        "generic/clarifying/textbook-location last line. "
         if ((class_level or 0) >= 11 or _hsc_ctx) else "")
     hint_line = (
         f"Textbook location found in the heading index: {hint}. You may end with ONE short "

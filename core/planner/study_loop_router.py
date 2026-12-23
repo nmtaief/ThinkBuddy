@@ -47,6 +47,9 @@ class SetupIn(BaseModel):
     exam_date: date
     daily_hours: float = Field(ge=0.5, le=8)
     focus_subjects: list[str] = Field(default_factory=list, max_length=2)
+    admission_candidate: bool = False
+    target_track: str | None = Field(default=None, max_length=60)
+    target_university: str | None = Field(default=None, max_length=120)
     topics: list[TopicIn] = Field(min_length=1, max_length=300)
 
 
@@ -169,7 +172,8 @@ def _payload(state: dict[str, Any]) -> dict[str, Any]:
     topics.sort(key=lambda t: -t["priority"])
     return {
         "setup": {**{k: state.get(k) for k in
-                  ("class_level", "exam_date", "daily_hours", "focus_subjects")},
+                  ("class_level", "exam_date", "daily_hours", "focus_subjects",
+                   "admission_candidate", "target_track", "target_university")},
                   "selected_subject_slugs": sorted({t["subject_slug"] for t in topics if t.get("subject_slug")}),
                   "selected_subject_names": sorted({t["subject"] for t in topics if t.get("subject")})},
         "topics": topics,
@@ -228,6 +232,9 @@ async def put_setup(student_id: uuid.UUID, payload: SetupIn,
         "exam_date": payload.exam_date.isoformat(),
         "daily_hours": payload.daily_hours,
         "focus_subjects": list(dict.fromkeys(payload.focus_subjects))[:2],
+        "admission_candidate": bool(payload.admission_candidate or payload.class_level == 13),
+        "target_track": payload.target_track,
+        "target_university": payload.target_university,
         "topics": topics,
         # Shaky subjects get a 5-question check before trusting the guess.
         "pending_checks": sorted({t.subject for t in payload.topics if t.mark == "shaky"}),

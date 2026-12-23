@@ -29,7 +29,8 @@ _CACHE: dict[str, Any] = {}
 _ALIASES = {"higher-math": "higher_math", "math": "higher_math",
     "business-organisation": "business_org", "business-organization": "business_org",
     "general-knowledge": "gk", "general_knowledge": "gk",
-    "information-and-communication-technology": "ict"}
+    "information-and-communication-technology": "ict", "analytical": "aptitude",
+    "analytical_ability": "aptitude", "general_math": "higher_math"}
 
 def _norm_subject(subject):
     if not subject: return None
@@ -104,16 +105,20 @@ def hsc_cards(class_level=None, subject=None):
                    if class_level is None or c.get("class_level") == class_level)
     return out
 
-def hsc_questions(class_level=None, subject=None, chapter=None, limit=20, format=None):
+def hsc_questions(class_level=None, subject=None, chapter=None, limit=20, format=None, target=None, board=None):
     want = None
     if format:
-        want = {"short": "short_answer", "short_answer": "short_answer", "mcq": "mcq"}.get(format.lower(), format.lower())
+        want = {"short": "short_answer", "short_answer": "short_answer", "mcq": "mcq",
+                "creative_part": "creative_part", "cq": "creative_part", "creative": "creative_part",
+                "broad": "creative_part", "homework": "creative_part"}.get(format.lower(), format.lower())
     out = []
     for slug in _subjects(subject):
         for row in load_shard(slug).get("questions", []):
             if class_level is not None and row.get("class_level") != class_level: continue
             if want and row.get("format") != want: continue
             if chapter and chapter.lower() not in (row.get("chapter", "") + row.get("topic", "")).lower(): continue
+            if target and target not in (row.get("targets") or []): continue
+            if board and not row.get("board"): continue
             out.append(row)
             if len(out) >= limit: return out
     return out
@@ -191,10 +196,12 @@ def hsc_context(query, class_level=None, subject=None, limit=3):
         parts.append("Official NCTB HSC compulsory book(s) for this subject: " + "; ".join(books)
                      + " (chapter/topic data only; explain in own words, do not quote book text)")
     if class_level == 13 or "admission" in (query or "").lower():
+        ql=(query or "").lower()
+        chosen=[t for t in man.get("tracks",[]) if t.get("id") in ql or any(w in ql for w in t.get("name","").lower().split() if len(w)>3)] or man.get("tracks",[])[:6]
         tracks = "; ".join(
             f"{t.get('name')}: {t.get('marks')} total {t.get('total','')} "
             f"negative {t.get('negative','')} ({t.get('source','')})"
-            for t in man.get("tracks", []))
+            for t in chosen)
         if tracks: parts.append("Admission pattern (official circulars, verify yearly): " + tracks)
     return "\n".join(parts)[:4000]
 
@@ -206,7 +213,9 @@ async def hsc_meta(current_user: Annotated[User, Depends(get_current_user)]):
     return {"classes": [11, 12, 13],
             "class_labels": {"11": "Class 11 (HSC)", "12": "Class 12 (HSC)", "13": "Admission"},
             "papers": man.get("papers", {}), "tracks": man.get("tracks", []),
-            "counts": counts, "shards": man.get("shards", {}), "nctb_books": man.get("nctb_books", []), "rights_note": man.get("rights_note"),
+            "counts": counts, "shards": man.get("shards", {}), "nctb_books": man.get("nctb_books", []),
+            "universities": man.get("universities", []), "board_pattern": man.get("board_pattern"),
+            "rights_note": man.get("rights_note"),
             "provenance": man.get("provenance"), "sources": man.get("sources", [])}
 
 @router.get("/hsc/notes", response_model=dict[str, Any])
@@ -229,6 +238,7 @@ async def get_hsc_note(note_id: str, current_user: Annotated[User, Depends(get_c
 @router.get("/hsc/questions", response_model=dict[str, Any])
 async def list_hsc_questions(current_user: Annotated[User, Depends(get_current_user)],
     class_level: int | None = Query(None, ge=11, le=13), subject: str | None = None,
-    chapter: str | None = None, format: str | None = None, limit: int = Query(20, ge=1, le=50)):
-    items = hsc_questions(class_level, subject, chapter, limit, format)
+    chapter: str | None = None, format: str | None = None, target: str | None = None,
+    board: bool | None = None, limit: int = Query(20, ge=1, le=50)):
+    items = hsc_questions(class_level, subject, chapter, limit, format, target=target, board=board)
     return {"total": len(items), "items": items, "matched_scope": "hsc-original"}

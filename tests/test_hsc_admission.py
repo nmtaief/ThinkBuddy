@@ -45,3 +45,17 @@ def test_hsc_context_for_buddy():
     assert "syllabus chapters" in ctx
     adm = hsc_context("medical admission biology cell", class_level=13, subject="biology")
     assert "Admission pattern" in adm and "Medical" in adm
+
+
+def test_phase3_universities_board_and_targets():
+    man = load_manifest()
+    assert len(man["universities"]) >= 35
+    assert {t["id"] for t in man["tracks"]} >= {"du-iba", "nsu", "bracu", "ewu", "aiub", "uap", "diu"}
+    assert man["board_pattern"]["cq_parts"]["gha_higher_ability"] == 4
+    cq = hsc_questions(11, "physics", limit=20, format="creative_part", board=True)
+    assert cq and all(q["format"] == "creative_part" and q["board"] for q in cq)
+    actual = [q for q in load_hsc()["questions"] if q.get("source", "").startswith("actual-")]
+    assert len(actual) >= 50
+    assert any(q.get("board_name") == "Dhaka" and q.get("year") == 2024 for q in actual)
+    iba = hsc_questions(13, "aptitude", limit=20, format="mcq", target="du-iba")
+    assert iba and all("du-iba" in q["targets"] for q in iba)
