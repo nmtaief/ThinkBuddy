@@ -43,36 +43,35 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         enabled=settings.OTEL_ENABLED,
         endpoint=settings.OTEL_EXPORTER_OTLP_ENDPOINT,
     )
-    # GraphRAG knowledge base check: load graph, report counts.
+    # GraphRAG knowledge base: load in background. Blocking lifespan
+    # on the 97MB Drive download + JSON parse meant Core's port never
+    # opened while loading (and an OOM there restart-looped the whole
+    # service: gateway up, demo login 503). Now Core serves login /
+    # routine / revision immediately; Buddy retrieval waits on the
+    # loader lock until the graph + index are ready.
     app.state.graph_nodes = 0
     app.state.graph_edges = 0
     app.state.graph_error = None
-    try:
-        from rag.graph.loader import get_graph_store
 
-        store = get_graph_store()
-        counts = store.counts()
-        app.state.graph_nodes = counts.get("nodes", 0)
-        app.state.graph_edges = counts.get("edges", 0)
-        logger.info("GraphRAG KB ready: %s", counts)
-        # Prebuild the BM25 index off the request path. Lazily
-        # building it inside the first chat after a restart blocked
-        # core for tens of seconds (server-waking-up message loop).
-        def _prebuild() -> None:
-            try:
-                from rag.graph.retrieval import HybridGraphRetriever
+    def _load_graph() -> None:
+        try:
+            from rag.graph.loader import get_graph_store
+            from rag.graph.retrieval import HybridGraphRetriever
 
-                HybridGraphRetriever(store)._ensure_index()
-                logger.info("GraphRAG index prebuilt")
-            except Exception:
-                logger.exception("GraphRAG index prebuild failed")
+            store = get_graph_store()
+            counts = store.counts()
+            app.state.graph_nodes = counts.get("nodes", 0)
+            app.state.graph_edges = counts.get("edges", 0)
+            logger.info("GraphRAG KB ready: %s", counts)
+            HybridGraphRetriever(store)._ensure_index()
+            logger.info("GraphRAG index prebuilt")
+        except Exception as ex:
+            app.state.graph_error = str(ex)
+            logger.critical("GraphRAG KB load failed: %s", ex, exc_info=True)
 
-        import threading
+    import threading
 
-        threading.Thread(target=_prebuild, daemon=True, name="rag-index").start()
-    except Exception as ex:
-        app.state.graph_error = str(ex)
-        logger.critical("GraphRAG KB load failed: %s", ex, exc_info=True)
+    threading.Thread(target=_load_graph, daemon=True, name="rag-load").start()
     # Nightly AI planner: 12:00 Asia/Dhaka asyncio cron (env
     # NIGHTLY_AI_ENABLED, default true). Started here, cancelled below.
     nightly_task = None
