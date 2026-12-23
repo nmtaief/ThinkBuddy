@@ -35,7 +35,11 @@ class TopicIn(BaseModel):
     id: str = Field(min_length=1, max_length=120)
     subject: str = Field(min_length=1, max_length=100)
     subject_slug: str | None = Field(default=None, max_length=100)
+    subject_name_bn: str | None = Field(default=None, max_length=100)
+    subject_name_en: str | None = Field(default=None, max_length=100)
     title: str = Field(min_length=1, max_length=200)
+    title_bn: str | None = Field(default=None, max_length=200)
+    title_en: str | None = Field(default=None, max_length=200)
     mark: Literal["not_started", "done", "shaky"] = "not_started"
     exam_importance: float = Field(default=1.0, ge=0.1, le=3.0)
     chapter_id: str | None = None

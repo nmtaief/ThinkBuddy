@@ -166,20 +166,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
   });
 
   const [syllabusList, setSyllabusList] = useState<SubjectSyllabusInput[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem("tb_exam_syllabus");
-        if (stored) return JSON.parse(stored);
-      } catch {}
-    }
     try {
-      const topics = JSON.parse(localStorage.getItem("tb_study_loop_scores") || localStorage.getItem("tb_study_loop_topics") || "[]");
+      const topics = JSON.parse(localStorage.getItem("tb_study_loop_topics") || localStorage.getItem("tb_study_loop_scores") || "[]");
       const bySubject = new Map<string, any>();
       (Array.isArray(topics) ? topics : []).forEach((t: any) => {
-        if (!bySubject.has(t.subject)) bySubject.set(t.subject, { subject_slug: String(t.subject || "").toLowerCase(), has_remaining_syllabus: true, chapters: [] });
-        bySubject.get(t.subject).chapters.push({
-          number: bySubject.get(t.subject).chapters.length + 1,
-          title_bn: t.title, status: t.mark === "done" ? "done" : t.mark === "shaky" ? "partly" : "left",
+        const slug = String(t.subject_slug || t.subject || "study");
+        if (!bySubject.has(slug)) bySubject.set(slug, { subject_slug: slug, subject_name_bn: t.subject_name_bn || t.subject, subject_name_en: t.subject_name_en, has_remaining_syllabus: false, chapters: [] });
+        const num = Number(String(t.id || "").match(/-(\d+)$/)?.[1]) || bySubject.get(slug).chapters.length + 1;
+        const status = t.mark === "done" ? "covered" : t.mark === "shaky" ? "partly" : "left";
+        if (status !== "covered") bySubject.get(slug).has_remaining_syllabus = true;
+        bySubject.get(slug).chapters.push({
+          number: num, title_bn: t.title_bn || t.title, title_en: t.title_en, status,
           estimated_hours: 2.0, mastery_score: Math.min(1, Math.max(0, (t.score || 0) / 100)),
           why_sheet_reason: t.answered ? `${t.correct}/${t.answered} correct` : undefined,
         });
@@ -203,8 +200,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
       try {
         const storedTt = localStorage.getItem("tb_exam_timetable");
         if (storedTt) activeTt = JSON.parse(storedTt);
-        const storedSyl = localStorage.getItem("tb_exam_syllabus");
-        if (storedSyl) activeSyl = JSON.parse(storedSyl);
+        const storedTopics = localStorage.getItem("tb_study_loop_topics");
+        if (!storedTopics) {
+          const storedSyl = localStorage.getItem("tb_exam_syllabus");
+          if (storedSyl) activeSyl = JSON.parse(storedSyl);
+        }
       } catch {}
     }
 

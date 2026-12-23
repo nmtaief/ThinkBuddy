@@ -48,6 +48,8 @@ export interface SyllabusChapterInput {
 
 export interface SubjectSyllabusInput {
   subject_slug: string;
+  subject_name_bn?: string;
+  subject_name_en?: string;
   has_remaining_syllabus: boolean;
   chapters: SyllabusChapterInput[];
 }

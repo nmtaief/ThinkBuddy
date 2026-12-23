@@ -20,7 +20,7 @@ import {
 import { Language, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { TodayPayload } from "@/lib/types";
 import { DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
-import { loadStoredNightly, loadStoredRoutine, routineToSchedule, type LoopNightly } from "@/lib/routine-sync";
+import { loadStoredNightly, loadStoredRoutine, loadStoredSyllabus, routineToSchedule, type LoopNightly } from "@/lib/routine-sync";
 import { examTimetableEntry } from "@/lib/exam-target";
 import {
   ExamTimetableEntry,
@@ -177,52 +177,7 @@ const DEFAULT_7_DAY_SCHEDULE: DayPlan[] = [
   },
 ];
 
-const DEFAULT_TIMETABLE: ExamTimetableEntry[] = [
-  {
-    id: "tt_math_01",
-    series: "school_exam",
-    subject_slug: "math",
-    subject_name_bn: "সাধারণ গণিত",
-    subject_name_en: "General Math",
-    paper: "১ম ও ২য় পত্র",
-    date: new Date(Date.now() + 5 * 86400000).toISOString().split("T")[0],
-    start_time: "10:00",
-    end_time: "13:00",
-    marks_weight: 100,
-  },
-  {
-    id: "tt_sci_02",
-    series: "school_exam",
-    subject_slug: "science",
-    subject_name_bn: "সাধারণ বিজ্ঞান",
-    subject_name_en: "General Science",
-    date: new Date(Date.now() + 8 * 86400000).toISOString().split("T")[0],
-    start_time: "10:00",
-    end_time: "13:00",
-    marks_weight: 100,
-  },
-];
 
-const DEFAULT_SYLLABUS: SubjectSyllabusInput[] = [
-  {
-    subject_slug: "math",
-    has_remaining_syllabus: true,
-    chapters: [
-      { number: 1, title_bn: "প্যাটার্ন", status: "covered", estimated_hours: 4.0, mastery_score: 0.8 },
-      { number: 2, title_bn: "মুনাফা ও চক্রবৃদ্ধি মূলধন", status: "partly", estimated_hours: 5.0, mastery_score: 0.35, why_sheet_reason: "কেন: গতবার ৫টির মধ্যে ২টি সঠিক; আরও অনুশীলন দরকার।" },
-      { number: 3, title_bn: "বীজগণিতীয় সূত্রাবলি ও প্রয়োগ", status: "left", estimated_hours: 5.0, mastery_score: 0.4 },
-      { number: 9, title_bn: "পিথাগোরাসের উপপাদ্য", status: "covered", estimated_hours: 4.0, mastery_score: 0.85 },
-    ],
-  },
-  {
-    subject_slug: "science",
-    has_remaining_syllabus: false,
-    chapters: [
-      { number: 4, title_bn: "উদ্ভিদে বংশবৃদ্ধি ও পরাগায়ন", status: "covered", estimated_hours: 4.0, mastery_score: 0.45 },
-      { number: 7, title_bn: "মহাকর্ষ ও অভিকর্ষ", status: "covered", estimated_hours: 4.0, mastery_score: 0.8 },
-    ],
-  },
-];
 
 export default function PlanTimelineView({
   todayData,
@@ -242,18 +197,15 @@ export default function PlanTimelineView({
         if (stored) return JSON.parse(stored);
       } catch {}
     }
-    return DEFAULT_TIMETABLE;
+    const entry = examTimetableEntry();
+    return entry ? [entry] : [];
   });
 
-  const [syllabusList, setSyllabusList] = useState<SubjectSyllabusInput[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem("tb_exam_syllabus");
-        if (stored) return JSON.parse(stored);
-      } catch {}
-    }
-    return DEFAULT_SYLLABUS;
-  });
+  // Syllabus Status = first-login setup selections exactly (topics/marks),
+  // refreshed on every study-loop update. No hardcoded default chapters.
+  const [syllabusList, setSyllabusList] = useState<SubjectSyllabusInput[]>(() =>
+    typeof window !== "undefined" ? loadStoredSyllabus() : []
+  );
 
   // Hours & Safety Settings
   const [examWeekHours, setExamWeekHours] = useState<number>(6.0);
@@ -278,8 +230,16 @@ export default function PlanTimelineView({
         const fromRoutine = routineToSchedule(loadStoredRoutine());
         setNightly(loadStoredNightly());
         if (fromRoutine.length > 0) { setSchedule(fromRoutine); }
+        setSyllabusList(loadStoredSyllabus());
+        // Exam timetable follows the live exam target: update the synthetic
+        // wizard entry's date/name, keep user-added entries untouched.
         const entry = examTimetableEntry();
-        if (entry) setTimetable([entry]);
+        if (entry) {
+          let storedTt: ExamTimetableEntry[] = [];
+          try { storedTt = JSON.parse(localStorage.getItem("tb_exam_timetable") || "[]"); } catch {}
+          const userEntries = (Array.isArray(storedTt) ? storedTt : []).filter((t) => t.id !== "tt_wizard_exam");
+          setTimetable([entry, ...userEntries]);
+        }
         const stored = localStorage.getItem("tb_active_schedule");
         if (stored) {
           const parsed = JSON.parse(stored);
@@ -311,11 +271,29 @@ export default function PlanTimelineView({
 
   // Save syllabus & sync with TodayView
   const saveSyllabus = (updated: SubjectSyllabusInput[]) => {
-    setSyllabusList(updated);
+    const withRemaining = updated.map((sub) => ({
+      ...sub,
+      has_remaining_syllabus: sub.chapters.some((ch) => ch.status !== "covered" && ch.status !== "done"),
+    }));
+    setSyllabusList(withRemaining);
     if (typeof window !== "undefined") {
       try {
-        localStorage.setItem("tb_exam_syllabus", JSON.stringify(updated));
+        localStorage.setItem("tb_exam_syllabus", JSON.stringify(withRemaining));
+        // Keep setup topics (routine allocation source) in sync with the
+        // status toggle so study/revision split follows immediately;
+        // backend marks sync on next Replan/setup save.
+        const topics = JSON.parse(localStorage.getItem("tb_study_loop_topics") || "[]");
+        if (Array.isArray(topics)) {
+          const markByKey = new Map<string, string>();
+          withRemaining.forEach((sub) => sub.chapters.forEach((ch) =>
+            markByKey.set(`${sub.subject_slug}-${ch.number}`,
+              ch.status === "covered" || ch.status === "done" ? "done" : ch.status === "partly" ? "shaky" : "not_started")));
+          const synced = topics.map((t: any) => markByKey.has(t.id) ? { ...t, mark: markByKey.get(t.id) } : t);
+          localStorage.setItem("tb_study_loop_topics", JSON.stringify(synced));
+          localStorage.setItem("tb_study_loop_scores", JSON.stringify(synced));
+        }
         window.dispatchEvent(new Event("tb_exam_plan_updated"));
+        window.dispatchEvent(new Event("tb_study_loop_updated"));
       } catch {}
     }
   };
@@ -456,7 +434,7 @@ export default function PlanTimelineView({
             </span>
             <Flag className="w-4 h-4 text-indigo-200" />
           </div>
-          <div className="text-xl font-black">{examInfo.exam_name}</div>
+          <div className="text-xl font-black">{localizeText(lang, examInfo.exam_name)}</div>
           <div className="flex items-baseline gap-2 pt-1">
             <span className="text-3xl sm:text-4xl font-extrabold tracking-tight">
               {lang === "bn" ? fmtNum(lang, daysLeft) : daysLeft}
@@ -507,18 +485,18 @@ export default function PlanTimelineView({
           <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
             <div className="flex items-center justify-between">
               <span className="font-semibold">{lang === "bn" ? "১. মূল সিলেবাস অধ্যয়ন" : "1. Core Syllabus"}</span>
-              <span className="text-emerald-600 font-bold">সম্পন্ন</span>
+              <span className="text-emerald-600 font-bold">{L(lang, "সম্পন্ন", "Done")}</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="font-semibold">{lang === "bn" ? "২. শুধু রিভিশন (শেষ ৭ দিন)" : "2. Revision Week"}</span>
               <span className="text-indigo-600 font-bold">
-                {currentPhase.phase === "revision_week" ? "চলমান" : "পরবর্তী"}
+                {currentPhase.phase === "revision_week" ? L(lang, "চলমান", "Current") : L(lang, "পরবর্তী", "Next")}
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="font-semibold">{lang === "bn" ? "৩. পরীক্ষার গ্যাপ মাইক্রো-প্ল্যান" : "3. Gap Micro-Plans"}</span>
               <span className="text-rose-600 font-bold">
-                {currentPhase.phase === "exam_period" ? "সক্রিয়" : "পরীক্ষার সময়"}
+                {currentPhase.phase === "exam_period" ? L(lang, "সক্রিয়", "Active") : L(lang, "পরীক্ষার সময়", "Exam time")}
               </span>
             </div>
           </div>
@@ -762,17 +740,21 @@ export default function PlanTimelineView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                {[
-                  { name: "সাধারণ গণিত", unread: 15, done: 2, days: 5, time: 60, isWeak: true },
-                  { name: "সাধারণ বিজ্ঞান", unread: 12, done: 2, days: 4, time: 45, isWeak: false },
-                  { name: "English", unread: 10, done: 2, days: 4, time: 45, isWeak: false },
-                  { name: "বাংলা (১ম ও ২য় পত্র)", unread: 10, done: 2, days: 3, time: 30, isWeak: false },
-                  { name: "তথ্য ও যোগাযোগ প্রযুক্তি", unread: 3, done: 2, days: 3, time: 30, isWeak: false },
-                  { name: "বাংলাদেশ ও বিশ্বপরিচয়", unread: 13, done: 2, days: 4, time: 40, isWeak: false },
-                ].map((s, idx) => (
+                {syllabusList.map((sub) => {
+                  const days = schedule.filter((d) => d.items.some((i) => i.subject_slug === sub.subject_slug || i.subject_name_bn === sub.subject_name_bn || i.subject_name_en === sub.subject_name_en));
+                  const mins = days.flatMap((d) => d.items.filter((i) => i.subject_slug === sub.subject_slug)).map((i) => i.total_minutes);
+                  return {
+                    name: lang === "bn" ? (sub.subject_name_bn || localizeText("bn", sub.subject_name_en) || sub.subject_slug) : (sub.subject_name_en || localizeText(lang, sub.subject_name_bn) || sub.subject_slug),
+                    unread: sub.chapters.filter((ch) => ch.status === "left" || ch.status === "partly").length,
+                    done: sub.chapters.filter((ch) => ch.status === "covered" || ch.status === "done").length,
+                    days: days.length,
+                    time: mins.length ? Math.round(mins.reduce((a, b) => a + b, 0) / mins.length) : 0,
+                    isWeak: sub.chapters.some((ch) => ch.status === "partly"),
+                  };
+                }).map((s, idx) => (
                   <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <span>{localizeText(lang, s.name)}</span>
+                      <span>{s.name}</span>
                       {s.isWeak && (
                         <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                           {lang === "bn" ? "আরও অনুশীলন দরকার (+৪০% সময়)" : "Practice Focus"}
@@ -994,6 +976,11 @@ export default function PlanTimelineView({
               </div>
             </div>
 
+            {syllabusList.length === 0 && (
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+                {L(lang, "এখনো সেটআপ করা হয়নি। রুটিন বানালে তোমার বেছে নেওয়া বিষয় ও অধ্যায় এখানে দেখা যাবে।", "Setup not done yet. Your chosen subjects and chapters will appear here after you build your routine.")}
+              </div>
+            )}
             {syllabusList.map((sub) => (
               <div
                 key={sub.subject_slug}
@@ -1001,7 +988,7 @@ export default function PlanTimelineView({
               >
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
                   <span className="text-sm font-extrabold text-slate-900 dark:text-white">
-                    {sub.subject_slug === "math" ? L(lang, "সাধারণ গণিত", "General Math") : L(lang, "সাধারণ বিজ্ঞান", "General Science")}
+                    {lang === "bn" ? (sub.subject_name_bn || sub.subject_slug) : (sub.subject_name_en || localizeText(lang, sub.subject_name_bn) || sub.subject_slug)}
                   </span>
 
                   {/* Quick Toggle: Some Syllabus Left */}
@@ -1034,7 +1021,7 @@ export default function PlanTimelineView({
                     >
                       <div>
                         <div className="text-xs font-bold text-slate-900 dark:text-white">
-                          {L(lang, "অধ্যায়", "Chapter")} {fmtNum(lang, ch.number)}: {localizeText(lang, ch.title_bn)}
+                          {L(lang, "অধ্যায়", "Chapter")} {fmtNum(lang, ch.number)}: {lang === "bn" ? ch.title_bn : (ch.title_en || localizeText(lang, ch.title_bn))}
                         </div>
                         <div className="text-[10px] text-slate-500 mt-0.5">
                           {L(lang, "প্রয়োজনীয় সময়:", "Time needed:")} ~{fmtNum(lang, ch.estimated_hours || 4)} {L(lang, "ঘণ্টা", "hours")}

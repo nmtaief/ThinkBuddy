@@ -307,8 +307,10 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         const key = `${sub.slug}-${ch.number}`;
         if (seen.has(key)) return; seen.add(key);
         const st = chapterStatuses[sub.slug]?.[ch.number];
-        topics.push({ id: key, subject_slug: sub.slug, subject: sub.name_en || sub.name_bn || sub.slug,
-          title: ch.title_en || ch.title_bn || `Chapter ${ch.number}`,
+        topics.push({ id: key, subject_slug: sub.slug, subject: sub.name_bn || sub.name_en || sub.slug,
+          subject_name_bn: sub.name_bn, subject_name_en: sub.name_en,
+          title: ch.title_bn || ch.title_en || `Chapter ${ch.number}`,
+          title_bn: ch.title_bn, title_en: ch.title_en,
           mark: st === "completed" ? "done" : weakSubjects.includes(sub.slug) || st === "weak" ? "shaky" : "not_started",
           exam_importance: focusSubjects.includes(sub.slug) ? 1.5 : 1.0 });
       });
@@ -322,7 +324,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
       class_level: selectedClass, exam_date: examDate, daily_hours: dailyHours,
       focus_subjects: focusSubjects.slice(0, 2).map((slug) => {
         const sub = catalogSubjects.find((x) => x.slug === slug);
-        return sub?.name_en || sub?.name_bn || slug;
+        return sub?.name_bn || sub?.name_en || slug;
       }),
       admission_candidate: admissionCandidate || selectedClass === 13,
       target_track: targetTrack || null, target_university: targetUniversity || null,

@@ -322,19 +322,24 @@ const BN_TO_EN_PHRASES: Array<[string, string]> = [
  */
 export function localizeText(lang: Language, text: string | null | undefined): string {
   if (!text) return "";
-  if (lang === "bn") return text;
+  if (lang === "bn") {
+    // "অর্ধবার্ষিক পরীক্ষা (Half-Yearly Exam)" -> Bangla only in Bangla UI.
+    return text.replace(/\s*\([A-Za-z][^)]*\)\s*$/, "").trim() || text;
+  }
   const trimmed = text.trim();
   if (BN_TO_EN_EXACT[trimmed]) return BN_TO_EN_EXACT[trimmed];
   // "অর্ধবার্ষিক পরীক্ষা (Half-Yearly Exam)" -> "Half-Yearly Exam"
   const paren = trimmed.match(/^[\u0980-\u09FF\s/–-]+?\(([A-Za-z][^)]*)\)$/);
   if (paren) return paren[1].trim();
   let out = text;
-  for (const [bn, en] of Object.entries(BN_TO_EN_EXACT).sort((a, b) => b[0].length - a[0].length)) {
-    out = out.split(bn).join(en);
-  }
-  for (const [bn, en] of BN_TO_EN_PHRASES) {
-    out = out.split(bn).join(en);
-  }
+  // Boundary-safe: never replace inside a Bangla word
+  // (বীজগণিতীয় must not become বীজMathণীয় via গণিত -> Math).
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const bounded = (bn: string, en: string) => {
+    out = out.replace(new RegExp(`(?<![\u0980-\u09FF])${esc(bn)}(?![\u0980-\u09FF])`, "g"), en);
+  };
+  for (const [bn, en] of Object.entries(BN_TO_EN_EXACT).sort((a, b) => b[0].length - a[0].length)) bounded(bn, en);
+  for (const [bn, en] of BN_TO_EN_PHRASES) bounded(bn, en);
   out = out.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
   return out.replace(/\s{2,}/g, " ").trim();
 }

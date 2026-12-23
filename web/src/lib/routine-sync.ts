@@ -68,6 +68,8 @@ export function storeLoopPayload(json: any): void {
       put("tb_selected_subject_names", JSON.stringify(names));
       put("tb_study_loop_scores", JSON.stringify(json.topics));
       put("tb_study_loop_topics", JSON.stringify(json.topics));
+      // Overwrite any stale/fake exam syllabus with setup-derived truth.
+      put("tb_exam_syllabus", JSON.stringify(syllabusFromTopics(json.topics)));
     }
     if (Array.isArray(json.routine)) {
       // Empty routine clears stale schedule (exam passed / setup reset).
@@ -102,6 +104,44 @@ export function isSelectedTopic(t: any): boolean {
   const { slugs, names } = selectedSubjectFilter();
   if (slugs.size === 0 && names.size === 0) return true; // legacy, pre-selection data
   return (t?.subject_slug && slugs.has(t.subject_slug)) || names.has(t?.subject);
+}
+
+// Syllabus Status derives ONLY from first-login setup topics (mark
+// done/shaky/not_started) — never a hardcoded default list. Chapter
+// number comes from the topic id suffix (slug-N) when present.
+export function syllabusFromTopics(topics: any[]): any[] {
+  const by = new Map<string, any>();
+  for (const t of Array.isArray(topics) ? topics : []) {
+    if (!t) continue;
+    const slug = String(t.subject_slug || t.subject || "study");
+    if (!by.has(slug)) by.set(slug, {
+      subject_slug: slug,
+      subject_name_bn: t.subject_name_bn || (/[\u0980-\u09FF]/.test(String(t.subject || "")) ? t.subject : undefined),
+      subject_name_en: t.subject_name_en || (!/[\u0980-\u09FF]/.test(String(t.subject || "")) ? t.subject : undefined),
+      has_remaining_syllabus: false, chapters: [],
+    });
+    const sub = by.get(slug);
+    const num = Number(String(t.id || "").match(/-(\d+)$/)?.[1]) || sub.chapters.length + 1;
+    const status = t.mark === "done" ? "covered" : t.mark === "shaky" ? "partly" : "left";
+    if (status !== "covered") sub.has_remaining_syllabus = true;
+    const title = String(t.title || "");
+    sub.chapters.push({
+      number: num,
+      title_bn: t.title_bn || (/[\u0980-\u09FF]/.test(title) ? title : title),
+      title_en: t.title_en || (!/[\u0980-\u09FF]/.test(title) ? title : undefined),
+      status, estimated_hours: 2,
+      mastery_score: Math.min(1, Math.max(0, (Number(t.score) || 0) / 100)),
+    });
+  }
+  for (const s of by.values()) s.chapters.sort((a: any, b: any) => a.number - b.number);
+  return Array.from(by.values());
+}
+export function loadStoredSyllabus(): any[] {
+  try {
+    const topics = JSON.parse(localStorage.getItem("tb_study_loop_topics") || "[]");
+    if (Array.isArray(topics) && topics.length) return syllabusFromTopics(topics);
+  } catch {}
+  return [];
 }
 
 export function loadStoredRoutine(): LoopDay[] {
