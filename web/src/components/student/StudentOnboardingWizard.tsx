@@ -1831,7 +1831,9 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
               </button>
             )}
           </div>
-      </>
+        </>
+        </>
+      )}
 
       {errorMsg && (
         <div className="p-3 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 text-xs flex items-center gap-2">
