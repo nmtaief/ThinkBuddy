@@ -2318,6 +2318,17 @@ async def submit_student_onboarding(
             setup.exam_date = exam_target_date
             setup.version = (setup.version or 1) + 1
 
+    # Persist class/medium/onboarding on the user row: admin class column
+    # and login/wizard gating read these; profile-only saves left them
+    # null/false, so class vanished and setup reappeared after login.
+    student_user = (
+        await db.execute(select(User).where(User.id == student_id))
+    ).scalar_one_or_none()
+    if student_user is not None and not getattr(student_user, "is_demo", False):
+        student_user.class_level = payload.class_level
+        student_user.medium = payload.medium
+        student_user.onboarding_completed = True
+
     await db.flush()
 
     # 4. Generate balanced time and revision allocation dataset

@@ -310,6 +310,12 @@ async def put_setup(
         # Shared judges' demo: show the rebuilt routine, never persist a
         # thin setup that would collapse the next judge's home path.
         return {**_payload(state, _part_progress(row)), "is_demo_sample": True, "stored": False}
+    # Persist class + onboarding on the user row too: admin class column,
+    # login response and first-login wizard gating all read these, and
+    # they stayed null/false forever when only the JSONB state was saved.
+    if current_user.id == student_id:
+        current_user.class_level = payload.class_level
+        current_user.onboarding_completed = True
     await _save(db, row, state)
     return _payload(state, _part_progress(row))
 
@@ -402,15 +408,17 @@ async def patch_profile(
     if row is None:
         raise HTTPException(status_code=500, detail="settings unavailable")
     state = dict(_state(row) or {})
+    # Persist even before setup exists: profile edits made first were
+    # silently dropped (only the name commit survived).
+    for k in ("group", "daily_hours"):
+        v = getattr(payload, k)
+        if v is not None:
+            state[k] = v
+    if payload.exam_date:
+        state["exam_date"] = payload.exam_date.isoformat()
+    if payload.focus_subjects is not None:
+        state["focus_subjects"] = list(dict.fromkeys(payload.focus_subjects))[:2]
     if state:
-        for k in ("group", "daily_hours"):
-            v = getattr(payload, k)
-            if v is not None:
-                state[k] = v
-        if payload.exam_date:
-            state["exam_date"] = payload.exam_date.isoformat()
-        if payload.focus_subjects is not None:
-            state["focus_subjects"] = list(dict.fromkeys(payload.focus_subjects))[:2]
         await _save(db, row, state)
     else:
         await db.commit()

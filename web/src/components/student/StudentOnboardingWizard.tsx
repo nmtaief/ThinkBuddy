@@ -322,6 +322,8 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     if (!studentId || !examDate || topics.length === 0) return null;
     return loopCall("/setup", "PUT", {
       class_level: selectedClass, exam_date: examDate, daily_hours: dailyHours,
+      group: selectedClass >= 9 && ["science", "commerce", "arts"].includes(selectedGroup)
+        ? selectedGroup : "not_applicable",
       focus_subjects: focusSubjects.slice(0, 2).map((slug) => {
         const sub = catalogSubjects.find((x) => x.slug === slug);
         return sub?.name_bn || sub?.name_en || slug;

@@ -911,6 +911,13 @@ async def study_loop_get(student_id: uuid.UUID, request: Request) -> Response:
     return await forward_to_core(request)
 
 
+@router.patch("/students/{student_id}/profile", tags=["Study Loop"])
+async def student_profile_patch(student_id: uuid.UUID, request: Request) -> Response:
+    """Profile edits (name/group/exam/focus). Was missing here, so every
+    profile save 404'd at the gateway and silently vanished."""
+    return await forward_to_core(request)
+
+
 @router.post("/students/{student_id}/study-loop/attempts", tags=["Study Loop"])
 async def study_loop_attempt(student_id: uuid.UUID, request: Request) -> Response:
     return await forward_to_core(request)

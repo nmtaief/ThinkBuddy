@@ -89,6 +89,8 @@ async def _issue_session_tokens(
         "role": user.role,
         "onboarding_completed": user.onboarding_completed,
         "is_demo": user.is_demo,
+        "display_name": user.display_name,
+        "class_level": user.class_level,
     }
 
 
@@ -206,7 +208,18 @@ async def login_with_email(
     ).scalar_one_or_none()
 
     now = utcnow()
-    if user is None or user.is_demo or user.password_hash is None:
+    if user is None:
+        # Only registered accounts can sign in: never auto-create, never
+        # fall back to demo. Say so plainly so the student registers first.
+        await verify_dummy_password(payload.password)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "USER_NOT_FOUND",
+                "message": "User not found. Please register first.",
+            },
+        )
+    if user.is_demo or user.password_hash is None:
         await verify_dummy_password(payload.password)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

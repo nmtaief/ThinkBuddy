@@ -60,7 +60,12 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess }: EmailPas
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setError(data.error ? localizeText(lang, data.error) : L(lang, "অনুরোধ সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।", "The request could not be completed. Please try again."));
+        if (data.code === "USER_NOT_FOUND") {
+          setError(L(lang, "এই ইমেইলে কোনো অ্যাকাউন্ট নেই। আগে নিবন্ধন করো।", "User not found. Please register first."));
+        } else {
+          const msg = typeof data.error === "string" ? data.error : data.error?.message;
+          setError(msg ? localizeText(lang, msg) : L(lang, "অনুরোধ সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।", "The request could not be completed. Please try again."));
+        }
         return;
       }
       onSuccess(data.user);

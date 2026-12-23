@@ -68,7 +68,14 @@ export async function POST(req: NextRequest) {
     const data = await backendRes.json();
     if (!backendRes.ok) {
       return NextResponse.json(
-        { error: data?.detail?.message || data?.error || "Registration failed" },
+        {
+          error:
+            data?.detail?.message ||
+            data?.error?.message ||
+            (typeof data?.error === "string" ? data.error : null) ||
+            "Registration failed",
+          code: data?.detail?.code || data?.error?.code,
+        },
         { status: backendRes.status }
       );
     }
