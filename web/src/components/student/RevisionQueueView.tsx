@@ -24,6 +24,7 @@ import { QuickRevisionRail } from "./QuickRevisionCarousel";
 import StudyNotesBrowser from "./StudyNotesBrowser";
 import TopperPartsBrowser from "./TopperPartsBrowser";
 import { toBengaliDigits, Language, fmtNum, L, localizeText } from "@/lib/i18n";
+import { loadStoredRoutine } from "@/lib/routine-sync";
 
 interface RevisionQueueViewProps {
   lang?: Language;
@@ -150,7 +151,7 @@ export default function RevisionQueueView({
 
       {/* Quick Revision depth carousel (moved from home 2026-12-23) */}
       <div className="tb-revpage-carousel">
-        <QuickRevisionRail lang={lang} studentId={studentId} routineTopics={[]} />
+        <QuickRevisionRail lang={lang} studentId={studentId} routineTopics={(loadStoredRoutine()[0]?.tasks || []).map((t) => ({ subject: t.subject, title: t.title, guidelines: t.reason, task_type: t.kind }))} />
       </div>
 
       {/* Real study notes, inside Revision (no new tab/section) */}

@@ -59,22 +59,30 @@ export function QuickRevisionRail({
 
   useEffect(() => {
     let cancelled = false;
-    apiClient
-      .getRevisionCards({ limit: 12 })
-      .then((raw) => {
-        if (cancelled) return;
-        const normalized = normalizeCards(raw);
-        if (normalized.length > 0) {
-          setApiCards(normalized);
-          setIndex(0);
-          setFlipped(false);
-        }
-      })
-      .catch(() => {
-        /* API absent yet — routine fallback stays. */
-      });
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const load = (attempt: number) => {
+      apiClient
+        .getRevisionCards({ limit: 12 })
+        .then((raw) => {
+          if (cancelled) return;
+          const normalized = normalizeCards(raw);
+          if (normalized.length > 0) {
+            setApiCards(normalized);
+            setIndex(0);
+            setFlipped(false);
+          } else if (attempt === 0) {
+            timer = setTimeout(() => load(1), 1500);
+          }
+        })
+        .catch(() => {
+          // Stale session / server waking: one retry before fallback deck.
+          if (!cancelled && attempt === 0) timer = setTimeout(() => load(1), 1500);
+        });
+    };
+    load(0);
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
   }, []);
 

@@ -318,17 +318,33 @@ export default function Home() {
                 );
               }
               (todayPlan.items || []).forEach((it: any, idx: number) => {
-                customTasks.push(
-                  enrichStudyTaskWithCurriculumData({
-                    id: `task_${it.subject_slug}_${idx}`,
-                    subject: it.subject_name_bn,
-                    title: `${it.subject_name_bn} - নতুন পড়া ও স্পেসড রিভিশন`,
-                    task_type: "study",
-                    estimated_minutes: it.total_minutes,
-                    status: "pending",
-                    guidelines: ` পড়া: ${it.study_minutes} মি • রিভিশন: ${it.revision_minutes} মি`,
-                  })
-                );
+                // Never one giant subject block on the path: split each
+                // subject into study / revision / quiz nodes (50/30/20
+                // minutes from the schedule item) so the cycle stays a
+                // cycle even for a one-subject day.
+                const total = Number(it.total_minutes) || 0;
+                const studyM = Number(it.study_minutes) || Math.round(total * 0.5);
+                const revM = Number(it.revision_minutes) || Math.round(total * 0.3);
+                const quizM = Number(it.quiz_minutes) || Math.max(0, total - studyM - revM);
+                const parts: Array<[string, string, number]> = [
+                  ["study", "নতুন পড়া", studyM],
+                  ["revision", "স্পেসড রিভিশন", revM],
+                  ["quiz", "কুইজ অনুশীলন", quizM],
+                ];
+                for (const [kind, label, mins] of parts) {
+                  if (mins <= 0) continue;
+                  customTasks.push(
+                    enrichStudyTaskWithCurriculumData({
+                      id: `task_${it.subject_slug}_${idx}_${kind}`,
+                      subject: it.subject_name_bn,
+                      title: `${it.subject_name_bn} - ${label}`,
+                      task_type: kind,
+                      estimated_minutes: mins,
+                      status: "pending",
+                      guidelines: ` পড়া: ${studyM} মি • রিভিশন: ${revM} মি • কুইজ: ${quizM} মি`,
+                    })
+                  );
+                }
               });
               const savedStreak = typeof window !== "undefined" ? localStorage.getItem("tb_streak_days") : null;
               const currentStreak = savedStreak !== null ? parseInt(savedStreak, 10) || 0 : 0;

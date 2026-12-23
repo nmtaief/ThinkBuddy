@@ -220,7 +220,7 @@ async def list_revision_cards(
         except Exception:
             pass
     cards = _filter(base, class_level, subject, chapter, q)
-    return {"total": sum(by_subject.values()), "items": cards[offset:offset + limit],
+    return {"total": len(cards), "items": cards[offset:offset + limit],
             "limit": limit, "offset": offset}
 
 
