@@ -866,7 +866,10 @@ def _knowledge_fallback_messages(content: str, language: str, chunks, chapter_hi
             {"role": "system", "content": (
                 "You are ThinkBuddy, a tutor for Bangladeshi HSC (Class 11-12) and "
                 "university admission students. HSC subject books are private-author "
-                "books, so you cannot quote a book page directly; explain from your "
+                "books, so you cannot quote a private book page directly; official NCTB "
+                "compulsory books (Bangla Sahityapath/Sahapath, English for Today, ICT) "
+                "may be cited by book and chapter exactly as given in context, never "
+                "with an invented page number. Explain from your "
                 "own knowledge grounded in the syllabus/topic context given. Never "
                 "refuse, never apologise, never say not found, never invent a "
                 "book/page/exercise citation or exact exercise data. If the student "
@@ -935,8 +938,9 @@ def _concept_messages(content: str, language: str, matches, class_level=None, su
         pass
     _hsc_line = (
         "This is an HSC/admission topic: explain from your own knowledge grounded in "
-        "the syllabus context in the user message, and never claim to quote a "
-        "private-author book. End with the explanation itself: no trailing "
+        "the syllabus context in the user message, never claim to quote a "
+        "private-author book, and cite an official NCTB book/chapter only exactly "
+        "as given in context (no invented page). End with the explanation itself: no trailing "
         "generic/clarifying/textbook-location last line. "
         if ((class_level or 0) >= 11
             or (_hsc_ctx and class_level is None)) else "")

@@ -63,6 +63,51 @@ def load_shard(subject):
             _CACHE[slug] = {"notes": [], "cards": [], "questions": [], "headings": []}
     return _CACHE[slug]
 
+def load_nctb_books():
+    """Official NCTB HSC compulsory-book index (Sahityapath, Sahapath,
+    English for Today, ICT). One small lazy shard (~57 KB): chapter/unit
+    map + original ThinkBuddy summaries/examples/questions. No NCTB
+    book text and no private-publisher content is stored."""
+    _schedule_unload("nctb_books")
+    if "nctb_books" not in _CACHE:
+        try: _CACHE["nctb_books"] = json.loads((_DIR / "nctb_books.json").read_text(encoding="utf-8"))
+        except Exception:
+            logger.exception("hsc nctb_books failed to load")
+            _CACHE["nctb_books"] = {"entries": [], "counts": {}}
+    return _CACHE["nctb_books"]
+
+_BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+
+def search_nctb_books(query, subject=None, limit=3):
+    """Rank NCTB book chapters for a Buddy query. Chapter/unit number
+    (English or Bangla digits) + subject is a strong signal, e.g.
+    'HSC ICT chapter 3' or 'English for Today unit 5'."""
+    import re as _re
+    q = (query or "").lower().translate(_BN_DIGITS)
+    slug = _norm_subject(subject)
+    num = None
+    m = _re.search(r"(?:chapter|unit|অধ্যায়|চ্যাপ্টার|ইউনিট)\s*[-:]?\s*(\d{1,2})", q)
+    if m: num = int(m.group(1))
+    toks = [t for t in _re.findall(r"[0-9a-z\u0980-\u09ff]+", q) if len(t) >= 3]
+    scored = []
+    for e in load_nctb_books().get("entries", []):
+        if slug in ("bangla", "english", "ict") and e.get("subject") != slug:
+            continue
+        hay = " ".join([e.get("chapter", ""), e.get("chapter_en", ""),
+                        e.get("book", ""), e.get("book_en", ""),
+                        " ".join(e.get("keywords", []))]).lower()
+        score = sum(4 for t in toks if t in hay)
+        base = e.get("chapter", "").split("(")[0].strip().lower()
+        base_en = e.get("chapter_en", "").split("(")[0].strip().lower()
+        if (base and base in q) or (base_en and base_en in q):
+            score += 12
+        if num is not None and e.get("chapter_no") == num:
+            score += 10 if slug else 4
+        if score >= 4:
+            scored.append((score, e))
+    scored.sort(key=lambda x: -x[0])
+    return [e for _, e in scored[:limit]]
+
 def _subjects(subject):
     slug = _norm_subject(subject)
     if slug: return [slug] if slug in load_manifest().get("shards", {}) else []
@@ -168,6 +213,11 @@ def hsc_heading_hint(query, class_level=None):
         return ""
     # Headings index lives in the manifest (~90 KB) so Buddy hint never
     # decodes subject shards.
+    nctb = search_nctb_books(query, limit=1)
+    if nctb:
+        e = nctb[0]
+        return (f"{e.get('citation')} (official NCTB HSC book; original "
+                f"ThinkBuddy explanation available, no page number)")
     q = (query or "").lower(); best = None
     for h in load_manifest().get("headings", []):
         head = h.get("h", "").lower()
@@ -199,6 +249,17 @@ def hsc_context(query, class_level=None, subject=None, limit=3):
         return ""
     man = load_manifest(); toks = _qtokens(query)
     if not toks and not subject: return ""
+    parts = []
+    # Official NCTB compulsory books first: real book+chapter citation
+    # with our original summary/example/practice as grounding.
+    for e in search_nctb_books(query, subject=subject, limit=2):
+        parts.append(
+            f"Official NCTB HSC book match — cite exactly as: {e.get('citation')}. "
+            f"Original ThinkBuddy summary (own words, do not present as a book quote, "
+            f"never invent a page number): {e.get('summary')} "
+            f"Key points: {'; '.join(e.get('key_points', []))}. "
+            f"Example: {e.get('example')} "
+            f"Practice: {e.get('practice_q')} Answer: {e.get('practice_a')}")
     scored = []
     for h in man.get("headings", []):
         head = h.get("h", "").lower(); chap = h.get("ct", "").lower()
@@ -208,7 +269,6 @@ def hsc_context(query, class_level=None, subject=None, limit=3):
         if score > 2: scored.append((score, h))
     scored.sort(key=lambda x: -x[0])
     top = [h for _, h in scored[:limit]]
-    parts = []
     if top:
         parts.append("Matched HSC syllabus topics: " + "; ".join(
             f"{'Admission' if h.get('c')==13 else 'HSC '+str(h.get('c'))} {h.get('s')} "
@@ -247,13 +307,14 @@ def hsc_context(query, class_level=None, subject=None, limit=3):
             f"negative {t.get('negative','')} ({t.get('source','')})"
             for t in chosen)
         if tracks: parts.append("Admission pattern (official circulars, verify yearly): " + tracks)
-    return "\n".join(parts)[:4000]
+    return "\n".join(parts)[:5000]
 
 @router.get("/hsc/meta", response_model=dict[str, Any])
 async def hsc_meta(current_user: Annotated[User, Depends(get_current_user)]):
     man = load_manifest()
     chapters = sum(len(v) for g in man.get("papers", {}).values() for v in g.values())
     counts = dict(man.get("counts", {})); counts["chapters"] = chapters
+    counts["nctb_book_entries"] = load_nctb_books().get("counts", {})
     return {"classes": [11, 12, 13],
             "class_labels": {"11": "Class 11 (HSC)", "12": "Class 12 (HSC)", "13": "Admission"},
             "papers": man.get("papers", {}), "tracks": man.get("tracks", []),
@@ -286,3 +347,19 @@ async def list_hsc_questions(current_user: Annotated[User, Depends(get_current_u
     board: bool | None = None, limit: int = Query(20, ge=1, le=50)):
     items = hsc_questions(class_level, subject, chapter, limit, format, target=target, board=board)
     return {"total": len(items), "items": items, "matched_scope": "hsc-original"}
+
+@router.get("/hsc/nctb-books", response_model=dict[str, Any])
+async def list_nctb_books(current_user: Annotated[User, Depends(get_current_user)],
+    subject: str | None = None, q: str | None = Query(None, max_length=200),
+    limit: int = Query(36, ge=1, le=50)):
+    """Official NCTB HSC compulsory books index: chapter/unit map with
+    original ThinkBuddy summaries. No book text is served."""
+    data = load_nctb_books()
+    if q:
+        items = search_nctb_books(q, subject=subject, limit=limit)
+    else:
+        slug = _norm_subject(subject)
+        items = [e for e in data.get("entries", [])
+                 if not slug or e.get("subject") == slug][:limit]
+    return {"total": len(items), "items": items, "counts": data.get("counts", {}),
+            "provenance": data.get("provenance"), "rights_note": data.get("rights_note")}
