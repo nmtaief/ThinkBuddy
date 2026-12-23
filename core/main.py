@@ -72,6 +72,32 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     import threading
 
     threading.Thread(target=_load_graph, daemon=True, name="rag-load").start()
+
+    def _memory_guard() -> None:
+        # 1GB container: warn + return freed arenas before OOM kill.
+        import gc
+        import time as _time
+
+        while True:
+            _time.sleep(60)
+            try:
+                rss_kb = 0
+                with open("/proc/self/status") as fh:
+                    for line in fh:
+                        if line.startswith("VmRSS:"):
+                            rss_kb = int(line.split()[1])
+                            break
+                app.state.rss_mb = rss_kb // 1024
+                if rss_kb > 880 * 1024:
+                    logger.warning("Memory guard: RSS %sMB, gc+trim", rss_kb // 1024)
+                    gc.collect()
+                    import ctypes
+
+                    ctypes.CDLL("libc.so.6").malloc_trim(0)
+            except Exception:
+                pass
+
+    threading.Thread(target=_memory_guard, daemon=True, name="mem-guard").start()
     # Nightly AI planner: 12:00 Asia/Dhaka asyncio cron (env
     # NIGHTLY_AI_ENABLED, default true). Started here, cancelled below.
     nightly_task = None
