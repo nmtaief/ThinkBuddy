@@ -726,7 +726,6 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
       </div>
 
       <>
-        <>
           {/* Stepper Progress Bar */}
           <div className="flex items-center justify-center gap-2 sm:gap-4 my-6 py-2">
             {[1, 2, 3, 4, 5].map((step) => (
@@ -1823,9 +1822,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
               </button>
             )}
           </div>
-        </>
       </>
-    )}
 
       {errorMsg && (
         <div className="p-3 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 text-xs flex items-center gap-2">
