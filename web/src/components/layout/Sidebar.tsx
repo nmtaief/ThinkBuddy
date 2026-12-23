@@ -15,7 +15,6 @@ import {
   Sliders,
   Sparkles,
   CheckCircle,
-  FileText,
   Bell,
   User,
   PanelLeftClose,
@@ -40,13 +39,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
     return !c;
   });
 
+  // Syllabus & Routine setup is NOT a sidebar panel: it opens as the
+  // first-login onboarding wizard and from Plan -> Replan.
+  // Quiz + Written Answer are one Practice panel.
   const studentLinks = [
     { id: "today", label: t.nav.today, icon: Calendar },
-    { id: "onboarding", label: lang === "bn" ? "সিলেবাস ও পরীক্ষার রুটিন" : "Syllabus & Routine", icon: Sparkles },
     { id: "plan", label: t.nav.plan, icon: Clock },
     { id: "revision", label: t.nav.revision, icon: RotateCcw },
-    { id: "quiz", label: t.nav.quiz, icon: HelpCircle },
-    { id: "broad-answer", label: t.student.broadAnswerTitle || "রচনামূলক", icon: FileText },
+    { id: "practice", label: lang === "bn" ? "অনুশীলন" : "Practice", icon: HelpCircle },
     { id: "chat", label: t.nav.chat, icon: MessageSquare },
     { id: "progress", label: t.nav.progress, icon: BarChart2 },
     { id: "profile", label: lang === "bn" ? "প্রোফাইল" : "Profile", icon: User },

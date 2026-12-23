@@ -1923,3 +1923,106 @@ html{scrollbar-width:thin;scrollbar-color:var(--tb-line) transparent}
      below does not jump while they populate */
   .tb-revision-page>section{min-height:240px}
 }
+
+/* --- 2026-12-23 nav rework: Practice panel, setup overlay, wizard
+   slide, deep small-device optimization --- */
+/* Practice: one panel, three clear choices */
+.tb-practice-page{display:flex;flex-direction:column;gap:18px;max-width:960px;margin:0 auto;width:100%;min-width:0}
+.tb-practice-head h2{margin:0 0 4px}
+.tb-practice-head p{margin:0;color:var(--tb-muted);font-size:14px}
+.tb-practice-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tb-practice-choice{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;
+  padding:16px;border-radius:16px;border:1.5px solid var(--tb-line);background:var(--tb-surface);
+  color:var(--tb-ink);cursor:pointer;min-height:104px;transition:border-color .15s ease,background .15s ease}
+.tb-practice-choice:hover{border-color:var(--tb-line-strong)}
+.tb-practice-choice.is-active{border-color:var(--tb-accent);background:var(--tb-wash);
+  box-shadow:inset 0 0 0 1px var(--tb-accent)}
+.tb-practice-choice-title{font-weight:700;font-size:15.5px;line-height:1.3}
+.tb-practice-choice-desc{font-size:12.5px;color:var(--tb-muted);line-height:1.45}
+.tb-practice-body{min-width:0;animation:tb-practice-in .28s ease both}
+@keyframes tb-practice-in{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+
+/* Written Answer redesign: clean head, 3 steps, tidy filters */
+.tb-written-page{display:flex;flex-direction:column;gap:18px;max-width:960px;margin:0 auto;width:100%;min-width:0;padding-bottom:40px}
+.tb-written-head{padding:20px;display:flex;flex-direction:column;gap:12px}
+.tb-written-head h3{margin:0;font-size:18px}
+.tb-written-sub{margin:0;color:var(--tb-muted);font-size:13.5px;line-height:1.55}
+.tb-written-steps{display:flex;gap:10px;flex-wrap:wrap;list-style:none;margin:0;padding:0}
+.tb-written-steps li{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;
+  background:var(--tb-wash);border:1px solid var(--tb-line);border-radius:999px;padding:7px 12px 7px 8px}
+.tb-written-steps strong{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;
+  border-radius:50%;background:var(--tb-accent);color:var(--tb-on-accent,#fff);font-size:12px;flex-shrink:0}
+.tb-written-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tb-written-filters select{min-height:44px;font-size:14px}
+
+/* Setup wizard overlay (first login + Plan Replan) */
+.tb-setup-overlay{position:fixed;inset:0;z-index:10001;background:var(--tb-bg);
+  overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  animation:tb-setup-in .32s ease both}
+@keyframes tb-setup-in{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+.tb-setup-shell{max-width:980px;margin:0 auto;width:100%;
+  padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(28px + env(safe-area-inset-bottom,0px))}
+.tb-setup-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 4px;background:var(--tb-bg);font-weight:700;font-size:15px}
+.tb-setup-later{border:1px solid var(--tb-line);background:var(--tb-surface);color:var(--tb-ink);
+  border-radius:999px;padding:9px 16px;font-weight:600;cursor:pointer;min-height:44px}
+
+/* Wizard panel slide: Next from right, Back from left */
+.tb-wizard-step.is-next{animation:tb-step-next .34s cubic-bezier(.22,.8,.3,1) both}
+.tb-wizard-step.is-prev{animation:tb-step-prev .34s cubic-bezier(.22,.8,.3,1) both}
+@keyframes tb-step-next{from{opacity:0;transform:translateX(56px)}to{opacity:1;transform:none}}
+@keyframes tb-step-prev{from{opacity:0;transform:translateX(-56px)}to{opacity:1;transform:none}}
+.tb-wizard-footer{position:sticky;bottom:0;background:var(--tb-bg);z-index:2;
+  padding:12px 0 calc(10px + env(safe-area-inset-bottom,0px));gap:12px}
+.tb-wizard-footer button{min-height:48px}
+
+/* Deep small-device optimization */
+html,body{overflow-x:clip;max-width:100%}
+img,video,canvas,svg{max-width:100%}
+.app-container,.content-area{min-width:0}
+.content-area table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:820px){
+  .content-area{padding:18px 14px calc(92px + env(safe-area-inset-bottom,0px))}
+  .content-area h1{font-size:clamp(24px,7vw,32px)}
+  .content-area h2{font-size:clamp(21px,6vw,28px)}
+  .content-area .card{padding:16px}
+  .content-area select,.content-area input,.content-area textarea{
+    min-height:44px;font-size:16px;max-width:100%}
+  .content-area button{min-height:44px}
+  .bottom-nav-mobile button{min-width:0;padding:4px 2px}
+  .bottom-nav-mobile button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tb-quiz-modes button,.tb-quiz-filters select{flex:1 1 auto;min-height:44px}
+  .tb-quiz-filters{width:100%}
+  .tb-written-filters{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  .tb-written-filters select{width:100%}
+  .tb-written-filters .tb-pill-tabs{grid-column:1/-1;flex-wrap:wrap}
+  .tb-wizard{padding:6px 2px 20px}
+  .tb-wizard-stepper{gap:6px!important;margin:14px 0!important}
+  .tb-wizard-stepper>div:first-child{flex-shrink:0}
+  .tb-setup-shell{padding-left:8px;padding-right:8px}
+}
+@media(max-width:560px){
+  .tb-practice-choices{grid-template-columns:1fr}
+  .tb-practice-choice{min-height:0;flex-direction:row;align-items:center;padding:14px}
+  .tb-practice-choice-desc{margin-left:auto;text-align:right;max-width:46%}
+  .tb-written-steps{flex-direction:column;align-items:stretch}
+  .tb-written-steps li{border-radius:12px}
+  .tb-wizard-stepper>div{width:auto}
+}
+@media(max-width:430px){
+  .content-area{padding:14px 10px calc(92px + env(safe-area-inset-bottom,0px))}
+  .tb-practice-choice-desc{display:none}
+  .tb-written-filters{grid-template-columns:1fr}
+  .tb-wizard-footer button{flex:1;justify-content:center}
+}
+@media(min-width:600px) and (max-width:1023px){
+  /* Tablet / iPad portrait: slim icon rail, roomy content */
+  .sidebar-container{width:76px!important;padding:18px 8px!important}
+  .sidebar-container button{justify-content:center}
+  .sidebar-container button span{display:none}
+  .content-area{padding:26px 22px 56px}
+  .tb-practice-choices{grid-template-columns:repeat(3,1fr)}
+}
+@media(prefers-reduced-motion:reduce){
+  .tb-practice-body,.tb-setup-overlay,.tb-wizard-step.is-next,.tb-wizard-step.is-prev{animation:none}
+}

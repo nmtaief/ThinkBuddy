@@ -175,10 +175,20 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
   const currentExamEval = examEvaluations[currentSubQuestion.id];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)", maxWidth: 960, margin: "0 auto", paddingBottom: 40 }}>
-      <div className="card" style={{ padding: "var(--space-5)", display: "flex", flexDirection: "column", gap: 12 }}>
-        <h3 style={{ margin: 0, fontSize: "var(--text-lg)", fontWeight: 700 }}>{lang === "bn" ? "লিখিত প্রশ্ন ব্যাংক (৬ষ্ঠ শ্রেণি–ভর্তি, সব বিষয়)" : "Written Question Bank (Class 6–Admission, all subjects)"}</h3>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+    <div className="tb-written-page">
+      <div className="card tb-written-head">
+        <h3>{lang === "bn" ? "পূর্ণ CQ / লিখিত উত্তর" : "Full CQ / Written Answer"}</h3>
+        <p className="tb-written-sub">
+          {lang === "bn"
+            ? "৬ষ্ঠ শ্রেণি থেকে ভর্তি পর্যন্ত সব বিষয়ের লিখিত প্রশ্ন। নিজে লিখে তারপর মডেল উত্তরের সাথে মিলিয়ে নাও।"
+            : "Written questions for every subject, Class 6 to Admission. Write your own answer first, then compare with the model answer."}
+        </p>
+        <ol className="tb-written-steps">
+          <li><strong>১</strong>{lang === "bn" ? "শ্রেণি ও বিষয় বেছে নাও" : "Pick class & subject"}</li>
+          <li><strong>২</strong>{lang === "bn" ? "প্রশ্ন আনো, খাতায় উত্তর লেখো" : "Load questions, write in your notebook"}</li>
+          <li><strong>৩</strong>{lang === "bn" ? "মডেল উত্তর দেখে মিলিয়ে নাও" : "Check against the model answer"}</li>
+        </ol>
+        <div className="tb-written-filters">
           <select value={wClass} onChange={(e) => setWClass(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
             <option value="">{lang === "bn" ? "সব শ্রেণি" : "All classes"}</option>
             {[6, 7, 8, 9, 10, 11, 12, 13].map((c) => (

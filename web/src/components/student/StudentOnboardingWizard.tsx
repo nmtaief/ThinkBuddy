@@ -139,6 +139,13 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
 
   // Wizard Steps: 1: Class, 2: Syllabus & Chapters, 3: Exam, 4: Hours, 5: Preview
   const [currentStep, setCurrentStep] = useState<number>(1);
+  // Panel slide direction: Next slides in from the right, Back from the left.
+  const [stepDir, setStepDir] = useState<"next" | "prev">("next");
+  const goStep = (next: number) => {
+    setStepDir(next >= currentStep ? "next" : "prev");
+    setCurrentStep(next);
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch {}
+  };
 
   // Step 1: Class & Medium
   const [selectedClass, setSelectedClass] = useState<number>(8);
@@ -629,7 +636,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   };
 
   return (
-    <div className="w-full mx-auto p-2 sm:p-4 md:p-6 lg:p-8 space-y-6">
+    <div className="tb-wizard w-full mx-auto p-2 sm:p-4 md:p-6 lg:p-8 space-y-6">
       {/* ACTIVATION SUCCESS SCREEN */}
       {isActivated ? (
         <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 rounded-3xl p-6 sm:p-10 shadow-xl text-center space-y-6 animate-in fade-in zoom-in-95 duration-200">
@@ -727,7 +734,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
 
       <>
           {/* Stepper Progress Bar */}
-          <div className="flex items-center justify-center gap-2 sm:gap-4 my-6 py-2">
+          <div className="tb-wizard-stepper flex items-center justify-center gap-2 sm:gap-4 my-6 py-2">
             {[1, 2, 3, 4, 5].map((step) => (
               <React.Fragment key={step}>
                 <div
@@ -752,6 +759,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
             ))}
           </div>
 
+          <div key={currentStep} className={`tb-wizard-step is-${stepDir}`}>
           {/* STEP 1: CLASS & MEDIUM */}
           {currentStep === 1 && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
@@ -1779,12 +1787,13 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
             </div>
           )}
 
+          </div>
           {/* Wizard Footer Navigation */}
-          <div className="flex items-center justify-between pt-2">
+          <div className="tb-wizard-footer flex items-center justify-between pt-2">
             {currentStep > 1 ? (
               <button
                 type="button"
-                onClick={() => setCurrentStep((prev) => prev - 1)}
+                onClick={() => goStep(currentStep - 1)}
                 className="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-300 flex items-center gap-1.5 transition-colors"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -1795,7 +1804,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
             {currentStep < 5 ? (
               <button
                 type="button"
-                onClick={() => setCurrentStep((prev) => prev + 1)}
+                onClick={() => goStep(currentStep + 1)}
                 className="px-5 py-2.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1.5 shadow-md transition-all"
               >
                 {lang === "bn" ? "পরবর্তী ধাপ" : "Next Step"}
