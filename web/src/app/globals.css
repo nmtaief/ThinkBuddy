@@ -1955,6 +1955,39 @@ html{scrollbar-width:thin;scrollbar-color:var(--tb-line) transparent}
 .tb-written-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .tb-written-filters select{min-height:44px;font-size:14px}
 
+/* Homework CQ: one chapter, 4 questions, upload beside each */
+.tb-homework-cq{display:flex;flex-direction:column;gap:14px;min-width:0}
+.tb-homework-cq-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tb-homework-cq-head h3{margin:0 0 3px;font-size:18px}
+.tb-homework-cq-head p{margin:0;color:var(--tb-muted);font-size:13.5px}
+.tb-add-cq{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;font-size:13px;font-weight:700}
+.tb-add-cq-bottom{align-self:flex-start}
+.tb-homework-cq-set{padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.tb-homework-cq-picker{display:flex;align-items:flex-end;gap:8px}
+.tb-homework-cq-picker label{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--tb-muted)}
+.tb-homework-cq-picker select{width:100%;min-height:44px;font-size:14px;padding:8px 10px;border:1px solid var(--tb-line);border-radius:10px;background:var(--tb-surface);color:var(--tb-text)}
+.tb-homework-cq-remove-set{width:44px;height:44px;flex-shrink:0;border:1px solid var(--tb-line);border-radius:10px;background:var(--tb-surface);color:var(--tb-muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.tb-homework-cq-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.tb-homework-cq-item{display:flex;gap:12px;padding:14px 2px;border-top:1px solid var(--tb-line);min-width:0}
+.tb-homework-cq-item:first-child{border-top:none;padding-top:2px}
+.tb-homework-cq-letter{width:32px;height:32px;flex-shrink:0;border-radius:50%;background:var(--tb-wash);border:1px solid var(--tb-line);color:var(--tb-accent);font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.tb-homework-cq-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}
+.tb-homework-cq-question{margin:4px 0 0;font-size:14.5px;font-weight:650;line-height:1.55;overflow-wrap:anywhere}
+.tb-homework-cq-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tb-upload-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:7px 12px;font-size:12.5px;font-weight:700;cursor:pointer}
+.tb-upload-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.tb-homework-cq-done{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;color:var(--tb-accent)}
+.tb-homework-cq-preview{position:relative;max-width:340px}
+.tb-homework-cq-preview img{display:block;width:100%;max-height:240px;object-fit:contain;border:1px solid var(--tb-line);border-radius:12px;background:var(--tb-wash)}
+.tb-homework-cq-preview button{position:absolute;top:6px;right:6px;width:32px;height:32px;border:none;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.tb-homework-cq-model-toggle{align-self:flex-start;background:none;border:none;padding:4px 0;color:var(--tb-accent);font-size:13px;font-weight:700;cursor:pointer;min-height:36px}
+.tb-homework-cq-model{font-size:13.5px;line-height:1.65;background:var(--tb-wash);border:1px solid var(--tb-line);border-radius:12px;padding:12px;overflow-wrap:anywhere}
+.tb-cq-photo-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tb-cq-photo-preview{position:relative;max-width:260px}
+.tb-cq-photo-preview img{display:block;width:100%;max-height:200px;object-fit:contain;border:1px solid var(--tb-line);border-radius:12px;background:var(--tb-wash)}
+.tb-cq-photo-preview button{position:absolute;top:6px;right:6px;width:32px;height:32px;border:none;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+@media (max-width:560px){.tb-homework-cq-set{padding:13px}.tb-homework-cq-item{gap:9px}.tb-homework-cq-letter{width:28px;height:28px}.tb-add-cq-bottom{width:100%;justify-content:center}}
+
 /* Setup wizard overlay (first login + Plan Replan) */
 .tb-setup-overlay{position:fixed;inset:0;z-index:10001;background:var(--tb-bg);
   overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
