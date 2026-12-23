@@ -1066,7 +1066,8 @@ async def test_token_cost_accounting_and_telemetry_hygiene(
 
     # Verify UsageCounter table
     async with AsyncSessionLocal() as session:
-        today = datetime.now(UTC).date()
+        from core.chat.cost_limit import dhaka_today
+        today = dhaka_today()  # service counters use Dhaka date
         counter_stmt = select(UsageCounter).where(
             UsageCounter.student_id == student.id,
             UsageCounter.date == today,
@@ -1323,7 +1324,8 @@ async def test_chat_idempotent_retry_not_double_counted_against_quota(
     msg1_data = res_msg1.json()
 
     # Verify quota counter is exactly 1
-    today = utcnow().date()
+    from core.chat.cost_limit import dhaka_today
+    today = dhaka_today()  # service counters use Dhaka date
     async with AsyncSessionLocal() as session:
         stmt = select(UsageCounter).where(
             UsageCounter.student_id == student.id,
