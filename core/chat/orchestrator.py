@@ -721,7 +721,7 @@ def _knowledge_fallback_label(language: str) -> str:
     }.get(language, "Note: I could not find this clearly in your textbook, so the explanation below is from general knowledge — not a textbook citation.")
 
 
-def _knowledge_fallback_messages(content: str, language: str, chunks) -> list[dict]:
+def _knowledge_fallback_messages(content: str, language: str, chunks, chapter_hint_text: str = "") -> list[dict]:
     """DeepSeek knowledge fallback when retrieval is weak/topic-only.
 
     Answer helpfully from general knowledge, clearly labelled as not
@@ -729,6 +729,8 @@ def _knowledge_fallback_messages(content: str, language: str, chunks) -> list[di
     page, chapter or exercise data.
     """
     hints = ""
+    if chapter_hint_text:
+        hints += "\nTextbook chapter from heading index (trust this over guessing): " + chapter_hint_text
     if chunks:
         hints = "\nPossible topic hints only (may be incomplete/irrelevant, do not cite): " + "; ".join(
             f"{getattr(c,'book_title','')} {getattr(c,'chapter_title','')} {getattr(c,'subsection_title','')}".strip()
@@ -1857,7 +1859,7 @@ class ChatOrchestrator:
             fallback_text = _not_found_text(language)
             try:
                 _fb = await gateway.generate_chat(
-                    _knowledge_fallback_messages(prompt_question, language, chunks),
+                    _knowledge_fallback_messages(prompt_question, language, chunks, chapter_hint_text=__import__('core.chat.concept_index', fromlist=['chapter_hint']).chapter_hint(effective_scope.get('class_level'), effective_scope.get('subject') or extracted_intent.subject, effective_scope.get('chapter'))),
                     timeout=35.0,
                     max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
                 from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRFB
@@ -2455,7 +2457,7 @@ class ChatOrchestrator:
             fallback_text = _not_found_text(language)
             try:
                 _fb = await gateway.generate_chat(
-                    _knowledge_fallback_messages(prompt_question, language, chunks),
+                    _knowledge_fallback_messages(prompt_question, language, chunks, chapter_hint_text=__import__('core.chat.concept_index', fromlist=['chapter_hint']).chapter_hint(effective_scope.get('class_level'), effective_scope.get('subject') or extracted_intent.subject, effective_scope.get('chapter'))),
                     timeout=35.0,
                     max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
                 from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRFB

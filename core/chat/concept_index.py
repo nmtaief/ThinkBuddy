@@ -203,3 +203,26 @@ def heading_hint_text(matches: list[dict[str, Any]]) -> str:
             f"({m.get('ct')}), heading '{m.get('h')}', {pages}"
         )
     return "; ".join(parts)
+
+
+def chapter_hint(class_level: int | None, subject: str | None, chapter: Any) -> str:
+    """Chapter title/headings/pages from the index for explicit asks
+    whose exact exercise/page retrieval was weak, so the fallback
+    never guesses the wrong chapter topic."""
+    if not chapter:
+        return ""
+    rows = [
+        e for e in load_index().get("entries", [])
+        if str(e.get("ch")) == str(chapter)
+        and (not class_level or e.get("c") == class_level or (class_level in (9, 10) and e.get("c") == 9))
+        and (not subject or e.get("s") == subject)
+    ]
+    if not rows:
+        return ""
+    rows.sort(key=lambda e: e.get("p") or 0)
+    first = rows[0]
+    heads = ", ".join(dict.fromkeys(str(e.get("h")) for e in rows[:4]))
+    return (
+        f"Class {first.get('c')} {first.get('b')} chapter {chapter} is "
+        f"'{first.get('ct')}' (headings: {heads}; pages {first.get('p')}-{rows[-1].get('pe')})"
+    )
