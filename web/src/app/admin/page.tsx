@@ -2,6 +2,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
+// @ts-ignore plain-JS module with unit tests
+import { buildAdminSheets, buildXlsx } from "@/lib/admin-export";
 
 type Tab = "overview" | "users" | "requests" | "tokens" | "api" | "graph" | "system";
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -109,6 +111,42 @@ export default function AdminPage() {
     setTestResult(j.success ? `✅ ${j.model_used} · ${j.latency_ms}ms · ${j.tokens_in}+${j.tokens_out} tokens — ${j.content}` : `❌ ${j.error || `HTTP ${r.status}`}`);
   }
 
+  const [exporting, setExporting] = useState(false);
+  // Snapshot export for private Google Drive. Live user data stays in Neon;
+  // the app holds no Google credentials, so this downloads a date-stamped
+  // .xlsx the admin drops into Drive (never anyone-with-link: user data).
+  async function exportExcel() {
+    if (exporting) return;
+    setExporting(true); setNotice("Building Excel export…");
+    try {
+      const pageAll = async (base: string, key: string) => {
+        const rows: any[] = []; let total = 0;
+        for (let offset = 0; offset < 2000; offset += 200) {
+          const j = await getJson(`${base}${base.includes("?") ? "&" : "?"}limit=200&offset=${offset}`);
+          if (!j) break;
+          total = j.total ?? total;
+          rows.push(...(j[key] || []));
+          if (rows.length >= total || !(j[key] || []).length) break;
+        }
+        return { rows, total };
+      };
+      const [u, r, d, t, cache] = await Promise.all([
+        pageAll("/api/admin/users", "users"), pageAll("/api/admin/requests", "requests"),
+        getJson("/api/admin/dashboard"), getJson("/api/admin/token-usage?days=30"),
+        getJson("/api/admin/answer-cache/stats"),
+      ]);
+      const now = new Date();
+      const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
+      const sheets = buildAdminSheets({ dashboard: d, users: u.rows, usersTotal: u.total, requests: r.rows, requestsTotal: r.total, usage: t, cache, exportedAt: now.toISOString() });
+      const bytes = buildXlsx(sheets);
+      const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = `thinkbuddy-admin-${stamp}.xlsx`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      setNotice(`Exported thinkbuddy-admin-${stamp}.xlsx (${u.rows.length} users, ${r.rows.length} requests; sheets: Summary, Users, Requests, Token Usage, Cache). Drop it into your private Google Drive — do not share anyone-with-link, it contains user emails/requests. No passwords, PIN or API keys are included.`);
+    } catch { setNotice("Export failed — refresh and try again."); }
+    finally { setExporting(false); }
+  }
   const maxDay = useMemo(() => Math.max(1, ...(usage?.daily_trend || []).map((d: any) => d.total_tokens || 0)), [usage]);
   if (authed === null) return <div className="adm-center">Loading admin…<style>{CSS}</style></div>;
   if (!authed) return (
@@ -142,6 +180,7 @@ export default function AdminPage() {
           <span className={dash?.deepseek?.configured ? "dot ok" : "dot bad"} /> DeepSeek {dash?.deepseek?.configured ? "on" : "off"}
           <button onClick={toggleTheme}>{theme === "light" ? "☾ Dark" : "☀ Light"}</button>
           <button onClick={load} disabled={refreshing}>{refreshing ? "↻ Refreshing…" : "↻ Refresh"}</button>
+          <button onClick={exportExcel} disabled={exporting}>{exporting ? "Exporting…" : "⬇ Export to Drive Excel (.xlsx)"}</button>
           {lastRefreshed && <span>Updated {lastRefreshed.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>}
           <button onClick={async () => { await fetch("/api/admin/verify-pin", { method: "DELETE" }); setAuthed(false); }}>Logout</button>
           <Link href="/">← Site</Link>

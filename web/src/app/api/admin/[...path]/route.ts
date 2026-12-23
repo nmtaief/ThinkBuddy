@@ -20,7 +20,7 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
   if (path.some((s) => { const d = decodeURIComponent(s); return d.includes("..") || d.includes("/") || d.includes("\\") || d.includes("\0"); }))
     return NextResponse.json({ error: { code: "PATH_TRAVERSAL_DETECTED" } }, { status: 400, headers: NO_STORE });
   const subPath = path.join("/");
-  const allowed = ["dashboard", "users", "requests", "token-usage", "graph", "system", "ai-tutor", "analytics", "content", "privacy"];
+  const allowed = ["dashboard", "users", "requests", "token-usage", "graph", "system", "ai-tutor", "analytics", "content", "privacy", "answer-cache"];
   if (!allowed.some((p) => subPath === p || subPath.startsWith(p + "/")))
     return NextResponse.json({ error: { code: "FORBIDDEN_PATH" } }, { status: 403, headers: NO_STORE });
   const qs = req.nextUrl.search || "";
