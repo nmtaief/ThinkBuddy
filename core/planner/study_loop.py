@@ -129,19 +129,35 @@ def reason_line(topic: dict[str, Any], kind: str, today: date) -> str:
     return f"{name}: " + ", ".join(bits) if bits else str(name)
 
 
+def _task(t: dict[str, Any], kind: str, mins: int, day: date,
+          focus: list[str]) -> dict[str, Any]:
+    return {
+        "topic_id": t.get("id"), "subject": t.get("subject"),
+        "subject_slug": t.get("subject_slug"),
+        "title": t.get("title"), "kind": kind, "minutes": mins,
+        "priority": priority(t, day, focus),
+        "score": t.get("score"),
+        "status": topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)),
+        "reason": reason_line(t, kind, day),
+        # Topper part match: routine task = one part note.
+        "part_id": t.get("part_id"), "part_title": t.get("part_title"),
+        "part_index": t.get("part_index"),
+        "part_count": t.get("part_count"),
+        "note_ids": t.get("note_ids") or [],
+        "part_minutes": t.get("part_minutes"),
+        "broad_points": t.get("broad_points") or [],
+    }
+
+
 def _pick(topics: list[dict[str, Any]], minutes: int, kind: str, today: date,
           focus: list[str], used: set[str], per_task: int = 25,
           scheduled: dict[str, int] | None = None) -> list[dict[str, Any]]:
     tasks, left = [], minutes
-    # Priority first, but each earlier day this week demotes a topic so the
-    # routine rotates instead of repeating day 1 seven times.
     ranked = sorted(topics, key=lambda t: -(
         priority(t, today, focus)
         - 35 * (scheduled or {}).get(str(t.get("id")), 0)))
     picked_subjects: dict[str, int] = {}
     while ranked and left > 0:
-        # Subject diversity inside one kind: a second Math node is demoted
-        # so the day's cycle mixes subjects instead of stacking one.
         ranked.sort(key=lambda t: -(
             priority(t, today, focus)
             - 35 * (scheduled or {}).get(str(t.get("id")), 0)
@@ -156,23 +172,70 @@ def _pick(topics: list[dict[str, Any]], minutes: int, kind: str, today: date,
         want = int(t.get('part_minutes') or per_task) if kind == 'study' else per_task
         mins = min(max(per_task, want), left) if kind == 'study' else min(per_task, left)
         left -= mins
-        tasks.append({
-            "topic_id": t.get("id"), "subject": t.get("subject"),
-            "subject_slug": t.get("subject_slug"),
-            "title": t.get("title"), "kind": kind, "minutes": mins,
-            "priority": priority(t, today, focus),
-            "score": t.get("score"),
-            "status": topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)),
-            "reason": reason_line(t, kind, today),
-            # Topper part match: routine task = one part note.
-            "part_id": t.get("part_id"), "part_title": t.get("part_title"),
-            "part_index": t.get("part_index"),
-            "part_count": t.get("part_count"),
-            "note_ids": t.get("note_ids") or [],
-            "part_minutes": t.get("part_minutes"),
-            "broad_points": t.get("broad_points") or [],
-        })
+        tasks.append(_task(t, kind, mins, today, focus))
     return tasks
+
+
+def _paired_quiz(study_tasks: list[dict[str, Any]], topics_by_id: dict[str, Any],
+                 minutes: int, day: date, focus: list[str],
+                 used: set[str]) -> tuple[list[dict[str, Any]], int]:
+    """Quiz budget split across today's study topics, in study order.
+
+    পড়বো → কুইজ দিব: every study chapter/part gets its own quiz right
+    after it, same topic/part, instead of all quizzes bunched at the end
+    on unrelated topics. Returns (quiz tasks in study order, leftover
+    minutes that exceed the 15-min per-quiz cap)."""
+    if minutes <= 0 or not study_tasks:
+        return [], minutes
+    n = len(study_tasks)
+    base, rem = divmod(minutes, n)
+    quizzes, leftover = [], 0
+    for i, st in enumerate(study_tasks):
+        mins = base + (1 if i < rem else 0)
+        if mins > 15:
+            leftover += mins - 15
+            mins = 15
+        if mins <= 0:
+            continue
+        t = topics_by_id.get(str(st.get("topic_id")))
+        if t is None:
+            leftover += mins
+            continue
+        used.add(f"quiz:{t.get('id')}")
+        q = _task(t, "quiz", mins, day, focus)
+        q["reason"] = f"{t.get('title')}: quiz right after studying it"
+        quizzes.append(q)
+    return quizzes, leftover
+
+
+def _sequence(study: list[dict[str, Any]], revision: list[dict[str, Any]],
+              quiz: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Order the day as study → its quiz → revision break → next pair.
+
+    Quiz tasks are matched to the study task with the same topic_id (the
+    paired quiz built above); unmatched quizzes (leftover pool picks) go
+    after the pairs, interleaved with remaining revisions. Minutes and
+    split totals are untouched — this only reorders."""
+    quiz_by_topic: dict[str, list[dict[str, Any]]] = {}
+    for q in quiz:
+        quiz_by_topic.setdefault(str(q.get("topic_id")), []).append(q)
+    rev = list(revision)
+    out: list[dict[str, Any]] = []
+    for st in study:
+        out.append(st)
+        paired = quiz_by_topic.get(str(st.get("topic_id"))) or []
+        if paired:
+            out.append(paired.pop(0))
+        if rev:
+            out.append(rev.pop(0))
+    extra_quiz = [q for qs in quiz_by_topic.values() for q in qs]
+    # Leftover quiz/revision alternate so neither bunches at the end.
+    while extra_quiz or rev:
+        if extra_quiz:
+            out.append(extra_quiz.pop(0))
+        if rev:
+            out.append(rev.pop(0))
+    return out
 
 
 def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dict[str, Any]]:
@@ -235,11 +298,18 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
         def _rot(pool):
             return sorted(pool, key=lambda t: scheduled_count.get(str(t.get("id")), 0))
         weak_new, revision, quiz_pool = _rot(weak_new), _rot(revision), _rot(quiz_pool)
-        tasks = (
-            _pick(weak_new, budget["study"], "study", day, focus, used, scheduled=scheduled_count)
-            + _pick(revision, budget["revision"], "revision", day, focus, used, per_task=15, scheduled=scheduled_count)
-            + _pick(quiz_pool, budget["quiz"], "quiz", day, focus, used, per_task=15, scheduled=scheduled_count)
-        )
+        study_tasks = _pick(weak_new, budget["study"], "study", day, focus, used, scheduled=scheduled_count)
+        revision_tasks = _pick(revision, budget["revision"], "revision", day, focus, used, per_task=15, scheduled=scheduled_count)
+        # Quiz is paired to today's study topics (same chapter/part),
+        # split across them; only minutes beyond the per-quiz cap fall
+        # back to the general quiz pool.
+        topics_by_id = {str(t.get("id")): t for t in topics}
+        quiz_tasks, quiz_left = _paired_quiz(
+            study_tasks, topics_by_id, budget["quiz"], day, focus, used)
+        if quiz_left > 0:
+            quiz_tasks += _pick(quiz_pool, quiz_left, "quiz", day, focus, used,
+                                per_task=15, scheduled=scheduled_count)
+        tasks = study_tasks + revision_tasks + quiz_tasks
         # Totals must equal the student's daily budget: unused revision/quiz
         # minutes (e.g. nothing due today) move to study/quiz, never vanish,
         # and no kind may push the day over budget.
@@ -281,8 +351,15 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                         "reason": f"{t.get('title')}: strong — small weekly slot to stay sharp",
                     })
         tasks = [t for t in tasks if t["minutes"] > 0]
-        for t in tasks:
-            scheduled_count[str(t["topic_id"])] = scheduled_count.get(str(t["topic_id"]), 0) + 1
+        # Final order: study → its quiz → revision, pair by pair. This is
+        # the order home path / Plan / wizard preview all render.
+        tasks = _sequence(
+            [t for t in tasks if t["kind"] == "study"],
+            [t for t in tasks if t["kind"] == "revision"],
+            [t for t in tasks if t["kind"] == "quiz"],
+        )
+        for topic_id in {str(t["topic_id"]) for t in tasks}:
+            scheduled_count[topic_id] = scheduled_count.get(topic_id, 0) + 1
         actual_split = {k: sum(t["minutes"] for t in tasks if t["kind"] == k)
                         for k in ("study", "revision", "quiz")}
         routine.append({

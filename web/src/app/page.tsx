@@ -113,12 +113,24 @@ function normalizeTodayPayload(raw: any, studentId: string): TodayPayload {
     } as StudyTask);
   };
 
-  const merged = [
-    ...(raw.study_tasks || []),
-    ...(raw.revision_tasks || []),
-    ...(raw.quiz_tasks || []),
-    ...(raw.homework_tasks || []),
-  ].map(toTask);
+  const studyT = (raw.study_tasks || []).map(toTask);
+  const quizT = (raw.quiz_tasks || []).map(toTask);
+  const revT = (raw.revision_tasks || []).map(toTask);
+  const hwT = (raw.homework_tasks || []).map(toTask);
+  // পড়বো → কুইজ দিব: each study task is followed immediately by its
+  // own quiz (same subject), then a revision break, then the next pair.
+  const merged: StudyTask[] = [];
+  for (const st of studyT) {
+    merged.push(st);
+    const qi = quizT.findIndex((q: StudyTask) => q.subject === st.subject);
+    if (qi >= 0) merged.push(quizT.splice(qi, 1)[0]);
+    if (revT.length) merged.push(revT.shift());
+  }
+  while (quizT.length || revT.length) {
+    if (quizT.length) merged.push(quizT.shift());
+    if (revT.length) merged.push(revT.shift());
+  }
+  merged.push(...hwT);
 
   if (merged.length === 0) return buildFallbackToday(studentId);
 
@@ -373,8 +385,8 @@ export default function Home() {
                 const quizM = Number(it.quiz_minutes) || Math.max(0, total - studyM - revM);
                 const parts: Array<["study" | "revision" | "quiz", string, number]> = [
                   ["study", "নতুন পড়া", studyM],
-                  ["revision", "স্পেসড রিভিশন", revM],
                   ["quiz", "কুইজ অনুশীলন", quizM],
+                  ["revision", "স্পেসড রিভিশন", revM],
                 ];
                 for (const [kind, label, mins] of parts) {
                   if (mins <= 0) continue;
