@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://thinkbuddy-web.vercel.app"),
   title: "ThinkBuddy – Smart Learning Companion",
   description:
-    "Smart routine, practice quiz and AI textbook companion for Class 6–10 NCTB students.",
+    "Smart routine, practice quiz and AI textbook companion for Class 6–Admission students (NCTB + HSC).",
   applicationName: "ThinkBuddy",
   manifest: "/manifest.json",
   icons: {
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "ThinkBuddy – Smart Learning Companion",
     description:
-      "Smart routine, practice quiz and AI textbook companion for Class 6–10 NCTB students.",
+      "Smart routine, practice quiz and AI textbook companion for Class 6–Admission students (NCTB + HSC).",
     url: "https://thinkbuddy-web.vercel.app",
     siteName: "ThinkBuddy",
     type: "website",
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     card: "summary",
     title: "ThinkBuddy – Smart Learning Companion",
     description:
-      "Smart routine, practice quiz and AI textbook companion for Class 6–10 NCTB students.",
+      "Smart routine, practice quiz and AI textbook companion for Class 6–Admission students (NCTB + HSC).",
     images: ["/icon.svg"],
   },
 };

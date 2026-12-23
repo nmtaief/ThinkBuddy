@@ -177,7 +177,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)", maxWidth: 960, margin: "0 auto", paddingBottom: 40 }}>
       <div className="card" style={{ padding: "var(--space-5)", display: "flex", flexDirection: "column", gap: 12 }}>
-        <h3 style={{ margin: 0, fontSize: "var(--text-lg)", fontWeight: 700 }}>{lang === "bn" ? "লিখিত প্রশ্ন ব্যাংক (৬-১০ সব বিষয়)" : "Written Question Bank (Class 6-10, all subjects)"}</h3>
+        <h3 style={{ margin: 0, fontSize: "var(--text-lg)", fontWeight: 700 }}>{lang === "bn" ? "লিখিত প্রশ্ন ব্যাংক (৬ষ্ঠ শ্রেণি–ভর্তি, সব বিষয়)" : "Written Question Bank (Class 6–Admission, all subjects)"}</h3>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <select value={wClass} onChange={(e) => setWClass(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
             <option value="">{lang === "bn" ? "সব শ্রেণি" : "All classes"}</option>
