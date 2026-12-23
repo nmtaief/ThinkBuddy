@@ -10,7 +10,7 @@ import {
 import { SessionUser } from "@/lib/types";
 import { GATEWAY_WAKEUP_MESSAGE_BN, isJsonResponse } from "@/lib/upstream";
 
-export const maxDuration = 10;
+export const maxDuration = 30;
 
 
 export async function POST(req: NextRequest) {
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
         "ngrok-skip-browser-warning": "1",
       },
       body: JSON.stringify({ email, password }),
-      signal: AbortSignal.timeout(8500),
+      signal: AbortSignal.timeout(25000),
     });
 
     if (backendRes.status === 429) {
@@ -70,26 +70,15 @@ export async function POST(req: NextRequest) {
 
     const data = await backendRes.json();
     if (!backendRes.ok) {
-      // Gateway wraps errors as {error:{code,message}}; passing the object
-      // through crashed the form into "Could not connect to the server".
-      const code = data?.detail?.code || data?.error?.code;
       return NextResponse.json(
-        {
-          error:
-            data?.detail?.message ||
-            data?.error?.message ||
-            (typeof data?.error === "string" ? data.error : null) ||
-            "Invalid email or password",
-          code,
-        },
+        { error: data?.detail?.message || data?.error?.message || (typeof data?.error === "string" ? data.error : "Invalid email or password") },
         { status: backendRes.status }
       );
     }
 
     const user: SessionUser = {
       id: data.user_id,
-      // Saved profile name, not the email prefix (name vanished on login).
-      name: data.display_name || String(email).split("@")[0],
+      name: String(email).split("@")[0],
       role: (data.role || "student") as "student" | "parent",
       student_id: data.role === "student" ? data.user_id : undefined,
       onboarding_completed: Boolean(data.onboarding_completed),

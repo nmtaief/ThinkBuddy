@@ -222,6 +222,7 @@ async def admin_users(
         .all()
     )
     last_active: dict[str, Any] = {}
+    loop_class: dict[str, Any] = {}
     if rows:
         ids = [u.id for u in rows]
         act = await db.execute(
@@ -230,6 +231,15 @@ async def admin_users(
             .group_by(ChatSession.student_id)
         )
         last_active = {str(k): v for k, v in act.all()}
+        settings_rows = await db.execute(
+            select(
+                StudentStudySettings.student_id, StudentStudySettings.ai_adjustments
+            ).where(StudentStudySettings.student_id.in_(ids))
+        )
+        for sid, adjustments in settings_rows.all():
+            state = (adjustments or {}).get("study_loop_v1") or {}
+            if state.get("class_level") is not None:
+                loop_class[str(sid)] = state.get("class_level")
     users = [
         {
             "id": str(u.id),
@@ -237,7 +247,7 @@ async def admin_users(
             "name": u.display_name,
             "email": u.email,
             "role": u.role,
-            "class_level": u.class_level,
+            "class_level": u.class_level or loop_class.get(str(u.id)),
             "status": u.status,
             "is_demo": u.is_demo,
             "auth_provider": u.auth_provider,
