@@ -348,6 +348,36 @@ def matched_note_excerpts(topics: list[dict[str, Any]],
     return out
 
 
+def matched_full_notes(topics: list[dict[str, Any]],
+                       class_level: int | None,
+                       limit: int = 3) -> list[dict[str, Any]]:
+    """Matched notes with FULL markdown (daily-note topic sections)."""
+    out: list[dict[str, Any]] = []
+    used: set[str] = set()
+    for topic in topics:
+        if len(out) >= limit:
+            break
+        summary = match_note_for_topic(topic, class_level, used)
+        if summary is None:
+            continue
+        used.add(summary["id"])
+        note = get_note(summary["id"]) or {}
+        out.append({
+            "note_id": summary["id"], "title": summary.get("title"),
+            "subject": summary.get("subject"),
+            "chapter": summary.get("chapter"), "part": summary.get("part"),
+            "class": summary.get("class"),
+            "class_label": summary.get("class_label"),
+            "thin": bool(summary.get("thin")),
+            "source_pages": summary.get("source_pages") or [],
+            "markdown": note.get("markdown", ""),
+            "excerpt": excerpt_from_markdown(note.get("markdown", ""), 600),
+            "task_title": topic.get("title"), "task_reason": topic.get("reason"),
+            "task_kind": topic.get("kind"), "task_minutes": topic.get("minutes"),
+        })
+    return out
+
+
 def sample_note_excerpts(class_level: int = 9,
                          limit: int = 3) -> list[dict[str, Any]]:
     """Deterministic demo sample: first non-thin notes of a few subjects."""
