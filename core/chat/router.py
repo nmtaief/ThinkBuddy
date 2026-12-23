@@ -269,3 +269,25 @@ async def send_chat_message(
         student_profile=student_profile,
         idempotency_key=eff_key,
     )
+
+
+@router.get("/heading-index/meta", summary="Textbook heading/definition index coverage")
+async def heading_index_meta(
+    current_user: Annotated[User, Depends(require_role("student"))],
+) -> dict[str, Any]:
+    from core.chat.concept_index import index_meta
+
+    return index_meta()
+
+
+@router.get("/heading-index/search", summary="Find which book/chapter/page covers a topic")
+async def heading_index_search(
+    current_user: Annotated[User, Depends(require_role("student"))],
+    q: Annotated[str, Query(min_length=2, max_length=200)],
+    class_level: Annotated[int | None, Query(ge=6, le=10)] = None,
+    subject: Annotated[str | None, Query(max_length=40)] = None,
+    limit: Annotated[int, Query(ge=1, le=10)] = 5,
+) -> dict[str, Any]:
+    from core.chat.concept_index import search_headings
+
+    return {"query": q, "matches": search_headings(q, class_level, subject, limit)}
