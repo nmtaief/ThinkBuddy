@@ -3,7 +3,7 @@
 One-page map of where things live and who owns state, so new features land
 in the existing structure instead of growing a parallel one. Deeper design
 docs are in `docs/` (start with `docs/01_ARCHITECTURE.md`); this file is the
-practical "where do I put this?" index. Updated 2026-12-23 (PR #136).
+practical "where do I put this?" index. Updated 2026-12-23 (PR #137).
 
 ## Runtime shape
 
@@ -83,6 +83,6 @@ belongs in `lib/`, not copied into both.
   extract to `lib/` with the next change there.
 - Root has legacy dirs (`api/`, `apps/`, `services/`, `design/`,
   `docs-generated/`, `reports/`) — audit before deleting; some may feed
-  scripts. Orphaned web components were removed in PR #136
+  scripts. Orphaned web components were removed in PR #137
   (LandingPage, AdminAITutorView, AnalyticsDashboard, english-writing-tutor,
   mastery-read-interface — 3,011 lines, zero references).
