@@ -240,9 +240,9 @@ async def admin_users(
         )
         profile_class = {str(k): v for k, v in prof.all()}
         settings_rows = await db.execute(
-            select(StudentStudySettings.student_id, StudentStudySettings.ai_adjustments).where(
-                StudentStudySettings.student_id.in_(ids)
-            )
+            select(
+                StudentStudySettings.student_id, StudentStudySettings.ai_adjustments
+            ).where(StudentStudySettings.student_id.in_(ids))
         )
         for sid, adjustments in settings_rows.all():
             state = (adjustments or {}).get("study_loop_v1") or {}
@@ -255,9 +255,9 @@ async def admin_users(
             "name": u.display_name,
             "email": u.email,
             "role": u.role,
-            "class_level": (
-                profile_class.get(str(u.id)) or u.class_level or loop_class.get(str(u.id))
-            ),
+            "class_level": profile_class.get(str(u.id))
+            or u.class_level
+            or loop_class.get(str(u.id)),
             "status": u.status,
             "is_demo": u.is_demo,
             "auth_provider": u.auth_provider,
