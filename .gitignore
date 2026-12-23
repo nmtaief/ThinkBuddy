@@ -53,6 +53,11 @@ cover/
 
 # Environments
 .env
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
 .venv
 env/
 venv/
