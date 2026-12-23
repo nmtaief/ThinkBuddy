@@ -942,7 +942,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                               )}
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-slate-800 dark:text-slate-200">{L(lang, "সিলেবাসে অন্তর্ভুক্ত:", "In syllabus:")} {fmtNum(lang, includedCount)}/{fmtNum(lang, sub.total_chapters)}</span>
+                              <span className="font-bold text-slate-800 dark:text-slate-200">{L(lang, "সিলেবাসে অন্তর্ভুক্ত:", "In syllabus:")} {fmtNum(lang, includedCount)}/{fmtNum(lang, sub.total_chapters ?? 0)}</span>
                               <span>•</span>
                               <span className="text-emerald-600 font-bold">{doneCount}{L(lang, "টি পড়া শেষ", " done")}</span>
                               <span>•</span>
