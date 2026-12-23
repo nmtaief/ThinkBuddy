@@ -52,10 +52,10 @@ class RetrievedChunk:
     chapter_title: str
     chapter_number: int | None
     printed_page: int  # User-visible printed textbook page (Rule 8)
-    printed_page_end: int = 0  # chunk may span into this page
     pdf_page_index: int  # Internal PDF page offset (Rule 8)
     text: str
     score: float
+    printed_page_end: int = 0  # chunk may span into this page
     exact_match: bool = False
     structured_miss: bool = False  # exact exercise/page absent; no chips
     subject: str = ""
