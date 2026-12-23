@@ -218,10 +218,9 @@ export const MathRenderer: React.FC<MathRendererProps> = ({ content, className =
       parsedHtml = parsedHtml.replace(key, val);
     }
 
-    // 5. Sanitize HTML with DOMPurify in browser environment
-    let clean = parsedHtml;
-    if (typeof window !== "undefined") {
-      clean = DOMPurify.sanitize(parsedHtml, {
+    // 5. Sanitize HTML with DOMPurify everywhere (isomorphic: SSR included,
+    // otherwise server-rendered HTML would reach the browser unsanitized)
+    const clean = DOMPurify.sanitize(parsedHtml, {
         ALLOWED_TAGS: [
           "span", "div", "p", "a", "strong", "em", "code", "pre", "br",
           "ul", "ol", "li", "h2", "h3", "h4",
@@ -229,12 +228,11 @@ export const MathRenderer: React.FC<MathRendererProps> = ({ content, className =
           "svg", "path", "line", "rect", "circle", "g", "annotation", "math", "semantics", "mrow"
         ],
         ALLOWED_ATTR: [
-          "class", "style", "aria-hidden", "aria-label", "role", "href", "target", "rel",
+          "class", "style", "aria-hidden", "aria-label", "role", "href", "rel",
           "viewBox", "xmlns", "d", "fill", "stroke", "width", "height", "colspan", "rowspan"
         ],
         ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
       });
-    }
 
     // Post-process to ensure external links are secure
     return clean.replace(/<a\s+(?:[^>]*?\s+)?href="([^"]*)"([^>]*)>/gi, (match, href, rest) => {
