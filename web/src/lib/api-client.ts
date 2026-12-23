@@ -115,7 +115,37 @@ export const apiClient = {
   // Legacy name kept for page.tsx handleLogin; this is the judges' demo login.
   login: (role: string, _name?: string) => demoLogin(role),
   logout,
-  getChildren: () => proxyFetch<any[]>("/v1/families/children"),
+  // Real linked children + real dashboard metrics. The old
+  // /families/children endpoint does not exist (proxy 403), so parent
+  // reload showed no/wrong child. Merge both real endpoints by id.
+  getChildren: async (): Promise<any[]> => {
+    const [linked, overview] = await Promise.all([
+      proxyFetch<any[]>("/v1/parents/me/students").catch(() => []),
+      proxyFetch<any>("/v1/parents/me/dashboard").catch(() => null),
+    ]);
+    const dash = new Map<string, any>(
+      (overview?.students || []).map((s: any) => [String(s.student?.student_id), s]));
+    return (Array.isArray(linked) ? linked : []).map((c: any) => {
+      const d = dash.get(String(c.student_id));
+      const prog = d?.progress || {};
+      const mastery = (d?.subjects_mastery || []).length
+        ? Math.round(100 * d.subjects_mastery.reduce(
+            (a: number, s: any) => a + (Number(s.mastery_score) || 0), 0)
+            / d.subjects_mastery.length)
+        : 0;
+      return {
+        student_id: String(c.student_id),
+        name: c.display_name || d?.student?.name || "",
+        class_level: c.class_level,
+        streak_days: prog.active_streak_days ?? 0,
+        today_minutes_spent: prog.total_minutes_studied ?? 0,
+        completion_rate: Math.round(prog.completion_rate_pct ?? 0),
+        mastery_percentage: mastery,
+        quiz_score_avg: prog.quiz_score_avg ?? null,
+        total_tasks_completed: prog.total_tasks_completed ?? 0,
+      };
+    });
+  },
   updateTaskStatus: (taskId: string, status: string) =>
     proxyFetch<{ status: string }>(`/v1/tasks/${encodeURIComponent(taskId)}`, {
       method: "PATCH",
@@ -306,6 +336,24 @@ export const apiClient = {
       body: JSON.stringify(lang ? { lang } : {}),
     }),
   getDailyNotes: (style?: string) => proxyFetch<any>(`/v1/daily-notes/today${style ? `?style=${encodeURIComponent(style)}` : ""}`),
+  // Topper parts (one-day broad-point parts + pre-made notes, 0 tokens).
+  getTopperPartsMeta: () => proxyFetch<any>("/v1/topper-parts/meta"),
+  getTopperParts: (opts: { classLevel: number; subject?: string; chapter?: string; limit?: number; offset?: number }) => {
+    const q = new URLSearchParams();
+    q.set("class_level", String(opts.classLevel));
+    if (opts.subject) q.set("subject", opts.subject);
+    if (opts.chapter) q.set("chapter", opts.chapter);
+    q.set("limit", String(Math.min(200, opts.limit ?? 50)));
+    q.set("offset", String(opts.offset ?? 0));
+    return proxyFetch<any>(`/v1/topper-parts?${q.toString()}`);
+  },
+  getTopperPart: (partId: string, locale?: "bn" | "en") =>
+    proxyFetch<any>(`/v1/topper-parts/${encodeURIComponent(partId)}${locale ? `?locale=${locale}` : ""}`),
+  postTopperPartProgress: (partId: string, action: "studied" | "revision") =>
+    proxyFetch<any>(`/v1/topper-parts/${encodeURIComponent(partId)}/progress`, {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    }),
   setDailyNotesEnabled: (enabled: boolean) =>
     proxyFetch<any>("/v1/daily-notes/settings", {
       method: "PUT",

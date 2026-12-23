@@ -347,8 +347,15 @@ def parse_structured_intent(query: str) -> StructuredIntent | None:
         q,
     )
     if m:
-        return StructuredIntent("page", page=int(m.group(1) or m.group(2) or m.group(3)),
-                                subject=subject, class_level=cls)
+        _ch_m = re.search(
+            r"(?:chapter|ch|chap|অধ্যায়|অধ্যায়|oddhay|oddhyay)"
+            r"\s*(?:er|এর|of)?\s*(\d+)(?:\.(\d+))?", q)
+        return StructuredIntent(
+            "page", page=int(m.group(1) or m.group(2) or m.group(3)),
+            chapter=int(_ch_m.group(1)) if _ch_m else None,
+            section=(f"{_ch_m.group(1)}.{_ch_m.group(2)}"
+                     if _ch_m and _ch_m.group(2) else None),
+            subject=subject, class_level=cls)
     unit = lesson = part = None
     mu = re.search(r"\bunit\s*[-–]?\s*(\d+)", q)
     if mu:
@@ -1281,6 +1288,14 @@ class HybridGraphRetriever:
                     score += 5
                 if _actual_page_in_text(text, intent.page):
                     score += 40  # running-header corroboration
+                if intent.chapter is not None:
+                    _meta_ch = effective_chapter(props)
+                    if _meta_ch == intent.chapter:
+                        score += 90  # asked chapter's page, not any chapter's
+                    elif _meta_ch is not None and abs(_meta_ch - intent.chapter) == 1:
+                        score += 10  # boundary-labelled chunk
+                    elif _meta_ch is not None:
+                        score -= 160  # wrong chapter (audit: ch11 for ch1)
                 # Stored printed_page is offset (-4 in most books):
                 # matching it alone is the WRONG page, never boost it
                 # when true/offset page disagrees (audit page 2/5).
@@ -1503,6 +1518,14 @@ class HybridGraphRetriever:
                     and (intent.section or intent.part)):
                 return []
             chosen[scored[0][0].id] = scored[0]
+        if intent.chapter is not None and intent.kind in ("chapter", "page", "subsection"):
+            _exact_ch = [n for n, _s in chosen.values()
+                         if effective_chapter(n.properties) == intent.chapter]
+            if _exact_ch:
+                chosen = {
+                    nid: (n, s) for nid, (n, s) in chosen.items()
+                    if effective_chapter(n.properties) is None
+                    or abs(effective_chapter(n.properties) - intent.chapter) <= 1}
         by_book_page = {}
         for node in chunks:
             by_book_page.setdefault(

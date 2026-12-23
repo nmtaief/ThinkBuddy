@@ -534,6 +534,7 @@ class QuizService:
             attempt_token=attempt.attempt_token,
             total_items=len(items),
             matched_scope=getattr(self.builder, "last_matched_scope", None),
+            scope_counts=getattr(self.builder, "last_scope_counts", {}) or {},
             current_item=first_item_public,
         )
 

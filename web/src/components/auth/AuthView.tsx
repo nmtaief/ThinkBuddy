@@ -159,7 +159,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
         <div className="tb-hero">
           <div className="tb-wrap tb-hero-grid">
             <div>
-              <span className="tb-mono">{L(lang, "৬ষ্ঠ–১০ম শ্রেণি · এনসিটিবি সিলেবাস", "Class 6–10 · NCTB syllabus")}</span>
+              <span className="tb-mono">{L(lang, "৬ষ্ঠ শ্রেণি–ভর্তি · এনসিটিবি + HSC সিলেবাস", "Class 6–Admission · NCTB + HSC syllabus")}</span>
               <h1>
                 {lang === "bn" ? <>অধ্যায়টি পড়ো।<br /><em>প্রমাণ</em> করো শিখেছো।</> : <>Study the chapter.<br /><em>Prove</em> you learned it.</>}
               </h1>
@@ -254,7 +254,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             <div className="tb-stat"><CountUp value={67} /><span>{L(lang, "জ্ঞানভাণ্ডারে এনসিটিবি বই", "NCTB books in the knowledge base")}</span></div>
             <div className="tb-stat"><CountUp value={14283} /><span>{L(lang, "বোর্ড ও অনুশীলনী প্রশ্ন, অধ্যায় অনুযায়ী", "Board and practice questions, mapped to chapters")}</span></div>
             <div className="tb-stat"><CountUp value={20} /><span>{L(lang, "প্রতিটি টপিকের পর MCQ", "MCQs after every topic you study")}</span></div>
-            <div className="tb-stat"><b>6–10</b><span>{L(lang, "শ্রেণি, বাংলা ও ইংরেজি মাধ্যম", "Classes covered, Bangla and English medium")}</span></div>
+            <div className="tb-stat"><b>6–Admission</b><span>{L(lang, "শ্রেণি ৬ থেকে HSC ও বিশ্ববিদ্যালয় ভর্তি", "Class 6 through HSC and university admission")}</span></div>
           </div>
         </div>
 
@@ -373,7 +373,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
               <Logo size={36} />
               ThinkBuddy<span className="dot">.</span>
             </span>
-            <span>{L(lang, "ThinkBuddy © 2026 · ৬ষ্ঠ–১০ম শ্রেণি · এনসিটিবি সিলেবাস", "ThinkBuddy © 2026 · Class 6–10 · NCTB syllabus")}</span>
+            <span>{L(lang, "ThinkBuddy © 2026 · ৬ষ্ঠ শ্রেণি–ভর্তি · এনসিটিবি + HSC সিলেবাস", "ThinkBuddy © 2026 · Class 6–Admission · NCTB + HSC syllabus")}</span>
           </div>
         </div>
       </footer>

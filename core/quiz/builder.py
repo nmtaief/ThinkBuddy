@@ -42,6 +42,7 @@ class QuizBuilderService:
         # Honest scope of the last practice selection (chapter+class,
         # subject+class, ...), surfaced on StartAttemptResponse.
         self.last_matched_scope: str | None = None
+        self.last_scope_counts: dict[str, int] = {}
 
     async def build_quiz(
         self,
@@ -98,8 +99,13 @@ class QuizBuilderService:
         if mode == "practice":
             try:
                 from core.quiz.seed_bank import (
-                    ensure_class6_10_qbank, ensure_drive_qbank, ensure_open_qbanks,
+                    ensure_class6_10_qbank, ensure_drive_qbank,
+                    ensure_hsc_qbank, ensure_open_qbanks,
                 )
+                if class_level is not None and class_level >= 11:
+                    # HSC/admission items live in shards; seed them into
+                    # the practice pool or 11/12 serve 0 and 13 serves SSC.
+                    await ensure_hsc_qbank(self.db)
                 await ensure_drive_qbank(self.db)
                 await ensure_class6_10_qbank(self.db)
                 await ensure_open_qbanks(self.db)
@@ -120,10 +126,27 @@ class QuizBuilderService:
         slugs = subject_slugs(subject)
         class_values = class_level_values(class_level)
         tokens = chapter_tokens(chapter)
+        # Exact chapter name (routine titles are "Subject — Chapter";
+        # bank rubric.chapter is the chapter title). Token-OR matching
+        # diluted exact chapters with any chapter sharing one word.
+        chapter_name = ""
+        if chapter:
+            chapter_name = str(chapter).strip()
+            for sep in (" — ", " – ", " - "):
+                if sep in chapter_name:
+                    chapter_name = chapter_name.rsplit(sep, 1)[-1].strip()
+                    break
+            chapter_name = re.sub(
+                r"^(?:chapter|ch|অধ্যায়|অধ্যায়)\s*[0-9০-৯]+\s*[:.\-–]?\s*",
+                "", chapter_name, flags=re.I).strip()
+            if len(chapter_name) < 3 or chapter_name.isdigit():
+                chapter_name = ""
         self.last_matched_scope = None
+        self.last_scope_counts = {}
 
         def _stmt(*, use_chapter: bool, use_class: bool, use_language: bool,
-                  use_level_board: bool, use_concept: bool = True):
+                  use_level_board: bool, use_concept: bool = True,
+                  exact_chapter: bool = False):
             stmt = select(Question).where(
                 Question.review_status == "approved",
                 Question.type.in_(["mcq", "short"]),
@@ -144,7 +167,11 @@ class QuizBuilderService:
             if use_class and class_values:
                 stmt = stmt.where(
                     Question.rubric["class_level"].astext.in_(class_values))
-            if use_chapter and tokens:
+            if exact_chapter and chapter_name:
+                stmt = stmt.where(
+                    Question.rubric["chapter"].astext.ilike(
+                        f"%{chapter_name}%"))
+            elif use_chapter and tokens:
                 stmt = stmt.where(or_(*[
                     Question.rubric["chapter"].astext.ilike(f"%{tok}%")
                     for tok in tokens
@@ -163,6 +190,18 @@ class QuizBuilderService:
                 suffix = "" if use_language or not language else "+language_relaxed"
                 for use_level_board in (True, False):
                     lb = "" if use_level_board or not (level or board) else "+level_relaxed"
+                    if chapter_name and class_values:
+                        tiers.append((f"exact-chapter+class{lb}{suffix}", dict(
+                            use_chapter=True, use_class=True,
+                            use_language=use_language,
+                            use_level_board=use_level_board,
+                            use_concept=False, exact_chapter=True)))
+                    elif chapter_name:
+                        tiers.append((f"exact-chapter{lb}{suffix}", dict(
+                            use_chapter=True, use_class=False,
+                            use_language=use_language,
+                            use_level_board=use_level_board,
+                            use_concept=False, exact_chapter=True)))
                     if tokens and class_values:
                         tiers.append((f"chapter+class{lb}{suffix}", dict(
                             use_chapter=True, use_class=True,
@@ -201,6 +240,7 @@ class QuizBuilderService:
                 if len(candidates) >= question_count:
                     break
                 stmt = _stmt(**kw).order_by(func.random()).limit(300)
+                _before = len(candidates)
                 for q in (await self.db.execute(stmt)).scalars().all():
                     stem = q.stem or {}
                     text = stem.get("text") or stem.get("question") or str(stem)
@@ -210,6 +250,10 @@ class QuizBuilderService:
                         seen_ids.add(q.id)
                         seen_stems.add(key)
                         candidates.append(q)
+                if len(candidates) > _before:
+                    self.last_scope_counts[scope] = (
+                        self.last_scope_counts.get(scope, 0)
+                        + len(candidates) - _before)
                 if candidates:
                     self.last_matched_scope = scope
             if not candidates:

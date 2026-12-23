@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
       name: data.user?.display_name || data.user?.name || name,
       role: resolvedRole,
       student_id: data.user?.student_id,
-      active_child_id: resolvedRole === "parent" ? (data.user?.active_child_id || "stu_101") : undefined,
+      active_child_id: resolvedRole === "parent" ? (data.user?.active_child_id) : undefined,
     };
 
     // Session rotation: generate new session ID and revoke old session

@@ -391,10 +391,10 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                 <span>LearnSphere AI Track • AI Teacher Domain</span>
               </div>
               <h1 style={{ fontSize: "clamp(32px, 5vw, 54px)", fontWeight: 900, letterSpacing: "-0.03em", margin: "0 0 16px", color: "var(--tb-ink)", lineHeight: 1.15 }}>
-                ThinkBuddy: The AI Teacher for the Next 100 Million Students
+                ThinkBuddy: An AI Teacher for Bangladeshi Students, Class 6 to Admission
               </h1>
               <p style={{ fontSize: "clamp(16px, 2.5vw, 20px)", color: "var(--tb-muted)", lineHeight: 1.6, margin: "0 auto 24px", maxWidth: 740 }}>
-                100% textbook-grounded, bilingual (Bangla & English) AI personal tutor bridging the $4B private tutoring divide with camera-based handwritten homework evaluation and adaptive spaced repetition.
+                Bilingual (Bangla & English) AI tutor grounded in NCTB textbooks for Class 6–10, with original HSC/admission notes and questions for Class 11–12 and university admission, plus adaptive spaced repetition.
               </p>
               <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
                 <Link href="/" style={{ padding: "12px 28px", borderRadius: 10, backgroundColor: "var(--tb-accent)", color: "var(--color-text-inverse)", fontWeight: 700, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
@@ -418,9 +418,9 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 20, marginTop: 20 }}>
                 <div style={{ backgroundColor: "var(--tb-wash)", padding: 20, borderRadius: 12, border: "1px solid var(--tb-wash)" }}>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--tb-wrong)", margin: "0 0 8px" }}>$4B+ Private Coaching Drain</h3>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--tb-wrong)", margin: "0 0 8px" }}>Private Coaching Drain</h3>
                   <p style={{ fontSize: 14, color: "var(--tb-muted)", lineHeight: 1.6, margin: 0 }}>
-                    Over 70% of households in Bangladesh spend up to 40% of disposable income on unregulated private tuition due to overcrowded classrooms and lack of 1-on-1 feedback.
+                    Many households in Bangladesh pay for private tuition because overcrowded classrooms leave little room for 1-on-1 feedback.
                   </p>
                 </div>
                 <div style={{ backgroundColor: "var(--tb-wash)", padding: 20, borderRadius: 12, border: "1px solid var(--tb-wash)" }}>
@@ -432,7 +432,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                 <div style={{ backgroundColor: "var(--tb-wash)", padding: 20, borderRadius: 12, border: "1px solid var(--tb-wash)" }}>
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--tb-wrong)", margin: "0 0 8px" }}>The "Pen & Paper Gap"</h3>
                   <p style={{ fontSize: 14, color: "var(--tb-muted)", lineHeight: 1.6, margin: 0 }}>
-                    Real board examinations require solving 10-mark Creative Questions (ক, খ, গ, ঘ) by hand in physical notebooks with math equations and diagrams. No EdTech grades physical notebook submissions.
+                    Real board examinations require solving 10-mark Creative Questions (ক, খ, গ, ঘ) by hand in physical notebooks with math equations and diagrams. Notebook work is hard for purely video-based EdTech to review.
                   </p>
                 </div>
               </div>
@@ -451,7 +451,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                   <div style={{ fontSize: 20, marginBottom: 8 }}></div>
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--tb-highlight)", margin: "0 0 8px" }}>Textbook-Grounded RAG</h3>
                   <p style={{ fontSize: 14, color: "var(--tb-muted)", lineHeight: 1.6, margin: 0 }}>
-                    Every AI explanation provides exact textbook citations down to the chapter and printed page number (e.g. Science Ch 4, Page 43). Zero hallucinations guaranteed.
+                    Textbook answers cite the chapter and printed page when retrieval finds a verified match; when it does not, Buddy says so instead of inventing a citation. HSC answers explain in our own words from syllabus topics, without quoting private-author books.
                   </p>
                 </div>
                 <div style={{ backgroundColor: "var(--tb-wash)", padding: 20, borderRadius: 12, border: "1px solid var(--tb-wash)" }}>
@@ -474,10 +474,10 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
             {/* 3. Market Opportunity & Business Model */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", gap: 24 }}>
               <section style={{ backgroundColor: "var(--tb-surface)", borderRadius: 16, border: "1px solid var(--tb-line)", padding: "28px 32px" }}>
-                <h3 style={{ fontSize: 20, fontWeight: 800, color: "var(--tb-ink)", margin: "0 0 16px" }}>Market Opportunity ($6B+ TAM)</h3>
+                <h3 style={{ fontSize: 20, fontWeight: 800, color: "var(--tb-ink)", margin: "0 0 16px" }}>Market Opportunity</h3>
                 <ul style={{ paddingLeft: 20, color: "var(--tb-muted)", fontSize: 14, lineHeight: 1.8, margin: 0 }}>
-                  <li><strong style={{ color: "var(--tb-ink)" }}>Primary Market:</strong> 20M+ secondary and high school students in Bangladesh (Class 6 to SSC).</li>
-                  <li><strong style={{ color: "var(--tb-ink)" }}>Expansion:</strong> 220M+ students in South Asia (India, Pakistan, Nepal) with identical syllabus structures and high coaching reliance.</li>
+                  <li><strong style={{ color: "var(--tb-ink)" }}>Primary Market:</strong> Secondary, HSC and admission students in Bangladesh (Class 6 to university admission).</li>
+                  <li><strong style={{ color: "var(--tb-ink)" }}>Expansion:</strong> Other Bangla-medium curricula first; each new syllabus needs its own textbook grounding.</li>
                   <li><strong style={{ color: "var(--tb-ink)" }}>Smartphone Penetration:</strong> 75%+ mobile internet adoption across youth demographics in target regions.</li>
                 </ul>
               </section>
@@ -485,7 +485,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
               <section style={{ backgroundColor: "var(--tb-surface)", borderRadius: 16, border: "1px solid var(--tb-line)", padding: "28px 32px" }}>
                 <h3 style={{ fontSize: 20, fontWeight: 800, color: "var(--tb-ink)", margin: "0 0 16px" }}>Business Model & Monetization</h3>
                 <ul style={{ paddingLeft: 20, color: "var(--tb-muted)", fontSize: 14, lineHeight: 1.8, margin: 0 }}>
-                  <li><strong style={{ color: "var(--tb-ink)" }}>Freemium B2C:</strong> Free daily syllabus & practice quizzes; ৳299/month ($2.50) subscription for unlimited AI handwritten homework evaluation and parent reporting.</li>
+                  <li><strong style={{ color: "var(--tb-ink)" }}>Freemium B2C:</strong> Free daily syllabus & practice quizzes; ৳299/month ($2.50) subscription for AI handwritten homework evaluation and parent reporting.</li>
                   <li><strong style={{ color: "var(--tb-ink)" }}>B2B School Enterprise:</strong> ৳40/student/month for automated homework checking and school-wide learning analytics dashboards.</li>
                   <li><strong style={{ color: "var(--tb-ink)" }}>Affordability:</strong> 90% cheaper than traditional private coaching centers ($30–$50/mo).</li>
                 </ul>
@@ -508,7 +508,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                   <tbody>
                     <tr style={{ borderBottom: "1px solid var(--tb-line)" }}>
                       <td style={{ padding: "12px 16px", fontWeight: 600 }}>NCTB Curriculum Grounding</td>
-                      <td style={{ padding: "12px 16px", color: "var(--tb-accent)" }}>✓ 100% Verified Page Citations</td>
+                      <td style={{ padding: "12px 16px", color: "var(--tb-accent)" }}>✓ Verified page citations when matched</td>
                       <td style={{ padding: "12px 16px", color: "var(--tb-wrong)" }}>✗ Hallucinates / No Citations</td>
                       <td style={{ padding: "12px 16px", color: "var(--tb-muted)" }}>~ Partial (Static PDFs)</td>
                     </tr>
@@ -746,10 +746,10 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
         {activeTab === "dashboard" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 36 }}>
             <div>
-              <span style={{ fontSize: 12, fontWeight: 700, color: "var(--tb-accent)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Live Production Metrics</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: "var(--tb-accent)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Production Summary</span>
               <h1 style={{ fontSize: 36, fontWeight: 900, color: "var(--tb-ink)", margin: "6px 0 12px" }}>System Health & State Dashboard</h1>
               <p style={{ fontSize: 15, color: "var(--tb-muted)", maxWidth: 800, lineHeight: 1.6 }}>
-                Real-time operational verification: curriculum coverage, test passes, MCP server status, and deployment integrity.
+                Operational summary: curriculum coverage, MCP server status, and deployment targets. Live health is checked on the production endpoints, not asserted here.
               </p>
             </div>
 
@@ -758,7 +758,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
               <div style={{ backgroundColor: "var(--tb-surface)", padding: 20, borderRadius: 12, border: "1px solid var(--tb-line)" }}>
                 <span style={{ fontSize: 12, color: "var(--tb-muted)", fontWeight: 600 }}>CI/CD Regression Suite</span>
                 <div style={{ fontSize: 32, fontWeight: 900, color: "var(--tb-accent)", margin: "4px 0" }}>11 / 11</div>
-                <span style={{ fontSize: 12, color: "var(--tb-accent)" }}>✓ 100% Tests Passing (307ms)</span>
+                <span style={{ fontSize: 12, color: "var(--tb-accent)" }}>Regression suite in repo tests/</span>
               </div>
               <div style={{ backgroundColor: "var(--tb-surface)", padding: 20, borderRadius: 12, border: "1px solid var(--tb-line)" }}>
                 <span style={{ fontSize: 12, color: "var(--tb-muted)", fontWeight: 600 }}>Curriculum Coverage</span>
@@ -793,7 +793,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                   <tbody>
                     <tr style={{ borderBottom: "1px solid var(--tb-line)" }}>
                       <td style={{ padding: "12px 14px", fontWeight: 700, color: "var(--tb-ink)" }}>Textbook-Cited RAG Tutor</td>
-                      <td style={{ padding: "12px 14px", color: "var(--tb-muted)" }}>Bilingual chat with exact book, chapter & printed page citations</td>
+                      <td style={{ padding: "12px 14px", color: "var(--tb-muted)" }}>Bilingual chat with book, chapter & printed page citations when a verified match is found</td>
                       <td style={{ padding: "12px 14px" }}><span style={{ backgroundColor: "var(--tb-accent-wash)", color: "var(--tb-accent)", padding: "2px 8px", borderRadius: 4, fontSize: 11, fontWeight: 700 }}>LIVE</span></td>
                       <td style={{ padding: "12px 14px", color: "var(--tb-highlight)" }}>Web / Mobile</td>
                     </tr>

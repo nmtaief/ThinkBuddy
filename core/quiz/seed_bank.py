@@ -363,3 +363,87 @@ async def ensure_open_qbanks(db: AsyncSession) -> int:
     for key in _OPEN_BANKS:
         total += await ensure_open_qbank(db, key)
     return total
+
+
+# --- HSC / admission original bank (Class 11, 12, 13=Admission) ----------
+# The secure quiz builder only reads the DB Question table, but HSC
+# questions lived only in core/hsc/data/shards/*.json -- so Class 11/12
+# practice quizzes returned total_items=0 and Class 13 (no class filter
+# values) silently fell back to SSC subject questions. Seed the shard
+# questions into the practice pool with rubric.class_level 11/12/13 so
+# the builder's subject+class ladder serves real HSC/admission items.
+# MCQ -> quiz; short_answer -> written short; creative_part -> written
+# CQ (type=broad, rubric.format distinguishes, same as other banks).
+_HSC_NS = uuid.UUID("3f8a2c1e-9b4d-4e7a-a1c2-5d6e7f8091a2")
+
+
+async def ensure_hsc_qbank(db: AsyncSession) -> int:
+    """Idempotently seed HSC/admission shard questions; rows inserted."""
+    if "hsc-qbank" in _seeded:
+        return 0
+    existing = (
+        await db.execute(
+            select(Question.id).where(Question.origin == "hsc-qbank").limit(1)
+        )
+    ).scalar_one_or_none()
+    if existing:
+        _seeded.add("hsc-qbank")
+        return 0
+    from core.hsc.router import load_hsc
+
+    rows = load_hsc().get("questions", [])
+    q_values, k_values = [], []
+    seen_ids: set[str] = set()
+    for r in rows:
+        rid = str(r.get("id") or "")
+        if not rid or rid in seen_ids:
+            continue
+        seen_ids.add(rid)
+        fmt = str(r.get("format") or "")
+        is_mcq = fmt == "mcq"
+        if fmt not in ("mcq", "short_answer", "creative_part"):
+            continue
+        answer = str(r.get("answer") or r.get("model_answer") or "")
+        expl = str(r.get("explanation") or answer)
+        if answer and answer not in expl:
+            expl = answer + "\n" + expl
+        qid = uuid.uuid5(_HSC_NS, "hsc:" + rid)
+        subject = str(r.get("subject") or "")
+        q_values.append(dict(
+            id=qid, type="mcq" if is_mcq else "broad",
+            concept_id=(subject + ":" + str(r.get("chapter") or ""))[:64],
+            difficulty=_LEVEL_DIFF.get(str(r.get("level") or ""), 0.5),
+            language="bn" if subject == "bangla" else "en",
+            stem={"text": str(r.get("question") or "")},
+            options=[{"id": f"opt_{j}", "text": t}
+                     for j, t in enumerate(r.get("options") or [])],
+            rubric={"subject": subject, "level": r.get("level"),
+                    "board": bool(r.get("board")),
+                    "chapter": r.get("chapter"), "topic": r.get("topic"),
+                    "format": "short" if fmt == "short_answer" else fmt,
+                    "class_level": str(r.get("class_level")),
+                    "source_id": rid,
+                    "origin_kind": "hsc-original",
+                    "provenance": r.get("provenance")},
+            explanation={"text": expl}, source_chunk_ids=[],
+            origin="hsc-qbank", review_status="approved", pool="practice",
+        ))
+        correct = r.get("correct_index")
+        k_values.append(dict(
+            id=uuid.uuid5(_HSC_NS, "hsc:" + rid + ":key"), question_id=qid,
+            correct_option_id=(
+                f"opt_{correct}" if is_mcq and isinstance(correct, int)
+                else None),
+            correct_text=None if is_mcq else answer,
+            accepted_answers=[answer] if not is_mcq and answer else [],
+            grading_rules={}, explanation={"text": expl},
+        ))
+    for i in range(0, len(q_values), 500):
+        await db.execute(pg_insert(Question).values(q_values[i:i + 500])
+                         .on_conflict_do_nothing(index_elements=["id"]))
+    for i in range(0, len(k_values), 500):
+        await db.execute(pg_insert(QuestionKey).values(k_values[i:i + 500])
+                         .on_conflict_do_nothing(index_elements=["question_id"]))
+    await db.flush()
+    _seeded.add("hsc-qbank")
+    return len(q_values)

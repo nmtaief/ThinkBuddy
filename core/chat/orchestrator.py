@@ -61,6 +61,36 @@ def _chat_semaphore() -> asyncio.Semaphore:
     return _CHAT_SEM
 
 
+def repair_mojibake(text: str) -> str:
+    """Fix UTF-8-as-latin1/cp1252 mojibake and drop replacement chars.
+
+    Only rewrites when the classic mojibake markers are present and the
+    round-trip succeeds and yields Bangla, so clean text is untouched.
+    """
+    if not text:
+        return ""
+    out = text.replace("\ufffd", "")
+    if any(m in out for m in ("à¦", "à§", "Ã", "â€")):
+        for enc in ("cp1252", "latin-1"):
+            try:
+                fixed = out.encode(enc).decode("utf-8")
+            except (UnicodeEncodeError, UnicodeDecodeError):
+                continue
+            if any("\u0980" <= c <= "\u09ff" for c in fixed):
+                out = fixed
+                break
+    return out
+
+
+def _is_ask_ai_prefill(content: str) -> bool:
+    """Quiz Ask-AI handoff prompt (web/src/lib/quiz-help.ts). It carries
+    subject/chapter/options/explanation, so textbook retrieval over the
+    whole prompt produced irrelevant citation chips."""
+    text = content or ""
+    return ("Please explain this quiz question" in text
+            or "এই কুইজ প্রশ্নটি" in text)
+
+
 def sanitize_chunk_text(text: str) -> str:
     """Escape or strip delimiter strings and adversarial injection tokens before prompt assembly.
 
@@ -76,8 +106,13 @@ def sanitize_chunk_text(text: str) -> str:
     if not text:
         return ""
 
+    # 0. Repair encoding corruption: UTF-8 Bangla mis-decoded as
+    # latin-1/cp1252 (à¦…à¦§à§...) and stray replacement chars from OCR
+    # chunks must never reach the prompt/answer verbatim.
+    sanitized = repair_mojibake(text)
+
     # 1. Strip zero-width Unicode steganography characters
-    sanitized = re.sub(r"[\u200B-\u200D\uFEFF]", "", text)
+    sanitized = re.sub(r"[\u200B-\u200D\uFEFF]", "", sanitized)
 
     # 2. Unicode NFKC normalization maps fullwidth/homoglyph characters to standard ASCII
     sanitized = unicodedata.normalize("NFKC", sanitized)
@@ -222,6 +257,8 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
     """
     if confidence < 0.55 or not chunks:
         return []
+    if query and _is_ask_ai_prefill(query):
+        return []  # explain the quiz question; no textbook chip
     # Deterministic correct chapter from chunk topic evidence, not
     # the LLM's correction phrasing (which varied run to run and
     # left wrong-chapter chips): "chapter 2 subset" -> উপসেট chunks
@@ -256,9 +293,13 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
                     _named = _per_ch.get(_intent.chapter, (0, 0, 0.0))
                     _others = {ch: v for ch, v in _per_ch.items()
                                if ch != _intent.chapter}
-                    if _others:
+                    if _others and _named[0] == 0:
+                        # Override the named chapter only when it has
+                        # NO topic evidence at all; a stronger count in
+                        # another chapter (ch11 words) must not steal
+                        # a chapter-1 ask that does teach the topic.
                         _best_ch = max(_others, key=lambda ch: _others[ch])
-                        if _others[_best_ch] > _named:
+                        if _others[_best_ch][0] >= 1:
                             _evidence_ch = _best_ch
         except Exception:
             _intent = None
@@ -328,8 +369,14 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
                     if _intent.part and re.match(r"(?:পাঠ|path)-\d+$", _sid) \
                             and _sid not in (f"পাঠ-{_intent.part}", f"path-{_intent.part}"):
                         return False
-                if _intent is not None and _intent.kind == "page" and _intent.page and c.printed_page:
-                    if abs(c.printed_page - _intent.page) > 1 and not getattr(c, "exact_match", False):
+                if _intent is not None and _intent.kind == "page" and _intent.page:
+                    # Exact page only, and in the named chapter when
+                    # one was named (audit: ch11 chip for ch1 page).
+                    if c.printed_page != _intent.page:
+                        return False
+                    if _intent.chapter is not None \
+                            and c.chapter_number is not None \
+                            and abs(c.chapter_number - _intent.chapter) > 1:
                         return False
                 return True
             chunks = [c for c in chunks if _verified(c)]
@@ -764,7 +811,7 @@ def _register_instruction(content: str, language: str) -> str:
 
 def _strip_jargon(text: str) -> str:
     """Never leak retrieval jargon to students."""
-    t = text or ""
+    t = repair_mojibake(text or "")
     t = re.sub(r"(?i)\b(?:provided|given|textbook)?\s*(?:context|chunk|retrieval|metadata|confidence score|source list)\b[^।.\n]*[।.]?", "", t)
     t = re.sub(r"(প্রদত্ত|উপরের)\s*(কনটেক্সট|প্রসঙ্গ|তথ্যসূত্র)[^।\n]*।?", "", t)
     return re.sub(r"\n{3,}", "\n\n", t).strip()
@@ -813,7 +860,7 @@ def _knowledge_fallback_messages(content: str, language: str, chunks, chapter_hi
         hints += video_hint_text(content, class_level, subject)
     except Exception:
         pass
-    if (class_level or 0) >= 11 or _hsc_ctx:
+    if (class_level or 0) >= 11 or (_hsc_ctx and class_level is None):
         return [
             {"role": "system", "content": (
                 "You are ThinkBuddy, a tutor for Bangladeshi HSC (Class 11-12) and "
@@ -870,7 +917,7 @@ def _concept_messages(content: str, language: str, matches, class_level=None, su
     if not hint:
         try:
             from core.hsc.router import hsc_heading_hint
-            hint = hsc_heading_hint(content)
+            hint = hsc_heading_hint(content, class_level=class_level)
         except Exception:
             hint = ""
     _hsc_ctx = ""
@@ -890,7 +937,8 @@ def _concept_messages(content: str, language: str, matches, class_level=None, su
         "the syllabus context in the user message, and never claim to quote a "
         "private-author book. End with the explanation itself: no trailing "
         "generic/clarifying/textbook-location last line. "
-        if ((class_level or 0) >= 11 or _hsc_ctx) else "")
+        if ((class_level or 0) >= 11
+            or (_hsc_ctx and class_level is None)) else "")
     hint_line = (
         f"Textbook location found in the heading index: {hint}. You may end with ONE short "
         "line naming that book/chapter/page exactly as given, nothing more. "
@@ -2046,7 +2094,7 @@ class ChatOrchestrator:
         from core.chat.concept_index import classify_buddy_query, search_headings
 
         if classify_buddy_query(effective_content, extracted_intent) == "concept_general":
-            _matches = search_headings(
+            _matches = [] if _is_ask_ai_prefill(effective_content) else search_headings(
                 effective_query,
                 class_level=effective_scope.get("class_level"),
                 subject=effective_scope.get("subject") or extracted_intent.subject,
@@ -2695,7 +2743,7 @@ class ChatOrchestrator:
         from core.chat.concept_index import classify_buddy_query, search_headings
 
         if classify_buddy_query(effective_content, extracted_intent) == "concept_general":
-            _matches = search_headings(
+            _matches = [] if _is_ask_ai_prefill(effective_content) else search_headings(
                 effective_query,
                 class_level=effective_scope.get("class_level"),
                 subject=effective_scope.get("subject") or extracted_intent.subject,

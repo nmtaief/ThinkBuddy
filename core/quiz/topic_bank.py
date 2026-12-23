@@ -62,6 +62,20 @@ SUBJECT_ALIASES: dict[str, list[str]] = {
     "agricultural studies": ["agriculture"],
     "home_science": ["home_science"],
     "home science": ["home_science"],
+    # HSC / admission subjects (shard slugs in core/hsc/data/shards)
+    "business_org": ["business_org"],
+    "business organisation": ["business_org"],
+    "business organization": ["business_org"],
+    "business organisation and management": ["business_org"],
+    "gk": ["gk"],
+    "general knowledge": ["gk"],
+    "aptitude": ["aptitude"],
+    "analytical aptitude": ["aptitude"],
+    "analytical ability": ["aptitude"],
+    "logic": ["logic"],
+    "sociology": ["sociology"],
+    "সমাজবিজ্ঞান": ["sociology"],
+    "যুক্তিবিদ্যা": ["logic"],
 }
 
 _STOP = {
@@ -149,7 +163,7 @@ def chapter_tokens(chapter: str | None) -> list[str]:
 
 def class_level_values(class_level: int | None) -> list[str]:
     """rubric.class_level values matching a class (Drive bank is '9-10')."""
-    if class_level not in (6, 7, 8, 9, 10, 11, 12):
+    if class_level not in (6, 7, 8, 9, 10, 11, 12, 13):
         return []
     values = [str(class_level)]
     if class_level in (9, 10):

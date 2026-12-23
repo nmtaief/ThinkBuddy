@@ -490,6 +490,22 @@ async def is_assessed_attempt_active(
     return attempt_info
 
 
+def _cq_parts(question: str) -> list[dict[str, Any]]:
+    """ক/খ/গ/ঘ part structure of a creative question, when present."""
+    import re as _re
+    marks = {"ক": 1, "খ": 2, "গ": 3, "ঘ": 4}
+    hits = list(_re.finditer(r"\(([কখগঘ])\)\s*", question or ""))
+    parts = []
+    for i, m in enumerate(hits):
+        end = hits[i + 1].start() if i + 1 < len(hits) else len(question)
+        text = question[m.end():end].strip()
+        text = _re.sub(r"\s*\([1-4]\)\s*$", "", text).strip()
+        if text:
+            parts.append({"part": m.group(1), "marks": marks[m.group(1)],
+                          "text": text})
+    return parts if len(parts) >= 2 else []
+
+
 @router.get("/written-questions", response_model=dict[str, Any])
 async def written_questions(
     current_user: Annotated[User, Depends(get_current_user)],
@@ -514,13 +530,20 @@ async def written_questions(
     honest empty result instead of other subjects' questions.
     """
     if class_level is not None and class_level >= 11:
-        from core.hsc.router import hsc_questions
-        _items = hsc_questions(class_level, subject, chapter,
-                               max(1, min(limit, 50)),
-                               format=format or "short")
-        return {"total": len(_items), "items": _items,
-                "matched_scope": "hsc-original",
-                "scope_counts": {"hsc-original": len(_items)}}
+        from core.hsc.router import hsc_questions_scoped
+        _items, _counts = hsc_questions_scoped(
+            class_level, subject, chapter, max(1, min(limit, 50)),
+            format=format or "short")
+        _items = [{**_i, "parts": _cq_parts(_i.get("question") or "")}
+                  for _i in _items]
+        return {"total": len(_items), "exact_total": len(_items),
+                "items": _items,
+                "matched_scope": (next(reversed(_counts), "none")
+                                  if _counts else "none"),
+                "scope_counts": _counts,
+                "requested_format": format,
+                "formats_served": sorted({str(_i.get("format"))
+                                           for _i in _items})}
     from sqlalchemy import func as _func, or_ as _or
     from core.quiz.models import Question, QuestionKey
     from core.quiz.seed_bank import (
@@ -546,10 +569,13 @@ async def written_questions(
     tokens = chapter_tokens(chapter)
 
     _FORMAT_GROUPS: dict[str, tuple[list[str], list[str]]] = {
-        # requested -> (exact formats, disclosed top-up formats)
+        # requested -> (exact formats, disclosed top-up formats).
+        # creative_part (CQ) is exact-only: serving broad/homework as
+        # CQ was the audit bug -- real CQ or an honest empty result.
         "short": (["short", "short_answer"], ["numerical"]),
         "homework": (["homework"], ["creative_part", "broad"]),
-        "creative_part": (["creative_part"], ["broad", "homework"]),
+        "creative_part": (["creative_part"], []),
+        "cq": (["creative_part"], []),
         "broad": (["broad"], ["creative_part", "homework"]),
         "numerical": (["numerical"], ["short_answer", "short"]),
     }
@@ -586,6 +612,7 @@ async def written_questions(
     seen: set[str] = set()
     matched = "format" if format else "subject+class" if class_values else "subject"
     total = 0
+    scope_counts: dict[str, int] = {}
     tiers: list[tuple[str, list[str], bool]] = []
     if tokens:
         tiers.append(("chapter+class" if class_values else "chapter",
@@ -595,13 +622,15 @@ async def written_questions(
     if fallback_formats:
         tiers.append(("subject+class+format_fallback" if class_values
                       else "subject+format_fallback", fallback_formats, False))
+    if exact_formats:
+        # Honest exact-format pool size (subject+class), never the
+        # padded fallback count relabelled as the requested format.
+        total = (await db.execute(select(_func.count()).select_from(
+            _base(exact_formats, False).subquery()))).scalar() or 0
     for scope, formats, use_chapter in tiers:
         if len(rows) >= want:
             break
         stmt = _base(formats, use_chapter)
-        if not rows:
-            total = (await db.execute(
-                select(_func.count()).select_from(stmt.subquery()))).scalar() or 0
         found = (await db.execute(
             stmt.order_by(_func.random()).limit(want * 3))).all()
         added = 0
@@ -615,6 +644,7 @@ async def written_questions(
             if len(rows) >= want:
                 break
         if added:
+            scope_counts[scope] = scope_counts.get(scope, 0) + added
             matched = scope if not format or "fallback" in scope or not tokens else scope
     items = []
     for q, k in rows[:want]:
@@ -625,6 +655,7 @@ async def written_questions(
             "subject": rubric.get("subject"), "chapter": rubric.get("chapter"),
             "level": rubric.get("level"), "board": bool(rubric.get("board")),
             "format": rubric.get("format"), "part": rubric.get("part"),
+            "parts": _cq_parts((q.stem or {}).get("text", "")),
             "class_level": rubric.get("class_level"),
             "model_answer": model_answer,
             "explanation": generic_explanation(
@@ -637,8 +668,9 @@ async def written_questions(
             "source_dataset": rubric.get("source_dataset"),
             "source_url": rubric.get("source_url"),
         })
-    return {"total": max(total, len(items)), "exact_total": total,
-            "items": items, "matched_scope": matched,
+    return {"total": len(items), "exact_total": total,
+            "items": items, "matched_scope": matched if items else "none",
+            "scope_counts": scope_counts,
             "requested_format": format,
             "formats_served": sorted({str(i["format"]) for i in items})}
 
@@ -664,12 +696,14 @@ async def topic_questions(
     many came from each tier. Practice pool only.
     """
     if class_level is not None and class_level >= 11:
-        from core.hsc.router import hsc_questions
-        _items = hsc_questions(class_level, subject, chapter,
-                               max(1, min(limit, 50)), format="mcq")
+        from core.hsc.router import hsc_questions_scoped
+        _items, _counts = hsc_questions_scoped(
+            class_level, subject, chapter, max(1, min(limit, 50)),
+            format="mcq")
         return {"total": len(_items), "items": _items,
-                "matched_scope": "hsc-original",
-                "scope_counts": {"hsc-original": len(_items)}}
+                "matched_scope": (next(reversed(_counts), "none")
+                                  if _counts else "none"),
+                "scope_counts": _counts}
     from sqlalchemy import func as _func, or_ as _or
     from core.quiz.models import Question, QuestionKey
     from core.quiz.seed_bank import (
@@ -707,9 +741,31 @@ async def topic_questions(
             stmt = stmt.where(Question.language == language)
         return stmt
 
+    chapter_name = ""
+    if chapter:
+        chapter_name = str(chapter).strip()
+        for _sep in (" — ", " – ", " - "):
+            if _sep in chapter_name:
+                chapter_name = chapter_name.rsplit(_sep, 1)[-1].strip()
+                break
+        import re as _re_ch
+        chapter_name = _re_ch.sub(
+            r"^(?:chapter|ch|অধ্যায়|অধ্যায়)\s*[0-9০-৯]+\s*[:.\-–]?\s*",
+            "", chapter_name, flags=_re_ch.I).strip()
+        if len(chapter_name) < 3 or chapter_name.isdigit():
+            chapter_name = ""
     scopes: list[tuple[str, Any]] = []
     for use_language in (True, False):
         suffix = "" if use_language or language not in ("bn", "en") else "+language_relaxed"
+        if chapter_name and class_values:
+            scopes.append((f"exact-chapter+class{suffix}", lambda st: st.where(
+                Question.rubric["class_level"].astext.in_(class_values),
+                Question.rubric["chapter"].astext.ilike(
+                    f"%{chapter_name}%"))))
+        elif chapter_name:
+            scopes.append((f"exact-chapter{suffix}", lambda st: st.where(
+                Question.rubric["chapter"].astext.ilike(
+                    f"%{chapter_name}%"))))
         if tokens and class_values:
             scopes.append((f"chapter+class{suffix}", lambda st: st.where(
                 Question.rubric["class_level"].astext.in_(class_values),
