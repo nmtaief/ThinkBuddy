@@ -753,6 +753,67 @@ def _knowledge_fallback_messages(content: str, language: str, chunks) -> list[di
     ]
 
 
+
+def _concept_messages(content: str, language: str, matches) -> list[dict]:
+    """Direct concept explanation (no book reference in question).
+
+    User correction 2026-12-23: do not search the book first, do not
+    apologise with irrelevant pages, do not ask class/chapter before
+    answering. Explain beautifully and completely; mention the
+    textbook location only when the heading index match is strong.
+    """
+    from core.chat.concept_index import heading_hint_text
+
+    hint = heading_hint_text(matches or [])
+    hint_line = (
+        f"Textbook location found in the heading index: {hint}. You may end with ONE short "
+        "line naming that book/chapter/page exactly as given, nothing more. "
+        if hint else
+        "No textbook location is given: do not mention the textbook, book pages, or "
+        "searching at all, and do not invent a citation. "
+    )
+    return [
+        {"role": "system", "content": (
+            "You are ThinkBuddy, a tutor for Bangladeshi NCTB students. The student asked a "
+            "general concept/formula/definition question with no chapter/page/book reference. "
+            "Answer directly and beautifully: start with the definition or formula itself, "
+            "explain each symbol/term, give the intuition in plain words, one small worked "
+            "example or everyday example, and one common mistake if useful. Be complete even "
+            "when concise; never refuse, never say not found, never describe irrelevant book "
+            "pages, never ask which class/chapter before answering. A short optional "
+            "follow-up question at the very end is allowed only if genuinely useful. "
+            + hint_line
+            + f"{_language_instruction(language)} {_register_instruction(content, language)} "
+            f"{_length_instruction(content)} Use only the student language script. "
+            "Never mention retrieval, chunks, context, metadata or confidence.")},
+        {"role": "user", "content": f"Question: {sanitize_chunk_text(content)}"},
+    ]
+
+
+def _concept_citations(matches) -> list[dict]:
+    """Citation dicts only for strong heading-index matches."""
+    import uuid as _uuid
+
+    out = []
+    for m in (matches or []):
+        if not m.get("strong"):
+            continue
+        try:
+            cid = _uuid.UUID(str(m.get("cid")))
+        except (ValueError, TypeError):
+            continue
+        out.append({
+            "chunk_id": cid,
+            "book_title": m.get("b", ""),
+            "chapter_title": _citation_chapter_label(m.get("ct", ""), m.get("ch")),
+            "chapter_number": int(m["ch"]) if str(m.get("ch", "")).isdigit() else None,
+            "printed_page": int(m.get("p") or 0),
+        })
+        if len(out) >= 1:
+            break
+    return out
+
+
 class ChatOrchestrator:
     """End-to-end chat orchestrator running guardrails, retrieval, LLM streaming, and citations."""
 
@@ -1746,6 +1807,41 @@ class ChatOrchestrator:
             db=self.db,
         )
 
+        # 5b. General concept question, no book reference: answer
+        # directly, heading index only enriches/cites if strong.
+        from core.chat.concept_index import classify_buddy_query, search_headings
+
+        if classify_buddy_query(effective_content, extracted_intent) == "concept_general":
+            _matches = search_headings(
+                effective_query,
+                class_level=effective_scope.get("class_level"),
+                subject=effective_scope.get("subject") or extracted_intent.subject,
+            )
+            _cits = _concept_citations(_matches)
+            _conf = 0.9 if _cits else 0.0
+            try:
+                _res = await gateway.generate_chat(
+                    _concept_messages(prompt_question, language, _matches),
+                    timeout=35.0,
+                    max_tokens=max(800, _buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject)))
+                from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRC
+                _text = _strip_jargon(_res.content) if _res.content and _res.content.strip() != _ERRC else ""
+            except Exception:
+                _text = ""
+            if _text:
+                yield f"event: meta\ndata: {json.dumps({'message_id': str(message_id), 'session_id': str(session.id), 'retrieval_confidence': _conf})}\n\n"
+                yield f"event: token\ndata: {json.dumps({'delta': _text}, ensure_ascii=False)}\n\n"
+                for _c in _cits:
+                    yield f"event: citation\ndata: {json.dumps({**_c, 'chunk_id': str(_c['chunk_id'])}, ensure_ascii=False)}\n\n"
+                yield f"event: done\ndata: {json.dumps({'tokens_in': 30, 'tokens_out': max(30, len(_text.split())), 'latency_ms': 45})}\n\n"
+                await self.chat_service.save_turn(
+                    session_id=session.id, student_id=student_id,
+                    user_content=payload.content, assistant_content=_text,
+                    citations=_cits, retrieval_confidence=_conf, language=language)
+                await self.chat_service.record_usage(student_id, tokens=60)
+                return
+            # LLM unavailable: fall through to retrieval flow below.
+
         chunks, confidence = await self.retriever.retrieve(
             query=effective_query,
             student_profile={**(student_profile or {}),
@@ -2302,6 +2398,47 @@ class ChatOrchestrator:
             effective_scope=effective_scope,
             db=self.db,
         )
+
+        # 3b. General concept question, no book reference: direct
+        # explanation, heading index enriches/cites only if strong.
+        from core.chat.concept_index import classify_buddy_query, search_headings
+
+        if classify_buddy_query(effective_content, extracted_intent) == "concept_general":
+            _matches = search_headings(
+                effective_query,
+                class_level=effective_scope.get("class_level"),
+                subject=effective_scope.get("subject") or extracted_intent.subject,
+            )
+            _cits = _concept_citations(_matches)
+            _conf = 0.9 if _cits else 0.0
+            try:
+                _res = await gateway.generate_chat(
+                    _concept_messages(prompt_question, language, _matches),
+                    timeout=35.0,
+                    max_tokens=max(800, _buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject)))
+                from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRC2
+                _text = _strip_jargon(_res.content) if _res.content and _res.content.strip() != _ERRC2 else ""
+            except Exception:
+                _text = ""
+            if _text:
+                _, asst_msg = await self.chat_service.save_turn(
+                    session_id=session.id, student_id=student_id,
+                    user_content=payload.content, assistant_content=_text,
+                    citations=_cits, retrieval_confidence=_conf, language=language)
+                await self.chat_service.record_usage(student_id, tokens=60)
+                return ChatMessageResponse(
+                    id=asst_msg.id, session_id=session.id, role="assistant",
+                    content=_text, language=language, citations=[
+                        ChatCitationItem(
+                            chunk_id=c["chunk_id"], book_title=c["book_title"],
+                            chapter_title=c["chapter_title"],
+                            chapter_number=c["chapter_number"],
+                            printed_page=c["printed_page"], score=0.9)
+                        for c in _cits],
+                    retrieval_confidence=_conf, tokens_in=30,
+                    tokens_out=max(30, len(_text.split())), latency_ms=45,
+                    created_at=asst_msg.created_at)
+            # LLM unavailable: fall through to retrieval flow below.
 
         chunks, confidence = await self.retriever.retrieve(
             query=effective_query,

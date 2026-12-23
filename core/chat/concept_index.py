@@ -1,0 +1,205 @@
+"""Buddy intent routing + textbook heading/definition index.
+
+User correction (2026-12-23): a general concept question with no
+chapter/page/book reference ("explain the formula of coulomb") must
+NOT be forced through textbook retrieval first and then apologised
+for. It gets a direct, well-structured explanation; the textbook is
+only cited when a heading/topic match is genuinely strong.
+
+Routing:
+- textbook_explicit: page/chapter/exercise/question/book reference
+  -> strict textbook retrieval (existing flow).
+- concept_general: definition/formula/types/what-is/explain with no
+  book reference -> direct explanation, optionally enriched by a
+  strong heading-index match (class/subject/chapter/page).
+- textbook_topic: everything else -> existing flow.
+
+Heading index dataset: core/chat/data/heading_index.json.gz.b64,
+generated deterministically from graph v6 by
+scripts/build_heading_index.py (4,751 heading groups, 67 books,
+definition/formula/types/example/exercise kinds, page ranges).
+"""
+
+from __future__ import annotations
+
+import base64
+import gzip
+import json
+import logging
+import re
+from pathlib import Path
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+_DATA = Path(__file__).resolve().parent / "data" / "heading_index.json.gz.b64"
+_CACHE: dict[str, Any] = {}
+
+# English/Banglish concept words -> Bangla textbook terms, so a
+# Latin-script question can find the Bangla heading/page.
+ALIASES: dict[str, list[str]] = {
+    "coulomb": ["কুলম্ব", "কুলম্বের"], "photosynthesis": ["সালোকসংশ্লেষণ"],
+    "pythagoras": ["পিথাগোরাস", "পিথাগোরাসের"], "gravity": ["মহাকর্ষ", "অভিকর্ষ"],
+    "gravitation": ["মহাকর্ষ"], "velocity": ["বেগ"], "acceleration": ["ত্বরণ"],
+    "force": ["বল"], "energy": ["শক্তি"], "power": ["ক্ষমতা"], "pressure": ["চাপ"],
+    "density": ["ঘনত্ব"], "friction": ["ঘর্ষণ"], "electricity": ["বিদ্যুৎ", "তড়িৎ"],
+    "current": ["তড়িৎপ্রবাহ", "বিদ্যুৎপ্রবাহ"], "voltage": ["বিভব"], "resistance": ["রোধ"],
+    "ohm": ["ওহম"], "atom": ["পরমাণু"], "molecule": ["অণু"], "cell": ["কোষ"],
+    "mitochondria": ["মাইটোকন্ড্রিয়া"], "diffusion": ["ব্যাপন"], "osmosis": ["অভিস্রবণ"],
+    "ecosystem": ["বাস্তুতন্ত্র"], "triangle": ["ত্রিভুজ"], "circle": ["বৃত্ত"],
+    "algebra": ["বীজগণিত"], "geometry": ["জ্যামিতি"], "trigonometry": ["ত্রিকোণমিতি"],
+    "percentage": ["শতকরা"], "ratio": ["অনুপাত"], "fraction": ["ভগ্নাংশ"],
+    "set": ["সেট"], "function": ["ফাংশন"], "logarithm": ["লগারিদম"],
+    "acid": ["অম্ল", "এসিড"], "base": ["ক্ষার"], "salt": ["লবণ"],
+    "saloksongshleshon": ["সালোকসংশ্লেষণ"], "kulomb": ["কুলম্ব", "কুলম্বের"],
+    "pithagoras": ["পিথাগোরাস"], "mohakorsho": ["মহাকর্ষ"], "torit": ["তড়িৎ"],
+    "bidyut": ["বিদ্যুৎ"], "kos": ["কোষ"], "poromanu": ["পরমাণু"],
+}
+
+_EXPLICIT_RE = re.compile(
+    r"\b(?:page|pages|chapter|chap|unit|lesson|exercise|question\s*(?:no|number)?\s*\d|"
+    r"textbook|book|boi|pristha|oddhay|onushiloni|from\s+the\s+book|in\s+the\s+book)\b"
+    r"|পৃষ্ঠা|অধ্যায়|অধ্যায়|অনুশীলনী|পাঠ্যবই|বইয়ে|বইয়ে|বইতে|বইয়ের|বইয়ের|বই\s*থেকে"
+    r"|\b\d+\.\d+\s*(?:er|no|question|exercise)?\b.*\b(?:no|question|exercise)\b",
+    re.I,
+)
+_CONCEPT_RE = re.compile(
+    r"\b(?:what\s+is|what\s+are|define|definition|formula|explain|describe|types?\s+of|"
+    r"difference\s+between|why|how\s+does|how\s+do|meaning\s+of|law\s+of|theorem|"
+    r"principle|concept|rule\s+of|derive|derivation)\b"
+    r"|কাকে\s*বলে|সংজ্ঞা|সূত্র|ব্যাখ্যা|বুঝিয়ে|বুঝিয়ে|প্রকারভেদ|পার্থক্য|কীভাবে|কিভাবে|কেন"
+    r"|\b(?:ki|kake\s+bole|sutro|bekkha|bujhao|bujiye|prokar|parthokko|keno|kivabe)\b",
+    re.I,
+)
+_STOP = {
+    "what", "is", "are", "the", "a", "an", "of", "me", "please", "explain",
+    "define", "definition", "formula", "types", "type", "describe", "tell",
+    "can", "you", "how", "why", "ki", "er", "ta", "kore", "dao", "bolo",
+    "কী", "কি", "এর", "টা", "বলো", "দাও", "করে",
+}
+
+
+def classify_buddy_query(content: str, intent: Any = None) -> str:
+    """Route a Buddy question: textbook_explicit | concept_general | textbook_topic."""
+    text = (content or "").strip()
+    # Strip UI prefixes like [বিষয় / Subject: Physics] and length clauses.
+    text = re.sub(r"^\s*\[[^\]]*\]\s*", " ", text)
+    if intent is not None and (
+        getattr(intent, "chapter", None)
+        or getattr(intent, "exercise_label", None)
+        or getattr(intent, "question_no", None)
+        or getattr(intent, "subsection", None)
+    ):
+        return "textbook_explicit"
+    if _EXPLICIT_RE.search(text):
+        return "textbook_explicit"
+    if _CONCEPT_RE.search(text):
+        return "concept_general"
+    return "textbook_topic"
+
+
+def _tokens(text: str) -> list[str]:
+    toks = re.findall(r"[0-9a-z\u0980-\u09ff]+", (text or "").lower())
+    out: list[str] = []
+    for t in toks:
+        if t in _STOP or len(t) < 3:
+            continue
+        out.append(t)
+        out.extend(ALIASES.get(t, []))
+    return out
+
+
+def _stem(token: str) -> str:
+    # Bangla possessive/plural suffixes: কুলম্বের -> কুলম্ব
+    for suf in ("দের", "গুলো", "গুলা", "এর", "ের", "কে", "তে", "র"):
+        if token.endswith(suf) and len(token) - len(suf) >= 3:
+            return token[: -len(suf)]
+    return token
+
+
+def load_index() -> dict[str, Any]:
+    if "data" not in _CACHE:
+        try:
+            raw = gzip.decompress(base64.b64decode(_DATA.read_text(encoding="utf-8")))
+            _CACHE["data"] = json.loads(raw)
+        except Exception:
+            logger.exception("heading index failed to load")
+            _CACHE["data"] = {"meta": {}, "entries": []}
+    return _CACHE["data"]
+
+
+def index_meta() -> dict[str, Any]:
+    return load_index().get("meta", {})
+
+
+def search_headings(
+    query: str,
+    class_level: int | None = None,
+    subject: str | None = None,
+    limit: int = 3,
+) -> list[dict[str, Any]]:
+    """Find heading/page matches for a concept. Class/subject boost,
+    never hard-filter: Coulomb lives in Class 9 Physics even when a
+    Class 8 student asks, and the page data should still be found."""
+    qtokens = _tokens(query)
+    if not qtokens:
+        return []
+    _orig = [t for t in re.findall(r"[0-9a-z\u0980-\u09ff]+", (query or "").lower())
+             if t not in _STOP and len(t) >= 3]
+    scored: list[tuple[float, dict[str, Any]]] = []
+    for e in load_index().get("entries", []):
+        heading = str(e.get("h", ""))
+        chapter = str(e.get("ct", ""))
+        kw = [str(k) for k in e.get("kw", [])]
+        kw_stems = {_stem(k.lower()) for k in kw}
+        score = 0.0
+        _matched_orig: set[str] = set()
+        for _o in _orig:
+            _variants = [_o] + ALIASES.get(_o, [])
+            if any(v.lower() in heading.lower() or v.lower() in chapter.lower()
+                   or _stem(v.lower()) in kw_stems for v in _variants):
+                _matched_orig.add(_o)
+        for t in qtokens:
+            tl = t.lower()
+            if tl and tl in heading.lower():
+                score += 6.0
+            if tl and tl in chapter.lower():
+                score += 3.0
+            if _stem(tl) in kw_stems:
+                score += 4.0
+        if score <= 0:
+            continue
+        kinds = e.get("k", [])
+        if "formula" in kinds and re.search(r"formula|সূত্র|sutro", query, re.I):
+            score += 2.0
+        if "definition" in kinds and re.search(r"define|definition|সংজ্ঞা|কাকে বলে", query, re.I):
+            score += 2.0
+        if class_level and e.get("c") == class_level:
+            score += 1.5
+        elif class_level and e.get("c") and abs(int(e["c"]) - int(class_level)) == 1:
+            score += 0.5
+        if subject and e.get("s") == subject:
+            score += 1.5
+        _coverage = len(_matched_orig) / len(_orig) if _orig else 0.0
+        scored.append((score, {**e, "_coverage": round(_coverage, 2)}))
+    scored.sort(key=lambda x: -x[0])
+    out = []
+    for score, e in scored[:limit]:
+        out.append({**e, "score": round(score, 2),
+                    "strong": score >= 8.0 and e.get("_coverage", 0) > 0.5})
+    return out
+
+
+def heading_hint_text(matches: list[dict[str, Any]]) -> str:
+    """Compact textbook-location hint for the concept prompt."""
+    strong = [m for m in matches if m.get("strong")]
+    if not strong:
+        return ""
+    parts = []
+    for m in strong[:2]:
+        pages = f"p.{m['p']}" + (f"-{m['pe']}" if m.get("pe") and m["pe"] != m["p"] else "")
+        parts.append(
+            f"Class {m.get('c')} {m.get('b')} chapter {m.get('ch')} "
+            f"({m.get('ct')}), heading '{m.get('h')}', {pages}"
+        )
+    return "; ".join(parts)
