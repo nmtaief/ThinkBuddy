@@ -40,10 +40,15 @@ def test_heading_index_coverage():
 
 
 def test_coulomb_found_in_class9_physics():
+    # Found cross-class as context, but never cited as the Class 8
+    # student's own book; strong only for the owning class.
     matches = search_headings("formula of coulomb", class_level=8)
-    assert matches and matches[0]["strong"]
+    assert matches and not matches[0]["strong"]
     assert matches[0]["s"] == "physics" and matches[0]["c"] == 9
-    assert "স্থির বিদ্যুৎ" in heading_hint_text(matches)
+    assert heading_hint_text(matches) == ""
+    own = search_headings("formula of coulomb", class_level=9)
+    assert own and own[0]["strong"]
+    assert "স্থির বিদ্যুৎ" in heading_hint_text(own)
 
 
 def test_no_false_strong_match():

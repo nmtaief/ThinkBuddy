@@ -24,6 +24,7 @@ import threading
 import wave
 from collections import OrderedDict
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -89,12 +90,12 @@ def split_segments(text: str, default: str = "bn") -> list[tuple[str, str]]:
 class PiperTTS:
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._voice = None
+        self._voice: Any = None
         self._voice_lang: str | None = None
         self._cache: OrderedDict[str, bytes] = OrderedDict()
         self._cache_bytes = 0
 
-    def _load(self, lang: str):
+    def _load(self, lang: str) -> Any:
         if self._voice is not None and self._voice_lang == lang:
             return self._voice
         # Unload previous voice first: never hold bn+en models together.
@@ -170,10 +171,10 @@ class PiperTTS:
                         self._voice_lang = None
 
                 schedule_idle_unload(
-                    "piper-voice", idle_ttl("PIPER_IDLE_UNLOAD_SECONDS", 300),
-                    _unload_voice)
-            except Exception:
-                pass
+                    "piper-voice", idle_ttl("PIPER_IDLE_UNLOAD_SECONDS", 300), _unload_voice
+                )
+            except Exception as _exc:
+                logging.getLogger(__name__).debug("suppressed: %s", _exc)
             return wav
 
 

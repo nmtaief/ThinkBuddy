@@ -23,7 +23,7 @@ import logging
 import re
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 logger = logging.getLogger(__name__)
 _DATA = Path(__file__).resolve().parent / "data" / "math_exercise_index.json.gz.b64"
@@ -44,8 +44,8 @@ def load_index() -> dict[str, Any]:
             idle_ttl("MATH_EXERCISE_INDEX_IDLE_SECONDS", 900),
             lambda: _CACHE.pop("data", None),
         )
-    except Exception:
-        pass
+    except Exception as _exc:
+        logging.getLogger(__name__).debug("suppressed: %s", _exc)
     if "data" not in _CACHE:
         try:
             raw = gzip.decompress(base64.b64decode(_DATA.read_text(encoding="utf-8")))
@@ -53,11 +53,11 @@ def load_index() -> dict[str, Any]:
         except Exception:
             logger.exception("math exercise index failed to load")
             _CACHE["data"] = {"meta": {}, "entries": []}
-    return _CACHE["data"]
+    return cast(dict[str, Any], _CACHE["data"])
 
 
 def index_meta() -> dict[str, Any]:
-    return load_index().get("meta", {})
+    return cast(dict[str, Any], load_index().get("meta", {}))
 
 
 def lookup_exercise(
@@ -83,10 +83,14 @@ def lookup_exercise(
         return None
     qno = int(qm.group(1) or qm.group(2))
     exm = re.search(r"(?:অনুশীলনী|onushiloni|exercise|ex)\s*(\d+(?:\.\d+)?)", text)
-    chm = re.search(r"(?:chapter|ch|অধ্যায়|oddhay)\s*(\d+)|(\d+)\s*(?:st|nd|rd|th|ম)?\s*(?:অধ্যায়|chapter)", text)
+    chm = re.search(
+        r"(?:chapter|ch|অধ্যায়|oddhay)\s*(\d+)|(\d+)\s*(?:st|nd|rd|th|ম)?\s*(?:অধ্যায়|chapter)", text
+    )
     exercise = exm.group(1) if exm else None
-    chapter = int(chm.group(1) or chm.group(2)) if chm else (
-        int(exercise.split(".")[0]) if exercise else None
+    chapter = (
+        int(chm.group(1) or chm.group(2))
+        if chm
+        else (int(exercise.split(".")[0]) if exercise else None)
     )
     if chapter is None:
         return None
@@ -96,11 +100,18 @@ def lookup_exercise(
         cls = int(cm.group(1))
     if cls in (9, 10):
         cls = 9  # 9-10 shared SSC books
-    subj = "higher_math" if re.search(r"higher|উচ্চতর|hsc", text) or subject == "higher_math" or (cls or 0) >= 11 else "math"
+    subj = (
+        "higher_math"
+        if re.search(r"higher|উচ্চতর|hsc", text) or subject == "higher_math" or (cls or 0) >= 11
+        else "math"
+    )
     entries = load_index().get("entries", [])
     cands = [
-        e for e in entries
-        if e.get("s") == subj and e.get("ch") == chapter and e.get("q") == qno
+        e
+        for e in entries
+        if e.get("s") == subj
+        and e.get("ch") == chapter
+        and e.get("q") == qno
         and (cls is None or e.get("c") == cls)
     ]
     if exercise:
@@ -117,7 +128,7 @@ def lookup_exercise(
     if not cands:
         return None
     cands.sort(key=lambda e: -len(e.get("t") or ""))
-    return cands[0]
+    return cast(dict[str, Any] | None, cands[0])
 
 
 def exercise_chunk(entry: dict[str, Any]) -> Any:
@@ -126,7 +137,10 @@ def exercise_chunk(entry: dict[str, Any]) -> Any:
 
     cls = entry.get("c")
     book = (
-        f"উচ্চতর গণিত (HSC {cls}ম শ্রেণি, original practice)" if (cls or 0) >= 11 else f"উচ্চতর গণিত ({cls}ম শ্রেণি)" if entry.get("s") == "higher_math"
+        f"উচ্চতর গণিত (HSC {cls}ম শ্রেণি, original practice)"
+        if (cls or 0) >= 11
+        else f"উচ্চতর গণিত ({cls}ম শ্রেণি)"
+        if entry.get("s") == "higher_math"
         else f"গণিত ({cls}ম শ্রেণি)"
     )
     text = (
@@ -134,7 +148,9 @@ def exercise_chunk(entry: dict[str, Any]) -> Any:
         f"(অধ্যায় {entry.get('ch')} {entry.get('ct') or ''}):\n{entry.get('t')}"
     )
     return RetrievedChunk(
-        chunk_id=uuid.uuid5(uuid.NAMESPACE_URL, f"math-ex-{entry.get('b')}-{entry.get('ex')}-{entry.get('q')}"),
+        chunk_id=uuid.uuid5(
+            uuid.NAMESPACE_URL, f"math-ex-{entry.get('b')}-{entry.get('ex')}-{entry.get('q')}"
+        ),
         book_id=uuid.uuid5(uuid.NAMESPACE_URL, f"math-book-{entry.get('b')}"),
         book_title=book,
         chapter_id=uuid.uuid5(uuid.NAMESPACE_URL, f"math-ch-{entry.get('b')}-{entry.get('ch')}"),

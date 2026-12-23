@@ -39,7 +39,7 @@ import logging
 import re
 import uuid
 from datetime import date, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -59,17 +59,32 @@ STATE_KEY = "topper_parts_v1"
 # (Routine ladder 1/3/7/16 + final 30-day consolidation from demo.)
 REVISION_OFFSETS_DAYS = (1, 3, 7, 16, 30)
 
+
 # ---------------------------------------------------------------------------
 # Per-subject part-size mapping.
 # notes_per_part: stored broad-point notes grouped into one part.
 # minutes: planned study minutes for one part (practice included).
 # loads are 1 (low) .. 5 (high) and explain WHY the size is what it is.
 # ---------------------------------------------------------------------------
-def _p(notes, minutes, difficulty, numerical, memorization, reading, why):
-    return {"notes_per_part": notes, "minutes": minutes,
-            "difficulty": difficulty, "numerical_load": numerical,
-            "memorization_load": memorization, "reading_load": reading,
-            "why": why}
+def _p(
+    notes: Any,
+    minutes: Any,
+    difficulty: Any,
+    numerical: Any,
+    memorization: Any,
+    reading: Any,
+    why: Any,
+) -> Any:
+    return {
+        "notes_per_part": notes,
+        "minutes": minutes,
+        "difficulty": difficulty,
+        "numerical_load": numerical,
+        "memorization_load": memorization,
+        "reading_load": reading,
+        "why": why,
+    }
+
 
 SUBJECT_PROFILES: dict[str, dict[str, Any]] = {
     # Numerical / problem-solving: small parts, long practice time.
@@ -108,14 +123,20 @@ SUBJECT_PROFILES: dict[str, dict[str, Any]] = {
     "gk": _p(5, 25, 2, 0, 5, 3, "তথ্য ঝালাই → বড় part, ছোট সময়, বারবার revision"),
 }
 DEFAULT_PROFILE = _p(3, 35, 3, 2, 3, 3, "default medium part")
-_ALIASES = {"general_math": "math", "mathematics": "math",
-            "higher-math": "higher_math", "bangladesh_studies": "bgs",
-            "bangladesh_and_global_studies": "bgs",
-            "business_organisation": "business_org",
-            "business_organization": "business_org",
-            "general_knowledge": "gk", "religion": "islam",
-            "islamic_studies": "islam", "computer": "ict",
-            "information_and_communication_technology": "ict"}
+_ALIASES = {
+    "general_math": "math",
+    "mathematics": "math",
+    "higher-math": "higher_math",
+    "bangladesh_studies": "bgs",
+    "bangladesh_and_global_studies": "bgs",
+    "business_organisation": "business_org",
+    "business_organization": "business_org",
+    "general_knowledge": "gk",
+    "religion": "islam",
+    "islamic_studies": "islam",
+    "computer": "ict",
+    "information_and_communication_technology": "ict",
+}
 
 
 def profile_for(subject: Any) -> dict[str, Any]:
@@ -137,13 +158,12 @@ def subject_slug(subject: Any) -> str:
 # Part building (deterministic; manifest/headings only, no shard decode)
 # ---------------------------------------------------------------------------
 def _part_id(class_level: int, subject: str, chapter: str, index: int) -> str:
-    digest = hashlib.sha1(
-        f"{class_level}|{subject}|{chapter}".encode("utf-8")).hexdigest()[:8]
+    digest = hashlib.sha256(f"{class_level}|{subject}|{chapter}".encode()).hexdigest()[:8]
     return f"tp-c{class_level}-{subject}-{digest}-{index + 1}"
 
 
 def _chunk(rows: list[dict[str, Any]], size: int) -> list[list[dict[str, Any]]]:
-    return [rows[i:i + size] for i in range(0, len(rows), size)]
+    return [rows[i : i + size] for i in range(0, len(rows), size)]
 
 
 def build_parts(class_level: int, subject: str | None = None) -> list[dict[str, Any]]:
@@ -166,29 +186,31 @@ def build_parts(class_level: int, subject: str | None = None) -> list[dict[str, 
     for subj, chapter in order:
         prof = profile_for(subj)
         # Real broad points first: thin/generic front-matter notes last.
-        notes = sorted(chapters[(subj, chapter)],
-                       key=lambda n: (bool(n.get('thin')),
-                                      bool(n.get('generic_part'))))
+        notes = sorted(
+            chapters[(subj, chapter)],
+            key=lambda n: (bool(n.get("thin")), bool(n.get("generic_part"))),
+        )
         for idx, group in enumerate(_chunk(notes, prof["notes_per_part"])):
-            pages = sorted({p for n in group
-                            for p in (n.get("source_pages") or [])})
-            parts.append({
-                "part_id": _part_id(cls, subj, chapter, idx),
-                "class_level": class_level, "subject": subj,
-                "book_name": group[0].get("book_name"),
-                "chapter": chapter,
-                "chapter_number": group[0].get("chapter_number"),
-                "part_index": idx + 1,
-                "part_count": len(_chunk(notes, prof["notes_per_part"])),
-                "title": f"{chapter} — Part {idx + 1}",
-                "broad_points": [n.get("part") or n.get("title")
-                                 for n in group],
-                "note_ids": [n["id"] for n in group],
-                "source_pages": pages,
-                "minutes": prof["minutes"],
-                "profile": prof,
-                "revision_offsets_days": list(REVISION_OFFSETS_DAYS),
-            })
+            pages = sorted({p for n in group for p in (n.get("source_pages") or [])})
+            parts.append(
+                {
+                    "part_id": _part_id(cls, subj, chapter, idx),
+                    "class_level": class_level,
+                    "subject": subj,
+                    "book_name": group[0].get("book_name"),
+                    "chapter": chapter,
+                    "chapter_number": group[0].get("chapter_number"),
+                    "part_index": idx + 1,
+                    "part_count": len(_chunk(notes, prof["notes_per_part"])),
+                    "title": f"{chapter} — Part {idx + 1}",
+                    "broad_points": [n.get("part") or n.get("title") for n in group],
+                    "note_ids": [n["id"] for n in group],
+                    "source_pages": pages,
+                    "minutes": prof["minutes"],
+                    "profile": prof,
+                    "revision_offsets_days": list(REVISION_OFFSETS_DAYS),
+                }
+            )
     return parts
 
 
@@ -210,20 +232,25 @@ def _hsc_parts(class_level: int, subject: str | None) -> list[dict[str, Any]]:
         notes = chapters[(subj, chapter)]
         groups = _chunk(notes, prof["notes_per_part"])
         for idx, group in enumerate(groups):
-            parts.append({
-                "part_id": _part_id(class_level, subj, chapter, idx),
-                "class_level": class_level, "subject": subj,
-                "book_name": None, "chapter": chapter,
-                "chapter_number": None, "part_index": idx + 1,
-                "part_count": len(groups),
-                "title": f"{chapter} — Part {idx + 1}",
-                "broad_points": [n.get("part") or n.get("title")
-                                 for n in group],
-                "note_ids": [n["id"] for n in group],
-                "source_pages": [], "minutes": prof["minutes"],
-                "profile": prof,
-                "revision_offsets_days": list(REVISION_OFFSETS_DAYS),
-            })
+            parts.append(
+                {
+                    "part_id": _part_id(class_level, subj, chapter, idx),
+                    "class_level": class_level,
+                    "subject": subj,
+                    "book_name": None,
+                    "chapter": chapter,
+                    "chapter_number": None,
+                    "part_index": idx + 1,
+                    "part_count": len(groups),
+                    "title": f"{chapter} — Part {idx + 1}",
+                    "broad_points": [n.get("part") or n.get("title") for n in group],
+                    "note_ids": [n["id"] for n in group],
+                    "source_pages": [],
+                    "minutes": prof["minutes"],
+                    "profile": prof,
+                    "revision_offsets_days": list(REVISION_OFFSETS_DAYS),
+                }
+            )
     return parts
 
 
@@ -244,8 +271,11 @@ def counts_by_class_subject() -> dict[str, Any]:
         by_subject: dict[str, int] = {}
         for part in parts:
             by_subject[part["subject"]] = by_subject.get(part["subject"], 0) + 1
-        out[str(cls)] = {"parts": len(parts), "by_subject": by_subject,
-                         "notes": sum(len(p["note_ids"]) for p in parts)}
+        out[str(cls)] = {
+            "parts": len(parts),
+            "by_subject": by_subject,
+            "notes": sum(len(p["note_ids"]) for p in parts),
+        }
     return out
 
 
@@ -256,8 +286,7 @@ def _norm(value: Any) -> str:
     return " ".join(str(value or "").lower().split())
 
 
-def match_part_for_topic(topic: dict[str, Any],
-                         class_level: int | None) -> dict[str, Any] | None:
+def match_part_for_topic(topic: dict[str, Any], class_level: int | None) -> dict[str, Any] | None:
     """Best part for one routine topic (subject + chapter/title match).
 
     Deterministic and honest: no subject-compatible chapter match ->
@@ -267,14 +296,18 @@ def match_part_for_topic(topic: dict[str, Any],
     if not class_level:
         return None
     from core.curriculum.nctb_subjects import (
-        parse_chapter_number, title_match_score, topic_title_candidates)
+        parse_chapter_number,
+        title_match_score,
+        topic_title_candidates,
+    )
 
     subject = topic.get("subject_slug") or topic.get("subject")
     candidates = topic_title_candidates(topic, class_level)
     number = parse_chapter_number(
         topic.get("topic_id") or topic.get("id"),
         topic.get("chapter") or topic.get("title"),
-        topic.get("chapter_number"))
+        topic.get("chapter_number"),
+    )
     parts = build_parts(class_level, subject_slug(subject) or None)
     if subject and not parts:  # subject slug unknown to dataset
         parts = build_parts(class_level)
@@ -282,14 +315,13 @@ def match_part_for_topic(topic: dict[str, Any],
     for part in parts:
         if subject and subject_slug(part["subject"]) != subject_slug(subject):
             continue
-        score = title_match_score(candidates, part["chapter"],
-                                  part.get("broad_points"))
+        score = title_match_score(candidates, part["chapter"], part.get("broad_points"))
         # Chapter-number match: wizard id c9_physics-1 = catalog ch.1;
         # some note books number that chapter 2 (front-matter offset),
         # so n+1 counts too, below an exact-title match.
         from core.curriculum.nctb_subjects import chapter_number_score
-        score += chapter_number_score(number, part.get("chapter_number"),
-                                      part["chapter"])
+
+        score += chapter_number_score(number, part.get("chapter_number"), part["chapter"])
         if candidates and score == 0:
             continue
         cand = (score, part)
@@ -298,9 +330,10 @@ def match_part_for_topic(topic: dict[str, Any],
     return best[1] if best and best[0] > 0 else None
 
 
-def attach_parts_to_state(state: dict[str, Any],
-                          progress: dict[str, Any] | None = None,
-                          ) -> dict[str, Any]:
+def attach_parts_to_state(
+    state: dict[str, Any],
+    progress: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Give every routine topic its next unfinished part (in place copy).
 
     A topic (chapter) maps to its parts in order; the student's part
@@ -319,14 +352,21 @@ def attach_parts_to_state(state: dict[str, Any],
                 # All parts of the matched chapter, in order; progress
                 # decides which part is next for this student.
                 candidates = sorted(
-                    (p for p in build_parts(int(class_level), best["subject"])
-                     if p["chapter"] == best["chapter"]),
-                    key=lambda p: p["part_index"])
+                    (
+                        p
+                        for p in build_parts(int(class_level), best["subject"])
+                        if p["chapter"] == best["chapter"]
+                    ),
+                    key=lambda p: p["part_index"],
+                )
                 part = next(
-                    (p for p in candidates
-                     if (progress.get(p["part_id"]) or {}).get("status")
-                     != "done"),
-                    candidates[-1] if candidates else best)
+                    (
+                        p
+                        for p in candidates
+                        if (progress.get(p["part_id"]) or {}).get("status") != "done"
+                    ),
+                    candidates[-1] if candidates else best,
+                )
         if part:
             item["part_id"] = part["part_id"]
             item["part_title"] = part["title"]
@@ -347,17 +387,18 @@ def _full_notes(part: dict[str, Any]) -> list[dict[str, Any]]:
     for note_id in part["note_ids"]:
         if note_id.startswith("hsc-note-"):
             from core.hsc.router import hsc_note_by_id
+
             note = hsc_note_by_id(note_id)
         else:
             from core.revision.study_notes import get_note
+
             note = get_note(note_id)
         if note:
             notes.append(note)
     return notes
 
 
-def render_topper_note(part: dict[str, Any], locale: str = "bn",
-                       today: date | None = None) -> str:
+def render_topper_note(part: dict[str, Any], locale: str = "bn", today: date | None = None) -> str:
     """Pre-made topper note for one part, demo style, broader bullets."""
     from core.revision.daily_notes import _teacher_enrich, parse_note_sections
 
@@ -365,33 +406,42 @@ def render_topper_note(part: dict[str, Any], locale: str = "bn",
     today = today or datetime.now(ZoneInfo("Asia/Dhaka")).date()
     subject = part["subject"].replace("_", " ").title()
     pages = part.get("source_pages") or []
-    page_text = (f" · pp. {pages[0]}–{pages[-1]}" if len(pages) > 1
-                 else f" · p. {pages[0]}" if pages else "")
-    lines = [f"# {part['chapter']} — Part {part['part_index']}/"
-             f"{part['part_count']}{page_text}",
-             "",
-             f"**{subject}** · Class {part['class_level']} · "
-             f"⏱ {part['minutes']} min · "
-             + ("broad points: " if en else "broad point: ")
-             + " → ".join(str(b) for b in part["broad_points"] if b),
-             "",
-             "🔵 " + ("definition" if en else "সংজ্ঞা") + " · 🔴 "
-             + ("formula/exception" if en else "সূত্র/ব্যতিক্রম")
-             + " · ⚠️ " + ("exam trap" if en else "পরীক্ষার ফাঁদ")
-             + " · ⭐ " + ("very important" if en else "খুব গুরুত্বপূর্ণ")]
+    page_text = (
+        f" · pp. {pages[0]}–{pages[-1]}" if len(pages) > 1 else f" · p. {pages[0]}" if pages else ""
+    )
+    lines = [
+        f"# {part['chapter']} — Part {part['part_index']}/{part['part_count']}{page_text}",
+        "",
+        f"**{subject}** · Class {part['class_level']} · "
+        f"⏱ {part['minutes']} min · "
+        + ("broad points: " if en else "broad point: ")
+        + " → ".join(str(b) for b in part["broad_points"] if b),
+        "",
+        "🔵 "
+        + ("definition" if en else "সংজ্ঞা")
+        + " · 🔴 "
+        + ("formula/exception" if en else "সূত্র/ব্যতিক্রম")
+        + " · ⚠️ "
+        + ("exam trap" if en else "পরীক্ষার ফাঁদ")
+        + " · ⭐ "
+        + ("very important" if en else "খুব গুরুত্বপূর্ণ"),
+    ]
     summary: list[str] = []
     checks: list[tuple[str, str]] = []
     for note in _full_notes(part):
         title = str(note.get("part") or note.get("title") or part["chapter"])
         sections = parse_note_sections(note.get("markdown", ""))
         for _k in sections:  # drop honest-empty placeholders; enrich fills
-            sections[_k] = [b for b in sections[_k]
-                            if "none invented" not in b
-                            and "No definition" not in b]
+            sections[_k] = [
+                b for b in sections[_k] if "none invented" not in b and "No definition" not in b
+            ]
         if not any(sections.values()):
             md = str(note.get("markdown") or "")
-            bullets = [ln.strip("-•* ").strip() for ln in md.splitlines()
-                       if ln.strip().startswith(("-", "•", "*"))]
+            bullets = [
+                ln.strip("-•* ").strip()
+                for ln in md.splitlines()
+                if ln.strip().startswith(("-", "•", "*"))
+            ]
             sections["core"] = [b for b in bullets if len(b) > 18][:8]
         sections = _teacher_enrich(sections, title, subject, en)
         lines += ["", f"## {title}"]
@@ -405,8 +455,7 @@ def render_topper_note(part: dict[str, Any], locale: str = "bn",
                 lines.append(f"- {bullet} →")
                 if len(summary) < 5:
                     summary.append(bullet)
-        formula = [b for b in sections.get("defs", [])
-                   if "=" in b or "→" in b]
+        formula = [b for b in sections.get("defs", []) if "=" in b or "→" in b]
         if formula:
             lines += ["", "### 🔴 " + ("Formula / rule" if en else "সূত্র / নিয়ম")]
             lines += [f"- ⭐ {b}" for b in formula[:5]]
@@ -426,77 +475,107 @@ def render_topper_note(part: dict[str, Any], locale: str = "bn",
         # Self-check from this broad point (answer = definition/formula)
         answer = (sections.get("defs") or sections.get("core") or [""])[0]
         if answer:
-            checks.append((
-                (f"What is {title}? Say it in one line, then the formula/rule."
-                 if en else
-                 f"{title} কাকে বলে? এক লাইনে বলো, তারপর সূত্র/নিয়মটা বলো।"),
-                answer))
+            checks.append(
+                (
+                    (
+                        f"What is {title}? Say it in one line, then the formula/rule."
+                        if en
+                        else f"{title} কাকে বলে? এক লাইনে বলো, তারপর সূত্র/নিয়মটা বলো।"
+                    ),
+                    answer,
+                )
+            )
     # Video-derived teaching hints (own words, provenance in dataset;
     # repair thin notes with trap/shortcut/example type, 0 tokens)
     try:
         from core.chat.video_hints import search_video_hints
+
         _vh = search_video_hints(
             f"{part['chapter']} {' '.join(str(b) for b in part['broad_points'])}",
-            part["class_level"], part["subject"], limit=1)
+            part["class_level"],
+            part["subject"],
+            limit=1,
+        )
     except Exception:
         _vh = []
     for _e in _vh:
-        lines += ["", "### 🎯 " + ("How to learn this part" if en
-                                   else "এই part শেখার কৌশল"),
-                  f"- {_e['approach']} →",
-                  f"- ⚠️ {_e['mistakes']}",
-                  f"- 🔴 {_e['shortcut']}",
-                  f"- {'Example type' if en else 'উদাহরণের ধরন'}: "
-                  f"{_e['example_type']}"]
+        lines += [
+            "",
+            "### 🎯 " + ("How to learn this part" if en else "এই part শেখার কৌশল"),
+            f"- {_e['approach']} →",
+            f"- ⚠️ {_e['mistakes']}",
+            f"- 🔴 {_e['shortcut']}",
+            f"- {'Example type' if en else 'উদাহরণের ধরন'}: {_e['example_type']}",
+        ]
     # CQ / board use (subject-aware, generic-safe)
-    lines += ["", "### " + ("CQ / board use" if en else "CQ / বোর্ডে ব্যবহার"),
-              "- " + ("ক: definition from 🔵 · খ: explain with সহজ কথায় · "
-                      "গ/ঘ: formula/example steps, unit + trap check ⚠️"
-                      if not en else
-                      "ক: definition · খ: explain simply · গ/ঘ: formula "
-                      "steps with units, watch the ⚠️ traps")]
+    lines += [
+        "",
+        "### " + ("CQ / board use" if en else "CQ / বোর্ডে ব্যবহার"),
+        "- "
+        + (
+            "ক: definition from 🔵 · খ: explain with সহজ কথায় · "
+            "গ/ঘ: formula/example steps, unit + trap check ⚠️"
+            if not en
+            else "ক: definition · খ: explain simply · গ/ঘ: formula "
+            "steps with units, watch the ⚠️ traps"
+        ),
+    ]
     # 30-second summary: exactly 5 lines
     while len(summary) < 5 and checks:
         summary.append(checks[len(summary) % len(checks)][1])
-    lines += ["", "## ⚡ " + ("30 seconds: whole part" if en
-                              else "৩০ সেকেন্ডে পুরো part")]
+    lines += ["", "## ⚡ " + ("30 seconds: whole part" if en else "৩০ সেকেন্ডে পুরো part")]
     lines += [f"{i}. {s}" for i, s in enumerate(summary[:5], 1)]
     # Self-check 5, answers at the very bottom
     while len(checks) < 5 and summary:
-        checks.append((("Say the definition + formula of this part out loud."
-                        if en else
-                        "এই part-এর সংজ্ঞা + সূত্র মুখে বলো।"),
-                       summary[len(checks) % len(summary)]))
+        checks.append(
+            (
+                (
+                    "Say the definition + formula of this part out loud."
+                    if en
+                    else "এই part-এর সংজ্ঞা + সূত্র মুখে বলো।"
+                ),
+                summary[len(checks) % len(summary)],
+            )
+        )
     lines += ["", "## ✍️ " + ("Check yourself" if en else "নিজেকে যাচাই")]
     lines += [f"{i}. {q}" for i, (q, _a) in enumerate(checks[:5], 1)]
-    revision_dates = [(today + timedelta(days=d)).isoformat()
-                      for d in REVISION_OFFSETS_DAYS]
-    lines += ["", "## 🔁 Revision",
-              "- " + ("আজ পড়া কাল ভুলে যাই → " if not en else
-                      "Read today, forget tomorrow → ")
-              + " → ".join(f"{d} " + ("দিন" if not en else "days")
-                           for d in REVISION_OFFSETS_DAYS),
-              "- " + ("তারিখ: " if not en else "Dates: ")
-              + ", ".join(revision_dates)
-              + (" (routine-এ আসবে)" if not en else " (in your routine)")]
-    lines += ["", "<details>", "<summary>"
-              + ("Answers" if en else "উত্তর") + "</summary>", ""]
+    revision_dates = [(today + timedelta(days=d)).isoformat() for d in REVISION_OFFSETS_DAYS]
+    lines += [
+        "",
+        "## 🔁 Revision",
+        "- "
+        + ("আজ পড়া কাল ভুলে যাই → " if not en else "Read today, forget tomorrow → ")
+        + " → ".join(f"{d} " + ("দিন" if not en else "days") for d in REVISION_OFFSETS_DAYS),
+        "- "
+        + ("তারিখ: " if not en else "Dates: ")
+        + ", ".join(revision_dates)
+        + (" (routine-এ আসবে)" if not en else " (in your routine)"),
+    ]
+    lines += ["", "<details>", "<summary>" + ("Answers" if en else "উত্তর") + "</summary>", ""]
     lines += [f"{i}. {a}" for i, (_q, a) in enumerate(checks[:5], 1)]
-    lines += ["", "</details>", "",
-              "---",
-              "*" + ("Pre-made topper note · 0 AI tokens to read · "
-                     "edit/personal layer is separate and capped"
-                     if en else
-                     "আগে থেকে বানানো topper note · পড়তে ০ AI token · "
-                     "edit/personal layer আলাদা, capped") + "*"]
+    lines += [
+        "",
+        "</details>",
+        "",
+        "---",
+        "*"
+        + (
+            "Pre-made topper note · 0 AI tokens to read · "
+            "edit/personal layer is separate and capped"
+            if en
+            else "আগে থেকে বানানো topper note · পড়তে ০ AI token · edit/personal layer আলাদা, capped"
+        )
+        + "*",
+    ]
     return "\n".join(lines) + "\n"
 
 
-def todays_part_notes(tasks: list[dict[str, Any]],
-                      class_level: int | None, locale: str = "bn",
-                      limit: int = 3) -> list[dict[str, Any]]:
+def todays_part_notes(
+    tasks: list[dict[str, Any]], class_level: int | None, locale: str = "bn", limit: int = 3
+) -> list[dict[str, Any]]:
     """Today's routine tasks -> their part notes (routine = notes match)."""
-    out, seen = [], set()
+    out: list[Any] = []
+    seen: set[Any] = set()
     for task in tasks:
         if len(out) >= limit:
             break
@@ -505,35 +584,44 @@ def todays_part_notes(tasks: list[dict[str, Any]],
             part = part_by_id(str(task["part_id"]))
         if part is None:
             part = match_part_for_topic(
-                {"id": task.get("topic_id"), "title": task.get("title"),
-                 "subject": task.get("subject"),
-                 "subject_slug": task.get("subject_slug"),
-                 "chapter_number": task.get("chapter_number")},
-                class_level)
+                {
+                    "id": task.get("topic_id"),
+                    "title": task.get("title"),
+                    "subject": task.get("subject"),
+                    "subject_slug": task.get("subject_slug"),
+                    "chapter_number": task.get("chapter_number"),
+                },
+                class_level,
+            )
         chapter_key = (part["subject"], part["chapter"]) if part else None
         if part is None or part["part_id"] in seen or chapter_key in seen:
             continue
         seen.add(part["part_id"])
         seen.add(chapter_key)
-        out.append({**part, "markdown": render_topper_note(part, locale),
-                    "task_title": task.get("title"),
-                    "task_kind": task.get("kind"),
-                    "task_minutes": task.get("minutes"),
-                    "task_reason": task.get("reason")})
+        out.append(
+            {
+                **part,
+                "markdown": render_topper_note(part, locale),
+                "task_title": task.get("title"),
+                "task_kind": task.get("kind"),
+                "task_minutes": task.get("minutes"),
+                "task_reason": task.get("reason"),
+            }
+        )
     return out
 
 
 # ---------------------------------------------------------------------------
 # Per-student part progress (ai_adjustments, no migration, demo no-write)
 # ---------------------------------------------------------------------------
-async def _settings(db: AsyncSession, student_id: uuid.UUID,
-                    create: bool = False):
+async def _settings(db: AsyncSession, student_id: uuid.UUID, create: bool = False) -> Any:
     from core.planner.models import StudentStudySettings
 
-    row = (await db.execute(
-        select(StudentStudySettings).where(
-            StudentStudySettings.student_id == student_id)
-    )).scalar_one_or_none()
+    row = (
+        await db.execute(
+            select(StudentStudySettings).where(StudentStudySettings.student_id == student_id)
+        )
+    ).scalar_one_or_none()
     if row is None and create:
         row = StudentStudySettings(student_id=student_id)
         db.add(row)
@@ -547,20 +635,24 @@ def part_progress(row: Any) -> dict[str, Any]:
     return dict((row.ai_adjustments or {}).get(STATE_KEY) or {})
 
 
-def apply_part_progress(progress: dict[str, Any], part_id: str,
-                        action: str, today: date,
-                        score: float | None = None) -> dict[str, Any]:
+def apply_part_progress(
+    progress: dict[str, Any], part_id: str, action: str, today: date, score: float | None = None
+) -> dict[str, Any]:
     """studied -> done + revision dates; revision -> advance ladder."""
     progress = dict(progress)
     entry = dict(progress.get(part_id) or {})
     if action == "studied":
-        entry.update({
-            "status": "done", "last_studied": today.isoformat(),
-            "revision_step": 0,
-            "revision_dates": [(today + timedelta(days=d)).isoformat()
-                               for d in REVISION_OFFSETS_DAYS],
-            "revision_due": (today + timedelta(
-                days=REVISION_OFFSETS_DAYS[0])).isoformat()})
+        entry.update(
+            {
+                "status": "done",
+                "last_studied": today.isoformat(),
+                "revision_step": 0,
+                "revision_dates": [
+                    (today + timedelta(days=d)).isoformat() for d in REVISION_OFFSETS_DAYS
+                ],
+                "revision_due": (today + timedelta(days=REVISION_OFFSETS_DAYS[0])).isoformat(),
+            }
+        )
     elif action == "revision":
         step = int(entry.get("revision_step") or 0) + 1
         entry["revision_step"] = step
@@ -569,8 +661,7 @@ def apply_part_progress(progress: dict[str, Any], part_id: str,
         entry["last_revision"] = today.isoformat()
     if score is not None:
         old = entry.get("score")
-        entry["score"] = round(
-            score if old is None else 0.7 * float(old) + 0.3 * score, 1)
+        entry["score"] = round(score if old is None else 0.7 * float(old) + 0.3 * score, 1)
         entry["answered"] = int(entry.get("answered") or 0) + 1
     progress[part_id] = entry
     return progress
@@ -584,14 +675,16 @@ async def topper_meta(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
     counts = await run_in_threadpool(counts_by_class_subject)
-    return {"counts": counts,
-            "total_parts": sum(v["parts"] for v in counts.values()),
-            "total_notes": sum(v["notes"] for v in counts.values()),
-            "subject_profiles": SUBJECT_PROFILES,
-            "default_profile": DEFAULT_PROFILE,
-            "revision_offsets_days": list(REVISION_OFFSETS_DAYS),
-            "ai_tokens_to_read": 0,
-            "is_demo_sample": bool(getattr(current_user, "is_demo", False))}
+    return {
+        "counts": counts,
+        "total_parts": sum(v["parts"] for v in counts.values()),
+        "total_notes": sum(v["notes"] for v in counts.values()),
+        "subject_profiles": SUBJECT_PROFILES,
+        "default_profile": DEFAULT_PROFILE,
+        "revision_offsets_days": list(REVISION_OFFSETS_DAYS),
+        "ai_tokens_to_read": 0,
+        "is_demo_sample": bool(getattr(current_user, "is_demo", False)),
+    }
 
 
 @router.get("/topper-parts", response_model=dict[str, Any])
@@ -602,19 +695,22 @@ async def list_parts(
     chapter: str | None = None,
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
-    db: Annotated[AsyncSession, Depends(get_db_session)] = None,  # type: ignore[assignment]
+    db: Annotated[AsyncSession, Depends(get_db_session)] = cast(Any, None),
 ) -> dict[str, Any]:
     parts = await run_in_threadpool(build_parts, class_level, subject)
     if chapter:
-        parts = [p for p in parts
-                 if chapter.lower() in p["chapter"].lower()]
+        parts = [p for p in parts if chapter.lower() in p["chapter"].lower()]
     progress: dict[str, Any] = {}
     if db is not None and not getattr(current_user, "is_demo", False):
         progress = part_progress(await _settings(db, current_user.id))
-    items = [{**p, "progress": progress.get(p["part_id"])}
-             for p in parts[offset:offset + limit]]
-    return {"total": len(parts), "items": items, "limit": limit,
-            "offset": offset, "class_level": class_level}
+    items = [{**p, "progress": progress.get(p["part_id"])} for p in parts[offset : offset + limit]]
+    return {
+        "total": len(parts),
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+        "class_level": class_level,
+    }
 
 
 @router.get("/topper-parts/{part_id}", response_model=dict[str, Any])
@@ -625,19 +721,22 @@ async def get_part(
 ) -> dict[str, Any]:
     part = await run_in_threadpool(part_by_id, part_id)
     if part is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
-                            detail={"code": "TOPPER_PART_NOT_FOUND",
-                                    "message": "Topper part not found."})
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "TOPPER_PART_NOT_FOUND", "message": "Topper part not found."},
+        )
     markdown = await run_in_threadpool(render_topper_note, part, locale)
-    return {**part, "markdown": markdown, "ai_tokens": 0,
-            "is_demo_sample": bool(getattr(current_user, "is_demo", False))}
+    return {
+        **part,
+        "markdown": markdown,
+        "ai_tokens": 0,
+        "is_demo_sample": bool(getattr(current_user, "is_demo", False)),
+    }
 
 
 class PartActionIn(BaseModel):
     action: Literal["studied", "revision"] = "studied"
     score: float | None = Field(default=None, ge=0, le=100)
-
-
 
 
 @router.post("/topper-parts/{part_id}/progress", response_model=dict[str, Any])
@@ -649,21 +748,30 @@ async def post_part_progress(
 ) -> dict[str, Any]:
     part = await run_in_threadpool(part_by_id, part_id)
     if part is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
-                            detail={"code": "TOPPER_PART_NOT_FOUND",
-                                    "message": "Topper part not found."})
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "TOPPER_PART_NOT_FOUND", "message": "Topper part not found."},
+        )
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
     if getattr(current_user, "is_demo", False):
-        progress = apply_part_progress({}, part_id, payload.action,
-                                       today, payload.score)
-        return {"part_id": part_id, "progress": progress[part_id],
-                "stored": False, "is_demo_sample": True}
+        progress = apply_part_progress({}, part_id, payload.action, today, payload.score)
+        return {
+            "part_id": part_id,
+            "progress": progress[part_id],
+            "stored": False,
+            "is_demo_sample": True,
+        }
     row = await _settings(db, current_user.id, create=True)
-    progress = apply_part_progress(part_progress(row), part_id,
-                                   payload.action, today, payload.score)
+    progress = apply_part_progress(
+        part_progress(row), part_id, payload.action, today, payload.score
+    )
     adjustments = dict(row.ai_adjustments or {})
     adjustments[STATE_KEY] = progress
     row.ai_adjustments = adjustments
     await db.commit()
-    return {"part_id": part_id, "progress": progress[part_id],
-            "stored": True, "is_demo_sample": False}
+    return {
+        "part_id": part_id,
+        "progress": progress[part_id],
+        "stored": True,
+        "is_demo_sample": False,
+    }

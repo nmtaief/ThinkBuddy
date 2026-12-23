@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -32,7 +32,7 @@ async def list_books(
     subject: str | None = Query(default=None, description="Subject filter (e.g. math, science)"),
     medium: str | None = Query(default=None, description="Medium of instruction ('bn', 'en')"),
     current_user: Annotated[User, Depends(get_current_user)] = None,  # type: ignore[assignment]
-    db: Annotated[AsyncSession, Depends(get_db_session)] = None,  # type: ignore[assignment]
+    db: Annotated[AsyncSession, Depends(get_db_session)] = cast(Any, None),
 ) -> BookListResponse:
     """Retrieve list of curriculum textbooks filtered by class, subject, and medium."""
     stmt = (
@@ -72,7 +72,7 @@ async def list_books(
 async def get_book(
     book_id: uuid.UUID,
     current_user: Annotated[User, Depends(get_current_user)] = None,  # type: ignore[assignment]
-    db: Annotated[AsyncSession, Depends(get_db_session)] = None,  # type: ignore[assignment]
+    db: Annotated[AsyncSession, Depends(get_db_session)] = cast(Any, None),
 ) -> BookSummary:
     """Get metadata for a specific curriculum textbook."""
     stmt = (
@@ -106,7 +106,7 @@ async def get_book(
 async def get_book_chapters(
     book_id: uuid.UUID,
     current_user: Annotated[User, Depends(get_current_user)] = None,  # type: ignore[assignment]
-    db: Annotated[AsyncSession, Depends(get_db_session)] = None,  # type: ignore[assignment]
+    db: Annotated[AsyncSession, Depends(get_db_session)] = cast(Any, None),
 ) -> ChapterListResponse:
     """Get ordered list of chapters for a given curriculum textbook."""
     # Ensure book exists
@@ -146,7 +146,7 @@ async def get_book_chapters(
 async def get_chapter_detail(
     chapter_id: uuid.UUID,
     current_user: Annotated[User, Depends(get_current_user)] = None,  # type: ignore[assignment]
-    db: Annotated[AsyncSession, Depends(get_db_session)] = None,  # type: ignore[assignment]
+    db: Annotated[AsyncSession, Depends(get_db_session)] = cast(Any, None),
 ) -> ChapterDetailResponse:
     """Get chapter details including educational concepts and chunk counts."""
     stmt_ch = (
@@ -193,7 +193,8 @@ async def get_chapter_detail(
 
 
 _HSC_SUBJECT_NAMES = {
-    "bangla": ("বাংলা", "Bangla"), "english": ("ইংরেজি", "English"),
+    "bangla": ("বাংলা", "Bangla"),
+    "english": ("ইংরেজি", "English"),
     "ict": ("তথ্য ও যোগাযোগ প্রযুক্তি", "ICT"),
     "physics": ("পদার্থবিজ্ঞান", "Physics"),
     "chemistry": ("রসায়ন", "Chemistry"),
@@ -224,12 +225,14 @@ def _hsc_subjects(class_level: int, group: str) -> list[dict[str, Any]]:
 
     papers = load_manifest().get("papers", {})
     group_key = {
-        "science": "science", "commerce": "commerce",
-        "business_studies": "commerce", "business": "commerce",
-        "humanities": "arts", "arts": "arts",
+        "science": "science",
+        "commerce": "commerce",
+        "business_studies": "commerce",
+        "business": "commerce",
+        "humanities": "arts",
+        "arts": "arts",
     }.get((group or "general").lower())
-    wanted_groups = ["compulsory"] + (
-        [group_key] if group_key else ["science", "commerce", "arts"])
+    wanted_groups = ["compulsory"] + ([group_key] if group_key else ["science", "commerce", "arts"])
     by_subject: dict[str, list[str]] = {}
     for gname in wanted_groups:
         for paper, chapters in papers.get(gname, {}).items():
@@ -247,28 +250,39 @@ def _hsc_subjects(class_level: int, group: str) -> list[dict[str, Any]]:
     out = []
     for slug, chapters in by_subject.items():
         name_bn, name_en = _HSC_SUBJECT_NAMES.get(
-            slug, (slug.replace("_", " ").title(),
-                   slug.replace("_", " ").title()))
-        out.append({
-            "slug": slug, "name_bn": name_bn, "name_en": name_en,
-            "class_level": class_level,
-            "group": group_key or "general",
-            "total_chapters": len(chapters),
-            "base_difficulty": 1.3 if slug in _HSC_STEM else 1.1,
-            "is_stem": slug in _HSC_STEM,
-            "recommended_min_weekly_minutes": 180 if slug in _HSC_STEM else 120,
-            "chapters": [
-                {"number": i + 1, "title_bn": title, "title_en": title,
-                 "estimated_study_hours": 4.0, "is_hard": False}
-                for i, title in enumerate(chapters)
-            ],
-        })
+            slug, (slug.replace("_", " ").title(), slug.replace("_", " ").title())
+        )
+        out.append(
+            {
+                "slug": slug,
+                "name_bn": name_bn,
+                "name_en": name_en,
+                "class_level": class_level,
+                "group": group_key or "general",
+                "total_chapters": len(chapters),
+                "base_difficulty": 1.3 if slug in _HSC_STEM else 1.1,
+                "is_stem": slug in _HSC_STEM,
+                "recommended_min_weekly_minutes": 180 if slug in _HSC_STEM else 120,
+                "chapters": [
+                    {
+                        "number": i + 1,
+                        "title_bn": title,
+                        "title_en": title,
+                        "estimated_study_hours": 4.0,
+                        "is_hard": False,
+                    }
+                    for i, title in enumerate(chapters)
+                ],
+            }
+        )
     return out
 
 
 @router.get("/curriculum/subjects")
 async def get_curriculum_subjects(
-    class_level: int = Query(default=8, ge=6, le=13, description="Class level (6-13, 13=Admission)"),
+    class_level: int = Query(
+        default=8, ge=6, le=13, description="Class level (6-13, 13=Admission)"
+    ),
     group: str = Query(
         default="general", description="Group (general, science, humanities, business_studies)"
     ),

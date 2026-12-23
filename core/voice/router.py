@@ -247,5 +247,7 @@ async def get_voice_capabilities() -> dict[str, object]:
         "piper_voices": VOICE_FILES if piper_ok else None,
         "fallback_tts": "browser_tts",
         "primary_transcribe_model": settings.GEMINI_TRANSCRIBE_MODEL if cloud_ok else None,
-        "primary_tts_model": "piper" if piper_ok else (settings.GEMINI_TTS_MODEL if cloud_ok else None),
+        "primary_tts_model": "piper"
+        if piper_ok
+        else (settings.GEMINI_TTS_MODEL if cloud_ok else None),
     }

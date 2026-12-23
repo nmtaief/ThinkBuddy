@@ -105,12 +105,15 @@ def test_daily_note_embeds_excerpts_and_mistakes():
         mistakes=[{"question_id": "q1", "subject": "physics",
                    "chapter": summary["chapter"], "stem": "Wrong one?",
                    "date": "2026-12-22"}])
-    assert "Study notes for today" in note["markdown"]
-    assert "note_id:" in note["markdown"]
-    assert "Recent quiz mistakes" in note["markdown"]
+    # Topper-format note: today's topic/part, practice from mistakes,
+    # and no raw note_id junk in the student-facing markdown.
+    assert "Today's topics" in note["markdown"]
+    assert summary["chapter"] in note["markdown"]
+    assert "note_id:" not in note["markdown"]
+    assert "Practice" in note["markdown"]
     assert "Wrong one?" in note["markdown"]
     assert note["sections"]["study_notes"]
-    assert note["sections"]["quiz_mistakes"][0]["note_id"]
+    assert note["sections"]["quiz_mistakes"][0]["stem"] == "Wrong one?"
     assert note["ai_tokens"] == 0
 
 
@@ -255,7 +258,7 @@ def test_personal_signals_hash_and_input_budget():
     assert h1 != dn.personal_data_hash(signals, "short", date(2026, 12, 23))
     msgs = dn.personal_messages(signals, "x" * 9000, "example", "en")
     assert len(msgs[1]["content"]) <= dn.PERSONAL_INPUT_CHAR_BUDGET
-    assert "Weakness focus" in msgs[0]["content"]
+    assert "Your focus today" in msgs[0]["content"]
     cost = dn.estimate_personal_cost(1500, 600)
     assert 0.05 < cost["cost_bdt"] < 0.15  # ~৳0.08-0.12 target band
 

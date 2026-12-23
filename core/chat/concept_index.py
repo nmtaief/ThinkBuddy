@@ -28,7 +28,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 logger = logging.getLogger(__name__)
 
@@ -38,22 +38,53 @@ _CACHE: dict[str, Any] = {}
 # English/Banglish concept words -> Bangla textbook terms, so a
 # Latin-script question can find the Bangla heading/page.
 ALIASES: dict[str, list[str]] = {
-    "coulomb": ["কুলম্ব", "কুলম্বের"], "photosynthesis": ["সালোকসংশ্লেষণ"],
-    "pythagoras": ["পিথাগোরাস", "পিথাগোরাসের"], "gravity": ["মহাকর্ষ", "অভিকর্ষ"],
-    "gravitation": ["মহাকর্ষ"], "velocity": ["বেগ"], "acceleration": ["ত্বরণ"],
-    "force": ["বল"], "energy": ["শক্তি"], "power": ["ক্ষমতা"], "pressure": ["চাপ"],
-    "density": ["ঘনত্ব"], "friction": ["ঘর্ষণ"], "electricity": ["বিদ্যুৎ", "তড়িৎ"],
-    "current": ["তড়িৎপ্রবাহ", "বিদ্যুৎপ্রবাহ"], "voltage": ["বিভব"], "resistance": ["রোধ"],
-    "ohm": ["ওহম"], "atom": ["পরমাণু"], "molecule": ["অণু"], "cell": ["কোষ"],
-    "mitochondria": ["মাইটোকন্ড্রিয়া"], "diffusion": ["ব্যাপন"], "osmosis": ["অভিস্রবণ"],
-    "ecosystem": ["বাস্তুতন্ত্র"], "triangle": ["ত্রিভুজ"], "circle": ["বৃত্ত"],
-    "algebra": ["বীজগণিত"], "geometry": ["জ্যামিতি"], "trigonometry": ["ত্রিকোণমিতি"],
-    "percentage": ["শতকরা"], "ratio": ["অনুপাত"], "fraction": ["ভগ্নাংশ"],
-    "set": ["সেট"], "function": ["ফাংশন"], "logarithm": ["লগারিদম"],
-    "acid": ["অম্ল", "এসিড"], "base": ["ক্ষার"], "salt": ["লবণ"],
-    "saloksongshleshon": ["সালোকসংশ্লেষণ"], "kulomb": ["কুলম্ব", "কুলম্বের"],
-    "pithagoras": ["পিথাগোরাস"], "mohakorsho": ["মহাকর্ষ"], "torit": ["তড়িৎ"],
-    "bidyut": ["বিদ্যুৎ"], "kos": ["কোষ"], "poromanu": ["পরমাণু"],
+    "coulomb": ["কুলম্ব", "কুলম্বের"],
+    "photosynthesis": ["সালোকসংশ্লেষণ"],
+    "pythagoras": ["পিথাগোরাস", "পিথাগোরাসের"],
+    "gravity": ["মহাকর্ষ", "অভিকর্ষ"],
+    "gravitation": ["মহাকর্ষ"],
+    "velocity": ["বেগ"],
+    "acceleration": ["ত্বরণ"],
+    "force": ["বল"],
+    "energy": ["শক্তি"],
+    "power": ["ক্ষমতা"],
+    "pressure": ["চাপ"],
+    "density": ["ঘনত্ব"],
+    "friction": ["ঘর্ষণ"],
+    "electricity": ["বিদ্যুৎ", "তড়িৎ"],
+    "current": ["তড়িৎপ্রবাহ", "বিদ্যুৎপ্রবাহ"],
+    "voltage": ["বিভব"],
+    "resistance": ["রোধ"],
+    "ohm": ["ওহম"],
+    "atom": ["পরমাণু"],
+    "molecule": ["অণু"],
+    "cell": ["কোষ"],
+    "mitochondria": ["মাইটোকন্ড্রিয়া"],
+    "diffusion": ["ব্যাপন"],
+    "osmosis": ["অভিস্রবণ"],
+    "ecosystem": ["বাস্তুতন্ত্র"],
+    "triangle": ["ত্রিভুজ"],
+    "circle": ["বৃত্ত"],
+    "algebra": ["বীজগণিত"],
+    "geometry": ["জ্যামিতি"],
+    "trigonometry": ["ত্রিকোণমিতি"],
+    "percentage": ["শতকরা"],
+    "ratio": ["অনুপাত"],
+    "fraction": ["ভগ্নাংশ"],
+    "set": ["সেট"],
+    "function": ["ফাংশন"],
+    "logarithm": ["লগারিদম"],
+    "acid": ["অম্ল", "এসিড"],
+    "base": ["ক্ষার"],
+    "salt": ["লবণ"],
+    "saloksongshleshon": ["সালোকসংশ্লেষণ"],
+    "kulomb": ["কুলম্ব", "কুলম্বের"],
+    "pithagoras": ["পিথাগোরাস"],
+    "mohakorsho": ["মহাকর্ষ"],
+    "torit": ["তড়িৎ"],
+    "bidyut": ["বিদ্যুৎ"],
+    "kos": ["কোষ"],
+    "poromanu": ["পরমাণু"],
 }
 
 _EXPLICIT_RE = re.compile(
@@ -72,18 +103,47 @@ _CONCEPT_RE = re.compile(
     re.I,
 )
 _STOP = {
-    "what", "is", "are", "the", "a", "an", "of", "me", "please", "explain",
-    "define", "definition", "formula", "types", "type", "describe", "tell",
-    "can", "you", "how", "why", "ki", "er", "ta", "kore", "dao", "bolo",
-    "কী", "কি", "এর", "টা", "বলো", "দাও", "করে",
+    "what",
+    "is",
+    "are",
+    "the",
+    "a",
+    "an",
+    "of",
+    "me",
+    "please",
+    "explain",
+    "define",
+    "definition",
+    "formula",
+    "types",
+    "type",
+    "describe",
+    "tell",
+    "can",
+    "you",
+    "how",
+    "why",
+    "ki",
+    "er",
+    "ta",
+    "kore",
+    "dao",
+    "bolo",
+    "কী",
+    "কি",
+    "এর",
+    "টা",
+    "বলো",
+    "দাও",
+    "করে",
 }
 
 
 def classify_buddy_query(content: str, intent: Any = None) -> str:
     """Route a Buddy question: textbook_explicit | concept_general | textbook_topic."""
     text = (content or "").strip()
-    if ("Please explain this quiz question" in text
-            or "এই কুইজ প্রশ্নটি" in text):
+    if "Please explain this quiz question" in text or "এই কুইজ প্রশ্নটি" in text:
         # Quiz Ask-AI handoff: explain the question itself. Its
         # subject/chapter/options must not trigger textbook retrieval
         # or irrelevant citation chips.
@@ -128,10 +188,12 @@ def load_index() -> dict[str, Any]:
         from core.common.memory import idle_ttl, schedule_idle_unload
 
         schedule_idle_unload(
-            "heading-index", idle_ttl("HEADING_INDEX_IDLE_SECONDS", 900),
-            lambda: _CACHE.pop("data", None))
-    except Exception:
-        pass
+            "heading-index",
+            idle_ttl("HEADING_INDEX_IDLE_SECONDS", 900),
+            lambda: _CACHE.pop("data", None),
+        )
+    except Exception as _exc:
+        logging.getLogger(__name__).debug("suppressed: %s", _exc)
     if "data" not in _CACHE:
         try:
             raw = gzip.decompress(base64.b64decode(_DATA.read_text(encoding="utf-8")))
@@ -139,11 +201,11 @@ def load_index() -> dict[str, Any]:
         except Exception:
             logger.exception("heading index failed to load")
             _CACHE["data"] = {"meta": {}, "entries": []}
-    return _CACHE["data"]
+    return cast(dict[str, Any], _CACHE["data"])
 
 
 def index_meta() -> dict[str, Any]:
-    return load_index().get("meta", {})
+    return cast(dict[str, Any], load_index().get("meta", {}))
 
 
 def search_headings(
@@ -158,8 +220,11 @@ def search_headings(
     qtokens = _tokens(query)
     if not qtokens:
         return []
-    _orig = [t for t in re.findall(r"[0-9a-z\u0980-\u09ff]+", (query or "").lower())
-             if t not in _STOP and len(t) >= 3]
+    _orig = [
+        t
+        for t in re.findall(r"[0-9a-z\u0980-\u09ff]+", (query or "").lower())
+        if t not in _STOP and len(t) >= 3
+    ]
     scored: list[tuple[float, dict[str, Any]]] = []
     for e in load_index().get("entries", []):
         heading = str(e.get("h", ""))
@@ -170,8 +235,12 @@ def search_headings(
         _matched_orig: set[str] = set()
         for _o in _orig:
             _variants = [_o] + ALIASES.get(_o, [])
-            if any(v.lower() in heading.lower() or v.lower() in chapter.lower()
-                   or _stem(v.lower()) in kw_stems for v in _variants):
+            if any(
+                v.lower() in heading.lower()
+                or v.lower() in chapter.lower()
+                or _stem(v.lower()) in kw_stems
+                for v in _variants
+            ):
                 _matched_orig.add(_o)
         for t in qtokens:
             tl = t.lower()
@@ -204,13 +273,18 @@ def search_headings(
         # Class 9) textbook location presented as the student's book.
         _ec = e.get("c")
         _same_class = (
-            not class_level or not _ec
+            not class_level
+            or not _ec
             or int(_ec) == int(class_level)
-            or {int(_ec), int(class_level)} <= {9, 10})
-        out.append({**e, "score": round(score, 2),
-                    "strong": bool(score >= 8.0
-                                   and e.get("_coverage", 0) > 0.5
-                                   and _same_class)})
+            or {int(_ec), int(class_level)} <= {9, 10}
+        )
+        out.append(
+            {
+                **e,
+                "score": round(score, 2),
+                "strong": bool(score >= 8.0 and e.get("_coverage", 0) > 0.5 and _same_class),
+            }
+        )
     return out
 
 
@@ -236,9 +310,14 @@ def chapter_hint(class_level: int | None, subject: str | None, chapter: Any) -> 
     if not chapter:
         return ""
     rows = [
-        e for e in load_index().get("entries", [])
+        e
+        for e in load_index().get("entries", [])
         if str(e.get("ch")) == str(chapter)
-        and (not class_level or e.get("c") == class_level or (class_level in (9, 10) and e.get("c") == 9))
+        and (
+            not class_level
+            or e.get("c") == class_level
+            or (class_level in (9, 10) and e.get("c") == 9)
+        )
         and (not subject or e.get("s") == subject)
     ]
     if not rows:

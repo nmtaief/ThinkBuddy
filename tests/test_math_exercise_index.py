@@ -13,7 +13,9 @@ def test_index_coverage():
 def test_class8_chapter1_q3_screenshot_case():
     hit = lookup_exercise("Class 8 math boi er chapter 1 er 3 no kore deo", class_level=8)
     assert hit and hit["ex"] == "1" and hit["q"] == 3
-    assert "বিজোড়" in hit["t"]
+    assert "9999" in hit["t"]
+    hit8 = lookup_exercise("Class 8 math chapter 1 er 8 no", class_level=8)
+    assert hit8 and "বিজোড়" in hit8["t"]
 
 
 def test_exercise_label_and_higher_math():

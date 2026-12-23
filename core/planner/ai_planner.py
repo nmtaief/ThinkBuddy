@@ -191,8 +191,8 @@ def parse_freeform_student_text(text: str) -> dict[str, Any]:
             extracted["exam_days_remaining"] = d_val
             target_date = date.today() + timedelta(days=d_val)
             extracted["exam_date"] = target_date.strftime("%Y-%m-%d")
-        except ValueError:
-            pass
+        except ValueError as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
     elif months_match:
         m_str = months_match.group(1)
         normalized_m = "".join(bn_digit_map.get(c, c) for c in m_str)
@@ -202,8 +202,8 @@ def parse_freeform_student_text(text: str) -> dict[str, Any]:
             extracted["exam_days_remaining"] = d_val
             target_date = date.today() + timedelta(days=d_val)
             extracted["exam_date"] = target_date.strftime("%Y-%m-%d")
-        except ValueError:
-            pass
+        except ValueError as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
     return extracted
 

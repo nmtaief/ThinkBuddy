@@ -328,6 +328,7 @@ def test_refuse_placeholder_secrets_in_production() -> None:
             JWT_SECRET_KEY="super_secure_random_production_service_token_987654321",
             LINK_CODE_SECRET="prod_valid_high_entropy_link_code_secret_389274982374",
             INTERNAL_SERVICE_SECRET="prod_valid_high_entropy_service_secret_5839201948201",
+            EXPORT_ENCRYPTION_KEY="prod_valid_export_encryption_key_94827398472938472",
             QUESTION_KEY_ENCRYPTION_KEY="prod_valid_high_entropy_question_crypto_key_58392",
         )
 
@@ -346,6 +347,7 @@ def test_refuse_placeholder_secrets_in_production() -> None:
         JWT_SECRET_KEY="prod_valid_high_entropy_jwt_secret_94827398472938472",
         LINK_CODE_SECRET="prod_valid_high_entropy_link_code_secret_389274982374",
         INTERNAL_SERVICE_SECRET="prod_valid_high_entropy_service_secret_5839201948201",
+        EXPORT_ENCRYPTION_KEY="prod_valid_export_encryption_key_94827398472938472",
         QUESTION_KEY_ENCRYPTION_KEY="prod_valid_high_entropy_question_crypto_key_58392",
     )
     assert prod_core.ENVIRONMENT == "production"

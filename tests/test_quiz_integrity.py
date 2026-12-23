@@ -2764,6 +2764,7 @@ def test_production_secret_check_covers_distinct_service_token_secret() -> None:
             INTERNAL_SERVICE_TOKEN=shared_key,
             INTERNAL_SERVICE_SECRET=shared_key,  # Duplicate!
             QUESTION_KEY_ENCRYPTION_KEY="prod_super_secret_crypto_key_random_value_1234567890_3!",
+            EXPORT_ENCRYPTION_KEY="prod_super_secret_export_key_random_value_1234567890_4!",
         )
 
     # 3. Valid distinct production configuration succeeds
@@ -2775,6 +2776,7 @@ def test_production_secret_check_covers_distinct_service_token_secret() -> None:
         INTERNAL_SERVICE_TOKEN="prod_super_secret_token_random_value_1234567890_3!",
         INTERNAL_SERVICE_SECRET="prod_super_secret_hmac_key_random_value_1234567890_4!",
         QUESTION_KEY_ENCRYPTION_KEY="prod_super_secret_crypto_key_random_value_1234567890_5!",
+        EXPORT_ENCRYPTION_KEY="prod_super_secret_export_key_random_value_1234567890_6!",
     )
     assert valid_cfg.INTERNAL_SERVICE_SECRET == "prod_super_secret_hmac_key_random_value_1234567890_4!"
 

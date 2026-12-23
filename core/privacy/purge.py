@@ -13,8 +13,8 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.audit.models import AuditLog
+from core.auth.models import PasswordResetToken, User
 from core.auth.models import Session as UserSession
-from core.auth.models import User
 from core.chat.models import (
     ChatCitation,
     ChatIdempotencyRecord,
@@ -285,6 +285,9 @@ async def execute_data_purge(
                         delete(UserSession).where(UserSession.user_id == u_id)
                     )
                     report.revoked_sessions += getattr(del_sess, "rowcount", 0) or 0
+                    await db.execute(
+                        delete(PasswordResetToken).where(PasswordResetToken.user_id == u_id)
+                    )
                     del_dev = await db.execute(delete(Device).where(Device.user_id == u_id))
                     report.revoked_push_tokens += getattr(del_dev, "rowcount", 0) or 0
 

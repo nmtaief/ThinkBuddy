@@ -35,15 +35,42 @@ _store: GraphStore | None = None
 # carry ~50 provenance fields each; keeping all of them for 37k
 # nodes on a 1GB container is a major OOM contributor.
 _KEEP_PROPS = {
-    "text", "formula", "book_id", "book_name", "book_title", "chapter_id",
-    "chapter_number", "chapter_title", "chapter_title_clean", "chunk_id",
-    "class_level", "content_type", "effective_chapter", "exercise_id",
-    "exercise_kind", "heading_texts", "is_answer_key", "is_chapter_opener",
-    "is_front_matter", "is_toc", "lesson_number", "printed_page",
-    "question_numbers", "question_type", "subject", "subsection_id",
-    "subsection_title", "topic", "true_page_start", "true_page_end",
-    "chunk_node_id", "page_offset", "book_key", "unit_number",
-    "stream", "language",
+    "text",
+    "formula",
+    "book_id",
+    "book_name",
+    "book_title",
+    "chapter_id",
+    "chapter_number",
+    "chapter_title",
+    "chapter_title_clean",
+    "chunk_id",
+    "class_level",
+    "content_type",
+    "effective_chapter",
+    "exercise_id",
+    "exercise_kind",
+    "heading_texts",
+    "is_answer_key",
+    "is_chapter_opener",
+    "is_front_matter",
+    "is_toc",
+    "lesson_number",
+    "printed_page",
+    "question_numbers",
+    "question_type",
+    "subject",
+    "subsection_id",
+    "subsection_title",
+    "topic",
+    "true_page_start",
+    "true_page_end",
+    "chunk_node_id",
+    "page_offset",
+    "book_key",
+    "unit_number",
+    "stream",
+    "language",
 }
 
 
@@ -88,8 +115,8 @@ def load_export(store: GraphStore, payload: dict[str, Any]) -> dict[str, int]:
         import ctypes
 
         ctypes.CDLL("libc.so.6").malloc_trim(0)
-    except Exception:
-        pass
+    except Exception as _exc:
+        logging.getLogger(__name__).debug("suppressed: %s", _exc)
     return store.counts()
 
 

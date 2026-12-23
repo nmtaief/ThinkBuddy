@@ -81,7 +81,6 @@ async def get_metrics(request: Request) -> Any:
     return metrics_endpoint()
 
 
-
 # Body-size caps: reject oversized payloads before they are buffered/parsed.
 _BODY_CAPS = (
     ("/v1/chat/", 8 * 1024 * 1024),
@@ -104,7 +103,9 @@ async def body_size_cap_middleware(request: Request, call_next: Any) -> Any:
             if int(length) > cap:
                 return JSONResponse(
                     status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    content={"error": {"code": "PAYLOAD_TOO_LARGE", "message": "Request body too large."}},
+                    content={
+                        "error": {"code": "PAYLOAD_TOO_LARGE", "message": "Request body too large."}
+                    },
                 )
         except ValueError:
             return JSONResponse(

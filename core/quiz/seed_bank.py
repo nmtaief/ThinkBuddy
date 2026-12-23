@@ -6,9 +6,13 @@ the bank only when no approved practice question exists; deterministic
 UUIDs + ON CONFLICT DO NOTHING make concurrent first-starts safe.
 Assessed pool is untouched (pool='practice').
 """
+
 from __future__ import annotations
 
+import json as _json
+import os as _os
 import uuid
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -26,30 +30,177 @@ _seeded: set[str] = set()
 
 # (concept, language, stem, options, correct_index, explanation)
 _BANK: list[tuple[str, str, str, list[str], int, str]] = [
-    ("trigonometry", "bn", "tan(3A) = √3 হলে A = কত?", ["45°", "30°", "20°", "15°"], 2, "tan 60° = √3, তাই 3A = 60°, A = 20°।"),
-    ("sets", "bn", "A = {1, 2} হলে A-এর উপসেট কয়টি?", ["2", "3", "4", "5"], 2, "উপসেট সংখ্যা 2^n = 2^2 = 4।"),
-    ("pattern", "bn", "1 + 3 + 5 + … + 27 = কত?", ["169", "196", "225", "144"], 1, "14টি বিজোড় সংখ্যার যোগফল = 14² = 196।"),
-    ("profit-loss", "bn", "500 টাকায় কিনে 600 টাকায় বিক্রি করলে লাভ কত?", ["50 টাকা", "100 টাকা", "150 টাকা", "600 টাকা"], 1, "লাভ = 600 − 500 = 100 টাকা।"),
-    ("cell", "bn", "কোষের শক্তিঘর কোনটি?", ["নিউক্লিয়াস", "মাইটোকন্ড্রিয়া", "রাইবোসোম", "গলজি বস্তু"], 1, "মাইটোকন্ড্রিয়ায় শক্তি উৎপন্ন হয়।"),
-    ("photosynthesis", "bn", "সালোকসংশ্লেষণে কোন গ্যাস নির্গত হয়?", ["কার্বন ডাই-অক্সাইড", "নাইট্রোজেন", "অক্সিজেন", "হাইড্রোজেন"], 2, "সালোকসংশ্লেষণে অক্সিজেন নির্গত হয়।"),
-    ("grammar", "bn", "কোনটি বিশেষ্য পদ?", ["দ্রুত", "বই", "খায়", "সুন্দর"], 1, "বই একটি বস্তুর নাম, তাই বিশেষ্য।"),
+    (
+        "trigonometry",
+        "bn",
+        "tan(3A) = √3 হলে A = কত?",
+        ["45°", "30°", "20°", "15°"],
+        2,
+        "tan 60° = √3, তাই 3A = 60°, A = 20°।",
+    ),
+    (
+        "sets",
+        "bn",
+        "A = {1, 2} হলে A-এর উপসেট কয়টি?",
+        ["2", "3", "4", "5"],
+        2,
+        "উপসেট সংখ্যা 2^n = 2^2 = 4।",
+    ),
+    (
+        "pattern",
+        "bn",
+        "1 + 3 + 5 + … + 27 = কত?",
+        ["169", "196", "225", "144"],
+        1,
+        "14টি বিজোড় সংখ্যার যোগফল = 14² = 196।",
+    ),
+    (
+        "profit-loss",
+        "bn",
+        "500 টাকায় কিনে 600 টাকায় বিক্রি করলে লাভ কত?",
+        ["50 টাকা", "100 টাকা", "150 টাকা", "600 টাকা"],
+        1,
+        "লাভ = 600 − 500 = 100 টাকা।",
+    ),
+    (
+        "cell",
+        "bn",
+        "কোষের শক্তিঘর কোনটি?",
+        ["নিউক্লিয়াস", "মাইটোকন্ড্রিয়া", "রাইবোসোম", "গলজি বস্তু"],
+        1,
+        "মাইটোকন্ড্রিয়ায় শক্তি উৎপন্ন হয়।",
+    ),
+    (
+        "photosynthesis",
+        "bn",
+        "সালোকসংশ্লেষণে কোন গ্যাস নির্গত হয়?",
+        ["কার্বন ডাই-অক্সাইড", "নাইট্রোজেন", "অক্সিজেন", "হাইড্রোজেন"],
+        2,
+        "সালোকসংশ্লেষণে অক্সিজেন নির্গত হয়।",
+    ),
+    (
+        "grammar",
+        "bn",
+        "কোনটি বিশেষ্য পদ?",
+        ["দ্রুত", "বই", "খায়", "সুন্দর"],
+        1,
+        "বই একটি বস্তুর নাম, তাই বিশেষ্য।",
+    ),
     ("algebra", "bn", "3x − 7 = 20 হলে x = কত?", ["7", "8", "9", "10"], 2, "3x = 27, তাই x = 9।"),
-    ("fraction", "bn", "3/4 + 5/6 − 1/3 = কত?", ["1 1/4", "1 1/2", "3/4", "2"], 0, "সাধারণ হর 12: (9 + 10 − 4)/12 = 15/12 = 1 1/4।"),
-    ("motion", "bn", "120 km পথ 3 ঘণ্টায় গেলে বেগ কত?", ["30 km/h", "40 km/h", "50 km/h", "60 km/h"], 1, "বেগ = 120/3 = 40 km/h।"),
-    ("geometry", "bn", "ত্রিভুজের তিন কোণের সমষ্টি কত?", ["90°", "180°", "270°", "360°"], 1, "ত্রিভুজের কোণসমষ্টি 180°।"),
+    (
+        "fraction",
+        "bn",
+        "3/4 + 5/6 − 1/3 = কত?",
+        ["1 1/4", "1 1/2", "3/4", "2"],
+        0,
+        "সাধারণ হর 12: (9 + 10 − 4)/12 = 15/12 = 1 1/4।",
+    ),
+    (
+        "motion",
+        "bn",
+        "120 km পথ 3 ঘণ্টায় গেলে বেগ কত?",
+        ["30 km/h", "40 km/h", "50 km/h", "60 km/h"],
+        1,
+        "বেগ = 120/3 = 40 km/h।",
+    ),
+    (
+        "geometry",
+        "bn",
+        "ত্রিভুজের তিন কোণের সমষ্টি কত?",
+        ["90°", "180°", "270°", "360°"],
+        1,
+        "ত্রিভুজের কোণসমষ্টি 180°।",
+    ),
     ("number", "bn", "কোনটি মৌলিক সংখ্যা?", ["21", "27", "29", "33"], 2, "29-এর ভাজক শুধু 1 ও 29।"),
-    ("trigonometry", "en", "If tan(3A) = √3, then A = ?", ["45°", "30°", "20°", "15°"], 2, "tan 60° = √3, so 3A = 60° and A = 20°."),
-    ("sets", "en", "How many subsets does A = {1, 2} have?", ["2", "3", "4", "5"], 2, "Subsets = 2^n = 2^2 = 4."),
-    ("pattern", "en", "1 + 3 + 5 + … + 27 = ?", ["169", "196", "225", "144"], 1, "Sum of first 14 odd numbers = 14² = 196."),
-    ("profit-loss", "en", "Bought for 500 taka, sold for 600 taka. Profit?", ["50 taka", "100 taka", "150 taka", "600 taka"], 1, "Profit = 600 − 500 = 100 taka."),
-    ("cell", "en", "Which organelle is the powerhouse of the cell?", ["Nucleus", "Mitochondria", "Ribosome", "Golgi body"], 1, "Mitochondria produce energy."),
-    ("photosynthesis", "en", "Which gas is released in photosynthesis?", ["Carbon dioxide", "Nitrogen", "Oxygen", "Hydrogen"], 2, "Photosynthesis releases oxygen."),
-    ("grammar", "en", "Which word is a noun?", ["quickly", "book", "eats", "beautiful"], 1, "Book names a thing, so it is a noun."),
+    (
+        "trigonometry",
+        "en",
+        "If tan(3A) = √3, then A = ?",
+        ["45°", "30°", "20°", "15°"],
+        2,
+        "tan 60° = √3, so 3A = 60° and A = 20°.",
+    ),
+    (
+        "sets",
+        "en",
+        "How many subsets does A = {1, 2} have?",
+        ["2", "3", "4", "5"],
+        2,
+        "Subsets = 2^n = 2^2 = 4.",
+    ),
+    (
+        "pattern",
+        "en",
+        "1 + 3 + 5 + … + 27 = ?",
+        ["169", "196", "225", "144"],
+        1,
+        "Sum of first 14 odd numbers = 14² = 196.",
+    ),
+    (
+        "profit-loss",
+        "en",
+        "Bought for 500 taka, sold for 600 taka. Profit?",
+        ["50 taka", "100 taka", "150 taka", "600 taka"],
+        1,
+        "Profit = 600 − 500 = 100 taka.",
+    ),
+    (
+        "cell",
+        "en",
+        "Which organelle is the powerhouse of the cell?",
+        ["Nucleus", "Mitochondria", "Ribosome", "Golgi body"],
+        1,
+        "Mitochondria produce energy.",
+    ),
+    (
+        "photosynthesis",
+        "en",
+        "Which gas is released in photosynthesis?",
+        ["Carbon dioxide", "Nitrogen", "Oxygen", "Hydrogen"],
+        2,
+        "Photosynthesis releases oxygen.",
+    ),
+    (
+        "grammar",
+        "en",
+        "Which word is a noun?",
+        ["quickly", "book", "eats", "beautiful"],
+        1,
+        "Book names a thing, so it is a noun.",
+    ),
     ("algebra", "en", "If 3x − 7 = 20, then x = ?", ["7", "8", "9", "10"], 2, "3x = 27, so x = 9."),
-    ("fraction", "en", "3/4 + 5/6 − 1/3 = ?", ["1 1/4", "1 1/2", "3/4", "2"], 0, "Common denominator 12: (9 + 10 − 4)/12 = 15/12 = 1 1/4."),
-    ("motion", "en", "120 km in 3 hours. Speed?", ["30 km/h", "40 km/h", "50 km/h", "60 km/h"], 1, "Speed = 120/3 = 40 km/h."),
-    ("geometry", "en", "Sum of angles of a triangle?", ["90°", "180°", "270°", "360°"], 1, "Triangle angles sum to 180°."),
-    ("number", "en", "Which is a prime number?", ["21", "27", "29", "33"], 2, "29 has only divisors 1 and 29."),
+    (
+        "fraction",
+        "en",
+        "3/4 + 5/6 − 1/3 = ?",
+        ["1 1/4", "1 1/2", "3/4", "2"],
+        0,
+        "Common denominator 12: (9 + 10 − 4)/12 = 15/12 = 1 1/4.",
+    ),
+    (
+        "motion",
+        "en",
+        "120 km in 3 hours. Speed?",
+        ["30 km/h", "40 km/h", "50 km/h", "60 km/h"],
+        1,
+        "Speed = 120/3 = 40 km/h.",
+    ),
+    (
+        "geometry",
+        "en",
+        "Sum of angles of a triangle?",
+        ["90°", "180°", "270°", "360°"],
+        1,
+        "Triangle angles sum to 180°.",
+    ),
+    (
+        "number",
+        "en",
+        "Which is a prime number?",
+        ["21", "27", "29", "33"],
+        2,
+        "29 has only divisors 1 and 29.",
+    ),
 ]
 
 
@@ -77,11 +228,19 @@ async def ensure_practice_seed(db: AsyncSession) -> int:
         await db.execute(
             pg_insert(Question)
             .values(
-                id=qid, type="mcq", concept_id=concept, difficulty=0.5,
-                language=lang, stem={"text": stem}, options=opts,
-                rubric={}, explanation={"text": expl},
-                source_chunk_ids=[], origin="curated-seed",
-                review_status="approved", pool="practice",
+                id=qid,
+                type="mcq",
+                concept_id=concept,
+                difficulty=0.5,
+                language=lang,
+                stem={"text": stem},
+                options=opts,
+                rubric={},
+                explanation={"text": expl},
+                source_chunk_ids=[],
+                origin="curated-seed",
+                review_status="approved",
+                pool="practice",
             )
             .on_conflict_do_nothing(index_elements=["id"])
         )
@@ -89,8 +248,10 @@ async def ensure_practice_seed(db: AsyncSession) -> int:
             pg_insert(QuestionKey)
             .values(
                 id=uuid.uuid5(_NS, f"practice-seed-key-{lang}-{i}"),
-                question_id=qid, correct_option_id=f"opt_{correct}",
-                accepted_answers=[], grading_rules={},
+                question_id=qid,
+                correct_option_id=f"opt_{correct}",
+                accepted_answers=[],
+                grading_rules={},
                 explanation={"text": expl},
             )
             .on_conflict_do_nothing(index_elements=["question_id"])
@@ -108,9 +269,6 @@ async def ensure_practice_seed(db: AsyncSession) -> int:
 # board=True = creative_part (সৃজনশীল CQ, the board-exam format; source
 # has no board-year tag, so never labelled as a specific board/year).
 # MCQ -> practice quiz; short/numerical/creative -> written (broad).
-import json as _json
-import os as _os
-
 _DRIVE_NS = uuid.UUID("9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d")
 _LEVEL_DIFF = {"easy": 0.25, "medium": 0.55, "hard": 0.85}
 _BN_OPT = {"ক": 0, "খ": 1, "গ": 2, "ঘ": 3}
@@ -131,15 +289,14 @@ async def ensure_drive_qbank(db: AsyncSession) -> int:
     if "drive-qbank" in _seeded:
         return 0
     existing = (
-        await db.execute(
-            select(Question.id).where(Question.origin == "drive-qbank").limit(1)
-        )
+        await db.execute(select(Question.id).where(Question.origin == "drive-qbank").limit(1))
     ).scalar_one_or_none()
     if existing:
         _seeded.add("drive-qbank")
         return 0
     rows = _load_drive_bank()
-    q_values, k_values = [], []
+    q_values: list[Any] = []
+    k_values: list[Any] = []
     for r in rows:
         qid = uuid.uuid5(_DRIVE_NS, r["id"])
         is_mcq = r["format"] == "mcq"
@@ -147,32 +304,61 @@ async def ensure_drive_qbank(db: AsyncSession) -> int:
         if r.get("part"):
             stem_text = f"({r['part']}) {stem_text}"
         expl = r["answer"] + ("\n" + "\n".join(r["steps"]) if r.get("steps") else "")
-        q_values.append(dict(
-            id=qid, type="mcq" if is_mcq else "broad",
-            concept_id=(r["concepts"][0][:64] if r.get("concepts") else r["subject"]),
-            difficulty=_LEVEL_DIFF.get(r["level"], 0.5), language="bn",
-            stem={"text": stem_text},
-            options=[{"id": f"opt_{j}", "text": t} for j, t in enumerate(r["options"] or [])],
-            rubric={"subject": r["subject"], "level": r["level"], "board": bool(r["board"]),
-                    "chapter": r["chapter"], "chapter_id": r["chapter_id"],
-                    "format": r["format"], "part": r.get("part"),
-                    "cognitive": r.get("cognitive"), "origin_kind": r.get("origin"),
-                    "ref": r.get("ref"), "source_id": r["id"], "class_level": "9-10"},
-            explanation={"text": expl}, source_chunk_ids=[],
-            origin="drive-qbank", review_status="approved", pool="practice",
-        ))
-        k_values.append(dict(
-            id=uuid.uuid5(_DRIVE_NS, r["id"] + ":key"), question_id=qid,
-            correct_option_id=(f"opt_{_BN_OPT[r['correct']]}" if is_mcq else None),
-            correct_text=None if is_mcq else r["answer"],
-            accepted_answers=[], grading_rules={}, explanation={"text": expl},
-        ))
+        q_values.append(
+            {
+                "id": qid,
+                "type": "mcq" if is_mcq else "broad",
+                "concept_id": (r["concepts"][0][:64] if r.get("concepts") else r["subject"]),
+                "difficulty": _LEVEL_DIFF.get(r["level"], 0.5),
+                "language": "bn",
+                "stem": {"text": stem_text},
+                "options": [
+                    {"id": f"opt_{j}", "text": t} for j, t in enumerate(r["options"] or [])
+                ],
+                "rubric": {
+                    "subject": r["subject"],
+                    "level": r["level"],
+                    "board": bool(r["board"]),
+                    "chapter": r["chapter"],
+                    "chapter_id": r["chapter_id"],
+                    "format": r["format"],
+                    "part": r.get("part"),
+                    "cognitive": r.get("cognitive"),
+                    "origin_kind": r.get("origin"),
+                    "ref": r.get("ref"),
+                    "source_id": r["id"],
+                    "class_level": "9-10",
+                },
+                "explanation": {"text": expl},
+                "source_chunk_ids": [],
+                "origin": "drive-qbank",
+                "review_status": "approved",
+                "pool": "practice",
+            }
+        )
+        k_values.append(
+            {
+                "id": uuid.uuid5(_DRIVE_NS, r["id"] + ":key"),
+                "question_id": qid,
+                "correct_option_id": (f"opt_{_BN_OPT[r['correct']]}" if is_mcq else None),
+                "correct_text": None if is_mcq else r["answer"],
+                "accepted_answers": [],
+                "grading_rules": {},
+                "explanation": {"text": expl},
+            }
+        )
     for i in range(0, len(q_values), 500):
-        await db.execute(pg_insert(Question).values(q_values[i:i + 500])
-                         .on_conflict_do_nothing(index_elements=["id"]))
+        await db.execute(
+            pg_insert(Question)
+            .values(q_values[i : i + 500])
+            .on_conflict_do_nothing(index_elements=["id"])
+        )
     for i in range(0, len(k_values), 500):
-        await db.execute(pg_insert(QuestionKey).values(k_values[i:i + 500])
-                         .on_conflict_do_nothing(index_elements=["question_id"]))
+        await db.execute(
+            pg_insert(QuestionKey)
+            .values(k_values[i : i + 500])
+            .on_conflict_do_nothing(index_elements=["question_id"])
+        )
     await db.flush()
     _seeded.add("drive-qbank")
     return len(q_values)
@@ -204,9 +390,7 @@ async def ensure_class6_10_qbank(db: AsyncSession) -> int:
     if "class6-10-qbank" in _seeded:
         return 0
     existing = (
-        await db.execute(
-            select(Question.id).where(Question.origin == "class6-10-qbank").limit(1)
-        )
+        await db.execute(select(Question.id).where(Question.origin == "class6-10-qbank").limit(1))
     ).scalar_one_or_none()
     if existing:
         _seeded.add("class6-10-qbank")
@@ -221,34 +405,57 @@ async def ensure_class6_10_qbank(db: AsyncSession) -> int:
         # rubric.format; practice quiz pool stays MCQ-only in effect.
         qtype = "mcq" if is_mcq else "broad"
         expl = r["answer"] + ("\n" + r["explanation"] if r.get("explanation") else "")
-        q_values.append(dict(
-            id=qid, type=qtype,
-            concept_id=(r["subject"] + ":" + r["chapter"])[:64],
-            difficulty=_LEVEL_DIFF.get(r["level"], 0.5),
-            language=r.get("language", "bn"),
-            stem={"text": r["question"]},
-            options=[{"id": f"opt_{j}", "text": t}
-                     for j, t in enumerate(r["options"] or [])],
-            rubric={"subject": r["subject"], "level": r["level"],
-                    "board": bool(r["board"]), "chapter": r["chapter"],
-                    "format": r["format"], "class_level": r["class_level"],
-                    "source_id": r["id"], "origin_kind": "original-nctb-syllabus"},
-            explanation={"text": expl}, source_chunk_ids=[],
-            origin="class6-10-qbank", review_status="approved", pool="practice",
-        ))
-        k_values.append(dict(
-            id=uuid.uuid5(_C610_NS, "c610:" + r["id"] + ":key"), question_id=qid,
-            correct_option_id=(f"opt_{r['correct_index']}" if is_mcq else None),
-            correct_text=None if is_mcq else r["answer"],
-            accepted_answers=[r["answer"]] if not is_mcq else [],
-            grading_rules={}, explanation={"text": expl},
-        ))
+        q_values.append(
+            {
+                "id": qid,
+                "type": qtype,
+                "concept_id": (r["subject"] + ":" + r["chapter"])[:64],
+                "difficulty": _LEVEL_DIFF.get(r["level"], 0.5),
+                "language": r.get("language", "bn"),
+                "stem": {"text": r["question"]},
+                "options": [
+                    {"id": f"opt_{j}", "text": t} for j, t in enumerate(r["options"] or [])
+                ],
+                "rubric": {
+                    "subject": r["subject"],
+                    "level": r["level"],
+                    "board": bool(r["board"]),
+                    "chapter": r["chapter"],
+                    "format": r["format"],
+                    "class_level": r["class_level"],
+                    "source_id": r["id"],
+                    "origin_kind": "original-nctb-syllabus",
+                },
+                "explanation": {"text": expl},
+                "source_chunk_ids": [],
+                "origin": "class6-10-qbank",
+                "review_status": "approved",
+                "pool": "practice",
+            }
+        )
+        k_values.append(
+            {
+                "id": uuid.uuid5(_C610_NS, "c610:" + r["id"] + ":key"),
+                "question_id": qid,
+                "correct_option_id": (f"opt_{r['correct_index']}" if is_mcq else None),
+                "correct_text": None if is_mcq else r["answer"],
+                "accepted_answers": [r["answer"]] if not is_mcq else [],
+                "grading_rules": {},
+                "explanation": {"text": expl},
+            }
+        )
     for i in range(0, len(q_values), 500):
-        await db.execute(pg_insert(Question).values(q_values[i:i + 500])
-                         .on_conflict_do_nothing(index_elements=["id"]))
+        await db.execute(
+            pg_insert(Question)
+            .values(q_values[i : i + 500])
+            .on_conflict_do_nothing(index_elements=["id"])
+        )
     for i in range(0, len(k_values), 500):
-        await db.execute(pg_insert(QuestionKey).values(k_values[i:i + 500])
-                         .on_conflict_do_nothing(index_elements=["question_id"]))
+        await db.execute(
+            pg_insert(QuestionKey)
+            .values(k_values[i : i + 500])
+            .on_conflict_do_nothing(index_elements=["question_id"])
+        )
     await db.flush()
     _seeded.add("class6-10-qbank")
     return len(q_values)
@@ -269,15 +476,35 @@ async def ensure_class6_10_qbank(db: AsyncSession) -> int:
 # explanations longer than 300 chars were truncated (56 items, answer
 # kept intact); 1 duplicate BEnQA stem was dropped at integration.
 _OPEN_BANKS = {
-    "nctbench": (("nctbench_qbank_1.json", "nctbench_qbank_2.json",
-                  "nctbench_qbank_3.json", "nctbench_qbank_4.json"), "nctbench-qbank",
-                 uuid.UUID("a9110765-3835-4316-abf4-b4e6238dc8c1"), "approved"),
-    "benqa": ("benqa_qbank.json", "benqa-qbank",
-              uuid.UUID("35017c58-b4f1-4d41-bf85-7c0dc5d0931d"), "approved"),
-    "somajgyaan": ("somajgyaan_qbank.json", "somajgyaan-qbank",
-                   uuid.UUID("281458f3-5c42-46cd-9bab-bafe40e37223"), "pending"),
-    "bluck": ("bluck_qbank.json", "bluck-qbank",
-              uuid.UUID("2130a043-5fc3-49cc-b24e-59ef5ece42fd"), "pending"),
+    "nctbench": (
+        (
+            "nctbench_qbank_1.json",
+            "nctbench_qbank_2.json",
+            "nctbench_qbank_3.json",
+            "nctbench_qbank_4.json",
+        ),
+        "nctbench-qbank",
+        uuid.UUID("a9110765-3835-4316-abf4-b4e6238dc8c1"),
+        "approved",
+    ),
+    "benqa": (
+        "benqa_qbank.json",
+        "benqa-qbank",
+        uuid.UUID("35017c58-b4f1-4d41-bf85-7c0dc5d0931d"),
+        "approved",
+    ),
+    "somajgyaan": (
+        "somajgyaan_qbank.json",
+        "somajgyaan-qbank",
+        uuid.UUID("281458f3-5c42-46cd-9bab-bafe40e37223"),
+        "pending",
+    ),
+    "bluck": (
+        "bluck_qbank.json",
+        "bluck-qbank",
+        uuid.UUID("2130a043-5fc3-49cc-b24e-59ef5ece42fd"),
+        "pending",
+    ),
 }
 _open_cache: dict[str, list[dict]] = {}
 
@@ -288,7 +515,7 @@ def _load_open_bank(key: str) -> list[dict]:
         # one logical bank) to stay under push/deploy file-size limits.
         names = _OPEN_BANKS[key][0]
         rows: list[dict] = []
-        for name in (names if isinstance(names, tuple) else (names,)):
+        for name in names if isinstance(names, tuple) else (names,):
             path = _os.path.join(_os.path.dirname(__file__), "data", name)
             with open(path, encoding="utf-8") as fh:
                 rows.extend(_json.load(fh))
@@ -302,9 +529,7 @@ async def ensure_open_qbank(db: AsyncSession, key: str) -> int:
     if origin in _seeded:
         return 0
     existing = (
-        await db.execute(
-            select(Question.id).where(Question.origin == origin).limit(1)
-        )
+        await db.execute(select(Question.id).where(Question.origin == origin).limit(1))
     ).scalar_one_or_none()
     if existing:
         _seeded.add(origin)
@@ -320,38 +545,61 @@ async def ensure_open_qbank(db: AsyncSession, key: str) -> int:
         extra = (r.get("explanation") or "").strip()
         if extra and extra not in expl and not extra.startswith("সঠিক উত্তর"):
             expl = expl + "\n" + extra
-        q_values.append(dict(
-            id=qid, type="mcq" if is_mcq else "broad",
-            concept_id=(r["subject"] + ":" + r["chapter"])[:64],
-            difficulty=_LEVEL_DIFF.get(r["level"], 0.5),
-            language=r.get("language", "bn"),
-            stem={"text": r["question"]},
-            options=[{"id": f"opt_{j}", "text": t}
-                     for j, t in enumerate(r["options"] or [])],
-            rubric={"subject": r["subject"], "level": r["level"],
-                    "board": bool(r["board"]), "chapter": r["chapter"],
-                    "format": r["format"], "class_level": r["class_level"],
-                    "source_id": r["id"], "origin_kind": f"open-dataset:{key}",
+        q_values.append(
+            {
+                "id": qid,
+                "type": "mcq" if is_mcq else "broad",
+                "concept_id": (r["subject"] + ":" + r["chapter"])[:64],
+                "difficulty": _LEVEL_DIFF.get(r["level"], 0.5),
+                "language": r.get("language", "bn"),
+                "stem": {"text": r["question"]},
+                "options": [
+                    {"id": f"opt_{j}", "text": t} for j, t in enumerate(r["options"] or [])
+                ],
+                "rubric": {
+                    "subject": r["subject"],
+                    "level": r["level"],
+                    "board": bool(r["board"]),
+                    "chapter": r["chapter"],
+                    "format": r["format"],
+                    "class_level": r["class_level"],
+                    "source_id": r["id"],
+                    "origin_kind": f"open-dataset:{key}",
                     "source_dataset": r.get("source_dataset"),
                     "license": r.get("license"),
                     "attribution": r.get("attribution"),
-                    "source_url": r.get("source_url")},
-            explanation={"text": expl}, source_chunk_ids=[],
-            origin=origin, review_status=review_status, pool="practice",
-        ))
-        k_values.append(dict(
-            id=uuid.uuid5(ns, f"{key}:" + r["id"] + ":key"), question_id=qid,
-            correct_option_id=(f"opt_{r['correct_index']}" if is_mcq else None),
-            correct_text=None if is_mcq else r["answer"],
-            accepted_answers=[r["answer"]] if not is_mcq else [],
-            grading_rules={}, explanation={"text": expl},
-        ))
+                    "source_url": r.get("source_url"),
+                },
+                "explanation": {"text": expl},
+                "source_chunk_ids": [],
+                "origin": origin,
+                "review_status": review_status,
+                "pool": "practice",
+            }
+        )
+        k_values.append(
+            {
+                "id": uuid.uuid5(ns, f"{key}:" + r["id"] + ":key"),
+                "question_id": qid,
+                "correct_option_id": (f"opt_{r['correct_index']}" if is_mcq else None),
+                "correct_text": None if is_mcq else r["answer"],
+                "accepted_answers": [r["answer"]] if not is_mcq else [],
+                "grading_rules": {},
+                "explanation": {"text": expl},
+            }
+        )
     for i in range(0, len(q_values), 500):
-        await db.execute(pg_insert(Question).values(q_values[i:i + 500])
-                         .on_conflict_do_nothing(index_elements=["id"]))
+        await db.execute(
+            pg_insert(Question)
+            .values(q_values[i : i + 500])
+            .on_conflict_do_nothing(index_elements=["id"])
+        )
     for i in range(0, len(k_values), 500):
-        await db.execute(pg_insert(QuestionKey).values(k_values[i:i + 500])
-                         .on_conflict_do_nothing(index_elements=["question_id"]))
+        await db.execute(
+            pg_insert(QuestionKey)
+            .values(k_values[i : i + 500])
+            .on_conflict_do_nothing(index_elements=["question_id"])
+        )
     await db.flush()
     _seeded.add(origin)
     return len(q_values)
@@ -382,9 +630,7 @@ async def ensure_hsc_qbank(db: AsyncSession) -> int:
     if "hsc-qbank" in _seeded:
         return 0
     existing = (
-        await db.execute(
-            select(Question.id).where(Question.origin == "hsc-qbank").limit(1)
-        )
+        await db.execute(select(Question.id).where(Question.origin == "hsc-qbank").limit(1))
     ).scalar_one_or_none()
     if existing:
         _seeded.add("hsc-qbank")
@@ -409,41 +655,62 @@ async def ensure_hsc_qbank(db: AsyncSession) -> int:
             expl = answer + "\n" + expl
         qid = uuid.uuid5(_HSC_NS, "hsc:" + rid)
         subject = str(r.get("subject") or "")
-        q_values.append(dict(
-            id=qid, type="mcq" if is_mcq else "broad",
-            concept_id=(subject + ":" + str(r.get("chapter") or ""))[:64],
-            difficulty=_LEVEL_DIFF.get(str(r.get("level") or ""), 0.5),
-            language="bn" if subject == "bangla" else "en",
-            stem={"text": str(r.get("question") or "")},
-            options=[{"id": f"opt_{j}", "text": t}
-                     for j, t in enumerate(r.get("options") or [])],
-            rubric={"subject": subject, "level": r.get("level"),
+        q_values.append(
+            {
+                "id": qid,
+                "type": "mcq" if is_mcq else "broad",
+                "concept_id": (subject + ":" + str(r.get("chapter") or ""))[:64],
+                "difficulty": _LEVEL_DIFF.get(str(r.get("level") or ""), 0.5),
+                "language": "bn" if subject == "bangla" else "en",
+                "stem": {"text": str(r.get("question") or "")},
+                "options": [
+                    {"id": f"opt_{j}", "text": t} for j, t in enumerate(r.get("options") or [])
+                ],
+                "rubric": {
+                    "subject": subject,
+                    "level": r.get("level"),
                     "board": bool(r.get("board")),
-                    "chapter": r.get("chapter"), "topic": r.get("topic"),
+                    "chapter": r.get("chapter"),
+                    "topic": r.get("topic"),
                     "format": "short" if fmt == "short_answer" else fmt,
                     "class_level": str(r.get("class_level")),
                     "source_id": rid,
                     "origin_kind": "hsc-original",
-                    "provenance": r.get("provenance")},
-            explanation={"text": expl}, source_chunk_ids=[],
-            origin="hsc-qbank", review_status="approved", pool="practice",
-        ))
+                    "provenance": r.get("provenance"),
+                },
+                "explanation": {"text": expl},
+                "source_chunk_ids": [],
+                "origin": "hsc-qbank",
+                "review_status": "approved",
+                "pool": "practice",
+            }
+        )
         correct = r.get("correct_index")
-        k_values.append(dict(
-            id=uuid.uuid5(_HSC_NS, "hsc:" + rid + ":key"), question_id=qid,
-            correct_option_id=(
-                f"opt_{correct}" if is_mcq and isinstance(correct, int)
-                else None),
-            correct_text=None if is_mcq else answer,
-            accepted_answers=[answer] if not is_mcq and answer else [],
-            grading_rules={}, explanation={"text": expl},
-        ))
+        k_values.append(
+            {
+                "id": uuid.uuid5(_HSC_NS, "hsc:" + rid + ":key"),
+                "question_id": qid,
+                "correct_option_id": (
+                    f"opt_{correct}" if is_mcq and isinstance(correct, int) else None
+                ),
+                "correct_text": None if is_mcq else answer,
+                "accepted_answers": [answer] if not is_mcq and answer else [],
+                "grading_rules": {},
+                "explanation": {"text": expl},
+            }
+        )
     for i in range(0, len(q_values), 500):
-        await db.execute(pg_insert(Question).values(q_values[i:i + 500])
-                         .on_conflict_do_nothing(index_elements=["id"]))
+        await db.execute(
+            pg_insert(Question)
+            .values(q_values[i : i + 500])
+            .on_conflict_do_nothing(index_elements=["id"])
+        )
     for i in range(0, len(k_values), 500):
-        await db.execute(pg_insert(QuestionKey).values(k_values[i:i + 500])
-                         .on_conflict_do_nothing(index_elements=["question_id"]))
+        await db.execute(
+            pg_insert(QuestionKey)
+            .values(k_values[i : i + 500])
+            .on_conflict_do_nothing(index_elements=["question_id"])
+        )
     await db.flush()
     _seeded.add("hsc-qbank")
     return len(q_values)

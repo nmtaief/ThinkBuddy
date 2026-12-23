@@ -65,18 +65,20 @@ class QuizGradingService:
         item.time_spent_ms = time_spent_ms
 
         # Fetch isolated key + question type in one round trip.
-        row = (await self.db.execute(
-            select(QuestionKey, Question.type)
-            .join(Question, Question.id == QuestionKey.question_id, isouter=True)
-            .where(QuestionKey.question_id == item.question_id)
-        )).first()
+        row = (
+            await self.db.execute(
+                select(QuestionKey, Question.type)
+                .join(Question, Question.id == QuestionKey.question_id, isouter=True)
+                .where(QuestionKey.question_id == item.question_id)
+            )
+        ).first()
         q_key = row[0] if row else None
         if not q_key:
             logger.warning("No question key found for question %s", item.question_id)
             item.is_correct = False
             item.points = 0.0
             return False
-        q_type = row[1] or "mcq"
+        q_type = (row[1] if row else None) or "mcq"
 
         is_correct = False
         if q_type == "mcq":
@@ -141,8 +143,7 @@ class QuizGradingService:
         device_mult = min(device_mult, raw_weight)
 
         q_res = await self.db.execute(
-            select(Question).where(
-                Question.id.in_([it.question_id for it in items]))
+            select(Question).where(Question.id.in_([it.question_id for it in items]))
         )
         questions = {q.id: q for q in q_res.scalars().all()}
 
@@ -156,31 +157,52 @@ class QuizGradingService:
             # Correct signal (score must propagate to Progress, not only
             # mistakes): practice/assessed source names mastery understands.
             if it.is_correct is True:
-                signal_rows.append(dict(
-                    id=uuid.uuid4(), student_id=attempt.student_id,
-                    source="practice_correct" if attempt.mode == "practice" else "quiz_correct",
-                    chapter_id=q.chapter_id, concept_id=q.concept_id,
-                    weight=round(1.0 * device_mult * recycled_mult, 2),
-                    ref_id=str(it.id), at=now))
+                signal_rows.append(
+                    {
+                        "id": uuid.uuid4(),
+                        "student_id": attempt.student_id,
+                        "source": "practice_correct"
+                        if attempt.mode == "practice"
+                        else "quiz_correct",
+                        "chapter_id": q.chapter_id,
+                        "concept_id": q.concept_id,
+                        "weight": round(1.0 * device_mult * recycled_mult, 2),
+                        "ref_id": str(it.id),
+                        "at": now,
+                    }
+                )
             if it.is_correct is False:
-                signal_rows.append(dict(
-                    id=uuid.uuid4(), student_id=attempt.student_id,
-                    source="practice_wrong" if attempt.mode == "practice" else "quiz_wrong",
-                    chapter_id=q.chapter_id, concept_id=q.concept_id,
-                    weight=round(1.0 * device_mult * recycled_mult, 2),
-                    ref_id=str(it.id), at=now))
+                signal_rows.append(
+                    {
+                        "id": uuid.uuid4(),
+                        "student_id": attempt.student_id,
+                        "source": "practice_wrong" if attempt.mode == "practice" else "quiz_wrong",
+                        "chapter_id": q.chapter_id,
+                        "concept_id": q.concept_id,
+                        "weight": round(1.0 * device_mult * recycled_mult, 2),
+                        "ref_id": str(it.id),
+                        "at": now,
+                    }
+                )
             if it.time_spent_ms > 90000:
-                signal_rows.append(dict(
-                    id=uuid.uuid4(), student_id=attempt.student_id,
-                    source="quiz_slow",
-                    chapter_id=q.chapter_id, concept_id=q.concept_id,
-                    weight=round(0.5 * device_mult * recycled_mult, 2),
-                    ref_id=str(it.id), at=now))
+                signal_rows.append(
+                    {
+                        "id": uuid.uuid4(),
+                        "student_id": attempt.student_id,
+                        "source": "quiz_slow",
+                        "chapter_id": q.chapter_id,
+                        "concept_id": q.concept_id,
+                        "weight": round(0.5 * device_mult * recycled_mult, 2),
+                        "ref_id": str(it.id),
+                        "at": now,
+                    }
+                )
         if signal_rows:
             await self.db.execute(
-                pg_insert(LearningSignal).values(signal_rows)
-                .on_conflict_do_nothing(
-                    index_elements=["student_id", "source", "ref_id"]))
+                pg_insert(LearningSignal)
+                .values(signal_rows)
+                .on_conflict_do_nothing(index_elements=["student_id", "source", "ref_id"])
+            )
         await self.db.flush()
         await self._propagate_to_study_loop(attempt, items, questions)
         try:
@@ -191,7 +213,9 @@ class QuizGradingService:
             logger.exception("mastery recompute after quiz failed")
         return final_score
 
-    async def _propagate_to_study_loop(self, attempt: QuizAttempt, items: list, questions: dict | None = None) -> None:
+    async def _propagate_to_study_loop(
+        self, attempt: QuizAttempt, items: list, questions: dict | None = None
+    ) -> None:
         """Quiz -> Study Loop topic score (70/30) -> rebuilt routine.
         Matches topics by concept_id, chapter_id, or normalized title;
         idempotent per attempt so re-submit never double-counts."""
@@ -202,10 +226,13 @@ class QuizGradingService:
             from core.planner.models import StudentStudySettings
             from core.planner.study_loop_router import STATE_KEY
 
-            row = (await self.db.execute(
-                select(StudentStudySettings).where(
-                    StudentStudySettings.student_id == attempt.student_id)
-            )).scalar_one_or_none()
+            row = (
+                await self.db.execute(
+                    select(StudentStudySettings).where(
+                        StudentStudySettings.student_id == attempt.student_id
+                    )
+                )
+            ).scalar_one_or_none()
             if row is None:
                 return
             state = dict((row.ai_adjustments or {}).get(STATE_KEY) or {})
@@ -216,10 +243,12 @@ class QuizGradingService:
             if str(attempt.id) in processed:
                 return
             if questions is None:
-                q_res = await self.db.execute(select(Question).where(
-                    Question.id.in_([it.question_id for it in items])))
+                q_res = await self.db.execute(
+                    select(Question).where(Question.id.in_([it.question_id for it in items]))
+                )
                 questions = {q.id: q for q in q_res.scalars().all()}
             from core.quiz.topic_bank import chapter_tokens, subject_slugs
+
             by_topic: dict[str, list[dict[str, Any]]] = {}
             for it in items:
                 q = questions.get(it.question_id)
@@ -228,16 +257,25 @@ class QuizGradingService:
                 match = None
                 for t in topics:
                     if q.concept_id and t.get("concept_id") == q.concept_id:
-                        match = t; break
+                        match = t
+                        break
                     if q.chapter_id and str(t.get("chapter_id") or "") == str(q.chapter_id):
-                        match = t; break
+                        match = t
+                        break
                     if q.concept_id and str(t.get("id", "")).lower() == str(q.concept_id).lower():
-                        match = t; break
+                        match = t
+                        break
                     if q.concept_id:
-                        _norm = lambda x: re.sub(r"[^a-z0-9\u0980-\u09ff]+", " ", str(x or "").lower()).strip()
+
+                        def _norm(x: object) -> str:
+                            return re.sub(
+                                r"[^a-z0-9\u0980-\u09ff]+", " ", str(x or "").lower()
+                            ).strip()
+
                         _c = _norm(q.concept_id)
                         if _c and (_c in _norm(t.get("title")) or _c in _norm(t.get("id"))):
-                            match = t; break
+                            match = t
+                            break
                 if match is None:
                     # Study-loop topics usually have NO concept/chapter id:
                     # match bank rubric subject + chapter against the topic
@@ -249,7 +287,8 @@ class QuizGradingService:
                     q_tokens = set(chapter_tokens(str(rubric.get("chapter") or "")))
                     for t in topics:
                         t_slugs = subject_slugs(
-                            str(t.get("subject_slug") or t.get("subject") or ""))
+                            str(t.get("subject_slug") or t.get("subject") or "")
+                        )
                         if not q_slugs or not set(q_slugs) & set(t_slugs):
                             continue
                         t_tokens = set(chapter_tokens(str(t.get("title") or "")))
@@ -259,19 +298,28 @@ class QuizGradingService:
                         break
                 if match is None:
                     continue
-                diff = "hard" if (q.difficulty or 0.5) >= 0.75 else "easy" if (q.difficulty or 0.5) <= 0.35 else "medium"
-                by_topic.setdefault(str(match["id"]), []).append({
-                    "correct": bool(it.is_correct),
-                    "difficulty": diff,
-                    "seconds": (it.time_spent_ms or 0) / 1000.0,
-                    "expected_seconds": 60,
-                })
+                diff = (
+                    "hard"
+                    if (q.difficulty or 0.5) >= 0.75
+                    else "easy"
+                    if (q.difficulty or 0.5) <= 0.35
+                    else "medium"
+                )
+                by_topic.setdefault(str(match["id"]), []).append(
+                    {
+                        "correct": bool(it.is_correct),
+                        "difficulty": diff,
+                        "seconds": (it.time_spent_ms or 0) / 1000.0,
+                        "expected_seconds": 60,
+                    }
+                )
             if not by_topic:
                 return
             today = _date.today()
             state["topics"] = [
                 loop.apply_attempt(t, by_topic[str(t["id"])], "quiz", today)
-                if str(t["id"]) in by_topic else t
+                if str(t["id"]) in by_topic
+                else t
                 for t in topics
             ]
             processed.append(str(attempt.id))

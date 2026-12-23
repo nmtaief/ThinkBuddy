@@ -289,23 +289,29 @@ def calculate_study_and_revision_dataset(
     # subject count (old round-then-clamp-last could overshoot).
     _exact = [total_daily_mins * a.daily_total_minutes / _raw_total for a in allocated_list]
     _floors = [int(x) for x in _exact]
-    for _i in sorted(range(len(_exact)), key=lambda i: -(_exact[i] - _floors[i]))[: total_daily_mins - sum(_floors)]:
+    for _i in sorted(range(len(_exact)), key=lambda i: -(_exact[i] - _floors[i]))[
+        : total_daily_mins - sum(_floors)
+    ]:
         _floors[_i] += 1
-    for _a, _daily in zip(allocated_list, _floors):
+    for _a, _daily in zip(allocated_list, _floors, strict=False):
         _a.daily_total_minutes = _daily
         _a.session_duration_minutes = _a.daily_total_minutes
         _a.daily_study_minutes = int(round(_a.daily_total_minutes * 0.50))
         _a.daily_revision_minutes = int(round(_a.daily_total_minutes * 0.30))
         _a.daily_weakness_minutes = max(
-            0, _a.daily_total_minutes - _a.daily_study_minutes - _a.daily_revision_minutes)
+            0, _a.daily_total_minutes - _a.daily_study_minutes - _a.daily_revision_minutes
+        )
         _a.total_estimated_hours_to_exam = round(
-            (_a.daily_total_minutes * days_remaining) / 60.0, 1)
+            (_a.daily_total_minutes * days_remaining) / 60.0, 1
+        )
     total_assigned_study = sum(a.daily_study_minutes for a in allocated_list)
     total_assigned_rev = sum(a.daily_revision_minutes for a in allocated_list)
     total_assigned_weak = sum(a.daily_weakness_minutes for a in allocated_list)
 
     # Final revision window (last 15% of days, minimum 3 days)
-    final_rev_days = min(14, days_remaining, max(1, int(round(days_remaining * 0.15)))) if days_remaining else 0
+    final_rev_days = (
+        min(14, days_remaining, max(1, int(round(days_remaining * 0.15)))) if days_remaining else 0
+    )
     # Weekly catch-up buffer days (1 every 7 days)
     buffer_days = days_remaining // 7
 
@@ -384,9 +390,11 @@ def calculate_study_and_revision_dataset(
             # Whole day split once 50/30/20; weekend block already carved
             # from revision share, so items carry study+quiz (+rev weekday).
             if is_wk:
-                study_m = int(round(sub_total * 0.50 / 0.70)); rev_m = 0
+                study_m = int(round(sub_total * 0.50 / 0.70))
+                rev_m = 0
             else:
-                study_m = int(round(sub_total * 0.50)); rev_m = int(round(sub_total * 0.30))
+                study_m = int(round(sub_total * 0.50))
+                rev_m = int(round(sub_total * 0.30))
             quiz_m = max(0, sub_total - study_m - rev_m)
 
             day_study_total += study_m
@@ -408,7 +416,19 @@ def calculate_study_and_revision_dataset(
             )
 
         if spec_rev > 0:
-            day_items.append({"subject_slug": "__revision__", "subject_name_bn": "স্পেসড রিভিশন", "subject_name_en": "Spaced revision", "is_weak": False, "is_focus": False, "total_minutes": spec_rev, "study_minutes": 0, "revision_minutes": spec_rev, "quiz_minutes": 0})
+            day_items.append(
+                {
+                    "subject_slug": "__revision__",
+                    "subject_name_bn": "স্পেসড রিভিশন",
+                    "subject_name_en": "Spaced revision",
+                    "is_weak": False,
+                    "is_focus": False,
+                    "total_minutes": spec_rev,
+                    "study_minutes": 0,
+                    "revision_minutes": spec_rev,
+                    "quiz_minutes": 0,
+                }
+            )
         weekly_schedule.append(
             {
                 "day_id": d["day_id"],

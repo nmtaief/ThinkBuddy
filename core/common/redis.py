@@ -10,22 +10,25 @@ from core.common.config import settings
 logger = logging.getLogger(__name__)
 
 _redis_client: aioredis.Redis | None = None
+_redis_loop: asyncio.AbstractEventLoop | None = None
 
 
 def get_redis_client() -> aioredis.Redis:
     """Return a singleton async Redis client instance, refreshing if the event loop changed."""
-    global _redis_client
+    global _redis_client, _redis_loop
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
         loop = None
 
-    if _redis_client is not None and loop is not None:
-        client_loop = getattr(_redis_client.connection_pool, "_loop", None)
-        if client_loop is not None and (client_loop.is_closed() or client_loop is not loop):
-            _redis_client = None
+    # redis-py pools bind connections to the loop that first used them;
+    # track that loop ourselves (pool internals do not expose it reliably)
+    # so a client created under a previous loop is never reused.
+    if _redis_client is not None and loop is not None and _redis_loop is not loop:
+        _redis_client = None
 
     if _redis_client is None:
+        _redis_loop = loop
         _redis_client = aioredis.from_url(
             settings.REDIS_URL,
             decode_responses=True,
@@ -37,10 +40,11 @@ def get_redis_client() -> aioredis.Redis:
 
 async def close_redis() -> None:
     """Close active Redis connection."""
-    global _redis_client
+    global _redis_client, _redis_loop
     if _redis_client is not None:
         await _redis_client.aclose()
         _redis_client = None
+        _redis_loop = None
 
 
 async def check_redis_ready() -> tuple[bool, str]:

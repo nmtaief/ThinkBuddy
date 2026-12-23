@@ -415,7 +415,7 @@ def build_note(run, part_suffix=""):
                   f"({first['book_name']}; graph printed_page {page_label(pages_graph)}; {len(run)} chunk(s))"]
     markdown = "\n".join(lines) + "\n"
 
-    digest = hashlib.sha1(
+    digest = hashlib.sha256(
         f"{first['book_key']}|{chapter_no}|{chapter_title}|{sub_id}|{run[0]['seq_index']}|{part_suffix}".encode()
     ).hexdigest()[:10]
     return {

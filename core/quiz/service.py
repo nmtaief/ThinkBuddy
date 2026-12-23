@@ -17,7 +17,7 @@ import random
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -72,7 +72,7 @@ def _format_attempt_question_public(q: Question, attempt_id: uuid.UUID) -> Quest
 
     return QuestionPublic(
         id=q.id,
-        type=q.type,  # type: ignore[arg-type]
+        type=cast(Any, q.type),
         chapter_id=q.chapter_id,
         concept_id=q.concept_id,
         difficulty=q.difficulty,
@@ -116,7 +116,7 @@ class QuizService:
             await self.db.commit()
             return None
 
-        return active_attempt
+        return cast(QuizAttempt | None, active_attempt)
 
     async def is_assessed_attempt_active(self, student_id: uuid.UUID) -> bool:
         """Return True if student currently has an open assessed attempt (created, active, warned, paused).
@@ -304,8 +304,8 @@ class QuizService:
                         d_res = await self.db.execute(select(Device).where(Device.id == d_uuid))
                         d_obj = d_res.scalar_one_or_none()
                         device_attested = bool(d_obj and d_obj.has_valid_attestation)
-                    except ValueError:
-                        pass
+                    except ValueError as _exc:
+                        logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
                 attestation = evaluate_device_attestation(
                     platform=client_platform,
@@ -362,8 +362,8 @@ class QuizService:
                             d_obj = d_res.scalar_one_or_none()
                             if d_obj:
                                 d_obj.has_valid_attestation = True
-                        except ValueError:
-                            pass
+                        except ValueError as _exc:
+                            logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
             attempt.state = "active"
             attempt.started_at = now
@@ -395,8 +395,8 @@ class QuizService:
                 quiz_id=quiz.id,
                 state=attempt.state,
                 mode=quiz.mode,
-                started_at=attempt.started_at,
-                deadline_at=attempt.deadline_at,
+                started_at=attempt.started_at or datetime.now(UTC),
+                deadline_at=attempt.deadline_at or datetime.now(UTC),
                 attempt_token=attempt.attempt_token,
                 total_items=len(item_rows),
                 current_item=first_item_public,
@@ -529,8 +529,8 @@ class QuizService:
             quiz_id=quiz.id,
             state=attempt.state,
             mode=quiz.mode,
-            started_at=attempt.started_at,  # type: ignore[arg-type]
-            deadline_at=attempt.deadline_at,  # type: ignore[arg-type]
+            started_at=attempt.started_at or datetime.now(UTC),
+            deadline_at=attempt.deadline_at or datetime.now(UTC),
             attempt_token=attempt.attempt_token,
             total_items=len(items),
             matched_scope=getattr(self.builder, "last_matched_scope", None),
@@ -914,13 +914,25 @@ class QuizService:
         questions = {}
         keys = {}
         if q_ids:
-            questions = {q.id: q for q in (await self.db.execute(
-                select(Question).where(Question.id.in_(q_ids)))).scalars().all()}
-            keys = {k.question_id: k for k in (await self.db.execute(
-                select(QuestionKey).where(
-                    QuestionKey.question_id.in_(q_ids)))).scalars().all()}
+            questions = {
+                q.id: q
+                for q in (await self.db.execute(select(Question).where(Question.id.in_(q_ids))))
+                .scalars()
+                .all()
+            }
+            keys = {
+                k.question_id: k
+                for k in (
+                    await self.db.execute(
+                        select(QuestionKey).where(QuestionKey.question_id.in_(q_ids))
+                    )
+                )
+                .scalars()
+                .all()
+            }
 
         from core.quiz.topic_bank import generic_explanation
+
         review_items: list[AttemptItemReview] = []
         for it in items:
             q = questions[it.question_id]
@@ -931,26 +943,33 @@ class QuizService:
                 if q_key.correct_option_id:
                     correct_ans["correct_option_id"] = q_key.correct_option_id
                     correct_text = next(
-                        (o.get("text") for o in (q.options or [])
-                         if o.get("id") == q_key.correct_option_id), None)
+                        (
+                            o.get("text")
+                            for o in (q.options or [])
+                            if o.get("id") == q_key.correct_option_id
+                        ),
+                        None,
+                    )
                 if q_key.correct_text:
                     correct_ans["correct_text"] = q_key.correct_text
                     correct_text = correct_text or q_key.correct_text
             raw_expl = (q_key.explanation if q_key else q.explanation) or {}
             rubric = q.rubric or {}
-            explanation = {"text": generic_explanation(
-                raw_expl.get("text") if isinstance(raw_expl, dict) else str(raw_expl),
-                correct_answer=correct_text,
-                chapter=rubric.get("chapter"),
-                subject=rubric.get("subject"),
-                language=q.language,
-            )}
+            explanation = {
+                "text": generic_explanation(
+                    raw_expl.get("text") if isinstance(raw_expl, dict) else str(raw_expl),
+                    correct_answer=correct_text,
+                    chapter=rubric.get("chapter"),
+                    subject=rubric.get("subject"),
+                    language=q.language,
+                )
+            }
             review_items.append(
                 AttemptItemReview(
                     position=it.position,
                     question=QuestionPublic(
                         id=q.id,
-                        type=q.type,  # type: ignore[arg-type]
+                        type=cast(Any, q.type),
                         chapter_id=q.chapter_id,
                         concept_id=q.concept_id,
                         difficulty=q.difficulty,
@@ -979,7 +998,7 @@ class QuizService:
             total_possible_score=100.0,
             integrity_score=attempt.integrity_score,
             unverified_device=getattr(attempt, "unverified_device", False),
-            started_at=attempt.started_at,
+            started_at=attempt.started_at or datetime.now(UTC),
             submitted_at=attempt.submitted_at,
             items=review_items,
         )

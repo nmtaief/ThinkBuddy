@@ -194,9 +194,7 @@ class ChatService:
         today = datetime.now(UTC).date()
         from sqlalchemy import func as _func
 
-        counter_stmt = select(
-            _func.coalesce(_func.sum(UsageCounter.chat_messages), 0)
-        ).where(
+        counter_stmt = select(_func.coalesce(_func.sum(UsageCounter.chat_messages), 0)).where(
             UsageCounter.student_id == student_id,
             UsageCounter.date == today,
         )
@@ -206,10 +204,15 @@ class ChatService:
         is_allowed = current_count < max_quota
         return is_allowed, current_count, max_quota
 
-    async def record_usage(self, student_id: uuid.UUID, tokens: int = 0,
-                           count_message: bool = True,
-                           tokens_in: int = 0, tokens_out: int = 0,
-                           paid: bool = False) -> None:
+    async def record_usage(
+        self,
+        student_id: uuid.UUID,
+        tokens: int = 0,
+        count_message: bool = True,
+        tokens_in: int = 0,
+        tokens_out: int = 0,
+        paid: bool = False,
+    ) -> None:
         """Upsert student daily usage counter.
 
         count_message=False records tokens only (e.g. study-note

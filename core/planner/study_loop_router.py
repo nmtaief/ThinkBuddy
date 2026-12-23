@@ -8,10 +8,11 @@ Signals v1: quiz results, answer time, revision dates/results only.
 
 from __future__ import annotations
 
+import logging
 import uuid
-from datetime import UTC, date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -88,17 +89,21 @@ async def _guard(user: User, student_id: uuid.UUID, db: AsyncSession) -> None:
     if not await can_access_student(user, student_id, db):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "FORBIDDEN_STUDENT_ACCESS",
-                    "message": "You cannot access this student's study loop."},
+            detail={
+                "code": "FORBIDDEN_STUDENT_ACCESS",
+                "message": "You cannot access this student's study loop.",
+            },
         )
 
 
-async def _settings(db: AsyncSession, student_id: uuid.UUID,
-                    create: bool = False) -> StudentStudySettings | None:
-    row = (await db.execute(
-        select(StudentStudySettings).where(
-            StudentStudySettings.student_id == student_id)
-    )).scalar_one_or_none()
+async def _settings(
+    db: AsyncSession, student_id: uuid.UUID, create: bool = False
+) -> StudentStudySettings | None:
+    row = (
+        await db.execute(
+            select(StudentStudySettings).where(StudentStudySettings.student_id == student_id)
+        )
+    ).scalar_one_or_none()
     if row is None and create:
         row = StudentStudySettings(student_id=student_id)
         db.add(row)
@@ -112,9 +117,12 @@ def _state(row: StudentStudySettings | None) -> dict[str, Any] | None:
     return (row.ai_adjustments or {}).get(STATE_KEY)
 
 
-async def _save(db: AsyncSession, row: StudentStudySettings,
-                state: dict[str, Any],
-                mistakes: list[dict[str, Any]] | None = None) -> None:
+async def _save(
+    db: AsyncSession,
+    row: StudentStudySettings,
+    state: dict[str, Any],
+    mistakes: list[dict[str, Any]] | None = None,
+) -> None:
     adjustments = dict(row.ai_adjustments or {})
     adjustments[STATE_KEY] = state
     if mistakes is not None:
@@ -123,9 +131,9 @@ async def _save(db: AsyncSession, row: StudentStudySettings,
     await db.commit()
 
 
-def collect_mistakes(existing: list[dict[str, Any]] | None,
-                     payload: "AttemptIn", topic: dict[str, Any],
-                     today: date) -> list[dict[str, Any]]:
+def collect_mistakes(
+    existing: list[dict[str, Any]] | None, payload: AttemptIn, topic: dict[str, Any], today: date
+) -> list[dict[str, Any]]:
     """Wrong answers from one attempt, capped, deduped by attempt+question.
 
     Stored in ai_adjustments["quiz_mistakes_v1"] so the daily note can
@@ -133,9 +141,7 @@ def collect_mistakes(existing: list[dict[str, Any]] | None,
     without metadata still record subject/chapter from the topic.
     """
     mistakes = [m for m in (existing or []) if isinstance(m, dict)]
-    seen = {(m.get("attempt_id"),
-             m.get("question_id") or m.get("stem") or "")
-            for m in mistakes}
+    seen = {(m.get("attempt_id"), m.get("question_id") or m.get("stem") or "") for m in mistakes}
     for q in payload.questions:
         if q.correct:
             continue
@@ -143,22 +149,24 @@ def collect_mistakes(existing: list[dict[str, Any]] | None,
         if payload.attempt_id and key in seen:
             continue
         seen.add(key)
-        mistakes.append({
-            "question_id": q.question_id,
-            "subject": q.subject or topic.get("subject_slug")
-                       or topic.get("subject"),
-            "chapter": q.chapter or topic.get("title"),
-            "stem": (q.stem or "")[:500],
-            "topic_id": payload.topic_id,
-            "attempt_id": payload.attempt_id,
-            "date": today.isoformat(),
-        })
+        mistakes.append(
+            {
+                "question_id": q.question_id,
+                "subject": q.subject or topic.get("subject_slug") or topic.get("subject"),
+                "chapter": q.chapter or topic.get("title"),
+                "stem": (q.stem or "")[:500],
+                "topic_id": payload.topic_id,
+                "attempt_id": payload.attempt_id,
+                "date": today.isoformat(),
+            }
+        )
     return mistakes[-MAX_MISTAKES:]
 
 
-def _part_progress(row) -> dict[str, Any]:
+def _part_progress(row: Any) -> dict[str, Any]:
     try:
         from core.revision.topper_parts import part_progress
+
         return part_progress(row)
     except Exception:
         return {}
@@ -169,15 +177,15 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
     # unfinished part (part_id/note_ids/part_minutes) for its routine.
     try:
         from core.revision.topper_parts import attach_parts_to_state
+
         state = attach_parts_to_state(state, progress)
-    except Exception:
-        pass
+    except Exception as _exc:
+        logging.getLogger(__name__).debug("suppressed: %s", _exc)
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
     topics = []
     for t in state.get("topics") or []:
         item = dict(t)
-        item["status"] = loop.topic_status(
-            float(t.get("score") or 0), int(t.get("answered") or 0))
+        item["status"] = loop.topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
         item["priority"] = loop.priority(t, today, state.get("focus_subjects") or [])
         # Topics usually have no concept/chapter id: give the client the
         # exact subject+chapter+class params for topic-questions /
@@ -191,14 +199,33 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
         topics.append(item)
     topics.sort(key=lambda t: -t["priority"])
     from core.planner.calendar_bd import day_info, institution_for
+
     return {
-        "setup": {**{k: state.get(k) for k in
-                  ("class_level", "exam_date", "daily_hours", "focus_subjects", "group",
-                   "admission_candidate", "target_track", "target_university")},
-                  "selected_subject_slugs": sorted({t["subject_slug"] for t in topics if t.get("subject_slug")}),
-                  "selected_subject_names": sorted({t["subject"] for t in topics if t.get("subject")}),
-                  "institution": institution_for(state.get("class_level"), bool(state.get("admission_candidate"))),
-                  "today_calendar": day_info(today, state.get("class_level"), bool(state.get("admission_candidate")))},
+        "setup": {
+            **{
+                k: state.get(k)
+                for k in (
+                    "class_level",
+                    "exam_date",
+                    "daily_hours",
+                    "focus_subjects",
+                    "group",
+                    "admission_candidate",
+                    "target_track",
+                    "target_university",
+                )
+            },
+            "selected_subject_slugs": sorted(
+                {t["subject_slug"] for t in topics if t.get("subject_slug")}
+            ),
+            "selected_subject_names": sorted({t["subject"] for t in topics if t.get("subject")}),
+            "institution": institution_for(
+                state.get("class_level"), bool(state.get("admission_candidate"))
+            ),
+            "today_calendar": day_info(
+                today, state.get("class_level"), bool(state.get("admission_candidate"))
+            ),
+        },
         "topics": topics,
         "routine": loop.build_routine(state, today, days=7),
         "scoring": {
@@ -212,48 +239,64 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
 
 
 @router.put("/students/{student_id}/study-loop/setup")
-async def put_setup(student_id: uuid.UUID, payload: SetupIn,
-                    current_user: Annotated[User, Depends(get_current_user)],
-                    db: Annotated[AsyncSession, Depends(get_db_session)]) -> dict[str, Any]:
+async def put_setup(
+    student_id: uuid.UUID,
+    payload: SetupIn,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
     """Setup in under 2 minutes: syllabus marks, exam, hours, focus (max 2).
     Re-setup preserves measured scores for topics that still exist."""
     await _guard(current_user, student_id, db)
     row = await _settings(db, student_id, create=True)
-    assert row is not None
+    if row is None:
+        raise HTTPException(status_code=500, detail="settings unavailable")
     old = {t["id"]: t for t in (_state(row) or {}).get("topics") or []}
+
     # Also match by normalized subject+title so re-setup with regenerated
     # ids preserves scores instead of duplicating topics.
     def _key(subject: str, title: str) -> str:
         return " ".join(f"{subject} {title}".lower().split())
-    old_by_key = {_key(str(t.get("subject", "")), str(t.get("title", ""))): t
-                  for t in (_state(row) or {}).get("topics") or []}
+
+    old_by_key = {
+        _key(str(t.get("subject", "")), str(t.get("title", ""))): t
+        for t in (_state(row) or {}).get("topics") or []
+    }
     topics = []
     seen: set[str] = set()
     for t in payload.topics:
         k = _key(t.subject, t.title)
         if t.id in seen or k in seen:
             continue  # duplicate topic line: one topic, one score
-        seen.add(t.id); seen.add(k)
+        seen.add(t.id)
+        seen.add(k)
         prev = old.get(t.id) or old_by_key.get(k, {})
-        topics.append({
-            **t.model_dump(),
-            "score": prev.get("score", loop.SEED_SCORE[t.mark]),
-            "answered": prev.get("answered", 0),
-            "correct": prev.get("correct", 0),
-            "revision_due": prev.get("revision_due"),
-            "revision_step": prev.get("revision_step", 0),
-            "last_studied": prev.get("last_studied"),
-            "chapter_id": t.chapter_id or prev.get("chapter_id"),
-            "concept_id": t.concept_id or prev.get("concept_id"),
-        })
+        topics.append(
+            {
+                **t.model_dump(),
+                "score": prev.get("score", loop.SEED_SCORE[t.mark]),
+                "answered": prev.get("answered", 0),
+                "correct": prev.get("correct", 0),
+                "revision_due": prev.get("revision_due"),
+                "revision_step": prev.get("revision_step", 0),
+                "last_studied": prev.get("last_studied"),
+                "chapter_id": t.chapter_id or prev.get("chapter_id"),
+                "concept_id": t.concept_id or prev.get("concept_id"),
+            }
+        )
     if payload.exam_date < datetime.now(ZoneInfo("Asia/Dhaka")).date():
-        raise HTTPException(status_code=422, detail={
-            "code": "EXAM_DATE_PAST", "message": "Exam date is in the past."})
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "EXAM_DATE_PAST", "message": "Exam date is in the past."},
+        )
     state = {
         "processed_quiz_attempts": (_state(row) or {}).get("processed_quiz_attempts") or [],
         "class_level": payload.class_level,
         "exam_date": payload.exam_date.isoformat(),
-        "daily_hours": min(payload.daily_hours, 12.0 if (payload.admission_candidate or payload.class_level >= 13) else 8.0),
+        "daily_hours": min(
+            payload.daily_hours,
+            12.0 if (payload.admission_candidate or payload.class_level >= 13) else 8.0,
+        ),
         "focus_subjects": list(dict.fromkeys(payload.focus_subjects))[:2],
         "group": payload.group or (_state(row) or {}).get("group"),
         "admission_candidate": bool(payload.admission_candidate or payload.class_level == 13),
@@ -266,8 +309,7 @@ async def put_setup(student_id: uuid.UUID, payload: SetupIn,
     if getattr(current_user, "is_demo", False):
         # Shared judges' demo: show the rebuilt routine, never persist a
         # thin setup that would collapse the next judge's home path.
-        return {**_payload(state, _part_progress(row)),
-                "is_demo_sample": True, "stored": False}
+        return {**_payload(state, _part_progress(row)), "is_demo_sample": True, "stored": False}
     await _save(db, row, state)
     return _payload(state, _part_progress(row))
 
@@ -291,23 +333,36 @@ def _demo_sample_state() -> dict[str, Any]:
         ("ict", "তথ্য ও যোগাযোগ প্রযুক্তি", "সংখ্যা পদ্ধতি", "not_started", 30.0),
         ("bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "বাংলাদেশের মুক্তিযুদ্ধ", "done", 68.0),
     ]
-    topics = [{
-        "id": f"demo-{slug}-{i}", "subject": subject, "subject_slug": slug,
-        "title": title, "mark": mark, "exam_importance": 1.2,
-        "chapter_id": None, "concept_id": None, "score": score,
-        "answered": 5 if mark != "not_started" else 0,
-        "correct": 2 if mark == "shaky" else 4 if mark == "done" else 0,
-        "revision_due": today.isoformat() if mark == "done" else None,
-        "revision_step": 0, "last_studied": None,
-    } for i, (slug, subject, title, mark, score) in enumerate(seed)]
+    topics = [
+        {
+            "id": f"demo-{slug}-{i}",
+            "subject": subject,
+            "subject_slug": slug,
+            "title": title,
+            "mark": mark,
+            "exam_importance": 1.2,
+            "chapter_id": None,
+            "concept_id": None,
+            "score": score,
+            "answered": 5 if mark != "not_started" else 0,
+            "correct": 2 if mark == "shaky" else 4 if mark == "done" else 0,
+            "revision_due": today.isoformat() if mark == "done" else None,
+            "revision_step": 0,
+            "last_studied": None,
+        }
+        for i, (slug, subject, title, mark, score) in enumerate(seed)
+    ]
     return {
         "class_level": 8,
         "exam_date": (today + timedelta(days=59)).isoformat(),
         "daily_hours": 2.0,
-        "focus_subjects": ["গণিত", "বিজ্ঞান"], "group": "not_applicable",
+        "focus_subjects": ["গণিত", "বিজ্ঞান"],
+        "group": "not_applicable",
         "admission_candidate": False,
-        "target_track": None, "target_university": None,
-        "topics": topics, "pending_checks": [],
+        "target_track": None,
+        "target_university": None,
+        "topics": topics,
+        "pending_checks": [],
     }
 
 
@@ -315,7 +370,6 @@ def _is_thin_demo_state(state: dict[str, Any] | None) -> bool:
     topics = (state or {}).get("topics") or []
     subjects = {t.get("subject") for t in topics if t.get("subject")}
     return len(topics) < 8 or len(subjects) < 4
-
 
 
 class ProfileIn(BaseModel):
@@ -327,63 +381,83 @@ class ProfileIn(BaseModel):
 
 
 @router.patch("/students/{student_id}/profile")
-async def patch_profile(student_id: uuid.UUID, payload: ProfileIn,
-                        current_user: Annotated[User, Depends(get_current_user)],
-                        db: Annotated[AsyncSession, Depends(get_db_session)]) -> dict[str, Any]:
+async def patch_profile(
+    student_id: uuid.UUID,
+    payload: ProfileIn,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
     """Profile edits: name, group, exam target, daily hours, focus (max 2)."""
     await _guard(current_user, student_id, db)
     if payload.exam_date and payload.exam_date < datetime.now(ZoneInfo("Asia/Dhaka")).date():
-        raise HTTPException(status_code=422, detail={"code": "EXAM_DATE_PAST", "message": "Exam date is in the past."})
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "EXAM_DATE_PAST", "message": "Exam date is in the past."},
+        )
     if getattr(current_user, "is_demo", False):
         return {"stored": False, "is_demo_sample": True, **payload.model_dump(exclude_none=True)}
     if payload.name and current_user.id == student_id:
         current_user.display_name = payload.name.strip()
     row = await _settings(db, student_id, create=True)
+    if row is None:
+        raise HTTPException(status_code=500, detail="settings unavailable")
     state = dict(_state(row) or {})
     if state:
         for k in ("group", "daily_hours"):
             v = getattr(payload, k)
-            if v is not None: state[k] = v
-        if payload.exam_date: state["exam_date"] = payload.exam_date.isoformat()
+            if v is not None:
+                state[k] = v
+        if payload.exam_date:
+            state["exam_date"] = payload.exam_date.isoformat()
         if payload.focus_subjects is not None:
             state["focus_subjects"] = list(dict.fromkeys(payload.focus_subjects))[:2]
         await _save(db, row, state)
     else:
         await db.commit()
-    return {"stored": True, "name": current_user.display_name,
-            "group": state.get("group"), "exam_date": state.get("exam_date"),
-            "daily_hours": state.get("daily_hours"),
-            "focus_subjects": state.get("focus_subjects") or []}
+    return {
+        "stored": True,
+        "name": current_user.display_name,
+        "group": state.get("group"),
+        "exam_date": state.get("exam_date"),
+        "daily_hours": state.get("daily_hours"),
+        "focus_subjects": state.get("focus_subjects") or [],
+    }
+
 
 @router.get("/students/{student_id}/study-loop")
-async def get_loop(student_id: uuid.UUID,
-                   current_user: Annotated[User, Depends(get_current_user)],
-                   db: Annotated[AsyncSession, Depends(get_db_session)]) -> dict[str, Any]:
+async def get_loop(
+    student_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
     await _guard(current_user, student_id, db)
     row = await _settings(db, student_id)
     state = _state(row)
     if getattr(current_user, "is_demo", False) and _is_thin_demo_state(state):
-        return {**_payload(_demo_sample_state(), {}),
-                "is_demo_sample": True, "stored": False}
+        return {**_payload(_demo_sample_state(), {}), "is_demo_sample": True, "stored": False}
     if not state:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "STUDY_LOOP_NOT_SETUP",
-                    "message": "Study loop setup not done yet."})
+            detail={"code": "STUDY_LOOP_NOT_SETUP", "message": "Study loop setup not done yet."},
+        )
     return _payload(state, _part_progress(row))
 
 
 @router.post("/students/{student_id}/study-loop/attempts")
-async def post_attempt(student_id: uuid.UUID, payload: AttemptIn,
-                       current_user: Annotated[User, Depends(get_current_user)],
-                       db: Annotated[AsyncSession, Depends(get_db_session)]) -> dict[str, Any]:
+async def post_attempt(
+    student_id: uuid.UUID,
+    payload: AttemptIn,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
     """Measure -> score -> rebuilt routine in the response."""
     await _guard(current_user, student_id, db)
     row = await _settings(db, student_id)
     state = _state(row)
     if not state or row is None:
-        raise HTTPException(status_code=404, detail={
-            "code": "STUDY_LOOP_NOT_SETUP", "message": "Do setup first."})
+        raise HTTPException(
+            status_code=404, detail={"code": "STUDY_LOOP_NOT_SETUP", "message": "Do setup first."}
+        )
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
     if getattr(current_user, "is_demo", False):
         # Demo sample: show the loop, never write scores or mistakes.
@@ -406,34 +480,39 @@ async def post_attempt(student_id: uuid.UUID, payload: AttemptIn,
             t = loop.apply_attempt(t, questions, payload.kind, today)
         topics.append(t)
     if not found:
-        raise HTTPException(status_code=404, detail={
-            "code": "TOPIC_NOT_FOUND", "message": "Topic not in syllabus setup."})
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "TOPIC_NOT_FOUND", "message": "Topic not in syllabus setup."},
+        )
     state = {**state, "topics": topics}
     if payload.attempt_id:
         state["processed_quiz_attempts"] = (
-            list(state.get("processed_quiz_attempts") or []) + [payload.attempt_id])[-50:]
+            list(state.get("processed_quiz_attempts") or []) + [payload.attempt_id]
+        )[-50:]
     if payload.kind == "check":
         subj = next(t["subject"] for t in topics if t["id"] == payload.topic_id)
-        state["pending_checks"] = [s for s in state.get("pending_checks") or []
-                                   if s != subj]
+        state["pending_checks"] = [s for s in state.get("pending_checks") or [] if s != subj]
     topic = next(t for t in topics if t["id"] == payload.topic_id)
-    mistakes = collect_mistakes(
-        (row.ai_adjustments or {}).get(MISTAKES_KEY), payload, topic, today)
+    mistakes = collect_mistakes((row.ai_adjustments or {}).get(MISTAKES_KEY), payload, topic, today)
     await _save(db, row, state, mistakes=mistakes)
     return _payload(state, _part_progress(row))
 
 
 @router.post("/students/{student_id}/study-loop/studied")
-async def post_studied(student_id: uuid.UUID, payload: StudiedIn,
-                       current_user: Annotated[User, Depends(get_current_user)],
-                       db: Annotated[AsyncSession, Depends(get_db_session)]) -> dict[str, Any]:
+async def post_studied(
+    student_id: uuid.UUID,
+    payload: StudiedIn,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
     """Mark studied -> revision scheduled +1/+3/+7/+16, routine rebuilt."""
     await _guard(current_user, student_id, db)
     row = await _settings(db, student_id)
     state = _state(row)
     if not state or row is None:
-        raise HTTPException(status_code=404, detail={
-            "code": "STUDY_LOOP_NOT_SETUP", "message": "Do setup first."})
+        raise HTTPException(
+            status_code=404, detail={"code": "STUDY_LOOP_NOT_SETUP", "message": "Do setup first."}
+        )
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
     topics, found = [], False
     for t in state.get("topics") or []:
@@ -442,8 +521,10 @@ async def post_studied(student_id: uuid.UUID, payload: StudiedIn,
             t = loop.mark_studied(t, today)
         topics.append(t)
     if not found:
-        raise HTTPException(status_code=404, detail={
-            "code": "TOPIC_NOT_FOUND", "message": "Topic not in syllabus setup."})
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "TOPIC_NOT_FOUND", "message": "Topic not in syllabus setup."},
+        )
     state = {**state, "topics": topics}
     await _save(db, row, state)
     return _payload(state, _part_progress(row))

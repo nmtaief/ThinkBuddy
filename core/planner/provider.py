@@ -171,8 +171,8 @@ class CircuitBreaker:
             loop = asyncio.get_running_loop()
             if loop.is_running():
                 loop.create_task(_redis_record_success())
-        except RuntimeError:
-            pass
+        except RuntimeError as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
         return _AsyncSyncAction(None, _redis_record_success)
 
@@ -199,8 +199,8 @@ class CircuitBreaker:
             loop = asyncio.get_running_loop()
             if loop.is_running():
                 loop.create_task(_redis_record_failure())
-        except RuntimeError:
-            pass
+        except RuntimeError as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
         return _AsyncSyncAction(None, _redis_record_failure)
 
@@ -222,8 +222,8 @@ class CircuitBreaker:
             loop = asyncio.get_running_loop()
             if loop.is_running():
                 loop.create_task(_redis_reset())
-        except RuntimeError:
-            pass
+        except RuntimeError as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
         return _AsyncSyncAction(None, _redis_reset)
 
@@ -391,7 +391,7 @@ class AiPlannerProvider(PlanProvider):
                         timeout=self.timeout_seconds,
                     )
                 else:
-                    async with httpx.AsyncClient() as client:
+                    async with httpx.AsyncClient(trust_env=False) as client:
                         resp = await client.post(
                             endpoint,
                             json=payload,
@@ -509,7 +509,7 @@ class AiPlannerProvider(PlanProvider):
                         timeout=timeout_seconds,
                     )
                 else:
-                    async with httpx.AsyncClient() as client:
+                    async with httpx.AsyncClient(trust_env=False) as client:
                         resp = await client.post(
                             endpoint,
                             json=payload,
@@ -549,7 +549,7 @@ class AiPlannerProvider(PlanProvider):
         if self._external_client:
             resp = await self._external_client.get(endpoint, timeout=timeout_seconds)
         else:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(trust_env=False) as client:
                 resp = await client.get(endpoint, timeout=timeout_seconds)
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
@@ -560,7 +560,7 @@ class AiPlannerProvider(PlanProvider):
         if self._external_client:
             resp = await self._external_client.get(endpoint, timeout=timeout_seconds)
         else:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(trust_env=False) as client:
                 resp = await client.get(endpoint, timeout=timeout_seconds)
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())

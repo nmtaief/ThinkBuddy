@@ -94,8 +94,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                     import ctypes
 
                     ctypes.CDLL("libc.so.6").malloc_trim(0)
-            except Exception:
-                pass
+            except Exception as _exc:
+                logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
     threading.Thread(target=_memory_guard, daemon=True, name="mem-guard").start()
     # Nightly AI planner: 12:00 Asia/Dhaka asyncio cron (env
@@ -296,6 +296,7 @@ from core.curriculum.router import router as curriculum_router  # noqa: E402
 from core.devices.router import router as devices_router  # noqa: E402
 from core.entitlements.router import router as entitlements_router  # noqa: E402
 from core.families.router import router as families_router  # noqa: E402
+from core.hsc.router import router as hsc_router  # noqa: E402
 from core.notifications.router import router as notifications_router  # noqa: E402
 from core.parent.router import router as parent_router  # noqa: E402
 from core.planner.admin_router import router as planner_admin_router  # noqa: E402
@@ -309,13 +310,12 @@ from core.quiz.question_bank_router import router as question_bank_router  # noq
 from core.quiz.router import router as quiz_router  # noqa: E402
 from core.rag_tools.router import router as rag_tools_router  # noqa: E402
 from core.reviews.router import router as reviews_router  # noqa: E402
-from core.revision.router import router as revision_router  # noqa: E402
 from core.revision.daily_notes import router as daily_notes_router  # noqa: E402
 from core.revision.revision_cards import router as revision_cards_router  # noqa: E402
+from core.revision.router import router as revision_router  # noqa: E402
 from core.revision.study_notes import router as study_notes_router  # noqa: E402
 from core.revision.topper_parts import router as topper_parts_router  # noqa: E402
 from core.voice.router import router as voice_router  # noqa: E402
-from core.hsc.router import router as hsc_router  # noqa: E402
 
 internal_routers = [
     auth_router,
