@@ -45,7 +45,7 @@ class TopicIn(BaseModel):
 class SetupIn(BaseModel):
     class_level: int = Field(ge=1, le=13)
     exam_date: date
-    daily_hours: float = Field(ge=0.5, le=8)
+    daily_hours: float = Field(ge=0.5, le=12)
     focus_subjects: list[str] = Field(default_factory=list, max_length=2)
     group: Literal["science", "commerce", "arts", "not_applicable"] | None = None
     admission_candidate: bool = False
@@ -186,12 +186,15 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
         }
         topics.append(item)
     topics.sort(key=lambda t: -t["priority"])
+    from core.planner.calendar_bd import day_info, institution_for
     return {
         "setup": {**{k: state.get(k) for k in
                   ("class_level", "exam_date", "daily_hours", "focus_subjects", "group",
                    "admission_candidate", "target_track", "target_university")},
                   "selected_subject_slugs": sorted({t["subject_slug"] for t in topics if t.get("subject_slug")}),
-                  "selected_subject_names": sorted({t["subject"] for t in topics if t.get("subject")})},
+                  "selected_subject_names": sorted({t["subject"] for t in topics if t.get("subject")}),
+                  "institution": institution_for(state.get("class_level"), bool(state.get("admission_candidate"))),
+                  "today_calendar": day_info(today, state.get("class_level"), bool(state.get("admission_candidate")))},
         "topics": topics,
         "routine": loop.build_routine(state, today, days=7),
         "scoring": {
@@ -246,7 +249,7 @@ async def put_setup(student_id: uuid.UUID, payload: SetupIn,
         "processed_quiz_attempts": (_state(row) or {}).get("processed_quiz_attempts") or [],
         "class_level": payload.class_level,
         "exam_date": payload.exam_date.isoformat(),
-        "daily_hours": payload.daily_hours,
+        "daily_hours": min(payload.daily_hours, 12.0 if (payload.admission_candidate or payload.class_level >= 13) else 8.0),
         "focus_subjects": list(dict.fromkeys(payload.focus_subjects))[:2],
         "group": payload.group or (_state(row) or {}).get("group"),
         "admission_candidate": bool(payload.admission_candidate or payload.class_level == 13),
@@ -315,7 +318,7 @@ class ProfileIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     group: Literal["science", "commerce", "arts", "not_applicable"] | None = None
     exam_date: date | None = None
-    daily_hours: float | None = Field(default=None, ge=0.5, le=8)
+    daily_hours: float | None = Field(default=None, ge=0.5, le=12)
     focus_subjects: list[str] | None = Field(default=None, max_length=2)
 
 
