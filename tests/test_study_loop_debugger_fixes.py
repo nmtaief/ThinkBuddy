@@ -66,9 +66,7 @@ def test_studied_topic_does_not_reenter_study_pool_next_day() -> None:
 
 def test_measured_strong_clears_shaky_mark() -> None:
     topic = {"id": "t", "mark": "shaky", "score": 80, "answered": 5, "correct": 4}
-    updated = loop.apply_attempt(
-        topic, [{"correct": True}] * 5, "quiz", date(2026, 12, 24)
-    )
+    updated = loop.apply_attempt(topic, [{"correct": True}] * 5, "quiz", date(2026, 12, 24))
     assert updated["status"] == "strong"
     assert updated["mark"] == "done"
 
