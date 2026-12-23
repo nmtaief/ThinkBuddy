@@ -247,7 +247,9 @@ async def load_state(db: Any, student_id: Any) -> dict[str, Any] | None:
                 select(StudentStudySettings).where(StudentStudySettings.student_id == student_id)
             )
         ).scalar_one_or_none()
-        state = (row.ai_adjustments or {}).get("study_loop_v1") if row else None
+        state: dict[str, Any] | None = (
+            (row.ai_adjustments or {}).get("study_loop_v1") if row else None
+        )
         if state and state.get("group"):
             return state
         from core.families.models import StudentProfile
