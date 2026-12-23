@@ -18,6 +18,7 @@ import json
 import logging
 import os
 import sys
+import threading
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -137,10 +138,18 @@ def build_store() -> GraphStore:
     return store
 
 
+_store_lock = threading.Lock()
+
+
 def get_graph_store() -> GraphStore:
+    # Lock: graph now loads in a background thread at startup; a chat
+    # arriving mid-load must wait for that load, never start a second
+    # 97MB download/parse (double memory = OOM on 1GB).
     global _store
     if _store is None:
-        _store = build_store()
+        with _store_lock:
+            if _store is None:
+                _store = build_store()
     return _store
 
 
