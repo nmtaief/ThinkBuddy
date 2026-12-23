@@ -133,7 +133,10 @@ async def register_with_email(
     if email.endswith(_DEMO_EMAIL_SUFFIX):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail={"code": "EMAIL_EXISTS", "message": "An account with this email already exists."},
+            detail={
+                "code": "EMAIL_EXISTS",
+                "message": "An account with this email already exists.",
+            },
         )
     if payload.role not in ("student", "parent"):
         raise HTTPException(
@@ -154,7 +157,10 @@ async def register_with_email(
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail={"code": "EMAIL_EXISTS", "message": "An account with this email already exists."},
+            detail={
+                "code": "EMAIL_EXISTS",
+                "message": "An account with this email already exists.",
+            },
         )
 
     pw_hash = await hash_password(payload.password)
@@ -176,7 +182,10 @@ async def register_with_email(
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail={"code": "EMAIL_EXISTS", "message": "An account with this email already exists."},
+            detail={
+                "code": "EMAIL_EXISTS",
+                "message": "An account with this email already exists.",
+            },
         ) from None
 
     tokens = await _issue_session_tokens(db, user)
@@ -301,7 +310,10 @@ async def request_password_reset(
     if not _email_provider_configured():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail={"code": "EMAIL_NOT_CONFIGURED", "message": "Password reset via email is not configured yet."},
+            detail={
+                "code": "EMAIL_NOT_CONFIGURED",
+                "message": "Password reset via email is not configured yet.",
+            },
         )
 
     email = _normalize_email(payload.email)
@@ -333,7 +345,10 @@ async def confirm_password_reset(
     if not _email_provider_configured():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail={"code": "EMAIL_NOT_CONFIGURED", "message": "Password reset via email is not configured yet."},
+            detail={
+                "code": "EMAIL_NOT_CONFIGURED",
+                "message": "Password reset via email is not configured yet.",
+            },
         )
 
     pw_err = validate_password_strength(payload.new_password)
