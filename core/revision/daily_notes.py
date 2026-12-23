@@ -1377,6 +1377,15 @@ async def _personal_layer(
             "quota": quota,
         }
 
+    if not any(
+        signals.get(k)
+        for k in ("weak_topics", "strong_topics", "today_tasks",
+                  "recent_mistakes", "today_parts")
+    ):
+        # No own-student signal yet (setup incomplete): a paid call can
+        # only produce generic text. Live bug: 576 tokens spent on an
+        # empty note. Deterministic base already tells them to set up.
+        return fallback("no_student_signals")
     hit = cache.get(data_hash)
     if isinstance(hit, dict) and hit.get("markdown"):
         return {
