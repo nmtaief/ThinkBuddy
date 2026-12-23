@@ -78,6 +78,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Demo login: AI Buddy is off (paid feature). Block here too so a
+  // direct Ask AI Buddy tap gets the login message, never a paid call.
+  if (session.user?.is_demo) {
+    return errorStream(
+      "DEMO_BUDDY_LOGIN_REQUIRED",
+      acceptLang === "en"
+        ? "Login to use Buddy. Demo mode can explore routine, practice, revision and notes."
+        : "বাডি ব্যবহার করতে লগইন করো। ডেমো মোডে রুটিন, প্র্যাকটিস, রিভিশন আর নোট দেখা যাবে।"
+    );
+  }
+
   const headers: Record<string, string> = {
     "X-Client-Platform": "web",
     "X-Client-Form-Factor": formFactor,
