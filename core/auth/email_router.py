@@ -201,13 +201,13 @@ async def login_with_email(
         await verify_dummy_password(payload.password)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "USER_NOT_FOUND", "message": "User not found. Check your email or register."},
+            detail={"code": "USER_NOT_FOUND", "message": "User not found."},
         )
     if user.is_demo or user.password_hash is None:
         await verify_dummy_password(payload.password)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "INVALID_CREDENTIALS", "message": "Wrong credentials. Check your email and password."},
+            detail={"code": "INVALID_CREDENTIALS", "message": "Wrong credentials."},
         )
 
     if user.locked_until is not None and user.locked_until > now:
@@ -215,7 +215,7 @@ async def login_with_email(
         logger.warning("email_login_locked", extra={"user_id": str(user.id)})
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "INVALID_CREDENTIALS", "message": "Wrong credentials. Check your email and password."},
+            detail={"code": "INVALID_CREDENTIALS", "message": "Wrong credentials."},
         )
 
     is_valid, needs_rehash = await verify_password(payload.password, user.password_hash)
@@ -227,7 +227,7 @@ async def login_with_email(
         logger.warning("email_login_failed", extra={"user_id": str(user.id)})
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "INVALID_CREDENTIALS", "message": "Wrong credentials. Check your email and password."},
+            detail={"code": "INVALID_CREDENTIALS", "message": "Wrong credentials."},
         )
 
     user.failed_login_count = 0
