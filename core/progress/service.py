@@ -13,7 +13,7 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import String, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -29,7 +29,7 @@ from core.progress.schemas import (
     ProgressSummaryResponse,
 )
 from core.progress.streak import calculate_streak
-from core.quiz.models import LearningSignal
+from core.quiz.models import AttemptItem, LearningSignal, Question
 
 logger = logging.getLogger("thinkbuddy.progress.service")
 
@@ -206,8 +206,21 @@ class ProgressService:
             avg_score = round(sum(m.score for m in all_m) / len(all_m), 4)
             avg_conf = round(sum(m.confidence for m in all_m) / len(all_m), 4)
         else:
-            avg_score = 0.50
-            avg_conf = 0.0
+            # Bank questions are rubric-only (chapter_id NULL), so their
+            # signals never became Mastery rows and every student saw a
+            # fake 0.5. Derive from the real signals; no data = 0.0 with
+            # not_enough_data, never an invented score.
+            derived = await self._signal_mastery_groups(student_id)
+            if derived:
+                total = sum(g["count"] for g in derived)
+                avg_score = round(sum(g["score"] * g["count"] for g in derived) / max(1, total), 4)
+                avg_conf = round(
+                    sum(g["confidence"] * g["count"] for g in derived) / max(1, total),
+                    4,
+                )
+            else:
+                avg_score = 0.0
+                avg_conf = 0.0
 
         status: Literal["mastered", "in_progress", "needs_practice", "not_enough_data"]
         if avg_conf < 0.35:
@@ -249,6 +262,77 @@ class ProgressService:
             tasks_completed_today=len(completed_tasks),
             tasks_total_today=len(today_tasks),
         )
+
+    async def _signal_mastery_groups(self, student_id: uuid.UUID) -> list[dict]:
+        """Mastery grouped by bank rubric subject+chapter from signals.
+
+        Quiz grading writes one signal per answered item, but bank
+        questions carry subject/chapter only in rubric (chapter_id is
+        NULL), and recompute skips chapter-less signals -- so a 20/20
+        topic quiz propagated ~1/20 into progress. Group every
+        correct/wrong signal by its question rubric instead.
+        """
+        stmt = (
+            select(LearningSignal, Question.rubric)
+            .join(
+                AttemptItem,
+                AttemptItem.id.cast(String) == LearningSignal.ref_id,
+                isouter=True,
+            )
+            .join(Question, Question.id == AttemptItem.question_id, isouter=True)
+            .where(
+                LearningSignal.student_id == student_id,
+                LearningSignal.source.in_(
+                    ["practice_correct", "practice_wrong", "quiz_correct", "quiz_wrong"]
+                ),
+            )
+            .order_by(LearningSignal.at.asc())
+        )
+        try:
+            rows = (await self.db.execute(stmt)).all()
+        except Exception:
+            logger.exception("signal mastery grouping failed")
+            return []
+        groups: dict[tuple[str, str], dict] = {}
+        for sig, rubric in rows:
+            rubric = rubric or {}
+            subject = str(rubric.get("subject") or "general")
+            chapter = str(rubric.get("chapter") or "General Topic")
+            key = (subject, chapter)
+            group = groups.setdefault(
+                key,
+                {
+                    "subject": subject,
+                    "chapter": chapter,
+                    "signals": [],
+                    "last_seen_at": sig.at,
+                },
+            )
+            group["signals"].append(
+                SignalInput(source=sig.source, weight=sig.weight or 1.0, at=sig.at)
+            )
+            if sig.at and (group["last_seen_at"] is None or sig.at > group["last_seen_at"]):
+                group["last_seen_at"] = sig.at
+        out: list[dict] = []
+        for group in groups.values():
+            result = compute_mastery(
+                signals=group["signals"],
+                initial_score=0.5,
+                initial_confidence=0.0,
+                last_updated_at=None,
+                evaluation_time=datetime.now(UTC),
+            )
+            out.append(
+                {
+                    "subject": group["subject"],
+                    "chapter": group["chapter"],
+                    "score": result.score,
+                    "confidence": result.confidence,
+                    "count": len(group["signals"]),
+                    "last_seen_at": group["last_seen_at"],
+                }
+            )
+        return out
 
     async def get_chapter_mastery(
         self,
@@ -297,6 +381,42 @@ class ProgressService:
                     last_seen_at=r.last_seen_at,
                 )
             )
+
+        if not items:
+            # Rubric-only bank quiz: surface real per-chapter mastery
+            # derived from signals instead of an empty list.
+            for group in await self._signal_mastery_groups(student_id):
+                if group["confidence"] < 0.35:
+                    g_status: Literal[
+                        "mastered", "in_progress", "needs_practice", "not_enough_data"
+                    ] = "not_enough_data"
+                    g_label = "পর্যাপ্ত তথ্য নেই"
+                elif group["score"] >= 0.80:
+                    g_status = "mastered"
+                    g_label = "দক্ষতা অর্জিত"
+                elif group["score"] < 0.50:
+                    g_status = "needs_practice"
+                    g_label = "আরও অনুশীলনের প্রয়োজন"
+                else:
+                    g_status = "in_progress"
+                    g_label = "চলমান"
+                items.append(
+                    ChapterMasteryItem(
+                        chapter_id=uuid.uuid5(
+                            uuid.NAMESPACE_URL,
+                            f"thinkbuddy:{group['subject']}:{group['chapter']}",
+                        ),
+                        chapter_title=group["chapter"],
+                        chapter_number=None,
+                        subject=group["subject"],
+                        score=group["score"],
+                        confidence=group["confidence"],
+                        status=g_status,
+                        status_label_bn=g_label,
+                        last_seen_at=group["last_seen_at"],
+                    )
+                )
+            items.sort(key=lambda item: item.score)
 
         return items
 

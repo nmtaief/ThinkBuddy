@@ -299,7 +299,8 @@ def calculate_study_and_revision_dataset(
         _a.daily_study_minutes = int(round(_a.daily_total_minutes * 0.50))
         _a.daily_revision_minutes = int(round(_a.daily_total_minutes * 0.30))
         _a.daily_weakness_minutes = max(
-            0, _a.daily_total_minutes - _a.daily_study_minutes - _a.daily_revision_minutes
+            0,
+            _a.daily_total_minutes - _a.daily_study_minutes - _a.daily_revision_minutes,
         )
         _a.total_estimated_hours_to_exam = round(
             (_a.daily_total_minutes * days_remaining) / 60.0, 1
@@ -319,15 +320,65 @@ def calculate_study_and_revision_dataset(
     # Friday & Saturday: Weekend / No School -> 2 hr (120m) Spaced Revision block
     # Sunday to Thursday: School Days -> 3 subjects/day, 25% of time for revision, >=30m per subject
     days_meta = [
-        {"day_id": "sat", "name_bn": "শনিবার", "name_en": "Saturday", "is_weekend": True},
+        {
+            "day_id": "sat",
+            "name_bn": "শনিবার",
+            "name_en": "Saturday",
+            "is_weekend": True,
+        },
         {"day_id": "sun", "name_bn": "রবিবার", "name_en": "Sunday", "is_weekend": False},
         {"day_id": "mon", "name_bn": "সোমবার", "name_en": "Monday", "is_weekend": False},
-        {"day_id": "tue", "name_bn": "মঙ্গলবার", "name_en": "Tuesday", "is_weekend": False},
-        {"day_id": "wed", "name_bn": "বুধবার", "name_en": "Wednesday", "is_weekend": False},
-        {"day_id": "thu", "name_bn": "বৃহস্পতিবার", "name_en": "Thursday", "is_weekend": False},
+        {
+            "day_id": "tue",
+            "name_bn": "মঙ্গলবার",
+            "name_en": "Tuesday",
+            "is_weekend": False,
+        },
+        {
+            "day_id": "wed",
+            "name_bn": "বুধবার",
+            "name_en": "Wednesday",
+            "is_weekend": False,
+        },
+        {
+            "day_id": "thu",
+            "name_bn": "বৃহস্পতিবার",
+            "name_en": "Thursday",
+            "is_weekend": False,
+        },
         {"day_id": "fri", "name_bn": "শুক্রবার", "name_en": "Friday", "is_weekend": True},
     ]
 
+    if not allocated_list:
+        # Class 11-13 / unknown group has no 6-10 catalog subjects:
+        # honest empty allocation instead of modulo-by-zero 500.
+        return PlanDatasetSummary(
+            class_level=class_level,
+            group=group,
+            exam_name=exam_name,
+            exam_date=target_exam.strftime("%Y-%m-%d"),
+            days_remaining=days_remaining,
+            daily_study_hours=effective_daily_hours,
+            daily_total_minutes=total_daily_mins,
+            breakdown_shares={
+                "new_study": budget_study,
+                "spaced_revision": budget_revision,
+                "weakness_practice": budget_weakness,
+                "quizzes": budget_quiz,
+                "study": budget_study,
+                "revision": budget_revision,
+                "weakness": budget_weakness,
+                "quiz": budget_quiz,
+            },
+            subjects=[],
+            total_allocated_minutes=0,
+            final_revision_window_days=final_rev_days,
+            buffer_catchup_days=buffer_days,
+            routine_strategy=routine_strategy,
+            total_unread_chapters=0,
+            total_completed_chapters=0,
+            weekly_schedule=[],
+        )
     core_subs = [s for s in allocated_list if s.is_weak or s.is_focus or s.is_stem]
     sec_subs = [s for s in allocated_list if not (s.is_weak or s.is_focus or s.is_stem)]
     if not core_subs:

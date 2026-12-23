@@ -227,7 +227,12 @@ async def revision_cards_daily(
         # Personalized: due > studied today/yesterday > today/yesterday
         # routine > upcoming > shaky, filler only from own subjects.
         pool = daily_cards(
-            target_id, effective_class, subject, max(limit * 6, 60), today, allowed=allowed
+            target_id,
+            effective_class,
+            subject,
+            max(limit * 6, 60),
+            today,
+            allowed=allowed,
         )
         ordered = order_personalized(pool, state, effective_class, today)
         items = [
@@ -278,11 +283,16 @@ async def list_revision_cards(
             logging.getLogger(__name__).debug("suppressed: %s", _exc)
     cards = _filter(base, class_level, subject, chapter, q)
     if not getattr(current_user, "is_demo", False):
-        from core.revision.personalization import allowed_subjects, load_state, subject_allowed
+        from core.revision.personalization import (
+            allowed_subjects,
+            load_state,
+            subject_allowed,
+        )
 
         state = await load_state(db, current_user.id)
         allowed = allowed_subjects(
-            state, class_level or (state or {}).get("class_level") or current_user.class_level
+            state,
+            class_level or (state or {}).get("class_level") or current_user.class_level,
         )
         cards = [c for c in cards if subject_allowed(c.get("subject"), allowed)]
     return {
@@ -312,7 +322,10 @@ async def get_revision_card(
             return card
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
-        detail={"code": "REVISION_CARD_NOT_FOUND", "message": "Revision card not found."},
+        detail={
+            "code": "REVISION_CARD_NOT_FOUND",
+            "message": "Revision card not found.",
+        },
     )
 
 
@@ -365,22 +378,79 @@ def _subject_compat(card_subject: Any, topic: dict[str, Any]) -> bool:
     return False
 
 
+def _title_key(value: Any) -> str:
+    """Title without chapter prefix/punctuation, Bangla digits folded."""
+    import re as _re
+
+    text = _norm_text(value).translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789"))
+    text = _re.sub(r"^(chapter|ch|অধ্যায়|অধ্যায়|unit|lesson|পাঠ)\s*\d+\s*[:.\-–]?\s*", "", text)
+    text = _re.sub(r"[^0-9a-z\u0980-\u09ff]+", " ", text)
+    return " ".join(text.split())
+
+
 def match_study_topic(state: dict[str, Any] | None, card: dict[str, Any]) -> dict[str, Any] | None:
     """The single study-loop topic this card belongs to, else None.
 
-    Guarded: exact normalized chapter/topic title match plus compatible
-    subject, and only when exactly one topic matches (ambiguity = no
-    nudge rather than nudging the wrong topic)."""
-    titles = {_norm_text(card.get("chapter")), _norm_text(card.get("topic"))}
-    titles.discard("")
-    if not titles:
-        return None
-    matches = [
-        t
-        for t in (state or {}).get("topics") or []
-        if _norm_text(t.get("title")) in titles and _subject_compat(card.get("subject"), t)
+    Card chapters are Bangla titles; routine topics carry English
+    chapter titles and catalog subject slugs (c9_general_math), so an
+    exact-title-only match returned topic_matched=false for real
+    cards. Match by compatible subject plus any of: exact title,
+    curriculum Bangla/English chapter-title bridge, same chapter
+    number, or unique best title-token overlap. Ambiguity = no nudge.
+    """
+    topics: list[dict[str, Any]] = [
+        t for t in (state or {}).get("topics") or [] if _subject_compat(card.get("subject"), t)
     ]
-    return matches[0] if len(matches) == 1 else None
+    if not topics:
+        return None
+    card_titles = {_title_key(card.get("chapter")), _title_key(card.get("topic"))}
+    card_titles.discard("")
+    if not card_titles:
+        return None
+
+    def _topic_titles(topic: dict[str, Any]) -> set[str]:
+        titles = {_title_key(topic.get("title"))}
+        try:
+            from core.curriculum.nctb_subjects import (
+                curriculum_chapter_titles,
+                parse_chapter_number,
+            )
+
+            chapter_number = parse_chapter_number(
+                topic.get("id"), topic.get("title"), topic.get("chapter_number")
+            )
+            for title in curriculum_chapter_titles(
+                (state or {}).get("class_level") or card.get("class_level"),
+                topic.get("subject_slug") or topic.get("subject") or card.get("subject"),
+                chapter_number,
+                topic.get("title"),
+            ):
+                titles.add(_title_key(title))
+        except Exception as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
+        titles.discard("")
+        return titles
+
+    exact: list[dict[str, Any]] = [t for t in topics if _topic_titles(t) & card_titles]
+    if len(exact) == 1:
+        return exact[0]
+    if len(exact) > 1:
+        return None
+
+    # Unique best token overlap (e.g. card topic is a subtopic title).
+    scored: list[tuple[int, dict[str, Any]]] = []
+    card_tokens = set(" ".join(card_titles).split())
+    for topic in topics:
+        topic_tokens = set(" ".join(_topic_titles(topic)).split())
+        score = len(card_tokens & topic_tokens)
+        if score:
+            scored.append((score, topic))
+    if not scored:
+        return None
+    scored.sort(key=lambda item: -item[0])
+    if len(scored) == 1 or scored[0][0] > scored[1][0]:
+        return scored[0][1]
+    return None
 
 
 def nudge_topic(topic: dict[str, Any], action: str, today: date) -> dict[str, Any]:
@@ -420,7 +490,10 @@ async def revision_card_action(
     if card is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "REVISION_CARD_NOT_FOUND", "message": "Revision card not found."},
+            detail={
+                "code": "REVISION_CARD_NOT_FOUND",
+                "message": "Revision card not found.",
+            },
         )
     target_id = await resolve_student_id(current_user, db, payload.student_id)
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
@@ -467,11 +540,12 @@ async def revision_card_action(
     adjustments[MARKS_KEY] = marks
 
     topic_id = None
+    state = adjustments.get(STUDY_LOOP_KEY)
+    matched = match_study_topic(state, card)
+    if matched is not None:
+        topic_id = matched.get("id")
     if not repeat:
-        state = adjustments.get(STUDY_LOOP_KEY)
-        matched = match_study_topic(state, card)
         if matched is not None:
-            topic_id = matched.get("id")
             state = {
                 **cast(dict[str, Any], state),
                 "topics": [

@@ -73,6 +73,11 @@ SUBJECT_ALIASES: dict[str, list[str]] = {
     "analytical aptitude": ["aptitude"],
     "analytical ability": ["aptitude"],
     "logic": ["logic"],
+    "religion": ["islam"],
+    "general_science": ["science"],
+    "business_ent": ["business"],
+    "english_grammar": ["english"],
+    "bangla_grammar": ["bangla"],
     "sociology": ["sociology"],
     "সমাজবিজ্ঞান": ["sociology"],
     "যুক্তিবিদ্যা": ["logic"],
@@ -165,6 +170,35 @@ _CHAPTER_SYNONYMS: dict[str, list[str]] = {
 }
 
 
+def normalize_catalog_slug(subject: str | None) -> str:
+    """Catalog slug -> bank subject slug.
+
+    Routine/wizard topics carry catalog slugs for every subject
+    (c9_general_math, c9_physics, c9_ict_sci, c9_bangla_hum,
+    c9_general_science_bus, c11_higher_math ...), while bank rows use
+    plain slugs (math, physics, ict, bangla, science). Stripping only
+    in notes matching left topic quiz serving 0 for c9_general_math
+    while subject=math served 20.
+    """
+    slug = re.sub(r"[^a-z0-9]+", "_", str(subject or "").strip().lower()).strip("_")
+    slug = re.sub(r"^c\d+_", "", slug)
+    slug = re.sub(r"_(sci|bus|hum)$", "", slug)
+    aliases = {
+        "general_math": "math",
+        "maths": "math",
+        "mathematics": "math",
+        "general_science": "science",
+        "religion": "islam",
+        "business_ent": "business",
+        "business_entrepreneurship": "business",
+        "bangladesh_and_global_studies": "bgs",
+        "information_and_communication_technology": "ict",
+        "english_grammar": "english",
+        "bangla_grammar": "bangla",
+    }
+    return aliases.get(slug, slug)
+
+
 def subject_slugs(subject: str | None) -> list[str]:
     """Bank slugs for a display name or slug; [] when unknown/empty."""
     if not subject:
@@ -175,8 +209,11 @@ def subject_slugs(subject: str | None) -> list[str]:
     spaced = key.replace("_", " ")
     if spaced in SUBJECT_ALIASES:
         return list(SUBJECT_ALIASES[spaced])
+    normalized = normalize_catalog_slug(key)
+    if normalized in SUBJECT_ALIASES:
+        return list(SUBJECT_ALIASES[normalized])
     # Unknown slug: match it verbatim so new bank subjects still work.
-    return [key] if re.fullmatch(r"[a-z0-9_]+", key) else []
+    return [normalized] if re.fullmatch(r"[a-z0-9_]+", normalized) else []
 
 
 def chapter_tokens(chapter: str | None) -> list[str]:

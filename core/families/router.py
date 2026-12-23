@@ -14,7 +14,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.audit.models import AuditLog
-from core.auth.dependencies import require_role
+from core.auth.dependencies import get_current_user, require_role
 from core.auth.models import User
 from core.auth.tokens import hash_link_code
 from core.common.config import settings
@@ -54,7 +54,8 @@ class AddChildRequest(BaseModel):
     class_level: int = Field(..., ge=6, le=12, description="Class level (6-12)")
     medium: str = Field(default="bn", description="Medium: bn or en")
     group: str | None = Field(
-        default=None, description="Group for 9-12 (science, humanities, business_studies)"
+        default=None,
+        description="Group for 9-12 (science, humanities, business_studies)",
     )
     optional_subject_ids: list[str] = Field(
         default_factory=list, description="Optional or 4th subject identifiers"
@@ -160,7 +161,10 @@ async def add_child_to_family(
     if not family or (family.owner_parent_id != current_user.id and current_user.role != "admin"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "FORBIDDEN_FAMILY_ACCESS", "message": "You do not own this family."},
+            detail={
+                "code": "FORBIDDEN_FAMILY_ACCESS",
+                "message": "You do not own this family.",
+            },
         )
 
     # Verify parental consent is on record before processing child data
@@ -396,10 +400,38 @@ async def revoke_parent_student_link(
 
 @router.get("/parents/me/students", response_model=list[LinkedStudentResponse])
 async def list_linked_students(
-    current_user: Annotated[User, Depends(require_role("parent", "admin"))],
+    current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> list[LinkedStudentResponse]:
-    """Return all currently active linked children for the authenticated parent."""
+    """Return all currently active linked children for the authenticated parent.
+
+    Same-credentials parent view: a student account sees itself.
+    """
+    if current_user.role == "student":
+        profile = (
+            await db.execute(
+                select(StudentProfile).where(StudentProfile.user_id == current_user.id)
+            )
+        ).scalar_one_or_none()
+        return [
+            LinkedStudentResponse(
+                student_id=current_user.id,
+                display_name=current_user.display_name,
+                class_level=profile.class_level if profile else (current_user.class_level or 7),
+                medium=profile.medium if profile else (current_user.medium or "bn"),
+                group=profile.group if profile else None,
+                optional_subject_ids=profile.optional_subject_ids if profile else [],
+                school=profile.school if profile else None,
+                daily_minutes=profile.daily_minutes if profile else 45,
+                link_id=current_user.id,
+                linked_at=current_user.created_at,
+            )
+        ]
+    if current_user.role not in ("parent", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Parent authorization required",
+        )
     stmt = (
         select(ParentStudentLink, User, StudentProfile)
         .join(User, ParentStudentLink.student_id == User.id)
@@ -451,7 +483,10 @@ async def get_student_profile(
     if not row:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "STUDENT_NOT_FOUND", "message": "Student record not found."},
+            detail={
+                "code": "STUDENT_NOT_FOUND",
+                "message": "Student record not found.",
+            },
         )
 
     user, profile = row

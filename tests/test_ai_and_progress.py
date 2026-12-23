@@ -2603,7 +2603,7 @@ async def test_parent_facing_safe_wording_no_weak(gateway_client: AsyncClient) -
     sum_data = res_sum.json()
     assert "weak" not in str(sum_data).lower()
     assert "status" in sum_data
-    assert sum_data["status"] in ("not_enough_data", "needs_practice", "mastered")
+    assert sum_data["status"] in ("not_enough_data", "needs_practice", "mastered", "in_progress")
 
     # 2. Mastery Endpoint
     res_mas = await gateway_client.get("/v1/progress/mastery", headers=auth_headers)
