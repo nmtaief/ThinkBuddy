@@ -372,7 +372,8 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
                 if _intent is not None and _intent.kind == "page" and _intent.page:
                     # Exact page only, and in the named chapter when
                     # one was named (audit: ch11 chip for ch1 page).
-                    if c.printed_page != _intent.page:
+                    if not (c.printed_page <= _intent.page
+                            <= (getattr(c, "printed_page_end", 0) or c.printed_page)):
                         return False
                     if _intent.chapter is not None \
                             and c.chapter_number is not None \

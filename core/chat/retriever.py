@@ -52,6 +52,7 @@ class RetrievedChunk:
     chapter_title: str
     chapter_number: int | None
     printed_page: int  # User-visible printed textbook page (Rule 8)
+    printed_page_end: int = 0  # chunk may span into this page
     pdf_page_index: int  # Internal PDF page offset (Rule 8)
     text: str
     score: float
@@ -263,6 +264,7 @@ class ChatRetriever:
                     chapter_title=h["citation"]["chapter_title"],
                     chapter_number=h["citation"]["chapter_number"],
                     printed_page=h["citation"]["printed_page"] or 0,
+                    printed_page_end=h["citation"].get("printed_page_end") or h["citation"]["printed_page"] or 0,
                     pdf_page_index=0,
                     text=h["text"],
                     score=h["score"],

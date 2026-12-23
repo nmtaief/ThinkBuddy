@@ -631,6 +631,11 @@ def _fold(text: str) -> str:
 
 def _tokens(text: str) -> list[str]:
     t = _fold((text or "").lower().translate(_BN_DIGITS))
+    # Numeric OCR variants (finance/accounting/math audit failures):
+    # 1,250 == 1250, 12.50 == 12.5, ৩/৪ == 3/4, 15% == 15 percent.
+    t = re.sub(r"(?<=\d),(?=\d)", "", t)
+    t = t.replace("%", " percent ").replace("৳", " taka ")
+    t = re.sub(r"\b(\d+)\.(\d*?)0+\b", r"\1.\2", t)
     toks = [x for x in _TOKEN_RE.findall(t) if x not in _STOP]
     # Dotted section tokens: "9.1" must not tokenize to bare 9 and 1.
     toks += [f"sec{m}" for m in re.findall(r"\b(\d+)\.(\d+)\b", t) for m in [".".join(m)]]
@@ -761,6 +766,9 @@ def _clean_hit(props: dict[str, Any], score: float, source: str) -> dict[str, An
     headers = [h for h in _header_pages(str(props.get("text", "")))
                if stored_page is not None and abs(h - stored_page) <= 12]
     cite_page = _as_int(props.get("true_page_start")) or (headers[0] if len(set(headers)) == 1 else stored_page)
+    cite_page_end = _as_int(props.get("true_page_end")) or cite_page
+    if cite_page is not None and cite_page_end is not None and cite_page_end < cite_page:
+        cite_page_end = cite_page
     return {
         "chunk_id": chunk_id,
         "text": props.get("text", ""),
@@ -773,6 +781,7 @@ def _clean_hit(props: dict[str, Any], score: float, source: str) -> dict[str, An
                 props.get("chapter_title_clean") or props.get("chapter_title", ""),
                 effective_chapter(props)),
             "printed_page": cite_page,
+            "printed_page_end": cite_page_end,
             "chunk_id": chunk_id,
         },
         "book_id": str(props.get("book_id") or ""),
@@ -879,7 +888,21 @@ class HybridGraphRetriever:
     def _build_index(self) -> None:
         docs: list[tuple[Node, Counter[str], int]] = []  # counters folded into postings below
         total = 0
+        # Audit: 1,582 Example + 1,479 Exercise nodes mostly carry no
+        # text of their own (only "Example on page N"); their content
+        # lives in the linked Chunk. Index that text under the typed
+        # node too, sharing the string object (no copy), so example/
+        # exercise/formula content is directly searchable.
+        _chunk_by_id = {n.id: n for n in self.store.all_nodes() if n.type == "Chunk"}
         for node in self.store.all_nodes():
+            if node.type in ("Example", "Exercise", "Formula") and not node.properties.get("text"):
+                _linked = _chunk_by_id.get(str(node.properties.get("chunk_node_id") or ""))
+                if _linked is not None:
+                    for _k in ("text", "true_page_start", "true_page_end",
+                               "exercise_id", "exercise_kind", "question_numbers",
+                               "subsection_id", "subsection_title", "effective_chapter"):
+                        if _k not in node.properties and _linked.properties.get(_k) is not None:
+                            node.properties[_k] = _linked.properties[_k]
             if node.type not in SEED_TYPES:
                 continue
             props = node.properties
@@ -918,6 +941,9 @@ class HybridGraphRetriever:
                     (f"onushiloni {props.get('exercise_id')} exercise {props.get('exercise_id')} "
                      f"অনুশীলনী {props.get('exercise_id')}" if props.get("exercise_id") else ""),
                     " ".join(f"question {n} প্রশ্ন {n} {n} no" for n in (props.get("question_numbers") or [])),
+                    f"page {props.get('true_page_start','')} পৃষ্ঠা {props.get('true_page_start','')} "
+                    f"page {props.get('true_page_end','')} পৃষ্ঠা {props.get('true_page_end','')} "
+                    f"{node.type.lower()} উদাহরণ অনুশীলনী" if node.type in ("Example", "Exercise") else
                     f"page {props.get('true_page_start','')} পৃষ্ঠা {props.get('true_page_start','')}",
                     # Effective chapter / unit / lesson / header pages:
                     # bucket chapter_number and offset printed_page are
@@ -1273,18 +1299,24 @@ class HybridGraphRetriever:
                 anchor = min(pages)
         scored = []
         for node in chunks:
-            props, text = node.properties, str(props.get("text", ""))
+            props = node.properties; text = str(props.get("text", ""))
             score = 0.0
             if intent.kind == "page" and intent.page:
                 page = _as_int(props.get("printed_page"))
                 _true = _as_int(props.get("true_page_start"))
                 _off = self._page_offset.get(str(props.get("book_id") or props.get("book_name") or ""), 0)
                 _eff = _true if _true is not None else (page + _off if page is not None and _off else page)
-                if _eff is not None and _eff == intent.page:
+                _end = _as_int(props.get("true_page_end"))
+                if _end is None and _eff is not None and page is not None:
+                    _end = _eff  # unknown span: single page only
+                # Audit page drift: 1,997/2,099 failures were -1 --
+                # the chunk spans the end of page N-1 into page N.
+                # Exact when the asked page is inside the chunk span.
+                if _eff is not None and _end is not None and _eff <= intent.page <= _end:
                     score += 120  # exact student (true printed) page
-                elif _eff is not None and abs(_eff - intent.page) == 1:
+                elif _eff is not None and _end is not None and min(abs(_eff - intent.page), abs(_end - intent.page)) == 1:
                     score += 20
-                elif _eff is not None and abs(_eff - intent.page) == 2:
+                elif _eff is not None and _end is not None and min(abs(_eff - intent.page), abs(_end - intent.page)) == 2:
                     score += 5
                 if _actual_page_in_text(text, intent.page):
                     score += 40  # running-header corroboration
@@ -1559,7 +1591,9 @@ class HybridGraphRetriever:
                 _sp = _as_int(node.properties.get("printed_page"))
                 _off2 = self._page_offset.get(str(node.properties.get("book_id") or node.properties.get("book_name") or ""), 0)
                 _eff2 = _tp if _tp is not None else (_sp + _off2 if _sp is not None and _off2 else _sp)
-                exact = _eff2 == intent.page
+                _end2 = _as_int(node.properties.get("true_page_end")) or _eff2
+                exact = bool(_eff2 is not None and _end2 is not None
+                             and _eff2 <= intent.page <= _end2)
             elif intent.kind == "exercise" and not is_neighbour:
                 # Exact chip only with corroborating context: the same
                 # problem number repeats in every chapter/sample set,
@@ -1629,6 +1663,7 @@ class HybridGraphRetriever:
             hit["exact_match"] = exact
             hit["match_score"] = score
             out.append(hit)
+        out.sort(key=lambda h: (not h.get("exact_match"), -h.get("match_score", 0)))
         return out
 
     async def search(
@@ -1670,6 +1705,12 @@ class HybridGraphRetriever:
         if intent is not None:
             hits = self._structured_search(intent, class_level, subject, top_k, query=query)
             if hits:
+                if intent.kind in ("page", "exercise", "subsection", "chapter") \
+                        and not any(h.get("exact_match") for h in hits):
+                    # Missing page/exercise in graph: neighbours are
+                    # context only, never citation chips (honest gap).
+                    for h in hits:
+                        h["structured_miss"] = True
                 return hits
             # Exact exercise/page not found: lexical context may still
             # help the answer, but must not produce citation chips
