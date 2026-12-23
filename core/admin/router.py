@@ -46,7 +46,6 @@ from core.auth.dependencies import require_admin
 from core.auth.models import User
 from core.chat.models import ChatMessage, ChatSession
 from core.common.database import get_db_session
-from core.families.models import StudentProfile
 from core.planner.models import StudentStudySettings
 from core.progress.service import ProgressService
 
@@ -223,7 +222,6 @@ async def admin_users(
         .all()
     )
     last_active: dict[str, Any] = {}
-    profile_class: dict[str, Any] = {}
     loop_class: dict[str, Any] = {}
     if rows:
         ids = [u.id for u in rows]
@@ -233,12 +231,6 @@ async def admin_users(
             .group_by(ChatSession.student_id)
         )
         last_active = {str(k): v for k, v in act.all()}
-        prof = await db.execute(
-            select(StudentProfile.user_id, StudentProfile.class_level).where(
-                StudentProfile.user_id.in_(ids)
-            )
-        )
-        profile_class = {str(k): v for k, v in prof.all()}
         settings_rows = await db.execute(
             select(
                 StudentStudySettings.student_id, StudentStudySettings.ai_adjustments
@@ -255,9 +247,7 @@ async def admin_users(
             "name": u.display_name,
             "email": u.email,
             "role": u.role,
-            "class_level": profile_class.get(str(u.id))
-            or u.class_level
-            or loop_class.get(str(u.id)),
+            "class_level": u.class_level or loop_class.get(str(u.id)),
             "status": u.status,
             "is_demo": u.is_demo,
             "auth_provider": u.auth_provider,
