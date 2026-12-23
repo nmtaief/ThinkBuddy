@@ -326,7 +326,7 @@ export default function Home() {
                 const studyM = Number(it.study_minutes) || Math.round(total * 0.5);
                 const revM = Number(it.revision_minutes) || Math.round(total * 0.3);
                 const quizM = Number(it.quiz_minutes) || Math.max(0, total - studyM - revM);
-                const parts: Array<[string, string, number]> = [
+                const parts: Array<["study" | "revision" | "quiz", string, number]> = [
                   ["study", "নতুন পড়া", studyM],
                   ["revision", "স্পেসড রিভিশন", revM],
                   ["quiz", "কুইজ অনুশীলন", quizM],
