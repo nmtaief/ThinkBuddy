@@ -390,6 +390,9 @@ class CoreSettings(BaseSettings):
                 "dev_link_code_hmac_secret_key_change_in_production",
                 "dev_jwt_secret_key_change_in_production",
                 "dev_link_code_secret_change_in_production",
+                "prod_valid_high_entropy_export_crypto_key_384729",
+                "ai_planner_dev_secret_key_placeholder",
+                "ai_planner_service_hmac_secret_32_chars_dev_key",
             }
 
             # 1. Internal Service Token
@@ -514,6 +517,18 @@ class CoreSettings(BaseSettings):
                     "EXPORT_ENCRYPTION_KEY must have at least 32 characters."
                 )
                 raise ValueError(msg)
+
+            # 8. AI planner keys (only when planner is enabled)
+            if self.AI_PLANNER_ENABLED and (
+                self.AI_PLANNER_API_KEY in known_defaults
+                or self.AI_PLANNER_SECRET_KEY in known_defaults
+                or "placeholder" in self.AI_PLANNER_API_KEY.lower()
+                or len(self.AI_PLANNER_SECRET_KEY) < 32
+            ):
+                raise ValueError(
+                    f"Refusing to start in environment '{self.ENV}' "
+                    "with placeholder AI planner keys."
+                )
 
             # 3. Require distinct secrets across all keys
             secrets_set = {
