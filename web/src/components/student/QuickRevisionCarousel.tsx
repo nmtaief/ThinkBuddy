@@ -46,7 +46,9 @@ export function QuickRevisionRail({
     [routineKey, lang],
   );
   const [apiCards, setApiCards] = useState<RevisionCard[] | null>(null);
-  const cards = apiCards && apiCards.length > 0 ? apiCards : fallback;
+  const [cardsSettled, setCardsSettled] = useState(false);
+  const cardsLoading = !cardsSettled && !(apiCards && apiCards.length > 0);
+  const cards = apiCards && apiCards.length > 0 ? apiCards : cardsSettled ? fallback : [];
 
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -68,15 +70,20 @@ export function QuickRevisionRail({
           const normalized = normalizeCards(raw);
           if (normalized.length > 0) {
             setApiCards(normalized);
+            setCardsSettled(true);
             setIndex(0);
             setFlipped(false);
           } else if (attempt === 0) {
             timer = setTimeout(() => load(1), 1500);
+          } else {
+            setCardsSettled(true);
           }
         })
         .catch(() => {
           // Stale session / server waking: one retry before fallback deck.
-          if (!cancelled && attempt === 0) timer = setTimeout(() => load(1), 1500);
+          if (cancelled) return;
+          if (attempt === 0) timer = setTimeout(() => load(1), 1500);
+          else setCardsSettled(true);
         });
     };
     load(0);
@@ -173,6 +180,25 @@ export function QuickRevisionRail({
     else if (d.dx >= 60) go(-1);
     else setDragX(0);
   };
+
+  if (cardsLoading) {
+    return (
+      <aside className="tb-revrail" aria-label={L(lang, "ঝটপট রিভিশন", "Quick revision")} aria-busy="true">
+        <div className="tb-revrail-head">
+          <h2 className="tb-revrail-title">
+            <DecodeText text={L(lang, "ঝটপট রিভিশন", "Quick revision")} />
+          </h2>
+        </div>
+        <div className="tb-revstage">
+          <div className="tb-revcard tb-revcard--top tb-neu tb-skeleton" aria-hidden="true">
+            <span className="tb-skeleton-line" style={{ display: "block", width: "32%" }} />
+            <span className="tb-skeleton-line" style={{ display: "block", width: "88%" }} />
+            <span className="tb-skeleton-line" style={{ display: "block", width: "64%" }} />
+          </div>
+        </div>
+      </aside>
+    );
+  }
 
   if (!card) return null;
 
