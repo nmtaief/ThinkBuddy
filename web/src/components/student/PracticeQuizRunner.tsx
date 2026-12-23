@@ -56,7 +56,8 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
   };
 
   // CQ Exam Module State
-  const [cqSubjectFilter, setCqSubjectFilter] = useState<string>("all");
+  const [cqSubjectFilter, setCqSubjectFilter] = useState<string>("");
+  const [cqChapterFilter, setCqChapterFilter] = useState<string>("");
   const [cqTypeFilter, setCqTypeFilter] = useState<string>("all");
   const [cqAnswers, setCqAnswers] = useState<Record<string, string>>({});
   const [cqEvaluations, setCqEvaluations] = useState<Record<string, CQEvaluationResult>>({});
@@ -229,6 +230,20 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
     }, 400);
   };
 
+  // Simple flow: subject -> chapter -> start. Class/level/board/type
+  // stay hidden under "More options" with sensible defaults.
+  const cqAll = getCQQuestions({ language: lang === "en" ? "en" : "bn" });
+  const cqSubjects = Array.from(new Set(cqAll.map((q) => q.subject)));
+  const cqSubject = cqSubjectFilter || cqSubjects[0] || "";
+  const cqChapters = Array.from(new Set(cqAll.filter((q) => q.subject === cqSubject).map((q) => q.chapter_number))).sort((a, b) => a - b);
+  const cqChapter = cqChapterFilter && cqChapters.includes(Number(cqChapterFilter)) ? cqChapterFilter : String(cqChapters[0] ?? "");
+  const quizSubjectOptions = quizTopics.length
+    ? Array.from(new Map(quizTopics.map((t: any) => [t.subject_slug || t.subject, t.subject])).entries()).map(([slug, label]) => ({ slug: String(slug), label: String(label) }))
+    : QBANK_SUBJECTS.map((s) => ({ slug: s.slug, label: lang === "bn" ? s.bn : s.en }));
+  const quizChapterTopics = quizTopics.filter((t: any) => !qSubject || (t.subject_slug || t.subject) === qSubject);
+  const selectStyle: React.CSSProperties = { width: "100%", minHeight: 48, padding: "10px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-sm)", fontWeight: 600 };
+  const stepLabel: React.CSSProperties = { display: "block", fontSize: "var(--text-xs)", fontWeight: 700, marginBottom: 6, color: "var(--color-text-secondary)" };
+
   return (
     <div className="tb-quiz-page" style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
       {/* Quiz Mode Selector Header (hidden inside the Practice panel,
@@ -267,42 +282,27 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
                 </p>
               </div>
 
-              {/* Filters */}
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                <select
-                  value={cqSubjectFilter}
-                  onChange={(e) => setCqSubjectFilter(e.target.value)}
-                  style={{
-                    padding: "6px 12px",
-                    borderRadius: "var(--radius-md)",
-                    border: "1px solid var(--color-border)",
-                    backgroundColor: "var(--color-surface)",
-                    fontSize: "var(--text-xs)",
-                    fontWeight: 600,
-                  }}
-                >
-                  <option value="all">{lang === "bn" ? "সকল বিষয়" : "All Subjects"}</option>
-                  {Array.from(new Set(getCQQuestions().map((q) => q.subject))).map((sub) => (
-                    <option key={sub} value={sub}>{sub}</option>
-                  ))}
-                </select>
-
-                <select
-                  value={cqTypeFilter}
-                  onChange={(e) => setCqTypeFilter(e.target.value)}
-                  style={{
-                    padding: "6px 12px",
-                    borderRadius: "var(--radius-md)",
-                    border: "1px solid var(--color-border)",
-                    backgroundColor: "var(--color-surface)",
-                    fontSize: "var(--text-xs)",
-                    fontWeight: 600,
-                  }}
-                >
-                  <option value="all">{lang === "bn" ? "সব ধরনের প্রশ্ন" : "All Types"}</option>
-                  <option value="ka_knowledge">{lang === "bn" ? "জ্ঞানমূলক (ক) • ১ নম্বর" : "Knowledge (ক) • 1m"}</option>
-                  <option value="kha_comprehension">{lang === "bn" ? "অনুধাবনমূলক (খ) • ২ নম্বর" : "Comprehension (খ) • 2m"}</option>
-                </select>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10, width: "100%" }}>
+                <div>
+                  <label style={stepLabel}>{lang === "bn" ? "১. বিষয়" : "1. Subject"}</label>
+                  <select value={cqSubject} onChange={(e) => { setCqSubjectFilter(e.target.value); setCqChapterFilter(""); }} style={selectStyle}>
+                    {cqSubjects.map((sub) => <option key={sub} value={sub}>{sub}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label style={stepLabel}>{lang === "bn" ? "২. অধ্যায়" : "2. Chapter"}</label>
+                  <select value={cqChapter} onChange={(e) => setCqChapterFilter(e.target.value)} style={selectStyle}>
+                    {cqChapters.map((c) => <option key={c} value={c}>{lang === "bn" ? `অধ্যায় ${fmtNum(lang, c)}` : `Chapter ${c}`}</option>)}
+                  </select>
+                </div>
+                <details style={{ alignSelf: "end" }}>
+                  <summary style={{ cursor: "pointer", fontSize: "var(--text-xs)", fontWeight: 600, padding: "12px 4px" }}>{lang === "bn" ? "আরও অপশন" : "More options"}</summary>
+                  <select value={cqTypeFilter} onChange={(e) => setCqTypeFilter(e.target.value)} style={selectStyle} aria-label={lang === "bn" ? "প্রশ্নের ধরন" : "Question type"}>
+                    <option value="all">{lang === "bn" ? "ক ও খ দুটোই" : "Both ক & খ"}</option>
+                    <option value="ka_knowledge">{lang === "bn" ? "শুধু ক" : "Only ক"}</option>
+                    <option value="kha_comprehension">{lang === "bn" ? "শুধু খ" : "Only খ"}</option>
+                  </select>
+                </details>
               </div>
             </div>
           </div>
@@ -310,7 +310,8 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
           {/* Questions List */}
           {(() => {
             const questions = getCQQuestions({
-              subject: cqSubjectFilter !== "all" ? cqSubjectFilter : undefined,
+              subject: cqSubject || undefined,
+              chapterNumber: cqChapter ? Number(cqChapter) : undefined,
               type: cqTypeFilter !== "all" ? (cqTypeFilter as any) : undefined,
               language: lang === "en" ? "en" : "bn",
             });
@@ -319,7 +320,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
               return (
                 <div className="card" style={{ textAlign: "center", padding: "var(--space-8)" }}>
                   <p style={{ color: "var(--color-text-muted)" }}>
-                    {lang === "bn" ? "নির্বাচিত ফিল্টারে কোনো প্রশ্ন পাওয়া যায়নি।" : "No questions found for the selected filter."}
+                    {lang === "bn" ? "এই অধ্যায়ে প্রশ্ন নেই। অন্য অধ্যায় বেছে নাও।" : "No questions in this chapter. Pick another chapter."}
                   </p>
                 </div>
               );
@@ -495,37 +496,40 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
       {activeTab === "practice" && (
         <div>
           {!attempt && !review && (
-            <div className="tb-quiz-filters" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <label style={{ fontSize: "var(--text-xs)", fontWeight: 600 }}>
-                {lang === "bn" ? "টপিক:" : "Topic:"}
-              </label>
-              <select value={selectedTopicId} onChange={(e) => setSelectedTopicId(e.target.value)}
-                style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
-                <option value="">{lang === "bn" ? "সব টপিক" : "All topics"}</option>
-                {quizTopics.map((t) => (
-                  <option key={t.id} value={t.id}>{t.subject} — {t.title}</option>
-                ))}
-              </select>
-              <select value={qClass} onChange={(e) => setQClass(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
-                <option value="">{lang === "bn" ? "আমার শ্রেণি" : "My class"}</option>
-                {[6, 7, 8, 9, 10, 11, 12, 13].map((c) => (
-                  <option key={c} value={c}>{c === 13 ? (lang === "bn" ? "ভর্তি (Admission)" : "Admission") : lang === "bn" ? `${fmtNum(lang, c)}ম শ্রেণি` : `Class ${c}`}</option>
-                ))}
-              </select>
-              <select value={qSubject} onChange={(e) => setQSubject(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
-                <option value="">{lang === "bn" ? "সব বিষয়" : "All subjects"}</option>
-                {QBANK_SUBJECTS.map((sub) => (
-                  <option key={sub.slug} value={sub.slug}>{lang === "bn" ? sub.bn : sub.en}</option>
-                ))}
-              </select>
-              <span className="tb-pill-tabs" role="group" aria-label={lang === "bn" ? "লেভেল" : "Level"}>
-                {([["", lang === "bn" ? "সব লেভেল" : "All levels"], ["easy", lang === "bn" ? "সহজ" : "Easy"], ["medium", lang === "bn" ? "মাঝারি" : "Medium"], ["hard", lang === "bn" ? "কঠিন" : "Hard"]] as const).map(([v, label]) => (
-                  <button key={v || "all"} type="button" aria-pressed={qLevel === v} onClick={() => setQLevel(v)}>{label}</button>
-                ))}
-                <button type="button" className="tb-pill-board" aria-pressed={qBoard} onClick={() => setQBoard(!qBoard)}>
-                  {lang === "bn" ? "বোর্ড-স্টাইল" : "Board-style"}
-                </button>
-              </span>
+            <div className="card" style={{ padding: "var(--space-5)", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, alignItems: "end" }}>
+              <div>
+                <label style={stepLabel}>{lang === "bn" ? "১. বিষয় বেছে নাও" : "1. Choose subject"}</label>
+                <select value={qSubject} onChange={(e) => { setQSubject(e.target.value); setSelectedTopicId(""); }} style={selectStyle}>
+                  <option value="">{lang === "bn" ? "সব বিষয়" : "All subjects"}</option>
+                  {quizSubjectOptions.map((sub) => <option key={sub.slug} value={sub.slug}>{sub.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={stepLabel}>{lang === "bn" ? "২. অধ্যায় বেছে নাও" : "2. Choose chapter"}</label>
+                <select value={selectedTopicId} onChange={(e) => setSelectedTopicId(e.target.value)} style={selectStyle} disabled={!quizChapterTopics.length}>
+                  <option value="">{lang === "bn" ? "সব অধ্যায়" : "All chapters"}</option>
+                  {quizChapterTopics.map((t: any) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                </select>
+              </div>
+              <details>
+                <summary style={{ cursor: "pointer", fontSize: "var(--text-xs)", fontWeight: 600, padding: "12px 4px" }}>{lang === "bn" ? "আরও অপশন" : "More options"}</summary>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 8 }}>
+                  <select value={qClass} onChange={(e) => setQClass(e.target.value)} style={selectStyle} aria-label={lang === "bn" ? "শ্রেণি" : "Class"}>
+                    <option value="">{lang === "bn" ? "আমার শ্রেণি" : "My class"}</option>
+                    {[6, 7, 8, 9, 10, 11, 12, 13].map((c) => (
+                      <option key={c} value={c}>{c === 13 ? (lang === "bn" ? "ভর্তি (Admission)" : "Admission") : lang === "bn" ? `${fmtNum(lang, c)}ম শ্রেণি` : `Class ${c}`}</option>
+                    ))}
+                  </select>
+                  <span className="tb-pill-tabs" role="group" aria-label={lang === "bn" ? "লেভেল" : "Level"}>
+                    {([["", lang === "bn" ? "সব লেভেল" : "All levels"], ["easy", lang === "bn" ? "সহজ" : "Easy"], ["medium", lang === "bn" ? "মাঝারি" : "Medium"], ["hard", lang === "bn" ? "কঠিন" : "Hard"]] as const).map(([v, label]) => (
+                      <button key={v || "all"} type="button" aria-pressed={qLevel === v} onClick={() => setQLevel(v)}>{label}</button>
+                    ))}
+                    <button type="button" className="tb-pill-board" aria-pressed={qBoard} onClick={() => setQBoard(!qBoard)}>
+                      {lang === "bn" ? "বোর্ড-স্টাইল" : "Board-style"}
+                    </button>
+                  </span>
+                </div>
+              </details>
             </div>
           )}
           {!attempt && !review && (
