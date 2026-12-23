@@ -68,6 +68,48 @@ async def admin_disable_loadtest(_admin: Annotated[User | None, Depends(require_
     return {"disabled": len(ids)}
 
 
+@router.post("/users/purge-loadtest", tags=["Admin"])
+async def admin_purge_loadtest(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)]):
+    """Hard-delete load-test accounts only (loadtest-*@example.com, never demo/real)."""
+    from sqlalchemy import delete as _delete, text as _text
+    ids = [r[0] for r in (await db.execute(
+        select(User.id).where(
+            User.email.like("loadtest-%@example.com"),
+            User.is_demo.is_(False),
+        ))).all()]
+    if not ids:
+        return {"purged": 0}
+    # Clear RESTRICT/NO ACTION references first; CASCADE tables clean themselves.
+    refs = (await db.execute(_text("""
+        SELECT kcu.table_name, kcu.column_name, c.is_nullable
+        FROM information_schema.referential_constraints rc
+        JOIN information_schema.key_column_usage kcu
+          ON kcu.constraint_name = rc.constraint_name
+         AND kcu.constraint_schema = rc.constraint_schema
+        JOIN information_schema.constraint_column_usage ccu
+          ON ccu.constraint_name = rc.unique_constraint_name
+         AND ccu.constraint_schema = rc.unique_constraint_schema
+        JOIN information_schema.columns c
+          ON c.table_schema = kcu.table_schema
+         AND c.table_name = kcu.table_name
+         AND c.column_name = kcu.column_name
+        WHERE ccu.table_name = 'users' AND ccu.column_name = 'id'
+          AND rc.delete_rule NOT IN ('CASCADE', 'SET NULL', 'SET DEFAULT')
+    """))).all()
+    for table_name, column_name, is_nullable in refs:
+        # Identifiers come from information_schema, quoted defensively.
+        t = '"' + str(table_name).replace('"', '""') + '"'
+        col = '"' + str(column_name).replace('"', '""') + '"'
+        if is_nullable == "YES":
+            await db.execute(_text(f"UPDATE {t} SET {col} = NULL WHERE {col} = ANY(:ids)"), {"ids": ids})
+        else:
+            await db.execute(_text(f"DELETE FROM {t} WHERE {col} = ANY(:ids)"), {"ids": ids})
+    await db.execute(_delete(User).where(User.id.in_(ids)))
+    await db.commit()
+    remaining = (await db.execute(select(func.count(User.id)))).scalar() or 0
+    return {"purged": len(ids), "remaining_users": remaining}
+
+
 @router.get("/dashboard", tags=["Admin"])
 async def admin_dashboard(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)]):
     import os
