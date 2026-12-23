@@ -7,27 +7,14 @@ import { MathRenderer } from "@/components/MathRenderer";
 import { ThinkBuddyMascot, StaticMascotAvatar, MascotState } from "@/components/student/ThinkBuddyMascot";
 import { useVoiceBuddy, voiceErrorMessage } from "@/hooks/useVoiceBuddy";
 import {
-  analyzeEnglishWriting,
-  enqueueVocabWordIntoRevision,
-  isEnglishWritingSubmission,
-  EnglishWritingFeedback,
-  VocabularyUpgrade,
-} from "@/lib/english-writing-tutor";
-import {
   Send,
   StopCircle,
   BookOpen,
-  Bot,
   User,
   Camera,
   RotateCcw,
   Sparkles,
   X,
-  PenTool,
-  Check,
-  BookmarkPlus,
-  ArrowRight,
-  Award,
   Mic,
   Square,
   Volume2,
@@ -39,7 +26,18 @@ interface AIChatViewProps {
   initialClass?: number;
 }
 
-type AnswerLength = "auto" | "brief" | "detailed";
+type AnswerLength = "brief" | "detailed";
+
+// Student's own length words always win over the selector: "briefly /
+// সংক্ষেপে / short kore" -> brief, "in detail / বিস্তারিত / boro kore"
+// -> detailed. Selector default is Short (brief).
+const BRIEF_WORDS = /\b(brief|briefly|in short|concise|concisely)\b|সংক্ষেপে|সংক্ষিপ্তভাবে|ছোট করে|ছোট্ট করে|অল্প কথায়|\bshort\s+(e|kore|answer|ans)\b/i;
+const DETAIL_WORDS = /\b(detail|detailed|in detail|elaborate|long answer|full answer)\b|বিস্তারিত|বিস্তারিতভাবে|বড় করে|\bbistarito\b|\bboro kore\b/i;
+function effectiveAnswerLength(query: string, selected: AnswerLength): AnswerLength {
+  if (DETAIL_WORDS.test(query)) return "detailed";
+  if (BRIEF_WORDS.test(query)) return "brief";
+  return selected;
+}
 
 // Citation chip chapter label: never a bare "অধ্যায়"/"Chapter".
 // Backend now sends the number in the label, but cached/older
@@ -72,7 +70,7 @@ function citationChapterLabel(cite: ChatCitation, lang: Language = "bn"): string
 // context prefix on the message content. "" = Auto (send nothing, current
 // behaviour). The prefix is not shown in the student's own chat bubble.
 const BUDDY_SUBJECTS: Array<{ value: string; bn: string; en: string }> = [
-  { value: "", bn: "স্বয়ংক্রিয়", en: "Auto" },
+  { value: "", bn: "বিষয়: স্বয়ংক্রিয়", en: "Subject: Auto" },
   { value: "বাংলা (Bangla)", bn: "বাংলা", en: "Bangla" },
   { value: "ইংরেজি (English)", bn: "ইংরেজি", en: "English" },
   { value: "সাধারণ গণিত (General Math)", bn: "সাধারণ গণিত", en: "General Math" },
@@ -98,31 +96,17 @@ const STARTER_CHIPS = [
   { label: "গণিতে কীভাবে ভালো করব?", query: "How can I improve my maths?" },
 ];
 
-const ENGLISH_STARTER_CHIPS = [
-  {
-    label: "A Rainy Day (Paragraph Review)",
-    query: "A rainy day is very good. It rains heavy all day. The roads are full of big water and people cannot go outside easily. It is hard for poor people.",
-  },
-  {
-    label: "Tree Plantation (Essay Feedback)",
-    query: "Trees are very important for our life. They help us in many ways and give oxygen. Deforestation is a very bad problem.",
-  },
-  {
-    label: "My Aim in Life (Vocab Upgrade)",
-    query: "My aim in life is to be a doctor. It is a hard profession but I want to help many poor people and make them happy.",
-  },
-];
-
 export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) => {
   const t = translations[lang];
 
-  const [chatMode, setChatMode] = useState<"curriculum" | "english_writing">("curriculum");
-  const [savedVocabWords, setSavedVocabWords] = useState<Record<string, boolean>>({});
+  // Class follows the student profile automatically; a manual pick
+  // overrides until the profile class itself changes.
+  const classTouchedRef = useRef(false);
   const [selectedClass, setSelectedClass] = useState<number>(
     initialClass && initialClass >= 6 && initialClass <= 10 ? initialClass : 8
   );
   const [selectedSubject, setSelectedSubject] = useState<string>("");
-  const [answerLength, setAnswerLength] = useState<AnswerLength>("auto");
+  const [answerLength, setAnswerLength] = useState<AnswerLength>("brief");
   const [selectedProvider, setSelectedProvider] = useState<"gemini" | "deepseek" | "claude">("deepseek");
   const [toolStatus, setToolStatus] = useState<string | null>(null);
   const [buddyVoiceEnabled, setBuddyVoiceEnabled] = useState<boolean>(true);
@@ -185,15 +169,21 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
     return () => window.removeEventListener("tb_buddy_prefill", consumePrefill);
   }, []);
 
+  useEffect(() => {
+    if (initialClass && initialClass >= 6 && initialClass <= 10 && !classTouchedRef.current) {
+      setSelectedClass(initialClass);
+    }
+  }, [initialClass]);
+
   // Restore subject / answer-length preferences.
   useEffect(() => {
     try {
-      const savedSubject = localStorage.getItem("tb_buddy_subject");
+      const savedSubject = localStorage.getItem("tb_buddy_subject_v2");
       if (savedSubject && BUDDY_SUBJECTS.some((sub) => sub.value === savedSubject)) {
         setSelectedSubject(savedSubject);
       }
-      const savedLength = localStorage.getItem("tb_buddy_answer_length");
-      if (savedLength === "brief" || savedLength === "detailed" || savedLength === "auto") {
+      const savedLength = localStorage.getItem("tb_buddy_answer_length_v2");
+      if (savedLength === "brief" || savedLength === "detailed") {
         setAnswerLength(savedLength);
       }
     } catch {}
@@ -202,14 +192,14 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
   const handleSubjectChange = (value: string) => {
     setSelectedSubject(value);
     try {
-      localStorage.setItem("tb_buddy_subject", value);
+      localStorage.setItem("tb_buddy_subject_v2", value);
     } catch {}
   };
 
   const handleAnswerLengthChange = (value: AnswerLength) => {
     setAnswerLength(value);
     try {
-      localStorage.setItem("tb_buddy_answer_length", value);
+      localStorage.setItem("tb_buddy_answer_length_v2", value);
     } catch {}
   };
 
@@ -340,12 +330,6 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
     };
 
     const assistantMessageId = `a_${Date.now()}`;
-    const isWritingMode = chatMode === "english_writing" || isEnglishWritingSubmission(queryToSend);
-    let writingEval: EnglishWritingFeedback | undefined = undefined;
-    if (chatMode === "english_writing" && isWritingMode && queryToSend.trim().split(/\s+/).length >= 5) {
-      writingEval = analyzeEnglishWriting(queryToSend);
-    }
-
     const assistantMessage: ChatMessage = {
       id: assistantMessageId,
       sender: "assistant",
@@ -353,7 +337,6 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
       isStreaming: true,
       timestamp: new Date().toISOString(),
       citations: [],
-      writingFeedback: writingEval,
     };
 
     stickToBottomRef.current = true;
@@ -368,20 +351,18 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
       // Subject / answer-length have no verified backend fields, and the
       // Next.js stream route forwards only whitelisted fields, so both are
       // expressed in the message content itself (subject detection and the
-      // tutor prompt read the content). Auto/auto sends the raw query,
-      // exactly as before. The student's bubble still shows the raw query.
-      const subjectPrefix =
-        chatMode === "curriculum" && selectedSubject
-          ? `[বিষয় / Subject: ${selectedSubject}] `
-          : "";
+      // tutor prompt read the content). Default Short sends a brief suffix;
+      // explicit brief/detail words in the query override the selector. The student's bubble still shows the raw query.
+      const subjectPrefix = selectedSubject
+        ? `[বিষয় / Subject: ${selectedSubject}] `
+        : "";
+      const length = effectiveAnswerLength(queryToSend, answerLength);
       const lengthSuffix =
-        chatMode !== "curriculum"
-          ? ""
-          : answerLength === "brief"
+        length === "brief"
           ? lang === "bn"
             ? "\n(সংক্ষেপে উত্তর দাও — মূল পয়েন্টগুলোই, অপ্রয়োজনীয় বিস্তার নয়।)"
             : "\n(Please answer briefly -- key points only, no unnecessary detail.)"
-          : answerLength === "detailed"
+          : length === "detailed"
             ? lang === "bn"
               ? "\n(বিস্তারিতভাবে ধাপে ধাপে বুঝিয়ে উত্তর দাও।)"
               : "\n(Please answer in detail, step by step.)"
@@ -603,24 +584,17 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
               (latestAssistant.isError ||
                 latestAssistant.text.includes("সমস্যা হয়েছে") ||
                 latestAssistant.text.includes("failed"));
-            const latestWritingScore = !isStreaming ? latestAssistant?.writingFeedback?.overall_score : undefined;
 
             const activeMascotState: MascotState = isStreaming || toolStatus || voice.isRecording || voice.isSpeaking || justCompleted
               ? voice.deriveMascotState(isStreaming, toolStatus, justCompleted)
               : hasLatestError
                 ? "confused"
-                : latestWritingScore !== undefined && latestWritingScore >= 7
-                  ? "happy"
                   : voice.deriveMascotState(isStreaming, toolStatus, justCompleted);
 
             const activeCustomBubble = isStreaming || toolStatus || voice.isRecording || voice.isSpeaking
               ? undefined
               : hasLatestError
                 ? (lang === "bn" ? "একটু সমস্যা হয়েছে! আবার চেষ্টা করো " : "Hit a snag! Try again ")
-                : latestWritingScore !== undefined
-                  ? (lang === "bn"
-                      ? `দারুণ লেখা! স্কোর ${toBengaliDigits(latestWritingScore)}/১০ `
-                      : `Great writing! Score ${latestWritingScore}/10 `)
                   : justCompleted
                     ? (lang === "bn" ? "দারুণ প্রশ্ন! বুঝিয়ে দিয়েছি " : "Great question! Solved it ")
                     : undefined;
@@ -663,169 +637,50 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
           </div>
         </div>
 
-        {/* Mode Switcher & Class Selector */}
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap" }}>
-          {/* Mode Switcher (Chat option) */}
-          <div
-            style={{
-              display: "flex",
-              backgroundColor: "var(--color-surface)",
-              padding: 2,
-              borderRadius: "var(--radius-md)",
-              border: "1px solid var(--color-border)",
-            }}
+        {/* Compact controls: class from profile, subject Auto, answer Short */}
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", width: "100%" }}>
+          <select
+            value={selectedClass}
+            onChange={(e) => { classTouchedRef.current = true; setSelectedClass(parseInt(e.target.value, 10)); }}
+            aria-label={lang === "bn" ? "শ্রেণি" : "Class"}
+            style={{ flex: "1 1 92px", minWidth: 0, minHeight: 40, fontSize: 13, padding: "6px 8px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", color: "var(--color-text-primary)", cursor: "pointer", fontWeight: 600 }}
           >
-            <button
-              onClick={() => setChatMode("curriculum")}
-              style={{
-                padding: "6px 12px",
-                borderRadius: 4,
-                border: "none",
-                fontSize: "12px",
-                fontWeight: 600,
-                cursor: "pointer",
-                backgroundColor: chatMode === "curriculum" ? "var(--color-primary)" : "transparent",
-                color: chatMode === "curriculum" ? "#fff" : "var(--color-text-secondary)",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 5,
-              }}
-            >
-              <Bot size={14} />
-              <span>{lang === "bn" ? "পাঠ্যবই বাডি" : "Curriculum Buddy"}</span>
-            </button>
-            <button
-              onClick={() => setChatMode("english_writing")}
-              style={{
-                padding: "6px 12px",
-                borderRadius: 4,
-                border: "none",
-                fontSize: "12px",
-                fontWeight: 600,
-                cursor: "pointer",
-                backgroundColor: chatMode === "english_writing" ? "var(--color-primary)" : "transparent",
-                color: chatMode === "english_writing" ? "#fff" : "var(--color-text-secondary)",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 5,
-              }}
-            >
-              <PenTool size={14} />
-              <span>{lang === "bn" ? "English Writing & Vocab" : "Writing & Vocab"}</span>
-            </button>
-          </div>
-
-          {/* Class Switcher Selector */}
-          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-            <label style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)", fontWeight: 500 }}>
-              {lang === "bn" ? "শ্রেণি:" : "Class:"}
-            </label>
-            <select
-              value={selectedClass}
-              onChange={(e) => setSelectedClass(parseInt(e.target.value, 10))}
-              style={{
-                fontSize: "var(--text-xs)",
-                padding: "6px 10px",
-                borderRadius: "var(--radius-md)",
-                border: "1px solid var(--color-border)",
-                backgroundColor: "var(--color-surface)",
-                color: "var(--color-text-primary)",
-                cursor: "pointer",
-                fontWeight: 500,
-              }}
-            >
-              <option value={6}>{lang === "bn" ? "৬ষ্ঠ শ্রেণি" : "Class 6"}</option>
-              <option value={7}>{lang === "bn" ? "৭ম শ্রেণি" : "Class 7"}</option>
-              <option value={8}>{lang === "bn" ? "৮ম শ্রেণি" : "Class 8"}</option>
-              <option value={9}>{lang === "bn" ? "৯ম শ্রেণি (SSC)" : "Class 9 (SSC)"}</option>
-              <option value={10}>{lang === "bn" ? "১০ম শ্রেণি (SSC)" : "Class 10 (SSC)"}</option>
-            </select>
-          </div>
-
-          {chatMode === "curriculum" && (
-            <>
-              {/* Subject Selector */}
-              <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-                <label style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)", fontWeight: 500 }}>
-                  {lang === "bn" ? "বিষয়:" : "Subject:"}
-                </label>
-                <select
-                  value={selectedSubject}
-                  onChange={(e) => handleSubjectChange(e.target.value)}
-                  aria-label={lang === "bn" ? "বিষয় নির্বাচন" : "Select subject"}
-                  style={{
-                    fontSize: "var(--text-xs)",
-                    padding: "6px 10px",
-                    borderRadius: "var(--radius-md)",
-                    border: "1px solid var(--color-border)",
-                    backgroundColor: "var(--color-surface)",
-                    color: "var(--color-text-primary)",
-                    cursor: "pointer",
-                    fontWeight: 500,
-                    maxWidth: 170,
-                  }}
-                >
-                  {BUDDY_SUBJECTS.map((sub) => (
-                    <option key={sub.value || "auto"} value={sub.value}>
-                      {lang === "bn" ? sub.bn : sub.en}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Answer Length Selector */}
-              <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-                <label style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)", fontWeight: 500 }}>
-                  {lang === "bn" ? "উত্তর:" : "Answer:"}
-                </label>
-                <select
-                  value={answerLength}
-                  onChange={(e) => handleAnswerLengthChange(e.target.value as AnswerLength)}
-                  aria-label={lang === "bn" ? "উত্তরের দৈর্ঘ্য" : "Answer length"}
-                  style={{
-                    fontSize: "var(--text-xs)",
-                    padding: "6px 10px",
-                    borderRadius: "var(--radius-md)",
-                    border: "1px solid var(--color-border)",
-                    backgroundColor: "var(--color-surface)",
-                    color: "var(--color-text-primary)",
-                    cursor: "pointer",
-                    fontWeight: 500,
-                  }}
-                >
-                  <option value="auto">{lang === "bn" ? "স্বয়ংক্রিয়" : "Auto"}</option>
-                  <option value="brief">{lang === "bn" ? "সংক্ষিপ্ত" : "Brief"}</option>
-                  <option value="detailed">{lang === "bn" ? "বিস্তারিত" : "Detailed"}</option>
-                </select>
-              </div>
-            </>
-          )}
-
-          {/* New Chat / Clear */}
+            <option value={6}>{lang === "bn" ? "৬ষ্ঠ শ্রেণি" : "Class 6"}</option>
+            <option value={7}>{lang === "bn" ? "৭ম শ্রেণি" : "Class 7"}</option>
+            <option value={8}>{lang === "bn" ? "৮ম শ্রেণি" : "Class 8"}</option>
+            <option value={9}>{lang === "bn" ? "৯ম শ্রেণি" : "Class 9"}</option>
+            <option value={10}>{lang === "bn" ? "১০ম শ্রেণি" : "Class 10"}</option>
+          </select>
+          <select
+            value={selectedSubject}
+            onChange={(e) => handleSubjectChange(e.target.value)}
+            aria-label={lang === "bn" ? "বিষয় নির্বাচন" : "Select subject"}
+            style={{ flex: "1 1 92px", minWidth: 0, minHeight: 40, fontSize: 13, padding: "6px 8px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", color: "var(--color-text-primary)", cursor: "pointer", fontWeight: 600 }}
+          >
+            {BUDDY_SUBJECTS.map((sub) => (
+              <option key={sub.value || "auto"} value={sub.value}>{lang === "bn" ? sub.bn : sub.en}</option>
+            ))}
+          </select>
+          <select
+            value={answerLength}
+            onChange={(e) => handleAnswerLengthChange(e.target.value as AnswerLength)}
+            aria-label={lang === "bn" ? "উত্তরের দৈর্ঘ্য" : "Answer length"}
+            style={{ flex: "1 1 92px", minWidth: 0, minHeight: 40, fontSize: 13, padding: "6px 8px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", color: "var(--color-text-primary)", cursor: "pointer", fontWeight: 600 }}
+          >
+            <option value="brief">{lang === "bn" ? "সংক্ষিপ্ত" : "Short"}</option>
+            <option value="detailed">{lang === "bn" ? "বিস্তারিত" : "Detailed"}</option>
+          </select>
           <button
             type="button"
             onClick={handleNewChat}
             disabled={!hasUserStartedChat}
             title={lang === "bn" ? "নতুন চ্যাট শুরু করো" : "Start a new chat"}
-            style={{
-              padding: "6px 12px",
-              borderRadius: "var(--radius-md)",
-              border: "1px solid var(--color-border)",
-              backgroundColor: "var(--color-surface)",
-              color: "var(--color-text-secondary)",
-              fontSize: "12px",
-              fontWeight: 600,
-              cursor: hasUserStartedChat ? "pointer" : "not-allowed",
-              opacity: hasUserStartedChat ? 1 : 0.5,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 5,
-            }}
+            aria-label={lang === "bn" ? "নতুন চ্যাট" : "New Chat"}
+            style={{ flex: "0 0 auto", minHeight: 40, padding: "6px 10px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", color: "var(--color-text-secondary)", fontSize: 12, fontWeight: 600, cursor: hasUserStartedChat ? "pointer" : "not-allowed", opacity: hasUserStartedChat ? 1 : 0.5, display: "inline-flex", alignItems: "center", gap: 5 }}
           >
             <RotateCcw size={14} />
-            <span>{lang === "bn" ? "নতুন চ্যাট" : "New Chat"}</span>
+            <span>{lang === "bn" ? "নতুন" : "New"}</span>
           </button>
-        </div>
       </div>
 
       {voice.voiceError && (
@@ -988,7 +843,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                 <span>{lang === "bn" ? "অথবা যেকোনো একটি বিষয় দিয়ে শুরু করো:" : "Or pick a topic to start:"}</span>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "var(--space-2)" }}>
-                {(chatMode === "english_writing" ? ENGLISH_STARTER_CHIPS : STARTER_CHIPS).map((chip, idx) => (
+                {STARTER_CHIPS.map((chip, idx) => (
                   <button
                     key={idx}
                     onClick={() => handleSend(chip.query)}
@@ -1189,196 +1044,6 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
                   </div>
                 )}
 
-                {/* English Writing Feedback & Contextual Vocabulary Upgrades */}
-                {msg.writingFeedback && !isErrorMsg && !msg.isError && (
-                  <div
-                    style={{
-                      marginTop: "var(--space-3)",
-                      padding: "var(--space-4)",
-                      backgroundColor: "var(--color-surface)",
-                      borderRadius: "var(--radius-md)",
-                      border: "1px solid var(--color-border)",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 12,
-                    }}
-                  >
-                    {/* Header: Score & Level */}
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        flexWrap: "wrap",
-                        gap: 8,
-                        borderBottom: "1px solid var(--color-border)",
-                        paddingBottom: 8,
-                      }}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span
-                          style={{
-                            fontSize: "12px",
-                            fontWeight: 700,
-                            color: "var(--color-primary)",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 4,
-                          }}
-                        >
-                          <PenTool size={14} />
-                          Writing Evaluation
-                        </span>
-                        <span className="badge badge-success" style={{ fontWeight: 700 }}>
-                          Score: {msg.writingFeedback.overall_score} / 10
-                        </span>
-                      </div>
-                      <div style={{ fontSize: "11px", color: "var(--color-text-muted)" }}>
-                        {msg.writingFeedback.word_count} words • {msg.writingFeedback.sentence_count} sentences • {msg.writingFeedback.estimated_grade_level}
-                      </div>
-                    </div>
-
-                    {/* Grammar & Structure Feedback */}
-                    {msg.writingFeedback.grammar_checks.length > 0 ? (
-                      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                        <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--tb-pop)" }}>
-                          Grammar & Structure Checks ({msg.writingFeedback.grammar_checks.length}):
-                        </div>
-                        {msg.writingFeedback.grammar_checks.map((g: any, gIdx: number) => (
-                          <div
-                            key={gIdx}
-                            style={{
-                              padding: "6px 10px",
-                              borderRadius: 6,
-                              backgroundColor: "var(--tb-pop-wash)",
-                              border: "1px solid var(--tb-pop-wash)",
-                              fontSize: "11px",
-                              lineHeight: 1.5,
-                              color: "var(--tb-pop)",
-                            }}
-                          >
-                            <div style={{ fontWeight: 600 }}>
-                              ⚠ {g.issue} ⟶ <span style={{ color: "var(--tb-accent)", fontWeight: 700 }}>{g.suggestion}</span>
-                            </div>
-                            <div style={{ fontSize: "10px", color: "var(--tb-pop)", marginTop: 2 }}>
-                              {g.explanation}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div
-                        style={{
-                          fontSize: "11px",
-                          color: "var(--tb-accent)",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 6,
-                          backgroundColor: "var(--tb-accent-wash)",
-                          padding: "6px 10px",
-                          borderRadius: 6,
-                        }}
-                      >
-                        <Check size={14} />
-                        <span>No major grammatical flaws detected! Good sentence structure.</span>
-                      </div>
-                    )}
-
-                    {/* Contextual Vocabulary Upgrades */}
-                    {msg.writingFeedback.vocabulary_upgrades.length > 0 && (
-                      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 4 }}>
-                          <span
-                            style={{
-                              fontSize: "11px",
-                              fontWeight: 700,
-                              color: "var(--color-primary)",
-                              display: "flex",
-                              alignItems: "center",
-                              gap: 4,
-                            }}
-                          >
-                            <Sparkles size={13} />
-                            Contextual Vocabulary Upgrades (বোর্ড ও স্কুলের জন্য উচ্চতর শব্দ):
-                          </span>
-                        </div>
-                        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                          {msg.writingFeedback.vocabulary_upgrades.map((v: any, vIdx: number) => {
-                            const isSaved = !!savedVocabWords[v.advanced_word];
-                            return (
-                              <div
-                                key={vIdx}
-                                style={{
-                                  padding: 10,
-                                  borderRadius: 8,
-                                  backgroundColor: "var(--color-surface-hover)",
-                                  border: "1px solid var(--color-border)",
-                                  display: "flex",
-                                  flexDirection: "column",
-                                  gap: 6,
-                                }}
-                              >
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-                                  <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--color-text)" }}>
-                                    <span style={{ textDecoration: "line-through", color: "var(--color-text-muted)", marginRight: 6 }}>
-                                      {v.original_word}
-                                    </span>
-                                    <span style={{ color: "var(--color-primary)" }}>⟶ {v.advanced_word}</span>
-                                    <span style={{ fontSize: "10px", color: "var(--color-text-muted)", marginLeft: 6, fontStyle: "italic" }}>
-                                      ({v.part_of_speech})
-                                    </span>
-                                  </div>
-
-                                  <button
-                                    onClick={() => {
-                                      const success = enqueueVocabWordIntoRevision(v);
-                                      if (success) {
-                                        setSavedVocabWords((prev) => ({ ...prev, [v.advanced_word]: true }));
-                                      }
-                                    }}
-                                    disabled={isSaved}
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: 4,
-                                      padding: "4px 8px",
-                                      borderRadius: 6,
-                                      fontSize: "10px",
-                                      fontWeight: 600,
-                                      cursor: isSaved ? "default" : "pointer",
-                                      backgroundColor: isSaved ? "var(--tb-accent-wash)" : "var(--color-primary-surface)",
-                                      color: isSaved ? "var(--tb-accent)" : "var(--color-primary)",
-                                      border: isSaved ? "1px solid var(--tb-line-strong)" : "1px solid var(--color-border)",
-                                    }}
-                                  >
-                                    {isSaved ? <Check size={12} /> : <BookmarkPlus size={12} />}
-                                    <span>{isSaved ? L(lang, "রিভিশন বক্সে সংরক্ষিত", "Saved to revision box") : L(lang, "+ স্পেসড রিভিশনে যোগ করুন", "+ Add to spaced revision")}</span>
-                                  </button>
-                                </div>
-
-                                <div style={{ fontSize: "11px", color: "var(--color-text-secondary)" }}>
-                                  <strong>{L(lang, "বাংলা অর্থ:", "Bangla meaning:")}</strong> {v.meaning_bn} • <em>{v.meaning_en}</em>
-                                </div>
-                                <div
-                                  style={{
-                                    fontSize: "10px",
-                                    color: "var(--color-text-muted)",
-                                    backgroundColor: "var(--color-surface)",
-                                    padding: "4px 8px",
-                                    borderRadius: 4,
-                                    borderLeft: "3px solid var(--color-primary)",
-                                  }}
-                                >
-                                  <strong>{L(lang, "উদাহরণ বাক্য:", "Example sentence:")}</strong> &quot;{v.example_sentence}&quot;
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
 
               {isUser && (
@@ -1595,16 +1260,11 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
-          placeholder={
-            chatMode === "english_writing"
-              ? lang === "bn"
-                ? "এখানে ইংরেজি প্যারাগ্রাফ বা বাক্য লিখুন (ব্যাকরণ ও উন্নত শব্দ বিশ্লেষণ হবে)..."
-                : "Type your English paragraph, essay or sentence for instant feedback & vocab upgrades..."
-              : t.chat.placeholder
-          }
+          placeholder={lang === "bn" ? "প্রশ্ন লিখো..." : "Ask Buddy..."}
           disabled={isStreaming}
           style={{
             flex: 1,
+            minWidth: 0,
             padding: "var(--space-2) var(--space-3)",
             borderRadius: "var(--radius-md)",
             border: "1px solid var(--color-border)",
