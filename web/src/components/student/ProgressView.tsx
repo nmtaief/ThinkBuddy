@@ -93,9 +93,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
     return queue.map((item) => ({
       subject: item.subject,
       chapter: item.chapter_title,
-      score: item.box >= 4 ? 85 + item.box * 2 : item.box === 3 ? 72 : item.box === 2 ? 60 : 45,
-      confidence: item.box >= 4 ? 0.9 : item.box === 3 ? 0.75 : 0.6,
-      state: item.box >= 4 ? "mastered" : item.box <= 2 ? "needs_practice" : "not_enough_data",
+      score: 0,
+      confidence: 0,
+      state: "not_enough_data" as const,
       box: item.box,
     }));
   });
@@ -138,9 +138,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
               .map((t: any) => ({
                 subject: t.subject,
                 chapter: t.title,
-                score: Math.round(t.score || 0),
+                score: (t.answered||0) > 0 ? Math.round(100*(t.correct||0)/(t.answered||1)) : 0,
                 confidence: Math.min(1, (t.answered || 0) / 20),
-                state: (t.answered||0) < 5 ? "not_enough_data" : t.status === "strong" ? "mastered" : "needs_practice",
+                state: (t.answered||0) < 5 ? "not_enough_data" : (100*(t.correct||0)/Math.max(1,t.answered||1)) >= 75 ? "mastered" : "needs_practice",
                 box: Math.min(4, (t.revision_step || 0) + 1),
                 answered: t.answered || 0,
                 correct: t.correct || 0,
@@ -154,9 +154,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
         queue.map((item) => ({
           subject: item.subject,
           chapter: item.chapter_title,
-          score: item.box >= 4 ? 85 + item.box * 2 : item.box === 3 ? 72 : item.box === 2 ? 60 : 45,
-          confidence: item.box >= 4 ? 0.9 : item.box === 3 ? 0.75 : 0.6,
-          state: item.box >= 4 ? "mastered" : item.box <= 2 ? "needs_practice" : "not_enough_data",
+          score: 0,
+          confidence: 0,
+          state: "not_enough_data" as const,
           box: item.box,
         }))
       );
@@ -204,10 +204,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
   // otherwise a real quiz left Overall Mastery stuck at 0%.
   const scored = masteryItems.filter((m) => (m.answered || 0) > 0);
   const overallMastery = scored.length
-    ? Math.round(scored.reduce((acc, m) => acc + m.score, 0) / scored.length)
-    : measured.length
-      ? Math.round(measured.reduce((acc, m) => acc + m.score, 0) / measured.length)
-      : 0;
+    ? Math.round(100 * scored.reduce((a, m) => a + (m.correct || 0), 0) / Math.max(1, scored.reduce((a, m) => a + (m.answered || 0), 0)))
+    : 0;
   const totalAnswered = masteryItems.reduce((a, m) => a + (m.answered || 0), 0);
   const totalCorrect = masteryItems.reduce((a, m) => a + (m.correct || 0), 0);
   const taskCompletionPct = Math.min(100, Math.round((tasksCompleted / Math.max(1, totalTasks)) * 100));
@@ -389,7 +387,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
             <Brain className="w-4 h-4 text-indigo-500" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-2">
-            {lang === "bn" ? fmtNum(lang, overallMastery) : overallMastery}%
+            {scored.length ? `${lang === "bn" ? fmtNum(lang, overallMastery) : overallMastery}%` : (lang === "bn" ? "ডেটা নেই" : "No data yet")}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 font-medium">
             {masteredTopics.length} {lang === "bn" ? "টি অধ্যায় আয়ত্তে" : "chapters mastered"}
@@ -485,13 +483,15 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
                         {lang === "bn" ? fmtNum(lang, item.box) : item.box} / {lang === "bn" ? "৪" : "4"}
                       </strong>
                     </span>
-                    {item.confidence >= 0.35 && (
+                    {(item.answered || 0) > 0 ? (
                       <span>
                         {lang === "bn" ? "দক্ষতা: " : "Mastery: "}
                         <strong className="text-slate-800 dark:text-slate-200">
                           {lang === "bn" ? fmtNum(lang, item.score) : item.score}%
-                        </strong>
+                        </strong> ({lang === "bn" ? fmtNum(lang, item.correct || 0) : item.correct || 0}/{lang === "bn" ? fmtNum(lang, item.answered || 0) : item.answered || 0})
                       </span>
+                    ) : (
+                      <span>{lang === "bn" ? "যথেষ্ট ডেটা নেই — কুইজ দিলে % আসবে" : "Not enough data — % after a quiz"}</span>
                     )}
                   </div>
                 </div>
