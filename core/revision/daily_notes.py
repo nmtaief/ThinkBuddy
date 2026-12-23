@@ -252,7 +252,11 @@ def _routine_tasks(state: dict[str, Any] | None, today: date) -> list[dict[str, 
         return []
     try:
         from core.planner.study_loop import build_routine
-
+        try:
+            from core.revision.topper_parts import attach_parts_to_state
+            state = attach_parts_to_state(state)
+        except Exception:
+            pass
         routine = build_routine(state, today, days=1)
         return list(routine[0].get("tasks") or []) if routine else []
     except Exception:
@@ -897,6 +901,16 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
         except ValueError:
             days_to_exam = None
     limit = 2 if style == "short" else 3
+    # Today's Note = today's routine part notes (pre-made topper notes,
+    # 0 tokens). Fall back to matched full notes only if no part matches.
+    part_notes = []
+    if not is_demo_sample:
+        try:
+            from core.revision.topper_parts import todays_part_notes
+            part_notes = todays_part_notes(
+                tasks, class_level, "en" if en else "bn", limit)
+        except Exception:
+            logger.exception("daily notes: topper part notes failed")
     notes = [] if is_demo_sample else _topic_notes(
         tasks, weak, class_level, limit)
     cards = daily_cards(student_id,
@@ -921,8 +935,9 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
 
     per_section = {"short": 5, "bullet": 8, "example": 6,
                    "simple_bn": 6}.get(style, 8)
-    topic_names = []
-    for note in notes:
+    topic_names = [f"{p['subject'].replace('_', ' ').title()} · {p['title']}"
+                   for p in part_notes]
+    for note in ([] if part_notes else notes):
         label = note.get("chapter") or note.get("title") or ""
         subject = str(note.get("subject") or "").replace("_", " ").title()
         topic_names.append(f"{subject} · {label}" if subject else label)
@@ -976,7 +991,12 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
         "mistakes": "Common mistakes" if en else "সাধারণ ভুল",
         "revision": "Quick revision" if en else "দ্রুত রিভিশন",
     }
-    for idx, note in enumerate(notes, 1):
+    for part in part_notes:
+        md = part.get("markdown", "")
+        # Demote part title to section level inside Today's Note.
+        md = re.sub(r"^# ", "## ", md, count=1, flags=re.M)
+        lines += ["", md.rstrip()]
+    for idx, note in enumerate([] if part_notes else notes, 1):
         subject = str(note.get("subject") or "").replace("_", " ").title()
         chapter = note.get("chapter") or note.get("title") or ""
         part = note.get("part") or ""
@@ -1041,7 +1061,7 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
                       ""]
             lines += [f"{i}. {a}" for i, a in answers]
             lines += ["", "</details>"]
-    if not notes and not practice:
+    if not notes and not part_notes and not practice:
         lines += ["", "## " + ("Start here" if en else "এখান থেকে শুরু করো"),
                   "- " + ("Set up your syllabus in Syllabus & Routine and "
                           "tomorrow's note will be built on your real "
@@ -1080,6 +1100,14 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
                              for t in due[:5]],
             "card_ids": [c.get("id") for c in cards],
             "study_notes": study_excerpts,
+            "topper_parts": [{"part_id": p["part_id"], "title": p["title"],
+                              "subject": p["subject"],
+                              "chapter": p["chapter"],
+                              "part_index": p["part_index"],
+                              "part_count": p["part_count"],
+                              "note_ids": p["note_ids"],
+                              "minutes": p["minutes"]}
+                             for p in part_notes],
             "quiz_mistakes": listed_mistakes,
             "strong_topics": [{"title": t.get("title"),
                                "subject": t.get("subject"),

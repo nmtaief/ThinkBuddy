@@ -288,6 +288,7 @@ from core.revision.router import router as revision_router  # noqa: E402
 from core.revision.daily_notes import router as daily_notes_router  # noqa: E402
 from core.revision.revision_cards import router as revision_cards_router  # noqa: E402
 from core.revision.study_notes import router as study_notes_router  # noqa: E402
+from core.revision.topper_parts import router as topper_parts_router  # noqa: E402
 from core.voice.router import router as voice_router  # noqa: E402
 from core.hsc.router import router as hsc_router  # noqa: E402
 
@@ -310,6 +311,7 @@ internal_routers = [
     revision_cards_router,
     study_notes_router,
     daily_notes_router,
+    topper_parts_router,
     notifications_router,
     parent_router,
     privacy_router,
