@@ -22,7 +22,6 @@ import {
   ChevronDown,
   ChevronUp,
   Brain,
-  Send,
   Zap,
 } from "lucide-react";
 
@@ -137,11 +136,6 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   onComplete,
 }) => {
   const t = translations[lang];
-
-  // Mode: "wizard" or "ai_prompt"
-  const [plannerMode, setPlannerMode] = useState<"wizard" | "ai_prompt">("wizard");
-  const [freeformPrompt, setFreeformPrompt] = useState<string>("");
-  const [isGeneratingAI, setIsGeneratingAI] = useState<boolean>(false);
 
   // Wizard Steps: 1: Class, 2: Syllabus & Chapters, 3: Exam, 4: Hours, 5: Preview
   const [currentStep, setCurrentStep] = useState<number>(1);
@@ -328,115 +322,6 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
       topics,
     });
   };
-  // Handle Freeform AI Study Plan Generation
-  const handleGenerateAIPlan = async () => {
-    if (!freeformPrompt.trim()) return;
-    setIsGeneratingAI(true);
-    setErrorMsg(null);
-
-    // 1. Try backend proxy first
-    try {
-      const res = await fetch("/api/proxy/planner/ai-review-and-plan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
-        body: JSON.stringify({
-          freeform_text: freeformPrompt,
-          class_level: selectedClass,
-          medium: selectedMedium,
-          group: selectedClass >= 9 ? selectedGroup : "general",
-          daily_study_hours: dailyHours,
-          routine_strategy: routineStrategy,
-          exam_name: examName,
-          exam_date: examDate,
-          selected_subjects: selectedSubjects,
-          weak_subjects: weakSubjects,
-          focus_subjects: focusSubjects,
-          subject_priorities: subjectPriorities,
-          chapter_statuses: chapterStatuses,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setAllocation(normalizeAllocationTotals(data.plan_dataset, dailyHours, examDate));
-        setAIReview({
-          ai_review_status: data.ai_review_status,
-          ai_guidance_bn: data.ai_guidance_bn,
-          ai_guidance_en: data.ai_guidance_en,
-          key_recommendations: data.key_recommendations,
-          feasibility_score: data.feasibility_score,
-        });
-        setPlannerMode("wizard");
-        setCurrentStep(5);
-        setIsGeneratingAI(false);
-        return;
-      }
-    } catch {}
-
-    // 2. Local resilient parser & allocator fallback
-    try {
-      const lower = freeformPrompt.toLowerCase();
-      let c = selectedClass;
-      if (lower.includes("6") || lower.includes("৬")) c = 6;
-      else if (lower.includes("7") || lower.includes("৭")) c = 7;
-      else if (lower.includes("8") || lower.includes("৮")) c = 8;
-      else if (lower.includes("9") || lower.includes("৯")) c = 9;
-      else if (lower.includes("10") || lower.includes("১০")) c = 10;
-      setSelectedClass(c);
-
-      let g = selectedGroup;
-      if (c >= 9) {
-        if (lower.includes("science") || lower.includes("বিজ্ঞান")) g = "science";
-        else if (lower.includes("commerce") || lower.includes("বাণিজ্য") || lower.includes("ব্যবসা")) g = "business_studies";
-        else if (lower.includes("arts") || lower.includes("humanities") || lower.includes("মানবিক")) g = "humanities";
-        setSelectedGroup(g);
-      }
-
-      const activeSubs = getSubjectsForClassAndGroup(c, g);
-      setCatalogSubjects(activeSubs);
-      setSelectedSubjects(activeSubs.map((s) => s.slug));
-
-      let h = dailyHours;
-      const hMatch = lower.match(/(\d+(?:\.\d+)?|[১-৯]+)\s*(?:hour|hours|ঘণ্টা|ঘন্টা|hr)/);
-      if (hMatch) {
-        const bnMap: Record<string, string> = { "১": "1", "২": "2", "৩": "3", "৪": "4", "৫": "5", "৬": "6" };
-        const clean = hMatch[1].replace(/[১-৬]/g, (m) => bnMap[m] || m);
-        h = parseFloat(clean) || dailyHours;
-        setDailyHours(h);
-      }
-
-      const localReview = computeClientAllocation({
-        class_level: c,
-        group: g,
-        catalogSubjects: activeSubs,
-        selected_subject_slugs: activeSubs.map((s) => s.slug),
-        weak_subject_slugs: weakSubjects,
-        focus_subject_slugs: focusSubjects,
-        subject_priorities: subjectPriorities,
-        chapter_statuses: chapterStatuses,
-        daily_study_hours: h,
-        routine_strategy: routineStrategy,
-        exam_name: examName,
-        exam_date: examDate,
-      });
-
-      setAllocation(normalizeAllocationTotals(localReview.plan_dataset as any, dailyHours, examDate));
-      setAIReview({
-        ai_review_status: localReview.ai_review_status,
-        ai_guidance_bn: localReview.ai_guidance_bn,
-        ai_guidance_en: localReview.ai_guidance_en,
-        key_recommendations: localReview.key_recommendations,
-        feasibility_score: localReview.feasibility_score,
-      });
-      setPlannerMode("wizard");
-      setCurrentStep(5);
-    } catch (err: any) {
-      setErrorMsg(err.message || "Error generating AI plan");
-    } finally {
-      setIsGeneratingAI(false);
-    }
-  };
-
   // Calculate balanced allocation dataset
   const calculateAllocation = async () => {
     setIsCalculating(true);
@@ -833,93 +718,14 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
             : "Balance new study chapters, spaced revision slots, and boosted practice for weak subjects."}
         </p>
 
-        {/* Dual Mode Switcher: Step-by-Step vs AI Prompt */}
         <div className="flex justify-center pt-3">
-          <div className="inline-flex p-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-semibold shadow-inner">
-            <button
-              type="button"
-              onClick={() => setPlannerMode("wizard")}
-              className={`px-4 py-2 rounded-lg transition-all cursor-pointer ${
-                plannerMode === "wizard"
-                  ? "bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 font-bold shadow-sm"
-                  : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              {lang === "bn" ? "ধাপভিত্তিক সিলেবাস নির্বাচন" : "Step-by-Step Setup"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPlannerMode("ai_prompt")}
-              className={`px-4 py-2 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                plannerMode === "ai_prompt"
-                  ? "bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 font-bold shadow-sm"
-                  : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              <Brain className="w-4 h-4 text-indigo-500" />
-              {lang === "bn" ? "এআই দিয়ে লিখুন (Write to AI)" : "Write to AI Generator"}
-            </button>
-          </div>
+          <span className="inline-flex px-4 py-2 rounded-xl bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-700 text-xs font-bold text-blue-700 dark:text-blue-300 shadow-sm">
+            {lang === "bn" ? "ধাপভিত্তিক সিলেবাস নির্বাচন" : "Step-by-Step Setup"}
+          </span>
         </div>
       </div>
 
-      {/* AI PROMPT MODE: DIRECT FREE-FORM GENERATOR */}
-      {plannerMode === "ai_prompt" ? (
-        <div className="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900/60 rounded-2xl p-6 shadow-sm space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
-              <Brain className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {lang === "bn" ? "নিজের ভাষায় তোমার লক্ষ্য ও দুর্বলতা লিখুন" : "Describe Your Study Goals in Natural Language"}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {lang === "bn"
-                  ? "বাডি এআই তোমার লেখা বিশ্লেষণ করে শ্রেণি, দুর্বল বিষয় ও পরীক্ষার তারিখ অনুযায়ী নিখুঁত প্ল্যান তৈরি করবে।"
-                  : "Buddy AI will parse your goals, weak subjects, daily hours, and generate the schedule automatically."}
-              </p>
-            </div>
-          </div>
-
-          <textarea
-            rows={4}
-            value={freeformPrompt}
-            onChange={(e) => setFreeformPrompt(e.target.value)}
-            placeholder={
-              lang === "bn"
-                ? "যেমন: আমার ক্লাস ৮, আগামী ২০ জুলাই অর্ধবার্ষিক পরীক্ষা। গণিতে বীজগণিত আর জ্যামিতি কঠিন লাগে, ইংরেজিতে গ্রামার দুর্বল। প্রতিদিন ৩ ঘণ্টা পড়তে পারব..."
-                : "e.g.: I am in Class 8, half-yearly exam on July 20. I struggle with Math algebra and English grammar. I can study 3 hours daily..."
-            }
-            className="w-full p-4 text-xs sm:text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-               {lang === "bn" ? "টিপ: পরীক্ষার তারিখ, বিষয় ও দৈনিক পড়ার সময় উল্লেখ করলে প্ল্যান আরও নিখুঁত হয়।" : "Tip: Mention exam date, weak subjects, and daily hours for best results."}
-            </span>
-
-            <button
-              onClick={handleGenerateAIPlan}
-              disabled={isGeneratingAI || !freeformPrompt.trim()}
-              className="w-full sm:w-auto px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {isGeneratingAI ? (
-                <>
-                  <Zap className="w-4 h-4 animate-spin" />
-                  {lang === "bn" ? "এআই প্ল্যান তৈরি হচ্ছে..." : "AI Generating Plan..."}
-                </>
-              ) : (
-                <>
-                  <Send className="w-3.5 h-3.5" />
-                  {lang === "bn" ? "এআই দিয়ে প্ল্যান তৈরি করো" : "Generate Plan with AI"}
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      ) : (
-        /* WIZARD MODE: 5 STEP STEPPER */
+      <>
         <>
           {/* Stepper Progress Bar */}
           <div className="flex items-center justify-center gap-2 sm:gap-4 my-6 py-2">
@@ -2018,7 +1824,6 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
             )}
           </div>
         </>
-      )}
       </>
     )}
 
