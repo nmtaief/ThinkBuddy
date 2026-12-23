@@ -9,7 +9,7 @@ Signals v1: quiz results, answer time, revision dates/results only.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from typing import Annotated, Any, Literal
 
@@ -254,8 +254,58 @@ async def put_setup(student_id: uuid.UUID, payload: SetupIn,
         # Shaky subjects get a 5-question check before trusting the guess.
         "pending_checks": sorted({t.subject for t in payload.topics if t.mark == "shaky"}),
     }
+    if getattr(current_user, "is_demo", False):
+        # Shared judges' demo: show the rebuilt routine, never persist a
+        # thin setup that would collapse the next judge's home path.
+        return {**_payload(state, _part_progress(row)),
+                "is_demo_sample": True, "stored": False}
     await _save(db, row, state)
     return _payload(state, _part_progress(row))
+
+
+def _demo_sample_state() -> dict[str, Any]:
+    """Judges' demo routine: multi-subject sample, never written to DB.
+
+    The shared demo account may have no setup, or a thin one-topic setup
+    left by an earlier test — either collapsed the home path to a single
+    120-minute block. The demo must always show the real cycle: several
+    subjects, study/revision/quiz nodes, part-matched minutes.
+    """
+    today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
+    seed = [
+        ("math", "গণিত", "প্যাটার্ন", "shaky", 42.0),
+        ("math", "গণিত", "মুনাফা", "not_started", 30.0),
+        ("science", "বিজ্ঞান", "বল ও চাপ", "shaky", 45.0),
+        ("science", "বিজ্ঞান", "খাদ্য ও পুষ্টি", "done", 70.0),
+        ("bangla", "বাংলা", "সাধু ও চলিত রীতি", "done", 72.0),
+        ("english", "English", "Tense", "shaky", 44.0),
+        ("ict", "তথ্য ও যোগাযোগ প্রযুক্তি", "সংখ্যা পদ্ধতি", "not_started", 30.0),
+        ("bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "বাংলাদেশের মুক্তিযুদ্ধ", "done", 68.0),
+    ]
+    topics = [{
+        "id": f"demo-{slug}-{i}", "subject": subject, "subject_slug": slug,
+        "title": title, "mark": mark, "exam_importance": 1.2,
+        "chapter_id": None, "concept_id": None, "score": score,
+        "answered": 5 if mark != "not_started" else 0,
+        "correct": 2 if mark == "shaky" else 4 if mark == "done" else 0,
+        "revision_due": today.isoformat() if mark == "done" else None,
+        "revision_step": 0, "last_studied": None,
+    } for i, (slug, subject, title, mark, score) in enumerate(seed)]
+    return {
+        "class_level": 8,
+        "exam_date": (today + timedelta(days=59)).isoformat(),
+        "daily_hours": 2.0,
+        "focus_subjects": ["গণিত", "বিজ্ঞান"],
+        "admission_candidate": False,
+        "target_track": None, "target_university": None,
+        "topics": topics, "pending_checks": [],
+    }
+
+
+def _is_thin_demo_state(state: dict[str, Any] | None) -> bool:
+    topics = (state or {}).get("topics") or []
+    subjects = {t.get("subject") for t in topics if t.get("subject")}
+    return len(topics) < 8 or len(subjects) < 4
 
 
 @router.get("/students/{student_id}/study-loop")
@@ -263,7 +313,11 @@ async def get_loop(student_id: uuid.UUID,
                    current_user: Annotated[User, Depends(get_current_user)],
                    db: Annotated[AsyncSession, Depends(get_db_session)]) -> dict[str, Any]:
     await _guard(current_user, student_id, db)
-    state = _state(await _settings(db, student_id))
+    row = await _settings(db, student_id)
+    state = _state(row)
+    if getattr(current_user, "is_demo", False) and _is_thin_demo_state(state):
+        return {**_payload(_demo_sample_state(), {}),
+                "is_demo_sample": True, "stored": False}
     if not state:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

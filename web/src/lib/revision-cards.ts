@@ -180,21 +180,34 @@ export function fallbackCardsFromRoutine(
     if (cards.length >= limit) break;
   }
   if (cards.length === 0) {
-    cards.push({
-      id: "fallback_generic",
-      subject: lang === "bn" ? "রিভিশন" : "Revision",
-      front:
-        lang === "bn"
-          ? "আজ যা পড়লে, তার সবচেয়ে গুরুত্বপূর্ণ ৩টা কথা মনে করো।"
-          : "Recall the 3 most important things from today's study.",
-      back_points: [
-        lang === "bn"
-          ? "বই বন্ধ করে নিজের ভাষায় বলো — আটকে গেলে সেটাই আবার পড়ো।"
-          : "Say them with the book closed — whatever you miss is what to re-read.",
-      ],
-      colour: colourForSubject(""),
-      source: lang === "bn" ? "আজকের রুটিন থেকে" : "From today's routine",
-    });
+    // API unreachable + no routine topics: a real multi-subject sample
+    // deck, never one generic "recall 3 things" card.
+    const sample: Array<[string, string, string, string[]]> = [
+      ["গণিত", "প্যাটার্ন", "প্যাটার্নের নিয়ম বের করার প্রথম ধাপ কী?",
+       ["পদগুলোর পার্থক্য বের করো (পার্থক্য সারি)", "পার্থক্যের নিয়মটাই প্যাটার্নের নিয়ম", "নিয়ম দিয়ে পরের পদ মিলিয়ে যাচাই করো"]],
+      ["বিজ্ঞান", "বল ও চাপ", "চাপ কাকে বলে? সূত্রটা বলো।",
+       ["প্রতি একক ক্ষেত্রফলে ক্রিয়াশীল বলই চাপ", "P = F / A", "একক: প্যাসকেল (Pa)"]],
+      ["বাংলা", "সাধু ও চলিত রীতি", "সাধু ও চলিত রীতির একটা করে চেনার উপায় বলো।",
+       ["সাধু: ক্রিয়াপদ পূর্ণরূপ (করিয়াছে)", "চলিত: ক্রিয়াপদ সংক্ষিপ্ত (করেছে)", "এক লেখায় দুই রীতি মেশানো যাবে না"]],
+      ["English", "Tense", "Yesterday থাকলে কোন tense হবে?",
+       ["Past Simple: S + V2", "I saw him yesterday ✓", "I have seen him yesterday ✗"]],
+      ["তথ্য ও যোগাযোগ প্রযুক্তি", "সংখ্যা পদ্ধতি", "দশমিক 10-এর বাইনারি কত?",
+       ["10 = 8 + 2", "বাইনারি: 1010", "ভাগশেষ উল্টো করে সাজাও"]],
+      ["বাংলাদেশ ও বিশ্বপরিচয়", "মুক্তিযুদ্ধ", "মুক্তিযুদ্ধের সময়কাল ও বিজয় দিবস বলো।",
+       ["২৬ মার্চ ১৯৭১ — স্বাধীনতার ঘোষণা", "১৬ ডিসেম্বর ১৯৭১ — বিজয় দিবস"]],
+      ["গণিত", "মুনাফা", "সরল মুনাফার সূত্রটা বলো।",
+       ["I = Pnr / 100", "P = আসল, n = বছর, r = মুনাফার হার %"]],
+      ["বিজ্ঞান", "খাদ্য ও পুষ্টি", "সুষম খাদ্যের ছয় উপাদান কী কী?",
+       ["শর্করা, আমিষ, স্নেহ, ভিটামিন, খনিজ লবণ, পানি"]],
+    ];
+    for (const [subject, chapter, front, back_points] of sample) {
+      cards.push({
+        id: `fallback_sample_${cards.length}`,
+        subject, chapter, topic: chapter, front, back_points,
+        colour: colourForSubject(subject),
+        source: lang === "bn" ? "নমুনা কার্ড" : "Sample card",
+      });
+    }
   }
   return cards;
 }
