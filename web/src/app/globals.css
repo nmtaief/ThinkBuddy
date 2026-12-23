@@ -1836,3 +1836,29 @@ html{scrollbar-width:thin;scrollbar-color:var(--tb-line) transparent}
 .tb-home-progress-link{margin-top:18px;border:0;background:transparent;color:var(--tb-highlight);font-size:15px;font-weight:600;cursor:pointer;padding:6px 0;min-height:44px}
 @media(max-width:860px){.tb-home-bottom{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.tb-path-buddy{transition:none}.tb-path-buddy.is-walking>div>div:last-child{animation:none}.sidebar-container{transition:none!important}}
+
+/* --- 2026-12-23 home full-width + equal resizable bottom cards ---
+   Root cause of side gaps: .content-area capped at 1120px (later
+   override) inside the flex shell, so collapsing the sidebar only
+   widened the empty margins. Home now uses all available width. */
+@media(min-width:1024px){
+  .content-area:has(.tb-editorial-home){max-width:none;margin:0;width:auto;flex:1 1 auto;min-width:0;padding:36px clamp(20px,2.2vw,48px) 72px}
+  .tb-editorial-home{max-width:none;width:100%}
+  .tb-step{width:clamp(170px,14vw,240px)}
+  .tb-step-circle{flex-basis:clamp(60px,4.2vw,78px);width:clamp(60px,4.2vw,78px);height:clamp(60px,4.2vw,78px)}
+  .tb-step-title{font-size:clamp(15px,1.05vw,18px)}
+}
+.tb-home-bottom{grid-template-columns:minmax(0,calc(var(--tb-bottom-ratio,.5)*100% - 17px)) 14px minmax(0,calc((1 - var(--tb-bottom-ratio,.5))*100% - 17px));gap:10px;align-items:stretch}
+.tb-home-bottom-main{display:flex;flex-direction:column;min-width:0}
+.tb-home-bottom-main .tb-dailynotes{flex:1;display:flex;flex-direction:column}
+.tb-home-progress-card{height:100%;box-sizing:border-box}
+.tb-home-bottom-drag{display:flex;align-items:center;justify-content:center;cursor:col-resize;touch-action:none;border-radius:8px;min-height:44px}
+.tb-home-bottom-drag i{width:4px;height:56px;border-radius:999px;background:var(--tb-line);transition:background .15s}
+.tb-home-bottom-drag:hover i,.tb-home-bottom-drag:focus-visible i{background:var(--tb-accent)}
+.tb-home-bottom-drag:focus-visible{outline:2px solid var(--tb-highlight);outline-offset:2px}
+.tb-dailynotes-body.is-compact{max-height:92px;overflow:hidden;mask-image:linear-gradient(to bottom,#000 62%,transparent)}
+.tb-note-expand{margin-top:6px;border:0;background:transparent;color:var(--tb-highlight);font-size:14px;font-weight:600;cursor:pointer;padding:4px 0;min-height:36px}
+@media(max-width:860px){
+  .tb-home-bottom{grid-template-columns:1fr}
+  .tb-home-bottom-drag{display:none}
+}
