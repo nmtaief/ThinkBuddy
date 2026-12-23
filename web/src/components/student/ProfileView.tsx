@@ -3,27 +3,46 @@ import React, { useEffect, useState } from "react";
 import { Language, fmtNum } from "@/lib/i18n";
 import { SessionUser } from "@/lib/types";
 import { csrfHeaders } from "@/lib/api-client";
-import { User, GraduationCap, Target, Flame, Settings2, Users } from "lucide-react";
+import { User, GraduationCap, Target, Flame, Settings2, Users, LogOut } from "lucide-react";
 
 const card: React.CSSProperties = { background: "var(--color-surface)", border: "1px solid var(--color-border)", borderRadius: 16, padding: 20 };
 const row: React.CSSProperties = { display: "flex", justifyContent: "space-between", gap: 12, padding: "9px 0", borderBottom: "1px solid var(--color-border)", fontSize: 14 };
 
 export const ProfileView: React.FC<{
   lang: Language; user: SessionUser; theme: string;
-  onToggleLang: () => void; onToggleTheme: () => void; onNavigateTab: (t: string) => void;
-}> = ({ lang, user, theme, onToggleLang, onToggleTheme, onNavigateTab }) => {
+  onToggleLang: () => void; onToggleTheme: () => void; onNavigateTab: (t: string) => void; onLogout?: () => void;
+}> = ({ lang, user, theme, onToggleLang, onToggleTheme, onNavigateTab, onLogout }) => {
   const bn = lang === "bn";
   const sid = user.student_id || user.id;
   const [loop, setLoop] = useState<any>(null);
   const [noteStyle, setNoteStyle] = useState("bullet");
   const [msg, setMsg] = useState("");
+  const [name, setName] = useState(user.name || "");
+  const [group, setGroup] = useState("not_applicable");
+  const [examDate, setExamDate] = useState("");
+  const [focus, setFocus] = useState("");
+  const saveProfile = async (patch: any) => {
+    try {
+      const r = await fetch(`/api/proxy/students/${sid}/profile`, {
+        method: "PATCH", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
+        body: JSON.stringify(patch),
+      });
+      setMsg(r.ok ? (bn ? "সংরক্ষিত হয়েছে।" : "Saved.") : (bn ? "সংরক্ষণ করা যায়নি।" : "Could not save."));
+      if (r.ok) setLoop((l: any) => l ? { ...l, setup: { ...l.setup, ...patch } } : l);
+    } catch { setMsg(bn ? "সংরক্ষণ করা যায়নি।" : "Could not save."); }
+  };
   useEffect(() => {
-    fetch(`/api/proxy/students/${sid}/study-loop`).then(r => r.ok ? r.json() : null).then(setLoop).catch(() => {});
+    fetch(`/api/proxy/students/${sid}/study-loop`).then(r => r.ok ? r.json() : null).then(j => {
+      setLoop(j);
+      if (j?.setup?.group) setGroup(j.setup.group);
+      if (j?.setup?.exam_date) setExamDate(j.setup.exam_date);
+      if (j?.setup?.focus_subjects) setFocus(j.setup.focus_subjects.join(", "));
+    }).catch(() => {});
     fetch(`/api/proxy/daily-notes/today`).then(r => r.ok ? r.json() : null)
       .then(j => { if (j?.style) setNoteStyle(j.style); }).catch(() => {});
   }, [sid]);
   const setup = loop?.setup || {};
-  const subjects: string[] = setup.selected_subject_names || [];
   const streak = typeof window !== "undefined" ? Number(localStorage.getItem("tb_streak_days") || 0) : 0;
   const saveStyle = async (style: string) => {
     setNoteStyle(style);
@@ -43,9 +62,22 @@ export const ProfileView: React.FC<{
         <p style={{ color: "var(--color-text-muted)", fontSize: 13, marginTop: 0 }}>
           {user.is_demo ? (bn ? "ডেমো শিক্ষার্থী (বিচারকদের নমুনা)" : "Demo student (judges' sample)") : (bn ? "তোমার শিক্ষার্থী প্রোফাইল" : "Your student profile")}
         </p>
-        <div style={row}><span>{bn ? "নাম" : "Name"}</span><strong>{user.name}</strong></div>
+        <div style={{ display: "flex", gap: 14, alignItems: "center", margin: "6px 0 12px" }}>
+          <span aria-hidden style={{ width: 64, height: 64, borderRadius: "50%", border: "2px solid var(--tb-accent)", background: "var(--tb-wash)", display: "grid", placeItems: "center", fontSize: 26, fontWeight: 800 }}>{(name || "?").trim().charAt(0).toUpperCase()}</span>
+          <div style={{ display: "grid", gap: 6, flex: 1, minWidth: 180 }}>
+            <label style={{ fontSize: 13 }}>{bn ? "নাম" : "Name"}
+              <input value={name} onChange={e => setName(e.target.value)} style={{ display: "block", width: "100%", marginTop: 4, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--color-border)", fontSize: 16, background: "var(--color-surface)" }} /></label>
+            <button className="btn-secondary touch-target" style={{ justifySelf: "start" }} onClick={() => saveProfile({ name })}>{bn ? "নাম সংরক্ষণ" : "Save name"}</button>
+          </div>
+        </div>
         <div style={row}><span>{bn ? "শ্রেণি" : "Class"}</span><strong>{setup.class_level || user.class_level ? fmtNum(lang, setup.class_level || user.class_level) : "—"}</strong></div>
-        <div style={row}><span>{bn ? "বিষয়" : "Subjects"}</span><strong style={{ textAlign: "right" }}>{subjects.length ? subjects.join(", ") : "—"}</strong></div>
+        <div style={row}><span>{bn ? "গ্রুপ" : "Group"}</span>
+          <select value={group} onChange={e => { setGroup(e.target.value); saveProfile({ group: e.target.value }); }} className="touch-target" style={{ padding: "8px 10px", borderRadius: 10, border: "1px solid var(--color-border)", background: "var(--color-surface)", fontSize: 15 }}>
+            <option value="science">{bn ? "বিজ্ঞান" : "Science"}</option>
+            <option value="commerce">{bn ? "ব্যবসায় শিক্ষা" : "Commerce"}</option>
+            <option value="arts">{bn ? "মানবিক" : "Arts"}</option>
+            <option value="not_applicable">{bn ? "প্রযোজ্য নয়" : "Not applicable"}</option>
+          </select></div>
         <div style={row}><span>{bn ? "প্রতিদিন পড়া" : "Daily study"}</span><strong>{setup.daily_hours ? `${fmtNum(lang, setup.daily_hours)} ${bn ? "ঘণ্টা" : "hours"}` : "—"}</strong></div>
         <div style={{ ...row, borderBottom: "none" }}><span style={{ display: "flex", gap: 6, alignItems: "center" }}><Flame size={15} />{bn ? "স্ট্রিক" : "Streak"}</span><strong>{fmtNum(lang, streak)} {bn ? "দিন" : "days"}</strong></div>
         <button className="btn-secondary touch-target" style={{ marginTop: 12 }} onClick={() => onNavigateTab("onboarding")}>
@@ -55,8 +87,16 @@ export const ProfileView: React.FC<{
 
       <section style={card}>
         <h3 style={{ margin: "0 0 6px", display: "flex", gap: 8, alignItems: "center" }}><Target size={18} />{bn ? "পরীক্ষার লক্ষ্য" : "Exam target"}</h3>
-        <div style={row}><span>{bn ? "পরীক্ষার তারিখ" : "Exam date"}</span><strong>{setup.exam_date || "—"}</strong></div>
-        <div style={row}><span>{bn ? "ফোকাস বিষয়" : "Focus subjects"}</span><strong>{(setup.focus_subjects || []).join(", ") || "—"}</strong></div>
+        <div style={row}><span>{bn ? "পরীক্ষার তারিখ" : "Exam date"}</span>
+          <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <input type="date" value={examDate} onChange={e => setExamDate(e.target.value)} style={{ padding: "8px 10px", borderRadius: 10, border: "1px solid var(--color-border)", fontSize: 15, background: "var(--color-surface)" }} />
+            <button className="btn-secondary touch-target" onClick={() => examDate && saveProfile({ exam_date: examDate })}>{bn ? "বদলাও" : "Edit"}</button>
+          </span></div>
+        <div style={row}><span>{bn ? "ফোকাস বিষয় (সর্বোচ্চ ২)" : "Focus subjects (max 2)"}</span>
+          <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <input value={focus} onChange={e => setFocus(e.target.value)} placeholder={bn ? "গণিত, বিজ্ঞান" : "Math, Science"} style={{ padding: "8px 10px", borderRadius: 10, border: "1px solid var(--color-border)", fontSize: 15, background: "var(--color-surface)" }} />
+            <button className="btn-secondary touch-target" onClick={() => saveProfile({ focus_subjects: focus.split(",").map(x => x.trim()).filter(Boolean).slice(0, 2) })}>{bn ? "বদলাও" : "Edit"}</button>
+          </span></div>
         {setup.admission_candidate && <>
           <div style={row}><span>{bn ? "ভর্তি ট্র্যাক" : "Admission track"}</span><strong>{setup.target_track || "—"}</strong></div>
           <div style={{ ...row, borderBottom: "none" }}><span>{bn ? "লক্ষ্য বিশ্ববিদ্যালয়" : "Target university"}</span><strong>{setup.target_university || "—"}</strong></div>
@@ -85,8 +125,13 @@ export const ProfileView: React.FC<{
         <p style={{ fontSize: 13, color: "var(--color-text-muted)", marginTop: 0 }}>
           {bn ? "একই ইমেইল ও পাসওয়ার্ডের অ্যাকাউন্ট থেকেই অভিভাবক অগ্রগতি, কুইজের নম্বর ও রুটিন দেখতে পারবেন।" : "Parents use this same email + password account to see progress, quiz marks and routine."}
         </p>
-        <button className="btn-primary touch-target" onClick={() => onNavigateTab("parent")}>{bn ? "অভিভাবক ভিউ খোলো" : "Open parent view"}</button>
+        <a className="btn-primary touch-target" href="/parent" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>{bn ? "অভিভাবক ভিউ খোলো (/parent)" : "Open parent view (/parent)"}</a>
       </section>
+      {onLogout && (
+        <button onClick={onLogout} className="touch-target" style={{ width: "100%", padding: "12px 16px", borderRadius: 12, background: "rgba(239,68,68,.08)", color: "#dc2626", border: "1px solid rgba(239,68,68,.25)", fontWeight: 700, display: "flex", gap: 8, alignItems: "center", justifyContent: "center" }}>
+          <LogOut size={16} />{bn ? "লগ আউট" : "Log out"}
+        </button>
+      )}
     </div>
   );
 };

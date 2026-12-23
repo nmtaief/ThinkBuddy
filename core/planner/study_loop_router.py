@@ -47,6 +47,7 @@ class SetupIn(BaseModel):
     exam_date: date
     daily_hours: float = Field(ge=0.5, le=8)
     focus_subjects: list[str] = Field(default_factory=list, max_length=2)
+    group: Literal["science", "commerce", "arts", "not_applicable"] | None = None
     admission_candidate: bool = False
     target_track: str | None = Field(default=None, max_length=60)
     target_university: str | None = Field(default=None, max_length=120)
@@ -187,7 +188,7 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
     topics.sort(key=lambda t: -t["priority"])
     return {
         "setup": {**{k: state.get(k) for k in
-                  ("class_level", "exam_date", "daily_hours", "focus_subjects",
+                  ("class_level", "exam_date", "daily_hours", "focus_subjects", "group",
                    "admission_candidate", "target_track", "target_university")},
                   "selected_subject_slugs": sorted({t["subject_slug"] for t in topics if t.get("subject_slug")}),
                   "selected_subject_names": sorted({t["subject"] for t in topics if t.get("subject")})},
@@ -247,6 +248,7 @@ async def put_setup(student_id: uuid.UUID, payload: SetupIn,
         "exam_date": payload.exam_date.isoformat(),
         "daily_hours": payload.daily_hours,
         "focus_subjects": list(dict.fromkeys(payload.focus_subjects))[:2],
+        "group": payload.group or (_state(row) or {}).get("group"),
         "admission_candidate": bool(payload.admission_candidate or payload.class_level == 13),
         "target_track": payload.target_track,
         "target_university": payload.target_university,
@@ -295,7 +297,7 @@ def _demo_sample_state() -> dict[str, Any]:
         "class_level": 8,
         "exam_date": (today + timedelta(days=59)).isoformat(),
         "daily_hours": 2.0,
-        "focus_subjects": ["গণিত", "বিজ্ঞান"],
+        "focus_subjects": ["গণিত", "বিজ্ঞান"], "group": "not_applicable",
         "admission_candidate": False,
         "target_track": None, "target_university": None,
         "topics": topics, "pending_checks": [],
@@ -307,6 +309,44 @@ def _is_thin_demo_state(state: dict[str, Any] | None) -> bool:
     subjects = {t.get("subject") for t in topics if t.get("subject")}
     return len(topics) < 8 or len(subjects) < 4
 
+
+
+class ProfileIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    group: Literal["science", "commerce", "arts", "not_applicable"] | None = None
+    exam_date: date | None = None
+    daily_hours: float | None = Field(default=None, ge=0.5, le=8)
+    focus_subjects: list[str] | None = Field(default=None, max_length=2)
+
+
+@router.patch("/students/{student_id}/profile")
+async def patch_profile(student_id: uuid.UUID, payload: ProfileIn,
+                        current_user: Annotated[User, Depends(get_current_user)],
+                        db: Annotated[AsyncSession, Depends(get_db_session)]) -> dict[str, Any]:
+    """Profile edits: name, group, exam target, daily hours, focus (max 2)."""
+    await _guard(current_user, student_id, db)
+    if payload.exam_date and payload.exam_date < datetime.now(ZoneInfo("Asia/Dhaka")).date():
+        raise HTTPException(status_code=422, detail={"code": "EXAM_DATE_PAST", "message": "Exam date is in the past."})
+    if getattr(current_user, "is_demo", False):
+        return {"stored": False, "is_demo_sample": True, **payload.model_dump(exclude_none=True)}
+    if payload.name and current_user.id == student_id:
+        current_user.display_name = payload.name.strip()
+    row = await _settings(db, student_id, create=True)
+    state = dict(_state(row) or {})
+    if state:
+        for k in ("group", "daily_hours"):
+            v = getattr(payload, k)
+            if v is not None: state[k] = v
+        if payload.exam_date: state["exam_date"] = payload.exam_date.isoformat()
+        if payload.focus_subjects is not None:
+            state["focus_subjects"] = list(dict.fromkeys(payload.focus_subjects))[:2]
+        await _save(db, row, state)
+    else:
+        await db.commit()
+    return {"stored": True, "name": current_user.display_name,
+            "group": state.get("group"), "exam_date": state.get("exam_date"),
+            "daily_hours": state.get("daily_hours"),
+            "focus_subjects": state.get("focus_subjects") or []}
 
 @router.get("/students/{student_id}/study-loop")
 async def get_loop(student_id: uuid.UUID,

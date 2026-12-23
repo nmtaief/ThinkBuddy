@@ -617,6 +617,7 @@ export default function Home() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onLogout={handleLogout}
+        onOpenProfile={() => setCurrentTab("profile")}
       />
 
       {user.is_demo && (
@@ -754,12 +755,7 @@ export default function Home() {
               {currentTab === "profile" && (
                 <ProfileView lang={lang} user={user} theme={theme}
                   onToggleLang={toggleLang} onToggleTheme={() => toggleTheme()}
-                  onNavigateTab={handleSelectTab} />
-              )}
-              {currentTab === "parent" && (
-                <ParentView lang={lang} studentId={user.student_id || user.id}
-                  studentName={user.name} isDemo={!!user.is_demo}
-                  onBackToStudent={() => setCurrentTab("today")} />
+                  onNavigateTab={handleSelectTab} onLogout={handleLogout} />
               )}
               {currentTab === "change-request" && (
                 <StudentChangeRequestView
