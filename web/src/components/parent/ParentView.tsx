@@ -24,8 +24,9 @@ export const ParentView: React.FC<{
   const topics: any[] = loop?.topics || [];
   const answered = topics.reduce((a, t) => a + (t.answered || 0), 0);
   const correct = topics.reduce((a, t) => a + (t.correct || 0), 0);
-  const weak = topics.filter(t => t.status === "weak" || (t.score < 50 && (t.answered || 0) >= 5));
-  const strong = topics.filter(t => t.status === "strong" || t.score > 75);
+  const measuredPct = (t: any) => (t.answered || 0) > 0 ? Math.round(100 * (t.correct || 0) / t.answered) : null;
+  const weak = topics.filter(t => (t.answered || 0) >= 5 && (measuredPct(t) ?? 100) < 50);
+  const strong = topics.filter(t => (t.answered || 0) >= 5 && (measuredPct(t) ?? 0) >= 75);
   const today = loop?.routine?.[0];
   const due = topics.filter(t => t.revision_due && t.revision_due <= new Date().toISOString().slice(0, 10));
   const lastQuiz = (() => { try { return JSON.parse(localStorage.getItem("tb_last_quiz_result") || "null"); } catch { return null; } })();
@@ -78,12 +79,12 @@ export const ParentView: React.FC<{
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 12 }}>
         <section style={card}>
           <h3 style={{ margin: "0 0 8px", fontSize: 14 }}>{bn ? "মনোযোগ দরকার" : "Needs attention"}</h3>
-          {weak.length ? weak.slice(0, 6).map((t, i) => <p key={i} style={{ fontSize: 13, margin: "4px 0" }}>{t.subject} — {t.title} · {fmtNum(lang, Math.round(t.score))}%</p>)
+          {weak.length ? weak.slice(0, 6).map((t, i) => <p key={i} style={{ fontSize: 13, margin: "4px 0" }}>{t.subject} — {t.title} · {fmtNum(lang, measuredPct(t) ?? 0)}% · {fmtNum(lang, t.correct || 0)}/{fmtNum(lang, t.answered || 0)}</p>)
             : <p style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{bn ? "দুর্বল টপিক এখনো চিহ্নিত হয়নি।" : "No weak topics identified yet."}</p>}
         </section>
         <section style={card}>
           <h3 style={{ margin: "0 0 8px", fontSize: 14 }}>{bn ? "শক্তিশালী দিক" : "Strengths"}</h3>
-          {strong.length ? strong.slice(0, 6).map((t, i) => <p key={i} style={{ fontSize: 13, margin: "4px 0" }}>{t.subject} — {t.title} · {fmtNum(lang, Math.round(t.score))}%</p>)
+          {strong.length ? strong.slice(0, 6).map((t, i) => <p key={i} style={{ fontSize: 13, margin: "4px 0" }}>{t.subject} — {t.title} · {fmtNum(lang, measuredPct(t) ?? 0)}% · {fmtNum(lang, t.correct || 0)}/{fmtNum(lang, t.answered || 0)}</p>)
             : <p style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{bn ? "শক্তিশালী টপিক এখনো চিহ্নিত হয়নি।" : "No strong topics identified yet."}</p>}
         </section>
         <section style={card}>
