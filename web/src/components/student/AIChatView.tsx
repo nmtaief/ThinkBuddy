@@ -87,7 +87,23 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass, isDe
   const [buddyVoiceEnabled, setBuddyVoiceEnabled] = useState<boolean>(true);
   const [autoSendVoice, setAutoSendVoice] = useState<boolean>(false);
   const [conversationMode, setConversationMode] = useState<boolean>(false);
-  const [voiceLang, setVoiceLang] = useState<"bn" | "en">(lang === "en" ? "en" : "bn");
+  // Voice input defaults to Bangla regardless of UI language: students
+  // speak Bangla even in English UI (screenshot showed EN pill and
+  // Bangla speech was not recognized). Toggle choice persists.
+  const [voiceLang, setVoiceLangState] = useState<"bn" | "en">("bn");
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("tb_voice_lang");
+      if (saved === "en" || saved === "bn") setVoiceLangState(saved);
+    } catch { /* ignore */ }
+  }, []);
+  const setVoiceLang = (updater: (v: "bn" | "en") => "bn" | "en") => {
+    setVoiceLangState((v) => {
+      const next = updater(v);
+      try { window.localStorage.setItem("tb_voice_lang", next); } catch { /* ignore */ }
+      return next;
+    });
+  };
   const [justCompleted, setJustCompleted] = useState<boolean>(false);
 
   const voice = useVoiceBuddy({

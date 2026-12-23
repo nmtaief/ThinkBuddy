@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
       "X-Client-Platform": "web",
       "X-Client-Form-Factor": "desktop",
       "X-App-Version": "1.0.0",
-      "X-Device-Id": `web-${userId}`,
+      "X-Device-Id": `web-${userId}-${[...(req.headers.get("x-forwarded-for")||"").split(",")[0].trim()+(req.headers.get("user-agent")||"")].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7).toString(36)}`,
       "Accept-Language": "bn",
     };
     if (process.env.INTERNAL_SERVICE_TOKEN) {
