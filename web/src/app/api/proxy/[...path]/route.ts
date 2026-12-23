@@ -286,14 +286,14 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
   }
 
   if (endpoint === "students/onboarding") {
+    // Never fake success: a swallowed failure here made class/group/
+    // onboarding vanish while the UI claimed "saved".
     try {
       const backendRes = await upstreamFetch();
-      if (backendRes.ok && isJsonResponse(backendRes)) {
-        return new NextResponse(await backendRes.text(), { status: 200, headers: { "Content-Type": "application/json" } });
-      }
-      if (backendRes.status === 401) return normalizeUpstreamResponse(backendRes);
-    } catch {}
-    return NextResponse.json({ status: "success", message: "Onboarding profile saved" }, { status: 200 });
+      return normalizeUpstreamResponse(backendRes);
+    } catch {
+      return gatewayUnavailableResponse(503);
+    }
   }
 
   try {
