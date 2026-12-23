@@ -1,0 +1,496 @@
+{
+ "entries": [
+  {
+   "id": "vh-001",
+   "classes": [
+    6
+   ],
+   "subject": "math",
+   "chapter": "Natural numbers and fractions",
+   "keywords": [
+    "fraction",
+    "ভগ্নাংশ",
+    "natural",
+    "স্বাভাবিক",
+    "divisibility",
+    "prime"
+   ],
+   "approach": "Identify the whole first, then arithmetic; page/exercise walkthrough",
+   "mistakes": "Treating real-life fraction as pure arithmetic; place-value slips; divisibility memorised without condition check",
+   "shortcut": "Rule card first, one example per rule",
+   "example_type": "Real-life sharing/money problems",
+   "emphasis": "High demand chapter",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Class 6 Math Chapter 1",
+     "channel": "Math for School BD",
+     "url": "https://www.youtube.com/watch?v=v35VvYW27Z4",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Fraction creative live",
+     "channel": "10 Minute School",
+     "url": "https://www.facebook.com/groups/1185723910134618/permalink/1432839825423024/",
+     "platform": "facebook",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-002",
+   "classes": [
+    6
+   ],
+   "subject": "math",
+   "chapter": "Ratio and percentage",
+   "keywords": [
+    "ratio",
+    "অনুপাত",
+    "percentage",
+    "শতকরা",
+    "unitary",
+    "age"
+   ],
+   "approach": "Small rule set then money/age/work application",
+   "mistakes": "Wrong percentage base; ratio parts added wrong; unitary direction reversed",
+   "shortcut": "Percentage = per 100 comparison; ratio unchanged if both terms scaled equally",
+   "example_type": "Money division, age ratio",
+   "emphasis": "Formula revision reel format works",
+   "part_minutes_hint": 30,
+   "sources": [
+    {
+     "title": "Ratio percentage revision",
+     "channel": "10 Minute School",
+     "url": "https://www.facebook.com/reel/1107953178911157/",
+     "platform": "facebook",
+     "date": null
+    },
+    {
+     "title": "Age ratio reel",
+     "channel": "Icon Academy",
+     "url": "https://www.facebook.com/reel/1763909004395433/",
+     "platform": "facebook",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-003",
+   "classes": [
+    6
+   ],
+   "subject": "science",
+   "chapter": "Scientific process and measurement",
+   "keywords": [
+    "measurement",
+    "পরিমাপ",
+    "si",
+    "unit",
+    "observation",
+    "experiment"
+   ],
+   "approach": "Observation -> experiment -> unit",
+   "mistakes": "Unit without quantity; SI prefixes confused",
+   "shortcut": "Quantity-unit-symbol table",
+   "example_type": "Length mass time measuring",
+   "emphasis": "Foundation chapter",
+   "part_minutes_hint": 30,
+   "sources": [
+    {
+     "title": "Class 6 Science Ch1",
+     "channel": "Odommo Academy",
+     "url": "https://www.youtube.com/watch?v=CMv95Kiyl1I",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-004",
+   "classes": [
+    6
+   ],
+   "subject": "science",
+   "chapter": "Living world classification",
+   "keywords": [
+    "classification",
+    "শ্রেণিবিন্যাস",
+    "kingdom",
+    "plant",
+    "animal"
+   ],
+   "approach": "Classification tree with distinguishing features, not names only",
+   "mistakes": "Memorising names without features; mono/dicot mixed",
+   "shortcut": "Feature table compare",
+   "example_type": "Plant/animal examples",
+   "emphasis": "Compare-table friendly",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Living world part2",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=V3m14AOj61k",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Living world part3",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=f71nQqp__qo",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-005",
+   "classes": [
+    6
+   ],
+   "subject": "science",
+   "chapter": "Properties of matter and mixture",
+   "keywords": [
+    "matter",
+    "পদার্থ",
+    "mixture",
+    "মিশ্রণ",
+    "solute",
+    "solvent",
+    "solution",
+    "conduction"
+   ],
+   "approach": "Kitchen story hook then definition; separation decision tree",
+   "mistakes": "Solute/solvent reversed; metal judged by appearance",
+   "shortcut": "Dissolved = solute, dissolver = solvent",
+   "example_type": "Sugar in water, hot spoon",
+   "emphasis": "Story lesson format",
+   "part_minutes_hint": 30,
+   "sources": [
+    {
+     "title": "Properties of matter",
+     "channel": "Brittanto",
+     "url": "https://www.youtube.com/watch?v=S8DmJY9YjRI",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Mixture",
+     "channel": "Brittanto",
+     "url": "https://www.youtube.com/watch?v=m2DsEBCICLM",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-006",
+   "classes": [
+    7
+   ],
+   "subject": "math",
+   "chapter": "Rational and irrational numbers",
+   "keywords": [
+    "rational",
+    "মূলদ",
+    "irrational",
+    "অমূলদ",
+    "square",
+    "root",
+    "perfect",
+    "square"
+   ],
+   "approach": "Recognise type first, then perfect-square variants",
+   "mistakes": "Pairing prime factors forgotten; multiply/divide vs add/subtract variants confused",
+   "shortcut": "Four perfect-square variants as one type table",
+   "example_type": "Smallest multiplier/divisor/addend",
+   "emphasis": "Creative-question favourite",
+   "part_minutes_hint": 40,
+   "sources": [
+    {
+     "title": "Rational irrational",
+     "channel": "Lyceum",
+     "url": "https://www.youtube.com/watch?v=fcLR4i3tuPU",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Creative live",
+     "channel": "10 Minute School",
+     "url": "https://www.facebook.com/groups/367827843050883/permalink/891982733968722/",
+     "platform": "facebook",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-007",
+   "classes": [
+    7,
+    8
+   ],
+   "subject": "math",
+   "chapter": "Measurement",
+   "keywords": [
+    "measurement",
+    "পরিমাপ",
+    "area",
+    "volume",
+    "road",
+    "pond",
+    "room"
+   ],
+   "approach": "Formula card then type problems: road, pond, room air/water",
+   "mistakes": "Unit conversion skipped; slant side vs perpendicular height; added/removed volume confusion",
+   "shortcut": "Convert units before formula; draw what is added/removed",
+   "example_type": "Pond emptying, road area",
+   "emphasis": "Most marketed Class 8 chapter",
+   "part_minutes_hint": 45,
+   "sources": [
+    {
+     "title": "Class7 measurement one-shot",
+     "channel": "ACS ADT",
+     "url": "https://www.youtube.com/watch?v=92Kv2x8nTLQ",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Class8 measurement one-shot",
+     "channel": "ACS ADT",
+     "url": "https://www.youtube.com/watch?v=FvLfx8DKYqw",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "7 topic types",
+     "channel": "Hridoy Academy",
+     "url": "https://www.youtube.com/watch?v=n31VpGqBdjk",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-008",
+   "classes": [
+    7
+   ],
+   "subject": "math",
+   "chapter": "Algebraic formulas and factorisation",
+   "keywords": [
+    "algebra",
+    "বীজগণিত",
+    "factorisation",
+    "উৎপাদক",
+    "formula"
+   ],
+   "approach": "Check common factor / formula fit before factorising",
+   "mistakes": "Sign errors; dividing only some terms; exponent rules on unlike bases",
+   "shortcut": "Common factor first, then formula pattern",
+   "example_type": "Exercise type walkthrough",
+   "emphasis": "Exercise-number queries common",
+   "part_minutes_hint": 40,
+   "sources": [
+    {
+     "title": "Factorisation 5.3",
+     "channel": "MJ Academy",
+     "url": "https://www.youtube.com/watch?v=APg2DLCfsUw",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Algebraic division",
+     "channel": "Biddahut",
+     "url": "https://www.youtube.com/watch?v=IrtXRtwzEIc",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-009",
+   "classes": [
+    7
+   ],
+   "subject": "science",
+   "chapter": "Respiration",
+   "keywords": [
+    "respiration",
+    "শ্বসন",
+    "breathing",
+    "cellular",
+    "stomata"
+   ],
+   "approach": "Flow path nostril->trachea->lungs plus cellular level; diagram labelled",
+   "mistakes": "Respiration reduced to breathing only; plant gas exchange missed",
+   "shortcut": "External vs cellular two-column table",
+   "example_type": "Diagram + creative Q",
+   "emphasis": "Flagship chapter",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Respiration",
+     "channel": "Shikho",
+     "url": "https://videohighlight.com/v/_vhyQiDb9h8?mediaType=youtube&language=en&summaryType=compressed&summaryId=WPZzeQfOQRauPBYMUGIa&aiFormatted=false",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Respiration full",
+     "channel": "ABS Learning Zone",
+     "url": "https://www.youtube.com/watch?v=5AVWf3vYEP8",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-010",
+   "classes": [
+    8
+   ],
+   "subject": "math",
+   "chapter": "Pattern",
+   "keywords": [
+    "pattern",
+    "প্যাটার্ন",
+    "magic",
+    "square",
+    "sequence"
+   ],
+   "approach": "See pattern rule, test next term",
+   "mistakes": "Guessing without rule check",
+   "shortcut": "Difference table first",
+   "example_type": "Magic square, number sum",
+   "emphasis": "Britti focus",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Pattern one-shot",
+     "channel": "ACS ADT",
+     "url": "https://www.youtube.com/watch?v=-yeEsJ-K-Kk",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Magic square",
+     "channel": "10 Minute School",
+     "url": "https://www.facebook.com/groups/2832643400236984/permalink/3367086266792692/",
+     "platform": "facebook",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-011",
+   "classes": [
+    8
+   ],
+   "subject": "math",
+   "chapter": "Profit and interest",
+   "keywords": [
+    "profit",
+    "মুনাফা",
+    "interest",
+    "principal",
+    "compound"
+   ],
+   "approach": "Principal/profit/amount separated in table",
+   "mistakes": "Profit vs amount confused; months not converted to years; compound as simple",
+   "shortcut": "Time in years always",
+   "example_type": "Money problems",
+   "emphasis": "Basic+CQ+MCQ+SQ",
+   "part_minutes_hint": 40,
+   "sources": [
+    {
+     "title": "Profit one-shot",
+     "channel": "ACS ADT",
+     "url": "https://www.youtube.com/watch?v=ovjKxIkAhN8",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-012",
+   "classes": [
+    8
+   ],
+   "subject": "science",
+   "chapter": "Animal classification and plant reproduction",
+   "keywords": [
+    "classification",
+    "প্রাণিজগত",
+    "reproduction",
+    "বংশবৃদ্ধি",
+    "plant"
+   ],
+   "approach": "Feature tree + diagram",
+   "mistakes": "Names without distinguishing features",
+   "shortcut": "Compare table",
+   "example_type": "Classification examples",
+   "emphasis": "One-shot demand",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Animal classification",
+     "channel": "ACS ADT",
+     "url": "https://www.youtube.com/watch?v=0SySYibveps",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Plant reproduction",
+     "channel": "ACS ADT",
+     "url": "https://www.youtube.com/watch?v=cKbPvUHl_44",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-013",
+   "classes": [
+    8
+   ],
+   "subject": "science",
+   "chapter": "Atomic structure chemical reaction acid base salt",
+   "keywords": [
+    "atom",
+    "পরমাণু",
+    "chemical",
+    "reaction",
+    "রাসায়নিক",
+    "acid",
+    "অম্ল",
+    "base",
+    "ক্ষার",
+    "salt",
+    "লবণ"
+   ],
+   "approach": "Bundle chemistry chapters for revision; category identification",
+   "mistakes": "Acid/alkali/base/salt blurred",
+   "shortcut": "Indicator colour table",
+   "example_type": "Everyday acids/bases",
+   "emphasis": "Britti final-shot bundle",
+   "part_minutes_hint": 40,
+   "sources": [
+    {
+     "title": "Chemistry final shot",
+     "channel": "Classvel",
+     "url": "https://www.youtube.com/watch?v=oIl0DiWEo6w",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Acid base salt",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=cCQdWKw-ZaA",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  }
+ ]
+}

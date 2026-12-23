@@ -1328,6 +1328,16 @@ async def create_chat_session_gateway(
     return await forward_to_core(request, json_body=body)
 
 
+@router.get("/chat/video-hints/meta", tags=["Chat"])
+async def video_hints_meta_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/chat/video-hints/search", tags=["Chat"])
+async def video_hints_search_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
 @router.get(
     "/chat/sessions",
     response_model=list[ChatSessionResponse],

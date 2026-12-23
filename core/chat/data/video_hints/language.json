@@ -1,0 +1,308 @@
+{
+ "entries": [
+  {
+   "id": "vh-025",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "bangla",
+   "chapter": "Bangla literature poem story",
+   "keywords": [
+    "bangla",
+    "বাংলা",
+    "poem",
+    "কবিতা",
+    "story",
+    "গল্প",
+    "pran",
+    "neemgach",
+    "cq"
+   ],
+   "approach": "Text decode -> theme/character -> CQ/MCQ knowledge",
+   "mistakes": "Answering CQ without text meaning; quote misuse",
+   "shortcut": "Author-source-theme 3 points",
+   "example_type": "Poem/story one-shot",
+   "emphasis": "One class complete promise",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Pran poem",
+     "channel": "Rakib's Classroom",
+     "url": "https://www.youtube.com/watch?v=izWfsiSCNME",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Neemgach story",
+     "channel": "Rakib's Classroom",
+     "url": "https://www.youtube.com/watch?v=ETOrO4fL_tY",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-026",
+   "classes": [
+    8,
+    9,
+    10
+   ],
+   "subject": "bangla",
+   "chapter": "Bangla grammar samas sandhi",
+   "keywords": [
+    "samas",
+    "সমাস",
+    "sandhi",
+    "সন্ধি",
+    "grammar",
+    "ব্যাকরণ",
+    "karak",
+    "pronunciation"
+   ],
+   "approach": "Classification + identification marker + drill; exceptions early",
+   "mistakes": "Samas type from compound memorised not expanded phrase; sandhi exceptions",
+   "shortcut": "Expand phrase (byasbakya) then classify",
+   "example_type": "Type drill sets",
+   "emphasis": "Common-mistake segment named",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Samas one class",
+     "channel": "Shikho",
+     "url": "https://www.youtube.com/watch?v=igUDPAIbfHA",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Bangla 2nd full",
+     "channel": "Shakib Sir",
+     "url": "https://www.youtube.com/watch?v=k2gxTFEloi8",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-027",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "subject": "english",
+   "chapter": "English seen passage reading",
+   "keywords": [
+    "english",
+    "passage",
+    "seen",
+    "meherjan",
+    "reading",
+    "comprehension",
+    "summary"
+   ],
+   "approach": "Decode word/sentence meaning first, questions second",
+   "mistakes": "MCQ attempted before text decoded",
+   "shortcut": "Synonym/antonym + line meaning table",
+   "example_type": "Seen passage MCQ/short Q",
+   "emphasis": "Translation-first order",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Meherjan passage",
+     "channel": "iSchool",
+     "url": "https://www.youtube.com/watch?v=NV3-rzkAny8",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Zahir Raihan passage",
+     "channel": "Minar Academy",
+     "url": "https://www.youtube.com/watch?v=5AM3tHgqbIU",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Lincoln passage",
+     "channel": "English Impact",
+     "url": "https://www.youtube.com/watch?v=fNOyByxUhpI",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-028",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "subject": "english",
+   "chapter": "English grammar parts speech tag question writing",
+   "keywords": [
+    "english",
+    "grammar",
+    "parts",
+    "of",
+    "speech",
+    "tag",
+    "question",
+    "letter",
+    "composition",
+    "poem"
+   ],
+   "approach": "Category -> marker -> drill volume; writing format template",
+   "mistakes": "Tag negative words; writing format marks lost",
+   "shortcut": "Spot real subject/verb first",
+   "example_type": "Drill sheet, letter format",
+   "emphasis": "Practice volume product",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Parts of speech",
+     "channel": "Romjan Sir",
+     "url": "https://www.youtube.com/watch?v=EN0fhSZlVlU",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Tag question reel",
+     "channel": "English Academy",
+     "url": "https://www.facebook.com/reel/1632659774860378/",
+     "platform": "facebook",
+     "date": null
+    },
+    {
+     "title": "Writing class7",
+     "channel": "English Impact",
+     "url": "https://www.youtube.com/watch?v=82UYm-55eFo",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Poem class7",
+     "channel": "RK English Care",
+     "url": "https://www.youtube.com/watch?v=wq3OxxKD5sk",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-029",
+   "classes": [
+    6,
+    8,
+    9,
+    10
+   ],
+   "subject": "ict",
+   "chapter": "ICT concepts and MCQ",
+   "keywords": [
+    "ict",
+    "information",
+    "technology",
+    "computer",
+    "hardware",
+    "software",
+    "cyber",
+    "security",
+    "mcq"
+   ],
+   "approach": "Concept with real devices, then MCQ blocks of 10",
+   "mistakes": "Hardware/software blurred; MCQ without concept",
+   "shortcut": "Input-process-output chain",
+   "example_type": "RAM SSD OS examples",
+   "emphasis": "Basic+MCQ label",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "ICT ch4",
+     "channel": "Rakib's Classroom",
+     "url": "https://www.youtube.com/watch?v=kL9GJNwuhDg",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "ICT MCQ one-shot",
+     "channel": "10 Minute School",
+     "url": "https://www.youtube.com/watch?v=8ro9VgDFEQs",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Class6 ICT",
+     "channel": "HighSchoolBd",
+     "url": "https://www.youtube.com/watch?v=9wDa0ZsX_HA",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-030",
+   "classes": [
+    8,
+    9,
+    10
+   ],
+   "subject": "bgs",
+   "chapter": "BGS Bangladesh global studies",
+   "keywords": [
+    "bgs",
+    "বাংলাদেশ",
+    "বিশ্বপরিচয়",
+    "solar",
+    "system",
+    "state",
+    "citizenship",
+    "sdg",
+    "longitude",
+    "time",
+    "climate"
+   ],
+   "approach": "Concept list + CQ level structure ka/kha/ga/gha; past board anchor",
+   "mistakes": "Longitude east/west sign; CQ levels mixed",
+   "shortcut": "East = ahead in time",
+   "example_type": "Longitude time numerical",
+   "emphasis": "Board CQ/MCQ",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "BGS ch3",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=oL1fOwUchgo",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "BGS ch6",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=-3bULDM_d7s",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "SDG one-shot",
+     "channel": "Udvash",
+     "url": "https://www.youtube.com/watch?v=t6JveafKIE8",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Longitude time",
+     "channel": "Shikho",
+     "url": "https://www.youtube.com/watch?v=YBh4yKjwd2Y",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  }
+ ]
+}

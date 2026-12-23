@@ -1,0 +1,28 @@
+{
+ "version": "video-hints-v1",
+ "collected": "2026-12-23",
+ "method": "public YouTube/Facebook titles/descriptions/timestamps/social summaries; transcripts obtained 0/32 opened; own-words pedagogy only, no verbatim transcript",
+ "videos_checked": 140,
+ "descriptions_opened": 32,
+ "transcripts_obtained": 0,
+ "shards": {
+  "junior": {
+   "entries": 13,
+   "sources": 25
+  },
+  "ssc": {
+   "entries": 11,
+   "sources": 24
+  },
+  "language": {
+   "entries": 6,
+   "sources": 18
+  },
+  "hsc": {
+   "entries": 10,
+   "sources": 33
+  }
+ },
+ "entries": 40,
+ "sources": 100
+}

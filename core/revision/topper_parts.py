@@ -424,6 +424,23 @@ def render_topper_note(part: dict[str, Any], locale: str = "bn",
                  if en else
                  f"{title} কাকে বলে? এক লাইনে বলো, তারপর সূত্র/নিয়মটা বলো।"),
                 answer))
+    # Video-derived teaching hints (own words, provenance in dataset;
+    # repair thin notes with trap/shortcut/example type, 0 tokens)
+    try:
+        from core.chat.video_hints import search_video_hints
+        _vh = search_video_hints(
+            f"{part['chapter']} {' '.join(str(b) for b in part['broad_points'])}",
+            part["class_level"], part["subject"], limit=1)
+    except Exception:
+        _vh = []
+    for _e in _vh:
+        lines += ["", "### 🎯 " + ("How to learn this part" if en
+                                   else "এই part শেখার কৌশল"),
+                  f"- {_e['approach']} →",
+                  f"- ⚠️ {_e['mistakes']}",
+                  f"- 🔴 {_e['shortcut']}",
+                  f"- {'Example type' if en else 'উদাহরণের ধরন'}: "
+                  f"{_e['example_type']}"]
     # CQ / board use (subject-aware, generic-safe)
     lines += ["", "### " + ("CQ / board use" if en else "CQ / বোর্ডে ব্যবহার"),
               "- " + ("ক: definition from 🔵 · খ: explain with সহজ কথায় · "
