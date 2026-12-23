@@ -45,8 +45,8 @@ from core.audit.models import AuditLog
 from core.auth.dependencies import require_admin
 from core.auth.models import User
 from core.chat.models import ChatMessage, ChatSession
-from core.families.models import StudentProfile
 from core.common.database import get_db_session
+from core.families.models import StudentProfile
 from core.planner.models import StudentStudySettings
 from core.progress.service import ProgressService
 
@@ -255,7 +255,9 @@ async def admin_users(
             "name": u.display_name,
             "email": u.email,
             "role": u.role,
-            "class_level": profile_class.get(str(u.id)) or u.class_level or loop_class.get(str(u.id)),
+            "class_level": (
+                profile_class.get(str(u.id)) or u.class_level or loop_class.get(str(u.id))
+            ),
             "status": u.status,
             "is_demo": u.is_demo,
             "auth_provider": u.auth_provider,
