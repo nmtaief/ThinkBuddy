@@ -109,11 +109,11 @@ export default function RevisionQueueView({
   });
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-8">
+    <div className="tb-revision-page space-y-6 max-w-5xl mx-auto pb-8">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
+      <div className="tb-revision-head flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
               {lang === "bn" ? "স্পেসড রিপিটেশন অ্যালগরিদম" : "Spaced Repetition Algorithm"}
             </span>

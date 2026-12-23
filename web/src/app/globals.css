@@ -1696,3 +1696,53 @@ input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(
 html:not(.tb-theme-wipe)::view-transition-old(root),html:not(.tb-theme-wipe)::view-transition-new(root){animation:revert;mix-blend-mode:revert}
 /* logo JPEG tile edge in dark (exact logo untouched) */
 [data-theme="dark"] .tb-wordmark img{border-color:var(--tb-line)}
+
+/* ============================================================
+   Phone screenshot fixes (2026-12-23): bubble above Buddy,
+   path labels, solid bottom nav, revision fit, compact quiz.
+   ============================================================ */
+/* Bottom nav solid: path/page text must not bleed through */
+.bottom-nav-mobile{background:var(--tb-bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-top:1px solid var(--tb-line)}
+/* Speech bubble directly above Buddy's head on the path.
+   Tailwind hover scale was overriding translateX(-50%), leaving the
+   bubble starting at Buddy's centre and floating over the next node. */
+.tb-path-buddy .tb-mascot-bubble{position:absolute;bottom:calc(100% + 10px);left:50%;
+  transform:translateX(-38%)!important;width:max-content;max-width:min(160px,44vw);
+  margin:0;z-index:5;text-align:center}
+.tb-path-buddy .tb-mascot-bubble span{font-size:12.5px;line-height:1.35}
+@media(max-width:599px){
+  .tb-editorial-home{padding-bottom:24px}
+  .tb-pathwrap{margin-top:76px;margin-inline:8px}
+  .tb-pathwrap .tb-step{width:min(104px,32vw)}
+  .tb-step-kind{font-size:9px;letter-spacing:.04em;line-height:1.45;overflow-wrap:anywhere}
+  .tb-step-title{font-size:13px;line-height:1.35}
+  .tb-step-text{padding-top:12px;width:100%}
+  .tb-step.is-buddy .tb-step-text{padding-top:22px}
+  /* Revision page: nothing wider than the phone */
+  .content-area>*{min-width:0;max-width:100%}
+  .tb-revision-page{width:100%;min-width:0;overflow-x:clip;padding-bottom:24px}
+  .tb-revision-head h2{font-size:23px;line-height:1.25;flex-wrap:wrap}
+  .tb-revision-head p{overflow-wrap:break-word}
+  .tb-revpage-carousel{width:100%;max-width:100%;min-width:0}
+  .tb-revrail{min-width:0}
+  .tb-revstage{width:100%;overflow:clip}
+  .tb-revcard{inset:0 10px 12px 0;padding:16px}
+  .tb-revcard-meta,.tb-revcard-front,.tb-revcard-points li{overflow-wrap:anywhere}
+  .tb-revrail-actions{width:100%}
+  .tb-revbtn{flex:1 1 0;min-width:0;padding-inline:8px;font-size:15px}
+  /* Quiz: compact, easy-access controls */
+  .tb-quiz-page{gap:16px!important;min-width:0}
+  .tb-quiz-modes{gap:8px!important}
+  .tb-quiz-modes button{flex:1 1 auto;min-height:44px;padding:8px 12px!important;font-size:13.5px!important;white-space:nowrap}
+  .tb-quiz-filters{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;align-items:stretch!important}
+  .tb-quiz-filters label{display:none}
+  .tb-quiz-filters select{width:100%;min-width:0;min-height:44px;padding:6px 10px!important;font-size:14px!important}
+  .tb-quiz-filters select:last-of-type{grid-column:1/-1}
+  .tb-quiz-filters .tb-pill-tabs{grid-column:1/-1;display:flex;width:100%;border-radius:14px}
+  .tb-quiz-filters .tb-pill-tabs button{flex:1 1 0;min-width:0;min-height:44px;padding:6px 2px;font-size:12.5px;white-space:nowrap}
+  .tb-quiz-startcard{padding:20px 16px!important;margin-top:12px}
+}
+@media(max-width:360px){
+  .tb-quiz-modes button{font-size:12.5px!important;padding-inline:8px!important}
+  .tb-quiz-filters .tb-pill-tabs button{font-size:11.5px}
+}

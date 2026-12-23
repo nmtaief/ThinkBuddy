@@ -242,7 +242,7 @@ export function ThinkBuddyMascot({
       {showBubble && (
         <div
           onClick={handleMascotClick}
-          className={`mb-1.5 cursor-pointer rounded-2xl bg-white/95 px-3 py-1 text-center shadow-md border backdrop-blur-sm transition-all duration-300 ${
+          className={`tb-mascot-bubble mb-1.5 cursor-pointer rounded-2xl bg-white/95 px-3 py-1 text-center shadow-md border backdrop-blur-sm transition-all duration-300 ${
             state === "sad" ? "border-rose-200" : "border-emerald-100"
           } ${
             isTapped ? "scale-105" : "hover:scale-102"

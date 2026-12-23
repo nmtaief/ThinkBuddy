@@ -214,9 +214,9 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
+    <div className="tb-quiz-page" style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
       {/* Quiz Mode Selector Header */}
-      <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap" }}>
+      <div className="tb-quiz-modes" style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap" }}>
         <button
           onClick={() => setActiveTab("practice")}
           className={activeTab === "practice" ? "btn-primary touch-target" : "btn-secondary touch-target"}
@@ -229,7 +229,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
           style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
         >
           <BookOpen size={16} />
-          <span>{lang === "bn" ? "সৃজনশীল ক ও খ পরীক্ষা (AI Evaluated)" : "CQ Knowledge (ক) & Comprehension (খ)"}</span>
+          <span>{lang === "bn" ? "সৃজনশীল ক ও খ" : "CQ ক & খ"}</span>
         </button>
         <button
           onClick={() => setActiveTab("assessed_notice")}
@@ -534,7 +534,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
       {activeTab === "practice" && (
         <div>
           {!attempt && !review && (
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <div className="tb-quiz-filters" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <label style={{ fontSize: "var(--text-xs)", fontWeight: 600 }}>
                 {lang === "bn" ? "টপিক:" : "Topic:"}
               </label>
@@ -568,11 +568,11 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
             </div>
           )}
           {!attempt && !review && (
-            <div className="card" style={{ textAlign: "center", padding: "var(--space-8)" }}>
+            <div className="card tb-quiz-startcard" style={{ textAlign: "center", padding: "var(--space-8)" }}>
               <div style={{ display: "flex", justifyContent: "center", marginBottom: "var(--space-4)" }}>
                 <ThinkBuddyMascot
                   state="idle"
-                  size={100}
+                  size={84}
                   customBubble={lang === "bn" ? "চলো কুইজ দিয়ে পড়া ঝালাই করে নিই! " : "Let's test our knowledge with a quiz! "}
                 />
               </div>
