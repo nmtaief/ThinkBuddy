@@ -13,7 +13,7 @@ import { decodeFrame, graphemes, isScrambleable } from "@/lib/decode-text";
 export function DecodeText({
   text,
   className,
-  durationMs = 750,
+  durationMs = 1500,
 }: {
   text: string;
   className?: string;
@@ -55,7 +55,7 @@ export function DecodeText({
             <span
               key={i}
               className="tb-decode-fade"
-              style={{ animationDelay: `${Math.min(i * 28, 420)}ms` }}
+              style={{ animationDelay: `${Math.min(i * 56, 840)}ms` }}
             >
               {p}
             </span>

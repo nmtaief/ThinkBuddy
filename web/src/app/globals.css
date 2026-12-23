@@ -1328,7 +1328,7 @@ html.tb-theme-fading body,html.tb-theme-fading body *{
 
 /* --- 3. Text decode (Latin/digits scramble, Bangla fades) --- */
 .tb-decode{white-space:pre-wrap}
-.tb-decode-fade{display:inline-block;animation:tb-decode-fade .5s ease both}
+.tb-decode-fade{display:inline-block;animation:tb-decode-fade 1s ease both}
 @keyframes tb-decode-fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 
 /* --- 4. Checkmark draw --- */
