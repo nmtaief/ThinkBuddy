@@ -49,7 +49,7 @@ def slug(text: str) -> str:
     return re.sub(r"\s+", " ", str(text).strip().lower())
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Node:
     id: str
     type: str
@@ -64,7 +64,7 @@ class Node:
             raise ValueError("answer_key must not be stored in graph nodes")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Edge:
     source_id: str
     target_id: str

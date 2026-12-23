@@ -84,6 +84,7 @@ def load_manifest() -> dict[str, Any]:
     path = Path(os.getenv("STUDY_NOTES_MANIFEST_PATH")
                 or _data_dir() / "study_notes_manifest.json")
     if _MANIFEST_CACHE.get("path") == str(path) and "manifest" in _MANIFEST_CACHE:
+        _schedule_notes_unload()
         return _MANIFEST_CACHE["manifest"]
     manifest: dict[str, Any] = {"version": 1, "note_count": 0,
                                 "summaries": [], "structure": {},
@@ -98,7 +99,23 @@ def load_manifest() -> dict[str, Any]:
                           if isinstance(s, dict) and s.get("id")}
     _MANIFEST_CACHE["path"] = str(path)
     _MANIFEST_CACHE["manifest"] = manifest
+    _schedule_notes_unload()
     return manifest
+
+
+def _schedule_notes_unload() -> None:
+    try:
+        from core.common.memory import idle_ttl, schedule_idle_unload
+
+        def _unload() -> None:
+            with _SHARD_LOCK:
+                _SHARD_CACHE.clear()
+            _MANIFEST_CACHE.pop("manifest", None)
+
+        schedule_idle_unload(
+            "study-notes", idle_ttl("STUDY_NOTES_IDLE_SECONDS", 900), _unload)
+    except Exception:
+        pass
 
 
 def summaries() -> list[dict[str, Any]]:

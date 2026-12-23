@@ -158,6 +158,22 @@ class PiperTTS:
                 while self._cache_bytes > _CACHE_MAX_BYTES and len(self._cache) > 1:
                     _, evicted = self._cache.popitem(last=False)
                     self._cache_bytes -= len(evicted)
+            # Voice model is ~100 MB resident; drop it after idle
+            # so steady-state RSS is graph+index only. Reload is a
+            # local file load on next speak.
+            try:
+                from core.common.memory import idle_ttl, schedule_idle_unload
+
+                def _unload_voice() -> None:
+                    with self._lock:
+                        self._voice = None
+                        self._voice_lang = None
+
+                schedule_idle_unload(
+                    "piper-voice", idle_ttl("PIPER_IDLE_UNLOAD_SECONDS", 300),
+                    _unload_voice)
+            except Exception:
+                pass
             return wav
 
 

@@ -53,20 +53,27 @@ def load_export(store: GraphStore, payload: dict[str, Any]) -> dict[str, int]:
             for k, v in (raw.get("properties") or {}).items()
             if k in _KEEP_PROPS
         }
+        _name = str(raw.get("name") or raw["id"])
         nodes.append(
             Node(
-                id=str(raw["id"]),
-                type=str(raw["type"]),
-                name=str(raw.get("name") or raw["id"]),
+                # Intern ids/names: edge endpoints and repeated
+                # chapter/topic names then share one string object
+                # instead of 73k duplicate endpoint strings.
+                id=sys.intern(str(raw["id"])),
+                type=sys.intern(str(raw["type"])),
+                name=sys.intern(_name) if len(_name) < 200 else _name,
                 properties=props,
             )
         )
+    from types import MappingProxyType
+
+    _empty: Any = MappingProxyType({})  # one shared empty mapping, not 73k dicts
     edges = [
         Edge(
-            source_id=str(e.get("source") or e.get("source_id")),
-            target_id=str(e.get("target") or e.get("target_id")),
+            source_id=sys.intern(str(e.get("source") or e.get("source_id"))),
+            target_id=sys.intern(str(e.get("target") or e.get("target_id"))),
             type=sys.intern(str(e["type"])),
-            properties={},
+            properties=_empty,
         )
         for e in payload.pop("edges", [])
     ]
@@ -75,6 +82,12 @@ def load_export(store: GraphStore, payload: dict[str, Any]) -> dict[str, int]:
     store.upsert_edges(edges)
     del nodes, edges
     gc.collect()
+    try:  # return the JSON-parse peak to the OS, not just to pymalloc
+        import ctypes
+
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
     return store.counts()
 
 

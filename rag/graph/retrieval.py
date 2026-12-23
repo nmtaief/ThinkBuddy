@@ -799,18 +799,26 @@ class HybridGraphRetriever:
         # into the flat inverted index below and then dropped, which
         # net-reduces resident memory vs keeping both.
         self._index: list[tuple[Node, None, int]] | None = None
-        self._df: Counter = Counter()
         self._avg_len = 1.0
-        self._meta: dict[str, dict] = {}
+        # Per-doc title metadata aligned with _index:
+        # (ct_text, title_tokens, st_tokens). Was a dict of dicts
+        # with per-doc sets/strings (~102 MB deep for 36k docs);
+        # chapter/subsection values repeat across chunks, so the
+        # strings and frozensets are shared objects (~5 MB).
+        self._meta: list[tuple[str, frozenset, frozenset]] = []
         self._page_offset: dict[str, int] = {}
         # Inverted index: token -> (start, end) into flat posting
         # arrays (doc index, tf). Search scores only candidate docs
         # that share a query/title token instead of full-scanning
         # every seed doc's Counter on every query (the CPU/GIL
         # bottleneck that serialized concurrent chats).
-        self._postings: dict[str, tuple[int, int]] = {}
+        # token -> vocab index; posting range is
+        # _posting_starts[i]:_posting_starts[i+1] (df = range len,
+        # so no separate df Counter is kept).
+        self._postings: dict[str, int] = {}
+        self._posting_starts = array("i")
         self._posting_docs = array("i")
-        self._posting_tf = array("i")
+        self._posting_tf = array("H")
         self._vocab: list[str] = []
         # Chapter-title token -> doc indices, for the exact-phrase /
         # long-token title boosts that can fire on a substring match
@@ -846,23 +854,23 @@ class HybridGraphRetriever:
             key = None
         cached = self._shared_cache.get(key) if key else None
         if cached is not None:
-            (self._index, self._df, self._avg_len, self._meta,
-             self._page_offset, self._postings, self._posting_docs,
-             self._posting_tf, self._vocab, self._ct_postings,
-             self._ct_vocab, self._scope_chunks) = cached
+            (self._index, self._avg_len, self._meta,
+             self._page_offset, self._postings, self._posting_starts,
+             self._posting_docs, self._posting_tf, self._vocab,
+             self._ct_postings, self._ct_vocab,
+             self._scope_chunks) = cached
             return
         self._build_index()
         if key:
             type(self)._shared_cache.clear()
             type(self)._shared_cache[key] = (
-                self._index, self._df, self._avg_len, self._meta,
-                self._page_offset, self._postings, self._posting_docs,
-                self._posting_tf, self._vocab, self._ct_postings,
-                self._ct_vocab, self._scope_chunks)
+                self._index, self._avg_len, self._meta,
+                self._page_offset, self._postings, self._posting_starts,
+                self._posting_docs, self._posting_tf, self._vocab,
+                self._ct_postings, self._ct_vocab, self._scope_chunks)
 
     def _build_index(self) -> None:
         docs: list[tuple[Node, Counter[str], int]] = []  # counters folded into postings below
-        df: Counter[str] = Counter()
         total = 0
         for node in self.store.all_nodes():
             if node.type not in SEED_TYPES:
@@ -922,13 +930,16 @@ class HybridGraphRetriever:
                 continue
             docs.append((node, counts, sum(counts.values())))
             total += sum(counts.values())
-            df.update(counts.keys())
-        self._index, self._df = docs, df
+        self._index = docs
         self._avg_len = (total / len(docs)) if docs else 1.0
         # Precompute per-node metadata once (was recomputed per query)
         # and per-book printed_page offset by header vote (audit:
         # offset -4 in 50/59 Bangla books, 68.4% of chunks).
         votes: dict[str, Counter] = {}
+        _ct_cache: dict[str, str] = {}
+        _tt_cache: dict[frozenset, frozenset] = {}
+        _st_cache: dict[frozenset, frozenset] = {}
+        self._meta = []
         for node, _c, _l in docs:
             props = node.properties
             text = str(props.get("text", ""))
@@ -939,13 +950,13 @@ class HybridGraphRetriever:
                                    _translit_variants(_st),
                                    str(props.get("topic", "")), " ".join(headings)])
             headers = _header_pages(text)
-            self._meta[node.id] = {
-                "headings": headings, "title_text": title_text,
-                "ct_text": _fold((_ct + " " + _translit_variants(_ct)).lower()),
-                "st_tokens": set(_tokens(_st + " " + _translit_variants(_st))),
-                "title_tokens": set(_tokens(title_text)), "headers": headers,
-                "eff_chapter": effective_chapter(props),
-            }
+            ct_text = _fold((_ct + " " + _translit_variants(_ct)).lower())
+            ct_text = _ct_cache.setdefault(ct_text, ct_text)
+            tt = frozenset(_tokens(title_text))
+            tt = _tt_cache.setdefault(tt, tt)
+            st = frozenset(_tokens(_st + " " + _translit_variants(_st)))
+            st = _st_cache.setdefault(st, st)
+            self._meta.append((ct_text, tt, st))
             stored = _as_int(props.get("printed_page"))
             book = str(props.get("book_id") or props.get("book_name") or "")
             if stored is not None and book:
@@ -971,18 +982,21 @@ class HybridGraphRetriever:
         self._vocab = sorted(raw)
         self._postings = {}
         posting_docs = array("i")
-        posting_tf = array("i")
-        for token in self._vocab:
+        posting_tf = array("H")
+        starts = array("i")
+        for i, token in enumerate(self._vocab):
             doc_list, tf_list = raw[token]
-            start = len(posting_docs)
+            starts.append(len(posting_docs))
             posting_docs.extend(doc_list)
-            posting_tf.extend(tf_list)
-            self._postings[token] = (start, len(posting_docs))
+            posting_tf.extend(min(tf, 65535) for tf in tf_list)
+            self._postings[token] = i
+        starts.append(len(posting_docs))
+        self._posting_starts = starts
         self._posting_docs, self._posting_tf = posting_docs, posting_tf
         # Chapter-title substring-boost candidates.
         ct_raw: dict[str, list] = {}
         for idx, (node, _c, _l) in enumerate(docs):
-            ct_text = (self._meta.get(node.id) or {}).get("ct_text", "")
+            ct_text = self._meta[idx][0] if idx < len(self._meta) else ""
             for token in set(_tokens(ct_text)):
                 ct_raw.setdefault(token, []).append(idx)
         self._ct_vocab = sorted(ct_raw)
@@ -1007,6 +1021,23 @@ class HybridGraphRetriever:
         self._scope_chunks = scope
         # Drop the per-doc Counters: postings now carry every tf.
         self._index = [(node, None, length) for node, _c, length in docs]
+        # Return the build peak (counters/raw postings) to the OS;
+        # otherwise RSS stays at the transient high-water mark.
+        del raw, ct_raw, scope, seen_by_scope
+        try:
+            import ctypes
+            import gc
+
+            gc.collect()
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except Exception:
+            pass
+
+    def _posting_range(self, token: str) -> tuple[int, int] | None:
+        i = self._postings.get(token)
+        if i is None:
+            return None
+        return self._posting_starts[i], self._posting_starts[i + 1]
 
     def _expanded_tokens(self, token: str) -> list[str]:
         """Vocab tokens prefix-related to token under the exact
@@ -1086,12 +1117,13 @@ class HybridGraphRetriever:
         # per-doc exact/stem tf and df exactly.
         token_maps: dict[str, dict[int, tuple[int, int]]] = {}
         for token in dict.fromkeys(q_tokens):
-            df_token = self._df.get(token, 0)
+            _exact_range = self._posting_range(token)
+            df_token = (_exact_range[1] - _exact_range[0]) if _exact_range else 0
             tf_map: dict[int, tuple[int, int]] = {}
             if len(token) >= 4:
                 for v in self._expanded_tokens(token):
-                    df_v = self._df.get(v, 0)
-                    start, end = self._postings[v]
+                    start, end = self._posting_range(v) or (0, 0)
+                    df_v = end - start
                     for pos in range(start, end):
                         doc_idx = self._posting_docs[pos]
                         prev = tf_map.get(doc_idx)
@@ -1105,9 +1137,9 @@ class HybridGraphRetriever:
                 # No BM25 stemming below len 4, but title-token hits
                 # use len>=3: expanded docs are candidates only.
                 for v in self._expanded_tokens(token):
-                    start, end = self._postings[v]
+                    start, end = self._posting_range(v) or (0, 0)
                     candidates.update(self._posting_docs[start:end])
-            exact = self._postings.get(token)
+            exact = self._posting_range(token)
             if exact is not None:
                 start, end = exact
                 for pos in range(start, end):
@@ -1136,9 +1168,9 @@ class HybridGraphRetriever:
             # overlapping the query (prefix-tolerant for Bangla suffixes
             # and OCR drift) outweigh body BM25, which generic page-
             # bucket titles and long chunks otherwise dilute.
-            _m = self._meta.get(node.id) or {}
-            title_text = _m.get("title_text", "")
-            title_tokens = _m.get("title_tokens") or set(_tokens(title_text))
+            _ct_text, title_tokens, _st_toks = (
+                self._meta[doc_idx] if doc_idx < len(self._meta)
+                else ("", frozenset(), frozenset()))
             # Exact chapter-name phrase in title/topic/heading/body
             # heading line: ordinal-only chapter_title metadata (e.g.
             # পঞ্চম অধ্যায়) hides real titles like সালোকসংশ্লেষণ /
@@ -1149,12 +1181,11 @@ class HybridGraphRetriever:
             # Chapter-title-only for exact phrase/long-token boost:
             # boundary chunks labelled Pattern contain Munafa headings
             # and previously outranked the Munafa chapter itself.
-            title_low = _m.get("ct_text") or _fold(title_text.lower())
+            title_low = _ct_text
             if any(len(b) >= 6 and b in title_low for b in bigrams):
                 score += 8.0  # exact chapter-name phrase
             elif any(len(t) >= 6 and t in title_low for t in qset):
                 score += 6.0  # exact long title token (সালোকসংশ্লেষণ/munafa)
-            _st_toks = _m.get("st_tokens") or set()
             if qset and _st_toks:
                 _sh = sum(1 for t in qset if t in _st_toks)
                 if _sh:

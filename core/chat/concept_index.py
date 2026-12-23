@@ -118,6 +118,14 @@ def _stem(token: str) -> str:
 
 
 def load_index() -> dict[str, Any]:
+    try:
+        from core.common.memory import idle_ttl, schedule_idle_unload
+
+        schedule_idle_unload(
+            "heading-index", idle_ttl("HEADING_INDEX_IDLE_SECONDS", 900),
+            lambda: _CACHE.pop("data", None))
+    except Exception:
+        pass
     if "data" not in _CACHE:
         try:
             raw = gzip.decompress(base64.b64decode(_DATA.read_text(encoding="utf-8")))

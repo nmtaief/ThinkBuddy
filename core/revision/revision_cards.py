@@ -59,6 +59,14 @@ def load_cards() -> list[dict[str, Any]]:
         logger.exception("revision cards dataset failed to load from %s", path)
     _CACHE["path"] = str(path)
     _CACHE["cards"] = cards
+    try:
+        from core.common.memory import idle_ttl, schedule_idle_unload
+
+        schedule_idle_unload(
+            "revision-cards", idle_ttl("REVISION_CARDS_IDLE_SECONDS", 900),
+            lambda: _CACHE.pop("cards", None))
+    except Exception:
+        pass
     return cards
 
 
