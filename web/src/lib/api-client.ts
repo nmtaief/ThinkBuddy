@@ -17,7 +17,7 @@ export async function csrfHeaders(): Promise<Record<string,string>> {
   }
   return csrf ? { "x-csrf-token": csrf } : {};
 }
-async function proxyFetch<T>(path: string, init?: RequestInit): Promise<T> {
+async function proxyFetch<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
   const method = (init?.method || "GET").toUpperCase();
   const csrf = method !== "GET" ? (await csrfHeaders())["x-csrf-token"] : null;
   const res = await fetch(`/api/proxy${path}`, {
@@ -34,6 +34,10 @@ async function proxyFetch<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!res.ok) {
+    // Stale demo token mid-session: fresh demo session, retry once.
+    if (res.status === 401 && !retried && (await reloginDemoIfStale())) {
+      return proxyFetch<T>(path, init, true);
+    }
     const err = await res.json().catch(() => ({}));
     const message =
       (typeof err.error === "string" && err.error) ||
@@ -56,6 +60,25 @@ async function proxyFetch<T>(path: string, init?: RequestInit): Promise<T> {
 // /api/proxy/v1/auth/*: the proxy allow-list has no auth/me, auth/demo or
 // auth/logout rule, so those calls 403'd -- which is why a page reload always
 // landed back on the login screen even with a valid session cookie.
+const DEMO_FLAG = "tb_was_demo";
+let demoReloginInFlight: Promise<boolean> | null = null;
+
+/** Stale demo session (e.g. SESSION_SECRET rotation invalidated the
+ * cookie): silently mint a fresh judges' demo session so home loads
+ * without a manual logout/login. Only when this browser was demo. */
+export async function reloginDemoIfStale(): Promise<boolean> {
+  try {
+    if (typeof localStorage === "undefined" || localStorage.getItem(DEMO_FLAG) !== "1") return false;
+  } catch { return false; }
+  if (!demoReloginInFlight) {
+    demoReloginInFlight = demoLogin("student")
+      .then(() => true)
+      .catch(() => false)
+      .finally(() => { demoReloginInFlight = null; });
+  }
+  return demoReloginInFlight;
+}
+
 async function getAuthStatus(): Promise<{ authenticated: boolean; user?: any }> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -63,8 +86,21 @@ async function getAuthStatus(): Promise<{ authenticated: boolean; user?: any }> 
         credentials: "same-origin",
         cache: "no-store",
       });
-      if (res.status === 401) return { authenticated: false };
-      if (res.ok) return res.json();
+      if (res.status === 401) {
+        if (await reloginDemoIfStale()) {
+          const retry = await fetch("/api/auth", { credentials: "same-origin", cache: "no-store" });
+          if (retry.ok) return retry.json();
+        }
+        return { authenticated: false };
+      }
+      if (res.ok) {
+        const data = await res.json();
+        try {
+          if (data?.user?.is_demo) localStorage.setItem(DEMO_FLAG, "1");
+          else if (data?.authenticated) localStorage.removeItem(DEMO_FLAG);
+        } catch { /* ignore */ }
+        return data;
+      }
       if (res.status < 500) return { authenticated: false };
     } catch {
       // Transient network error: retry once before showing the login screen.
@@ -83,6 +119,12 @@ async function demoLogin(role: string): Promise<{ user: any }> {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  try {
+    localStorage.setItem(DEMO_FLAG, "1");
+    // A stale local schedule from an earlier demo setup collapsed home
+    // to one subject block; demo routine comes from the backend sample.
+    localStorage.removeItem("tb_active_schedule");
+  } catch { /* storage unavailable */ }
   return data;
 }
 
@@ -105,6 +147,7 @@ async function logout(): Promise<{ status: string }> {
     headers: csrf ? { "x-csrf-token": csrf } : {},
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  try { localStorage.removeItem(DEMO_FLAG); } catch { /* ignore */ }
   return { status: "ok" };
 }
 
