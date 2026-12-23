@@ -34,7 +34,7 @@ from sqlalchemy import text
 
 from core.auth.models import User
 from core.auth.provider import FirebaseAuthProvider, get_auth_provider
-from core.auth.tokens import hash_link_code
+from core.auth.tokens import hash_link_code, hash_token
 from core.common.config import settings
 from core.common.database import AsyncSessionLocal
 from core.common.policy import can_access_student
@@ -268,6 +268,26 @@ async def test_refresh_token_reuse_detection_revokes_all_sessions(
     assert res_ref1.status_code == 200
     refresh_token_v2 = res_ref1.json()["refresh_token"]
     assert refresh_token_v2 != refresh_token_v1
+
+    # 2a. Immediate reuse = concurrent rotation race (parallel BFF calls):
+    # grace window issues a fresh pair instead of revoking everything.
+    res_race = await gateway_client.post(
+        "/v1/auth/refresh",
+        json={"refresh_token": refresh_token_v1},
+        headers=CLIENT_HEADERS_ANDROID,
+    )
+    assert res_race.status_code == 200
+
+    # Backdate the rotation beyond the grace window, then replay = attack.
+    async with AsyncSessionLocal() as db:
+        await db.execute(
+            text(
+                "UPDATE sessions SET revoked_at = NOW() - INTERVAL '10 minutes' "
+                "WHERE refresh_token_hash = :h"
+            ),
+            {"h": hash_token(refresh_token_v1)},
+        )
+        await db.commit()
 
     # 2. Attacker / replay attempt: reuse the already rotated refresh_token_v1!
     res_reuse = await gateway_client.post(

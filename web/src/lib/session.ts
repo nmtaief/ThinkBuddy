@@ -9,7 +9,10 @@ export const SESSION_COOKIE_NAME = "tb_session";
 export const SESSION_DATA_COOKIE_NAME = "tb_session_data";
 export const CSRF_COOKIE_NAME = "tb_csrf";
 export const CSRF_HEADER_NAME = "x-csrf-token";
-export const IDLE_TIMEOUT_SECONDS = 30 * 60;
+// Idle == absolute: a student reading notes for 30+ min then tapping
+// Revision found the session deleted while the UI still looked logged
+// in, and every panel failed with "Valid Bearer token is required".
+export const IDLE_TIMEOUT_SECONDS = 7 * 24 * 60 * 60;
 export const ABSOLUTE_TIMEOUT_SECONDS = 7 * 24 * 60 * 60;
 
 export interface StoredSession {

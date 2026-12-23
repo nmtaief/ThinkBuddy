@@ -152,6 +152,15 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
   }
 
   const session = await getSession();
+  // No session: never forward unauthenticated (upstream replies with the
+  // raw "Valid Bearer token is required" shown to students). Friendly 401
+  // lets the client send the user back to login.
+  if (!session?.accessToken && endpoint !== "client/config" && endpoint !== "curriculum/subjects") {
+    return NextResponse.json(
+      { error: { code: "SESSION_EXPIRED", message: "Your session expired. Please log in again." } },
+      { status: 401 }
+    );
+  }
 
   // 4. Block assessed quizzes at BFF layer per Rule 4, 05_SECURE_QUIZ.md, and P08 requirements
   if (endpoint.includes("attempts") && req.method === "POST") {
