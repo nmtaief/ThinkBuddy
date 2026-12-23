@@ -725,9 +725,23 @@ export default function Home() {
                 <PracticeView key={practiceMode} lang={lang} config={config}
                   studentId={user.student_id || user.id} initialMode={practiceMode} />
               )}
-              {currentTab === "chat" && (
-                <AIChatView lang={lang} initialClass={user.class_level} isDemo={!!user.is_demo} />
-              )}
+              {currentTab === "chat" && (user.is_demo ? (
+                <section className="app-card" style={{ maxWidth: 560, margin: "48px auto", padding: 32, textAlign: "center" }}>
+                  <h2 style={{ margin: "0 0 10px" }}>
+                    {lang === "bn" ? "বাডি ব্যবহার করতে লগইন করো" : "Login to use Buddy"}
+                  </h2>
+                  <p style={{ margin: "0 0 20px", color: "var(--color-text-muted, #5b6b5f)", lineHeight: 1.6 }}>
+                    {lang === "bn"
+                      ? "ডেমো মোডে রুটিন, প্র্যাকটিস, রিভিশন আর নোট দেখা যাবে। AI Buddy ব্যবহার করতে নিজের অ্যাকাউন্টে লগইন বা সাইন আপ করো।"
+                      : "Demo mode can explore routine, practice, revision and notes. Log in or sign up with your own account to use AI Buddy."}
+                  </p>
+                  <button type="button" className="btn-primary touch-target" onClick={handleLogout}>
+                    {lang === "bn" ? "লগইন / সাইন আপ" : "Login / Sign up"}
+                  </button>
+                </section>
+              ) : (
+                <AIChatView lang={lang} initialClass={user.class_level} isDemo={false} />
+              ))}
               {currentTab === "progress" && <ProgressView lang={lang} studentId={user.student_id || user.id} onNavigateToRevision={() => setCurrentTab("revision")} />}
               {currentTab === "revision" && (
                 <RevisionQueueView
