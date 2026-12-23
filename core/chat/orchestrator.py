@@ -2088,6 +2088,23 @@ class ChatOrchestrator:
             document_context=payload.document_context,
         )
 
+        # 5c. Exact math exercise index: chapter/exercise question
+        # numbers are OCR-corrupted in graph chunks (Q3 -> glyph), so
+        # BM25 misses them; the parsed অনুশীলনী index hits exactly.
+        try:
+            from core.chat.math_exercise_index import exercise_chunk, lookup_exercise
+
+            _ex_hit = lookup_exercise(
+                effective_content,
+                class_level=effective_scope.get("class_level"),
+                subject=effective_scope.get("subject") or extracted_intent.subject,
+            )
+            if _ex_hit:
+                chunks = [exercise_chunk(_ex_hit)] + list(chunks or [])
+                confidence = max(confidence or 0.0, 0.95)
+        except Exception:
+            pass
+
         # 6. Weak/topic-only retrieval: DeepSeek knowledge fallback,
         # labelled not-textbook, clarifying question, no citations.
         if confidence < CONFIDENCE_THRESHOLD or not chunks:
@@ -2725,6 +2742,21 @@ class ChatOrchestrator:
                              "chapter": effective_scope.get("chapter")},
             document_context=payload.document_context,
         )
+
+        # Exact math exercise index hit (see streaming path 5c).
+        try:
+            from core.chat.math_exercise_index import exercise_chunk, lookup_exercise
+
+            _ex_hit = lookup_exercise(
+                effective_content,
+                class_level=effective_scope.get("class_level"),
+                subject=effective_scope.get("subject") or extracted_intent.subject,
+            )
+            if _ex_hit:
+                chunks = [exercise_chunk(_ex_hit)] + list(chunks or [])
+                confidence = max(confidence or 0.0, 0.95)
+        except Exception:
+            pass
 
         # 4. Weak/topic-only retrieval: DeepSeek knowledge fallback,
         # labelled not-textbook, clarifying question, no citations.
