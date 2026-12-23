@@ -40,7 +40,8 @@ _KEEP_PROPS = {
     "exercise_kind", "heading_texts", "is_answer_key", "is_chapter_opener",
     "is_front_matter", "is_toc", "lesson_number", "printed_page",
     "question_numbers", "question_type", "subject", "subsection_id",
-    "subsection_title", "topic", "true_page_start", "unit_number",
+    "subsection_title", "topic", "true_page_start", "true_page_end",
+    "chunk_node_id", "page_offset", "book_key", "unit_number",
     "stream", "language",
 }
 
