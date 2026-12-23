@@ -175,7 +175,7 @@ function HomeSkeleton({ lang }: { lang: string }) {
 
 export default function Home() {
   const [lang, setLang] = useState<Language>(() => (typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "bn"));
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "dark">(() => (typeof document !== "undefined" && document.documentElement.dataset.theme === "dark" ? "dark" : "light"));
   const [user, setUser] = useState<SessionUser | null>(null);
   const [isBooting, setIsBooting] = useState(true);
   const [isFirebaseModalOpen, setFirebaseModalOpen] = useState(false);
@@ -399,6 +399,7 @@ export default function Home() {
         document.documentElement.setAttribute("data-theme", next);
         document.documentElement.style.colorScheme = next;
         document.documentElement.classList.toggle("dark", next === "dark");
+        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "dark" ? "#111613" : "#f4f7f2");
       }
       try {
         localStorage.setItem("tb_theme", next);
@@ -411,8 +412,8 @@ export default function Home() {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const startViewTransition = (document as any).startViewTransition?.bind(document);
     if (!reduced && typeof startViewTransition === "function") {
-      const x = event?.clientX ?? window.innerWidth - 48;
-      const y = event?.clientY ?? 32;
+      const x = event?.clientX || window.innerWidth - 48;
+      const y = event?.clientY || 32;
       const r = Math.hypot(
         Math.max(x, window.innerWidth - x),
         Math.max(y, window.innerHeight - y),
@@ -427,7 +428,7 @@ export default function Home() {
       transition?.finished?.then(cleanup).catch(cleanup);
     } else if (!reduced) {
       document.documentElement.classList.add("tb-theme-fading");
-      apply();
+      requestAnimationFrame(() => requestAnimationFrame(apply));
       window.setTimeout(
         () => document.documentElement.classList.remove("tb-theme-fading"),
         400,

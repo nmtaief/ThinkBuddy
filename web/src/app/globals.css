@@ -1639,3 +1639,60 @@ input[type="checkbox"],input[type="radio"]{min-height:0!important;width:20px;hei
 .tb-note-personal{margin-top:12px;padding:14px 16px;border-radius:14px;border:1px solid var(--tb-line);background:var(--tb-wash,var(--tb-surface))}
 .tb-note-personal-title{font-size:14.5px;font-weight:600;color:var(--tb-ink);margin:0 0 8px}
 @media(pointer:coarse){.tb-note-style{min-height:44px}}
+
+/* ============================================================
+   Dark-mode audit fix (2026-12-23): root overrides for classes
+   that escaped the remap net (opacity/state variants, 100/200
+   shades, white-on-pale-accent), inputs, skeleton, chips.
+   ============================================================ */
+.tb-quizsheet-start{color:var(--tb-on-accent)!important}
+.tb-topbox--warn .is-chosen{color:var(--tb-on-highlight)!important}
+[data-theme="dark"] .text-slate-500,[data-theme="dark"] .text-gray-500{color:var(--tb-muted)!important}
+/* opacity-variant surfaces (mascot bubble bg-white/95 etc.) */
+[data-theme="dark"] [class*="bg-white/"]{background-color:color-mix(in srgb,var(--tb-surface) 94%,transparent)!important}
+[data-theme="dark"] [class*="bg-slate-50/"],[data-theme="dark"] [class*="bg-gray-50/"],
+[data-theme="dark"] [class*="bg-slate-100/"],[data-theme="dark"] [class*="bg-gray-100/"]{background-color:var(--tb-wash)!important}
+[data-theme="dark"] .border-t-white{border-top-color:var(--tb-surface)!important}
+[data-theme="dark"] [class*="border-white/"]{border-color:var(--tb-line)!important}
+[data-theme="dark"] .text-black{color:var(--tb-ink)!important}
+/* 100/200 hue backgrounds -> washes */
+[data-theme="dark"] .bg-emerald-100,[data-theme="dark"] .bg-emerald-200,[data-theme="dark"] .bg-green-100,[data-theme="dark"] .bg-green-200,[data-theme="dark"] .bg-teal-100,[data-theme="dark"] .bg-teal-200,[data-theme="dark"] .bg-purple-50,[data-theme="dark"] .bg-purple-100{background-color:var(--tb-accent-wash)!important}
+[data-theme="dark"] .bg-blue-100,[data-theme="dark"] .bg-blue-200,[data-theme="dark"] .bg-indigo-100,[data-theme="dark"] .bg-indigo-200,[data-theme="dark"] .bg-sky-100,[data-theme="dark"] .bg-sky-200,[data-theme="dark"] .bg-cyan-100,[data-theme="dark"] .bg-cyan-200{background-color:var(--tb-highlight-wash)!important}
+[data-theme="dark"] .bg-amber-100,[data-theme="dark"] .bg-amber-200,[data-theme="dark"] .bg-yellow-100,[data-theme="dark"] .bg-yellow-200,[data-theme="dark"] .bg-orange-100,[data-theme="dark"] .bg-orange-200{background-color:var(--tb-pop-wash)!important}
+[data-theme="dark"] .bg-red-100,[data-theme="dark"] .bg-red-200,[data-theme="dark"] .bg-rose-100,[data-theme="dark"] .bg-rose-200,[data-theme="dark"] .bg-pink-100,[data-theme="dark"] .bg-pink-200{background-color:var(--tb-wrong-wash)!important}
+/* dark text shades on washes */
+[data-theme="dark"] .text-rose-800,[data-theme="dark"] .text-rose-900,[data-theme="dark"] .text-red-800,[data-theme="dark"] .text-red-900{color:var(--tb-wrong)!important}
+[data-theme="dark"] .text-emerald-800,[data-theme="dark"] .text-emerald-900,[data-theme="dark"] .text-green-800,[data-theme="dark"] .text-teal-600,[data-theme="dark"] .text-purple-600{color:var(--tb-accent)!important}
+[data-theme="dark"] .text-amber-500,[data-theme="dark"] .text-amber-600,[data-theme="dark"] .text-orange-500{color:var(--tb-pop)!important}
+[data-theme="dark"] .text-rose-500,[data-theme="dark"] .text-red-500{color:var(--tb-wrong)!important}
+[data-theme="dark"] .text-indigo-500,[data-theme="dark"] .text-blue-500{color:var(--tb-highlight)!important}
+/* bright borders/dividers */
+[data-theme="dark"] .border-slate-300,[data-theme="dark"] .border-gray-300,[data-theme="dark"] .border-slate-200,[data-theme="dark"] .border-gray-200{border-color:var(--tb-line)!important}
+[data-theme="dark"] [class*="border-amber-2"],[data-theme="dark"] [class*="border-blue-2"],[data-theme="dark"] [class*="border-emerald-2"],[data-theme="dark"] [class*="border-indigo-2"],[data-theme="dark"] [class*="border-purple-2"],[data-theme="dark"] [class*="border-rose-2"],[data-theme="dark"] [class*="border-teal-2"]{border-color:var(--tb-line)!important}
+[data-theme="dark"] .divide-slate-100>:not([hidden])~:not([hidden]),[data-theme="dark"] .divide-gray-100>:not([hidden])~:not([hidden]){border-color:var(--tb-line)!important}
+/* state variants: hover/even pastel flashes */
+[data-theme="dark"] [class*="hover:bg-slate-"]:hover,[data-theme="dark"] [class*="hover:bg-gray-"]:hover,[data-theme="dark"] [class*="hover:bg-blue-"]:hover,[data-theme="dark"] [class*="hover:bg-indigo-"]:hover,[data-theme="dark"] [class*="hover:bg-emerald-"]:hover,[data-theme="dark"] [class*="hover:bg-amber-"]:hover{background-color:var(--tb-wash)!important}
+[data-theme="dark"] [class*="hover:bg-rose-"]:hover,[data-theme="dark"] [class*="hover:bg-red-"]:hover{background-color:var(--tb-wrong-wash)!important}
+[data-theme="dark"] [class*="hover:text-slate-"]:hover,[data-theme="dark"] [class*="hover:text-gray-"]:hover{color:var(--tb-ink)!important}
+[data-theme="dark"] [class*="even:bg-"]:nth-child(even){background-color:var(--tb-wash)!important}
+[data-theme="dark"] [class*="odd:bg-"]:nth-child(odd){background-color:transparent!important}
+/* gradient children white text */
+[data-theme="dark"] [class*="bg-gradient-to-"] .text-white{color:var(--tb-on-accent)!important}
+[data-theme="dark"] [class*="bg-gradient-to-"].from-slate-900 .text-white{color:#ffffff!important}
+/* inputs: placeholder, autofill, caret, accent, visible focus ring */
+input,select,textarea{caret-color:var(--tb-accent)}
+::placeholder{color:var(--tb-muted);opacity:.8}
+input:-webkit-autofill,input:-webkit-autofill:focus{-webkit-text-fill-color:var(--tb-ink);-webkit-box-shadow:0 0 0 1000px var(--tb-surface) inset;transition:background-color 9999s}
+input[type="checkbox"],input[type="radio"],input[type="range"]{accent-color:var(--tb-accent)}
+input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--tb-highlight) 55%,transparent);outline-offset:1px}
+/* skeleton: visible line, soft shimmer in dark */
+.tb-skeleton-line,.tb-skeleton-circle{background:color-mix(in srgb,var(--tb-ink) 14%,var(--tb-surface))}
+[data-theme="dark"] .tb-skeleton-line::after,[data-theme="dark"] .tb-skeleton-circle::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent)}
+/* neumorphism cards keep an edge in dark */
+[data-theme="dark"] .content-area .card,[data-theme="dark"] .tb-home-mini,[data-theme="dark"] .tb-quizsheet-opt{border-color:var(--tb-line)!important}
+/* chips: don't kill semantic/avatar fills */
+.content-area span.rounded-full[class*="bg-"]{background-color:revert;color:revert}
+/* view-transition wipe scoped to theme toggle only */
+html:not(.tb-theme-wipe)::view-transition-old(root),html:not(.tb-theme-wipe)::view-transition-new(root){animation:revert;mix-blend-mode:revert}
+/* logo JPEG tile edge in dark (exact logo untouched) */
+[data-theme="dark"] .tb-wordmark img{border-color:var(--tb-line)}

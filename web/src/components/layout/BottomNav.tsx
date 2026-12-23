@@ -45,7 +45,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ role, currentTab, onSelect
         justifyContent: "space-around",
         alignItems: "flex-start",
         paddingTop: 8,
-        height: 64,
+        height: "calc(64px + env(safe-area-inset-bottom, 0px))",
         zIndex: 9999,
         boxShadow: "none",
       }}

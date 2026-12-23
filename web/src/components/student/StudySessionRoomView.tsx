@@ -1272,7 +1272,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                               fontSize: "var(--text-xs)",
                               fontWeight: 700,
                               backgroundColor: isSelected ? "var(--color-primary)" : "transparent",
-                              color: isSelected ? "#ffffff" : "var(--color-text-muted)",
+                              color: isSelected ? "var(--color-text-inverse)" : "var(--color-text-muted)",
                             }}
                           >
                             {lang === "bn" ? fmtNum(lang, optIdx + 1) : optIdx + 1}
@@ -1341,8 +1341,8 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                                   padding: "5px 12px",
                                   borderRadius: "var(--radius-full)",
                                   border: "1px solid rgba(16, 185, 129, 0.45)",
-                                  backgroundColor: isThisSpeaking ? "var(--tb-accent)" : "#ffffff",
-                                  color: isThisSpeaking ? "#ffffff" : "var(--tb-accent)",
+                                  backgroundColor: isThisSpeaking ? "var(--tb-accent)" : "var(--tb-surface)",
+                                  color: isThisSpeaking ? "var(--color-text-inverse)" : "var(--tb-accent)",
                                   fontSize: "11px",
                                   fontWeight: 700,
                                   cursor: "pointer",
@@ -1424,8 +1424,8 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
                                 padding: "6px 14px",
                                 borderRadius: "var(--radius-full)",
                                 border: "1px solid rgba(220, 38, 38, 0.4)",
-                                backgroundColor: isThisSpeaking ? "var(--tb-wrong)" : "#ffffff",
-                                color: isThisSpeaking ? "#ffffff" : "var(--tb-wrong)",
+                                backgroundColor: isThisSpeaking ? "var(--tb-wrong)" : "var(--tb-surface)",
+                                color: isThisSpeaking ? "var(--color-text-inverse)" : "var(--tb-wrong)",
                                 fontSize: "11px",
                                 fontWeight: 700,
                                 cursor: "pointer",
