@@ -3,6 +3,7 @@ import "./globals.css";
 import BackgroundLayer from "../components/BackgroundLayer";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://thinkbuddy-web.vercel.app"),
   title: "ThinkBuddy – Smart Learning Companion",
   description:
     "Smart routine, practice quiz and AI textbook companion for Class 6–10 NCTB students.",
@@ -10,6 +11,23 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
   icons: {
     icon: "/favicon.ico",
+    apple: "/icon.svg",
+  },
+  openGraph: {
+    title: "ThinkBuddy – Smart Learning Companion",
+    description:
+      "Smart routine, practice quiz and AI textbook companion for Class 6–10 NCTB students.",
+    url: "https://thinkbuddy-web.vercel.app",
+    siteName: "ThinkBuddy",
+    type: "website",
+    images: [{ url: "/icon.svg", alt: "ThinkBuddy logo" }],
+  },
+  twitter: {
+    card: "summary",
+    title: "ThinkBuddy – Smart Learning Companion",
+    description:
+      "Smart routine, practice quiz and AI textbook companion for Class 6–10 NCTB students.",
+    images: ["/icon.svg"],
   },
 };
 
@@ -18,7 +36,10 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  themeColor: "#f4f7f2",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4f7f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#111613" },
+  ],
 };
 
 export default function RootLayout({
