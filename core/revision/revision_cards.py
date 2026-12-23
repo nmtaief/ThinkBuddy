@@ -398,7 +398,7 @@ def match_study_topic(state: dict[str, Any] | None, card: dict[str, Any]) -> dic
     curriculum Bangla/English chapter-title bridge, same chapter
     number, or unique best title-token overlap. Ambiguity = no nudge.
     """
-    topics = [
+    topics: list[dict[str, Any]] = [
         t for t in (state or {}).get("topics") or [] if _subject_compat(card.get("subject"), t)
     ]
     if not topics:
@@ -431,7 +431,7 @@ def match_study_topic(state: dict[str, Any] | None, card: dict[str, Any]) -> dic
         titles.discard("")
         return titles
 
-    exact = [t for t in topics if _topic_titles(t) & card_titles]
+    exact: list[dict[str, Any]] = [t for t in topics if _topic_titles(t) & card_titles]
     if len(exact) == 1:
         return exact[0]
     if len(exact) > 1:

@@ -1761,9 +1761,11 @@ async def test_role_based_access_control_rule_9(gateway_client: AsyncClient) -> 
     student_id = res_s.json()["user"]["id"]
     headers_s = {**CLIENT_HEADERS_ANDROID, "Authorization": f"Bearer {token_s}"}
 
-    # Student trying parent routes -> 403 FORBIDDEN
+    # Same-credentials parent view: student sees only own dashboard;
+    # parent-only export stays 403.
     res_s_parent = await gateway_client.get("/v1/parents/me/dashboard", headers=headers_s)
-    assert res_s_parent.status_code == 403
+    assert res_s_parent.status_code == 200
+    assert [s["student"]["student_id"] for s in res_s_parent.json()["students"]] == [student_id]
 
     res_s_export = await gateway_client.post("/v1/parents/me/export", headers=headers_s)
     assert res_s_export.status_code == 403
