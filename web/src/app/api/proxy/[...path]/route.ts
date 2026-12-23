@@ -56,6 +56,10 @@ export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "study_note_detail", pattern: /^study-notes\/[^/]+$/, methods: ["GET"] },
   { name: "daily_notes_today", pattern: /^daily-notes\/today$/, methods: ["GET"] },
   { name: "daily_notes_settings", pattern: /^daily-notes\/settings$/, methods: ["PUT"] },
+  { name: "topper_parts_meta", pattern: /^topper-parts\/meta$/, methods: ["GET"] },
+  { name: "topper_parts_list", pattern: /^topper-parts$/, methods: ["GET"] },
+  { name: "topper_part_progress", pattern: /^topper-parts\/[^/]+\/progress$/, methods: ["POST"] },
+  { name: "topper_part_detail", pattern: /^topper-parts\/[^/]+$/, methods: ["GET"] },
 ];
 
 export function matchEndpointRule(endpoint: string): EndpointRule | undefined {
