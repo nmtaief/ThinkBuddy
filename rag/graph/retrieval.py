@@ -886,8 +886,24 @@ class HybridGraphRetriever:
                 self._ct_postings, self._ct_vocab, self._scope_chunks)
 
     def _build_index(self) -> None:
-        docs: list[tuple[Node, Counter[str], int]] = []  # counters folded into postings below
+        # Single streaming pass. The old build retained a Counter per
+        # doc (~26k dicts) AND duplicate Python-list postings, peaking
+        # several hundred MB over the graph itself and OOM-killing
+        # Core on the 1GB container after PR #168 (restart loop,
+        # gateway up / core unreachable). Now each doc's Counter is
+        # folded straight into compact array('i')/array('H') postings
+        # and dropped; meta/scope/votes are built in the same pass.
+        docs: list[tuple[Node, None, int]] = []
         total = 0
+        raw: dict[str, tuple[array, array]] = {}
+        ct_raw: dict[str, array] = {}
+        votes: dict[str, Counter] = {}
+        _ct_cache: dict[str, str] = {}
+        _tt_cache: dict[frozenset, frozenset] = {}
+        _st_cache: dict[frozenset, frozenset] = {}
+        self._meta = []
+        scope: dict[tuple, list[tuple[int, Node]]] = {}
+        seen_by_scope: dict[tuple, set] = {}
         # Audit: Example/Exercise/Formula nodes mostly carry no text;
         # content lives in linked Chunk. Do NOT index duplicate full-text
         # docs (OOM on 1GB); tag linked chunk doc with type instead.
@@ -959,28 +975,26 @@ class HybridGraphRetriever:
             counts = Counter(_tokens(text))
             if not counts:
                 continue
-            docs.append((node, counts, sum(counts.values())))
-            total += sum(counts.values())
-        self._index = docs
-        self._avg_len = (total / len(docs)) if docs else 1.0
-        # Precompute per-node metadata once (was recomputed per query)
-        # and per-book printed_page offset by header vote (audit:
-        # offset -4 in 50/59 Bangla books, 68.4% of chunks).
-        votes: dict[str, Counter] = {}
-        _ct_cache: dict[str, str] = {}
-        _tt_cache: dict[frozenset, frozenset] = {}
-        _st_cache: dict[frozenset, frozenset] = {}
-        self._meta = []
-        for node, _c, _l in docs:
-            props = node.properties
-            text = str(props.get("text", ""))
-            headings = extract_headings(text)
+            idx = len(docs)
+            length = sum(counts.values())
+            docs.append((node, None, length))
+            total += length
+            for token, tf in counts.items():
+                entry = raw.get(token)
+                if entry is None:
+                    entry = raw[token] = (array("i"), array("H"))
+                entry[0].append(idx)
+                entry[1].append(min(tf, 65535))
+            del counts, text
+            # Per-node metadata (was a second pass) + per-book
+            # printed_page offset by header vote (audit: offset -4 in
+            # 50/59 Bangla books, 68.4% of chunks).
             _ct = str(props.get("chapter_title_clean") or props.get("chapter_title", ""))
             _st = str(props.get("subsection_title", ""))
             title_text = " ".join([_ct, _translit_variants(_ct), _st,
                                    _translit_variants(_st),
                                    str(props.get("topic", "")), " ".join(headings)])
-            headers = _header_pages(text)
+            headers = _header_pages(str(props.get("text", "")))
             ct_text = _fold((_ct + " " + _translit_variants(_ct)).lower())
             ct_text = _ct_cache.setdefault(ct_text, ct_text)
             tt = frozenset(_tokens(title_text))
@@ -988,73 +1002,60 @@ class HybridGraphRetriever:
             st = frozenset(_tokens(_st + " " + _translit_variants(_st)))
             st = _st_cache.setdefault(st, st)
             self._meta.append((ct_text, tt, st))
+            for token in set(_tokens(ct_text)):
+                ct_entry = ct_raw.get(token)
+                if ct_entry is None:
+                    ct_entry = ct_raw[token] = array("i")
+                ct_entry.append(idx)
             stored = _as_int(props.get("printed_page"))
             book = str(props.get("book_id") or props.get("book_name") or "")
             if stored is not None and book:
                 for h in headers:
                     if abs(h - stored) <= 12:
                         votes.setdefault(book, Counter())[h - stored] += 1
+            # Structured-search scope pools, deduped exactly as the old
+            # per-query scan deduped (first chunk per text prefix wins,
+            # index order preserved).
+            if node.type == "Chunk" and props.get("text"):
+                key = (_as_int(props.get("class_level")),
+                       str(props.get("subject") or "").lower())
+                seen = seen_by_scope.setdefault(key, set())
+                text_key = hash(str(props.get("text", ""))[:400])
+                if text_key not in seen:
+                    seen.add(text_key)
+                    scope.setdefault(key, []).append((idx, node))
+        del _types_by_chunk, _ct_cache, _tt_cache, _st_cache, seen_by_scope
+        self._index = docs
+        self._avg_len = (total / len(docs)) if docs else 1.0
         self._page_offset = {}
         for book, counter in votes.items():
             off, cnt = counter.most_common(1)[0]
             if cnt >= 5 and cnt >= 0.5 * sum(counter.values()):
                 self._page_offset[book] = off
-        self._build_inverted_index(docs)
-
-    def _build_inverted_index(self, docs) -> None:
-        raw: dict[str, tuple[list, list]] = {}
-        for idx, (_node, counts, _length) in enumerate(docs):
-            for token, tf in counts.items():
-                entry = raw.get(token)
-                if entry is None:
-                    entry = raw[token] = ([], [])
-                entry[0].append(idx)
-                entry[1].append(tf)
+        del votes
+        # Concatenate per-token array postings in sorted-vocab order,
+        # freeing each token's arrays as it is copied.
         self._vocab = sorted(raw)
         self._postings = {}
         posting_docs = array("i")
         posting_tf = array("H")
         starts = array("i")
         for i, token in enumerate(self._vocab):
-            doc_list, tf_list = raw[token]
+            doc_arr, tf_arr = raw.pop(token)
             starts.append(len(posting_docs))
-            posting_docs.extend(doc_list)
-            posting_tf.extend(min(tf, 65535) for tf in tf_list)
+            posting_docs.extend(doc_arr)
+            posting_tf.extend(tf_arr)
             self._postings[token] = i
         starts.append(len(posting_docs))
         self._posting_starts = starts
         self._posting_docs, self._posting_tf = posting_docs, posting_tf
+        del raw
         # Chapter-title substring-boost candidates.
-        ct_raw: dict[str, list] = {}
-        for idx, (node, _c, _l) in enumerate(docs):
-            ct_text = self._meta[idx][0] if idx < len(self._meta) else ""
-            for token in set(_tokens(ct_text)):
-                ct_raw.setdefault(token, []).append(idx)
         self._ct_vocab = sorted(ct_raw)
-        self._ct_postings = {t: array("i", v) for t, v in ct_raw.items()}
-        # Structured-search scope pools, deduped exactly as the old
-        # per-query scan deduped (first chunk per text prefix wins,
-        # index order preserved).
-        scope: dict[tuple, list[tuple[int, Node]]] = {}
-        seen_by_scope: dict[tuple, set] = {}
-        for idx, (node, _c, _l) in enumerate(docs):
-            if node.type != "Chunk" or not node.properties.get("text"):
-                continue
-            props = node.properties
-            key = (_as_int(props.get("class_level")),
-                   str(props.get("subject") or "").lower())
-            seen = seen_by_scope.setdefault(key, set())
-            text_key = hash(str(props.get("text", ""))[:400])
-            if text_key in seen:
-                continue
-            seen.add(text_key)
-            scope.setdefault(key, []).append((idx, node))
+        self._ct_postings = ct_raw
         self._scope_chunks = scope
-        # Drop the per-doc Counters: postings now carry every tf.
-        self._index = [(node, None, length) for node, _c, length in docs]
-        # Return the build peak (counters/raw postings) to the OS;
-        # otherwise RSS stays at the transient high-water mark.
-        del raw, ct_raw, scope, seen_by_scope
+        # Return the build peak to the OS; otherwise RSS stays at the
+        # transient high-water mark.
         try:
             import ctypes
             import gc
