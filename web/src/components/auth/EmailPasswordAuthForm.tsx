@@ -74,12 +74,15 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess }: EmailPas
           const msg = typeof data.error === "string" ? data.error : data.error?.message;
           setError(msg ? localizeText(lang, msg) : L(lang, "অনুরোধ সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।", "The request could not be completed. Please try again."));
         }
+        setLoading(false);
+        setStatusMessage(null);
         return;
       }
+      // Success unmounts this form as the app swaps in; don't toggle
+      // loading state in the same commit as the tree swap.
       onSuccess(data.user);
     } catch {
       setError(L(lang, "সার্ভারের সাথে সংযোগ করা যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।", "Could not connect to the server. Please try again shortly."));
-    } finally {
       setLoading(false);
       setStatusMessage(null);
     }

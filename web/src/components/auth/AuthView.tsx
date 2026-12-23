@@ -109,11 +109,13 @@ export const AuthView: React.FC<AuthViewProps> = ({
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "Demo login failed");
+      // On success this whole view unmounts as the app swaps in; keep the
+      // loading overlay up through the swap instead of removing it in the
+      // same commit (a removeChild race crashed demo login for some users).
       if (onGoogleSuccess && d.user) onGoogleSuccess(d.user);
       else window.location.reload();
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Demo login failed");
-    } finally {
       setIsLoading(false);
     }
   };
