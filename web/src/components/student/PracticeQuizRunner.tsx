@@ -11,7 +11,7 @@ import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
 import { AskAiButton } from "@/components/student/AskAiButton";
 import { genericExplanation } from "@/lib/quiz-help";
 import { useVoiceBuddy } from "@/hooks/useVoiceBuddy";
-import { AlertCircle, CheckCircle, XCircle, ArrowRight, Smartphone, BookOpen, Sparkles, Check, HelpCircle, Volume2, Square } from "lucide-react";
+import { AlertCircle, CheckCircle, XCircle, ArrowRight, BookOpen, Sparkles, Check, HelpCircle, Volume2, Square } from "lucide-react";
 import { CheckmarkDraw } from "@/components/fx/CheckmarkDraw";
 
 interface PracticeQuizRunnerProps {
@@ -20,10 +20,10 @@ interface PracticeQuizRunnerProps {
   studentId?: string;
 }
 
-export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, config, studentId }) => {
+export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, studentId }) => {
   const t = translations[lang];
 
-  const [activeTab, setActiveTab] = useState<"practice" | "cq_exam" | "assessed_notice">("practice");
+  const [activeTab, setActiveTab] = useState<"practice" | "cq_exam">("practice");
   const [attempt, setAttempt] = useState<QuizAttempt | null>(null);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ isCorrect: boolean } | null>(null);
@@ -230,12 +230,6 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
         >
           <BookOpen size={16} />
           <span>{lang === "bn" ? "সৃজনশীল ক ও খ" : "CQ ক & খ"}</span>
-        </button>
-        <button
-          onClick={() => setActiveTab("assessed_notice")}
-          className={activeTab === "assessed_notice" ? "btn-primary touch-target" : "btn-secondary touch-target"}
-        >
-          {t.student.assessedQuizBlockedTitle}
         </button>
       </div>
 
@@ -461,72 +455,6 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
               );
             });
           })()}
-        </div>
-      )}
-
-      {/* Assessed Quiz Blocking Card */}
-      {activeTab === "assessed_notice" && (
-        <div
-          className="card"
-          style={{
-            borderLeft: "6px solid var(--color-primary)",
-            padding: "var(--space-6)",
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--space-4)",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: "var(--radius-full)",
-                backgroundColor: "var(--color-primary-surface)",
-                color: "var(--color-primary)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Smartphone size={24} />
-            </div>
-            <div>
-              <h3 style={{ fontSize: "var(--text-lg)", fontWeight: 700 }}>
-                {(lang === "bn" ? config?.assessed_quiz_banner?.title_bn : config?.assessed_quiz_banner?.title_en) ||
-                  t.student.assessedQuizBlockedTitle}
-              </h3>
-              <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-secondary)" }}>
-                {(lang === "bn" ? config?.assessed_quiz_banner?.body_bn : config?.assessed_quiz_banner?.body_en) ||
-                  "ThinkBuddy অ্যান্ড্রয়েড অ্যাপ শীঘ্রই আসছে। অ্যাপ প্রকাশ না হওয়া পর্যন্ত মূল্যায়ন কুইজ সাময়িকভাবে স্থগিত।"}
-              </p>
-            </div>
-          </div>
-
-          <div
-            style={{
-              backgroundColor: "var(--color-surface-hover)",
-              padding: "var(--space-4)",
-              borderRadius: "var(--radius-md)",
-              fontSize: "var(--text-sm)",
-              lineHeight: 1.6,
-            }}
-          >
-             {L(lang, "মূল্যায়ন কুইজ অ্যাপে পাওয়া যায় — ওয়েবে শুধু অনুশীলনী কুইজ।", "Assessed quiz is in the app — web is practice quiz only.")}
-          </div>
-
-          <div>
-            <a
-              href="https://play.google.com/store/apps/details?id=arc.thinkbuddy.student"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary touch-target"
-              style={{ display: "inline-flex", gap: "var(--space-2)" }}
-            >
-              <Smartphone size={18} />
-              <span>{t.student.downloadApp}</span>
-            </a>
-          </div>
         </div>
       )}
 
