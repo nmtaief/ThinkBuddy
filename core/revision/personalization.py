@@ -228,7 +228,15 @@ def order_personalized(
 
 
 async def load_state(db: Any, student_id: Any) -> dict[str, Any] | None:
-    """Student's study-loop state (own syllabus/group/routine), or None."""
+    """Student's study-loop state (own syllabus/group/routine), or None.
+
+    Fallback: onboarding saves class+group on StudentProfile before the
+    wizard's separate study-loop setup call. If that call fails, the
+    student must still never get another group's cards/notes (live bug:
+    Class 9 Science onboarding-only account got Accounting revision,
+    group=None, personalized=False). Synthesize a minimal state from
+    the profile so group filtering always applies.
+    """
     try:
         from sqlalchemy import select
 
@@ -239,8 +247,23 @@ async def load_state(db: Any, student_id: Any) -> dict[str, Any] | None:
                 select(StudentStudySettings).where(StudentStudySettings.student_id == student_id)
             )
         ).scalar_one_or_none()
-        if row is None:
-            return None
-        return (row.ai_adjustments or {}).get("study_loop_v1")
+        state: dict[str, Any] | None = (
+            (row.ai_adjustments or {}).get("study_loop_v1") if row else None
+        )
+        if state and state.get("group"):
+            return state
+        from core.families.models import StudentProfile
+
+        profile = (
+            await db.execute(select(StudentProfile).where(StudentProfile.user_id == student_id))
+        ).scalar_one_or_none()
+        if profile is None:
+            return state
+        merged = dict(state or {})
+        merged.setdefault("class_level", profile.class_level)
+        if profile.group:
+            merged["group"] = profile.group
+        merged.setdefault("topics", [])
+        return merged
     except Exception:
         return None

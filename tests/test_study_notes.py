@@ -402,3 +402,19 @@ def test_daily_note_teacher_depth_definitions_never_empty():
          "defs": [], "example": [], "mistakes": [], "revision": []},
         "Unknown topic", "Math", True)
     assert sec2["defs"]
+
+
+@pytest.mark.asyncio
+async def test_personal_no_signals_no_paid_call(monkeypatch):
+    """Setup-incomplete student: no paid generic personal layer."""
+    async def boom(_db):
+        raise AssertionError("must not call gateway with no signals")
+    monkeypatch.setattr(dn, "_resolve_gateway", boom)
+    user = _user()
+    note = {"sections": {"tasks": [], "weak_topics": [], "topper_parts": []}}
+    out = await dn._personal_layer(
+        _FakeDB(), current_user=user, target_id=user.id, row=None,
+        state=None, mistakes=[], note=note,
+        today=date(2026, 12, 23), style="bullet")
+    assert out["fallback_reason"] == "no_student_signals"
+    assert out["tokens_in"] == 0 and out["cost_bdt"] == 0.0

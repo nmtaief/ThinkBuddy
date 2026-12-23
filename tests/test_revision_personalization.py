@@ -84,3 +84,44 @@ def test_routine_carries_calendar():
     assert routine[0]["is_weekend"] and routine[0]["is_holiday"]
     assert routine[0]["institution"] == "school"
     assert routine[0]["planned_minutes"] == 180
+
+
+def test_load_state_falls_back_to_profile_group():
+    """Onboarding-only account (no study-loop setup yet) must still be
+    group-filtered: live Class 9 Science account got Accounting cards."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from core.revision.personalization import load_state
+
+    class _Result:
+        def __init__(self, value):
+            self._value = value
+
+        def scalar_one_or_none(self):
+            return self._value
+
+    class _DB:
+        def __init__(self):
+            self.calls = 0
+
+        async def execute(self, _stmt):
+            self.calls += 1
+            if self.calls == 1:
+                return _Result(SimpleNamespace(ai_adjustments={}))
+            return _Result(SimpleNamespace(class_level=9, group="science"))
+
+    state = asyncio.run(load_state(_DB(), "student-id"))
+    assert state["group"] == "science"
+    assert state["class_level"] == 9
+    allowed = allowed_subjects(state, 9)
+    assert subject_allowed("physics", allowed)
+    assert not subject_allowed("accounting", allowed)
+
+
+def test_profile_in_accepts_display_name_aliases():
+    from core.planner.study_loop_router import ProfileIn
+
+    payload = ProfileIn(display_name="New Name", daily_study_hours=4)
+    assert payload.name == "New Name"
+    assert payload.daily_hours == 4
