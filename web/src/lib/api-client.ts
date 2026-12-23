@@ -11,17 +11,36 @@ export async function csrfHeaders(): Promise<Record<string,string>> {
   if (!csrf) {
     // Demo/real sessions both set tb_csrf, but if it was cleared the
     // authenticated /api/auth response returns the same session token.
-    const status = await fetch("/api/auth", { credentials: "same-origin", cache: "no-store" })
+    const status = await fetch("/api/auth", { credentials: "same-origin", cache: "no-store", signal: timeoutSignal(20000) })
       .then((r) => (r.ok ? r.json() : null)).catch(() => null);
     csrf = status?.csrfToken || null;
   }
   return csrf ? { "x-csrf-token": csrf } : {};
 }
+
+// Long-session/offline guard: a stalled request must fail with a clear
+// recovery message instead of leaving a frozen spinner forever.
+function timeoutSignal(ms: number, caller?: AbortSignal | null): AbortSignal {
+  const t = AbortSignal.timeout(ms);
+  if (!caller) return t;
+  const anyFn = (AbortSignal as any).any as ((s: AbortSignal[]) => AbortSignal) | undefined;
+  return anyFn ? anyFn([caller, t]) : t;
+}
+function networkError(): Error {
+  const en = typeof localStorage !== "undefined" && localStorage.getItem("tb_lang") === "en";
+  return new Error(en
+    ? "Connection problem. Check your internet and try again."
+    : "সংযোগে সমস্যা হয়েছে। ইন্টারনেট দেখে আবার চেষ্টা করুন।");
+}
+
 async function proxyFetch<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
   const method = (init?.method || "GET").toUpperCase();
   const csrf = method !== "GET" ? (await csrfHeaders())["x-csrf-token"] : null;
-  const res = await fetch(`/api/proxy${path}`, {
+  let res: Response;
+  try {
+    res = await fetch(`/api/proxy${path}`, {
     ...init,
+    signal: timeoutSignal(45000, init?.signal),
     credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
@@ -32,7 +51,8 @@ async function proxyFetch<T>(path: string, init?: RequestInit, retried = false):
       ...(csrf ? { "x-csrf-token": csrf } : {}),
       ...(init?.headers || {}),
     },
-  });
+    });
+  } catch { throw networkError(); }
   if (!res.ok) {
     // Stale demo token mid-session: fresh demo session, retry once.
     if (res.status === 401 && !retried && (await reloginDemoIfStale())) {
@@ -97,10 +117,11 @@ async function getAuthStatus(): Promise<{ authenticated: boolean; user?: any }> 
       const res = await fetch("/api/auth", {
         credentials: "same-origin",
         cache: "no-store",
+        signal: timeoutSignal(20000),
       });
       if (res.status === 401) {
         if (await reloginDemoIfStale()) {
-          const retry = await fetch("/api/auth", { credentials: "same-origin", cache: "no-store" });
+          const retry = await fetch("/api/auth", { credentials: "same-origin", cache: "no-store", signal: timeoutSignal(20000) });
           if (retry.ok) return retry.json();
         }
         return { authenticated: false };
