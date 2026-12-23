@@ -46,8 +46,8 @@ export const PracticeView: React.FC<{
     {
       id: "written",
       icon: PenLine,
-      title: bn ? "পূর্ণ CQ / লিখিত উত্তর" : "Full CQ / Written Answer",
-      desc: bn ? "বড় প্রশ্ন, মডেল উত্তরসহ" : "Full written questions with model answers",
+      title: bn ? "বাড়ির কাজ CQ" : "Homework CQ",
+      desc: bn ? "ক খ গ ঘ — খাতার ছবি আপলোড" : "ক খ গ ঘ — upload notebook picture",
     },
   ];
 

@@ -11,7 +11,7 @@ import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
 import { AskAiButton } from "@/components/student/AskAiButton";
 import { genericExplanation } from "@/lib/quiz-help";
 import { useVoiceBuddy } from "@/hooks/useVoiceBuddy";
-import { AlertCircle, CheckCircle, XCircle, ArrowRight, BookOpen, Sparkles, Check, HelpCircle, Volume2, Square } from "lucide-react";
+import { AlertCircle, CheckCircle, XCircle, ArrowRight, BookOpen, Sparkles, Check, HelpCircle, Volume2, Square, Camera, X } from "lucide-react";
 import { CheckmarkDraw } from "@/components/fx/CheckmarkDraw";
 
 interface PracticeQuizRunnerProps {
@@ -61,6 +61,8 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
   const [cqAnswers, setCqAnswers] = useState<Record<string, string>>({});
   const [cqEvaluations, setCqEvaluations] = useState<Record<string, CQEvaluationResult>>({});
   const [evaluatingCqId, setEvaluatingCqId] = useState<string | null>(null);
+  const [cqPhotos, setCqPhotos] = useState<Record<string, string>>({});
+  const [cqPhotoSubmitted, setCqPhotoSubmitted] = useState<Record<string, boolean>>({});
 
   const [quizTopics] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
@@ -185,9 +187,21 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
     }
   };
 
+  const handleCqPhoto = (id: string, file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => setCqPhotos((p) => ({ ...p, [id]: e.target?.result as string }));
+    reader.readAsDataURL(file);
+  };
+
   const handleEvaluateCq = (question: CQQuestionItem) => {
     const studentAnswer = cqAnswers[question.id] || "";
-    if (!studentAnswer.trim()) return;
+    if (!studentAnswer.trim() && !cqPhotos[question.id]) return;
+    if (!studentAnswer.trim()) {
+      // Photo-only: submitted placeholder, no fake AI marks.
+      setCqPhotoSubmitted((p) => ({ ...p, [question.id]: true }));
+      return;
+    }
     setEvaluatingCqId(question.id);
     setTimeout(() => {
       const res = evaluateCQAnswer(question, studentAnswer);
@@ -245,21 +259,11 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
           <div className="card" style={{ padding: "var(--space-5)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
               <div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                  <span className="badge badge-success">
-                    {lang === "bn" ? "সৃজনশীল টপিক ম্যাপিং ইঞ্জিন" : "NCTB CQ Topic Mapping"}
-                  </span>
-                  <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                    {L(lang, "ক (১ নম্বর) ও খ (২ নম্বর)", "ক (1 mark) & খ (2 marks)")}
-                  </span>
-                </div>
                 <h3 style={{ fontSize: "var(--text-lg)", fontWeight: 700, margin: 0 }}>
-                  {lang === "bn" ? "জ্ঞান ও অনুধাবনমূলক সংক্ষিপ্ত উত্তর পরীক্ষা" : "Knowledge & Comprehension Short Answer Exam"}
+                  {lang === "bn" ? "সৃজনশীল ক ও খ" : "CQ ক & খ"}
                 </h3>
                 <p style={{ fontSize: "var(--text-xs)", color: "var(--color-text-secondary)", marginTop: 4 }}>
-                  {lang === "bn"
-                    ? "প্রতিটি প্রশ্নের সাথে পাঠ্যবইয়ের অধ্যায় ও সুনির্দিষ্ট সাব-টপিক ট্যাগ সংযুক্ত। আপনার উত্তর লিখুন এবং এআই রুব্রিকের মাধ্যমে তাৎক্ষণিক নম্বর যাচাই করুন।"
-                    : "Topic-tagged questions with direct NCTB syllabus mapping and criteria-based AI short-answer grading."}
+                  {lang === "bn" ? "উত্তর লেখো অথবা খাতার ছবি আপলোড করো।" : "Write the answer or upload a notebook picture."}
                 </p>
               </div>
 
@@ -380,11 +384,35 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
                     />
                   </div>
 
+                  {/* Photo upload beside the answer */}
+                  <div className="tb-cq-photo-row">
+                    <label className="btn-secondary touch-target tb-upload-btn">
+                      <Camera size={15} aria-hidden />
+                      {cqPhotos[q.id] ? (lang === "bn" ? "ছবি বদলাও" : "Change picture") : (lang === "bn" ? "ছবি আপলোড" : "Upload picture")}
+                      <input type="file" accept="image/*" capture="environment" className="tb-upload-input"
+                        aria-label={lang === "bn" ? "ছবি আপলোড" : "Upload picture"}
+                        onChange={(e) => handleCqPhoto(q.id, e.target.files?.[0])} />
+                    </label>
+                    {cqPhotoSubmitted[q.id] && (
+                      <span className="tb-homework-cq-done"><Check size={14} aria-hidden /> {lang === "bn" ? "ছবি জমা হয়েছে" : "Picture submitted"}</span>
+                    )}
+                  </div>
+                  {cqPhotos[q.id] && (
+                    <div className="tb-cq-photo-preview">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={cqPhotos[q.id]} alt={lang === "bn" ? "খাতার ছবি" : "Notebook picture"} />
+                      <button type="button" aria-label={lang === "bn" ? "ছবি সরাও" : "Remove picture"}
+                        onClick={() => { setCqPhotos((p) => { const c = { ...p }; delete c[q.id]; return c; }); setCqPhotoSubmitted((p) => ({ ...p, [q.id]: false })); }}>
+                        <X size={15} aria-hidden />
+                      </button>
+                    </div>
+                  )}
+
                   {/* Evaluation Button */}
                   <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                     <button
                       onClick={() => handleEvaluateCq(q)}
-                      disabled={!ans.trim() || isEvaluating}
+                      disabled={(!ans.trim() && !cqPhotos[q.id]) || isEvaluating}
                       className="btn-primary touch-target"
                       style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "12px", padding: "8px 16px" }}
                     >
