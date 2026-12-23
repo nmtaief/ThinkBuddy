@@ -22,7 +22,7 @@ export const AskAiButton: React.FC<{ ctx: QuizHelpContext }> = ({ ctx }) => (
       padding: "6px 14px",
       borderRadius: "var(--radius-full)",
       border: "1px solid var(--color-primary)",
-      backgroundColor: "rgba(37, 99, 235, 0.06)",
+      backgroundColor: "var(--tb-accent-wash)",
       color: "var(--color-primary)",
       fontSize: "11px",
       fontWeight: 700,
@@ -35,6 +35,6 @@ export const AskAiButton: React.FC<{ ctx: QuizHelpContext }> = ({ ctx }) => (
     }
   >
     <Sparkles size={13} />
-    <span>Ask AI Buddy</span>
+    <span>{ctx.lang === "bn" ? "বাডিকে জিজ্ঞেস করো" : "Ask AI Buddy"}</span>
   </button>
 );

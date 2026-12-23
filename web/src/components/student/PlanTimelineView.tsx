@@ -545,7 +545,7 @@ export default function PlanTimelineView({
               className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                 viewMode === "exam_day"
                   ? "bg-indigo-600 text-white shadow-sm"
-                  : "text-indigo-600 hover:text-indigo-800 dark:text-indigo-400"
+                  : "text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300"
               }`}
             >
               {lang === "bn" ? "পরীক্ষার রুটিন (Timetable)" : "Exam Timetable"}
@@ -555,7 +555,7 @@ export default function PlanTimelineView({
               className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                 viewMode === "syllabus"
                   ? "bg-amber-600 text-white shadow-sm"
-                  : "text-amber-600 hover:text-amber-800 dark:text-amber-400"
+                  : "text-amber-600 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
               }`}
             >
               {lang === "bn" ? "সিলেবাস ও বাকি পড়া" : "Syllabus Status"}

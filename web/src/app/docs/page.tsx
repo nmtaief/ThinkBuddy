@@ -284,7 +284,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                 fontWeight: 700,
                 cursor: "pointer",
                 backgroundColor: activeTab === "pitch" ? "var(--tb-accent)" : "transparent",
-                color: activeTab === "pitch" ? "#fff" : "var(--tb-muted)",
+                color: activeTab === "pitch" ? "var(--tb-on-accent)" : "var(--tb-muted)",
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
@@ -304,7 +304,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                 fontWeight: 700,
                 cursor: "pointer",
                 backgroundColor: activeTab === "tech" ? "var(--tb-accent)" : "transparent",
-                color: activeTab === "tech" ? "#fff" : "var(--tb-muted)",
+                color: activeTab === "tech" ? "var(--tb-on-accent)" : "var(--tb-muted)",
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
@@ -324,7 +324,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                 fontWeight: 700,
                 cursor: "pointer",
                 backgroundColor: activeTab === "dashboard" ? "var(--tb-accent)" : "transparent",
-                color: activeTab === "dashboard" ? "#fff" : "var(--tb-muted)",
+                color: activeTab === "dashboard" ? "var(--tb-on-accent)" : "var(--tb-muted)",
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
@@ -773,7 +773,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
               <div style={{ backgroundColor: "var(--tb-surface)", padding: 20, borderRadius: 12, border: "1px solid var(--tb-line)" }}>
                 <span style={{ fontSize: 12, color: "var(--tb-muted)", fontWeight: 600 }}>Production Edge</span>
                 <div style={{ fontSize: 32, fontWeight: 900, color: "var(--tb-pop)", margin: "4px 0" }}>LIVE</div>
-                <span style={{ fontSize: 12, color: "var(--tb-pop-wash)" }}>Vercel Turbopack (Next.js 16)</span>
+                <span style={{ fontSize: 12, color: "var(--tb-pop)" }}>Vercel Turbopack (Next.js 16)</span>
               </div>
             </div>
 

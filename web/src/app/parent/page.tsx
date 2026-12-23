@@ -36,17 +36,17 @@ export default function ParentPage() {
   };
   const sid = user?.active_child_id || user?.student_id || user?.id;
   return (
-    <main style={{ minHeight: "100dvh", padding: "24px 16px 48px", background: "linear-gradient(180deg, rgba(37,99,235,.10), transparent 320px)" }}>
+    <main style={{ minHeight: "100dvh", padding: "24px 16px 48px", background: "linear-gradient(180deg, var(--tb-highlight-wash), transparent 320px)" }}>
       <div style={{ maxWidth: 980, margin: "0 auto", display: "grid", gap: 16 }}>
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <strong style={{ fontSize: 20 }}>ThinkBuddy<span style={{ color: "#2563eb" }}>.</span> {bn ? "অভিভাবক" : "Parent"}</strong>
+          <strong style={{ fontSize: 20 }}>ThinkBuddy<span style={{ color: "var(--tb-highlight)" }}>.</span> {bn ? "অভিভাবক" : "Parent"}</strong>
           <a href="/" style={{ fontSize: 14 }}>{bn ? "শিক্ষার্থী সাইট" : "Student site"}</a>
         </header>
         {!checked ? <p>{bn ? "লোড হচ্ছে…" : "Loading…"}</p> : user ? (
           <ParentView lang={lang} studentId={sid} studentName={user.name} isDemo={!!user.is_demo} />
         ) : (
-          <section style={{ background: "var(--color-surface)", border: "1px solid #bfdbfe", borderRadius: 16, padding: 24, maxWidth: 440, margin: "24px auto", width: "100%", display: "grid", gap: 12 }}>
-            <h1 style={{ margin: 0, fontSize: 22, color: "#2563eb" }}>{bn ? "অভিভাবক লগইন" : "Parent login"}</h1>
+          <section style={{ background: "var(--color-surface)", border: "1px solid var(--tb-line)", borderRadius: 16, padding: 24, maxWidth: 440, margin: "24px auto", width: "100%", display: "grid", gap: 12 }}>
+            <h1 style={{ margin: 0, fontSize: 22, color: "var(--tb-highlight)" }}>{bn ? "অভিভাবক লগইন" : "Parent login"}</h1>
             <p style={{ margin: 0, fontSize: 14, color: "var(--color-text-muted)" }}>
               {bn ? "শিক্ষার্থীর একই ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।" : "Log in with the student's same email and password."}
             </p>
@@ -57,7 +57,7 @@ export default function ParentPage() {
               <input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password"
                 onKeyDown={e => e.key === "Enter" && login()}
                 style={{ padding: "12px", borderRadius: 10, border: "1px solid var(--color-border)", fontSize: 16 }} /></label>
-            {err && <p role="alert" style={{ color: "#dc2626", fontSize: 14, margin: 0 }}>{err}</p>}
+            {err && <p role="alert" style={{ color: "var(--tb-wrong)", fontSize: 14, margin: 0 }}>{err}</p>}
             <button className="btn-primary touch-target" disabled={busy} onClick={() => login()}>
               {busy ? "…" : bn ? "লগইন" : "Log in"}</button>
             <button className="btn-secondary touch-target" disabled={busy} onClick={() => login(true)}>

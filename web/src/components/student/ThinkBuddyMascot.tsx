@@ -242,12 +242,12 @@ export function ThinkBuddyMascot({
       {showBubble && (
         <div
           onClick={handleMascotClick}
-          className={`tb-mascot-bubble mb-1.5 cursor-pointer rounded-2xl bg-white/95 px-3 py-1 text-center shadow-md border backdrop-blur-sm transition-all duration-300 ${
-            state === "sad" ? "border-rose-200" : "border-emerald-100"
-          } ${
+          className={`tb-mascot-bubble mb-1.5 cursor-pointer rounded-2xl px-3 py-1 text-center shadow-md border backdrop-blur-sm transition-all duration-300 ${
             isTapped ? "scale-105" : "hover:scale-102"
           }`}
           style={{
+            backgroundColor: "var(--tb-surface)",
+            borderColor: state === "sad" ? "var(--tb-wrong)" : "var(--tb-line)",
             maxWidth: "min(190px, 62vw)",
             textWrap: "balance",
             boxShadow: state === "sad"
@@ -256,12 +256,13 @@ export function ThinkBuddyMascot({
           }}
           title={uiLang === "en" ? "Tap Buddy!" : "বাডিকে স্পর্শ করো!"}
         >
-          <span className="text-[13px] font-bold tracking-tight leading-tight block" style={{ color: "#17301f" }}>
+          <span className="text-[13px] font-bold tracking-tight leading-tight block" style={{ color: "var(--tb-ink)" }}>
             {currentBubbleText}
           </span>
           {/* Triangle pointer */}
           <div
-            className="absolute left-1/2 -bottom-1.5 h-0 w-0 -translate-x-1/2 border-x-[5px] border-x-transparent border-t-[6px] border-t-white drop-shadow-sm"
+            className="absolute left-1/2 -bottom-1.5 h-0 w-0 -translate-x-1/2 border-x-[5px] border-x-transparent border-t-[6px] drop-shadow-sm"
+            style={{ borderTopColor: "var(--tb-surface)" }}
           />
         </div>
       )}
