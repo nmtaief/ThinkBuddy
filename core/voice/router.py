@@ -49,11 +49,16 @@ def _require_internal_token(
             )
 
 
-async def _enforce_voice_rate_limit(x_user_id: str | None = Header(default="anonymous")) -> None:
-    # Per-user voice rate limiting.
+async def _enforce_voice_rate_limit(
+    x_user_id: str | None = Header(default="anonymous"),
+    x_device_id: str | None = Header(default=None),
+) -> None:
+    # Per-user+device voice rate limiting. Device matters: the judges'
+    # demo is one shared user id, so user-only keying made all demo
+    # listeners share 15/min + 200/day and Listen started failing.
     # Prefers Redis when available for multi-worker distributed tracking;
     # falls back to per-process in-memory limiter (resets per worker process). Never fails open.
-    uid = x_user_id or "anonymous"
+    uid = f"{x_user_id or 'anonymous'}:{x_device_id or 'nodevice'}"
     per_min = int(os.getenv("VOICE_RATE_LIMIT_PER_MIN", "15"))
     per_day = int(os.getenv("VOICE_RATE_LIMIT_PER_DAY", "200"))
 

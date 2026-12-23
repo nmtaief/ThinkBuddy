@@ -103,6 +103,8 @@ export function useVoiceBuddy({
   const rafRef = useRef<number | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const playbackSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const playbackAudioRef = useRef<HTMLAudioElement | null>(null);
+  const playbackUrlRef = useRef<string | null>(null);
   // Incremented on every speak/stop so a stale onended from a previous
   // playback cannot clear the state of the current one.
   const speakSeqRef = useRef(0);
@@ -176,6 +178,14 @@ export function useVoiceBuddy({
         // ignore
       }
       playbackSourceRef.current = null;
+    }
+    if (playbackAudioRef.current) {
+      try { playbackAudioRef.current.pause(); } catch { /* ignore */ }
+      playbackAudioRef.current = null;
+    }
+    if (playbackUrlRef.current) {
+      URL.revokeObjectURL(playbackUrlRef.current);
+      playbackUrlRef.current = null;
     }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
@@ -339,6 +349,13 @@ export function useVoiceBuddy({
           if (ev?.error === "not-allowed" || ev?.error === "service-not-allowed") {
             setVoiceError("mic_denied");
           }
+          // Some Chrome builds reject bn-BD; bn-IN recognizes Bangla
+          // speech well and is widely supported. Retry once with it
+          // instead of silently recognizing nothing.
+          if (ev?.error === "language-not-supported" && rec.lang === "bn-BD") {
+            rec.lang = "bn-IN";
+            try { rec.start(); } catch { /* onend restart handles it */ }
+          }
         };
         rec.onend = () => {
           // Chrome ends recognition after silence; restart while still recording.
@@ -425,16 +442,12 @@ export function useVoiceBuddy({
         return;
       }
 
-      // Create/resume the AudioContext before the network fetch, while a
-      // Listen click still counts as a user gesture for autoplay policy.
-      const ctx = getAudioContext();
-      if (ctx && ctx.state === "suspended") {
-        await ctx.resume().catch(() => {});
-      }
-      if (!ctx || ctx.state !== "running") {
-        finish("tts_unavailable");
-        return;
-      }
+      // Playback uses an HTMLAudioElement with a blob URL, not
+      // AudioContext.decodeAudioData: the old path silently failed
+      // (tts_unavailable, no sound) whenever the context stayed
+      // suspended or decode rejected the WAV, even though the backend
+      // returned good Bangla audio. Audio element is reliable on
+      // desktop + mobile after a Listen tap.
 
       // Piper neural TTS on the backend is the only voice. There is
       // deliberately NO silent fallback to robotic browser
@@ -463,31 +476,27 @@ export function useVoiceBuddy({
           if (!res.ok) throw new Error(`speak HTTP ${res.status}`);
 
           const contentType = res.headers.get("content-type") || "";
-          const arrayBuf = await res.arrayBuffer();
-          if (!contentType.startsWith("audio/") || arrayBuf.byteLength < 1000) {
+          const blob = await res.blob();
+          if (!contentType.startsWith("audio/") || blob.size < 1000) {
             throw new Error("speak returned no audio");
           }
-          const audioBuf = await ctx.decodeAudioData(arrayBuf);
           if (speakSeqRef.current !== seq) return;
 
-          const src = ctx.createBufferSource();
-          src.buffer = audioBuf;
-          const analyser = ctx.createAnalyser();
-          analyser.fftSize = 256;
-          src.connect(analyser);
-          analyser.connect(ctx.destination);
+          const url = URL.createObjectURL(blob);
+          playbackUrlRef.current = url;
+          const audio = new Audio(url);
+          audio.preload = "auto";
+          playbackAudioRef.current = audio;
 
-          const buf = new Uint8Array(analyser.frequencyBinCount);
+          // Gentle mouth pulse while playing (no analyser needed).
           const tick = () => {
             if (speakSeqRef.current !== seq) return;
-            analyser.getByteFrequencyData(buf);
-            const avg = buf.reduce((a, b) => a + b, 0) / buf.length;
-            setMouthLevel(Math.min(1, avg / 90));
+            setMouthLevel(0.35 + 0.3 * Math.abs(Math.sin(Date.now() / 180)));
             rafRef.current = requestAnimationFrame(tick);
           };
           tick();
 
-          src.onended = () => {
+          audio.onended = () => {
             const wasCurrent = speakSeqRef.current === seq;
             finish();
             if (wasCurrent && conversationModeRef.current) {
@@ -498,8 +507,8 @@ export function useVoiceBuddy({
               }, 400);
             }
           };
-          playbackSourceRef.current = src;
-          src.start(0);
+          audio.onerror = () => finish("tts_unavailable");
+          await audio.play();
           return;
         } catch {
           if (attempt === 0) {
@@ -511,7 +520,7 @@ export function useVoiceBuddy({
         }
       }
     },
-    [getAudioContext, startRecording, stopAudioMeter, stopSpeaking]
+    [startRecording, stopAudioMeter, stopSpeaking]
   );
 
   const replayLastText = useCallback(() => {
