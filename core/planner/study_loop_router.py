@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import date, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, TypeGuard
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -117,7 +117,7 @@ def _state(row: StudentStudySettings | None) -> dict[str, Any] | None:
     return (row.ai_adjustments or {}).get(STATE_KEY)
 
 
-def _is_setup(state: dict[str, Any] | None) -> bool:
+def _is_setup(state: dict[str, Any] | None) -> TypeGuard[dict[str, Any]]:
     """A profile edit saved before setup (group/hours only) is not a
     setup: treating any truthy state as setup faked a routine with no
     topics/class/exam and hid the first-login wizard."""
