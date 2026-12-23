@@ -372,6 +372,191 @@ def parse_note_sections(markdown: str) -> dict[str, list[str]]:
         sections[current].append(bullet)
     return sections
 
+# Teacher-style enrichment: a note must teach, not just list. Definitions
+# are never empty -- a small own-words glossary covers common topics, and
+# otherwise the definition is built from the note's own core concept.
+_GLOSSARY = [
+    (("pressure", "চাপ"),
+     "**Pressure** is the force acting on each unit area of a surface: "
+     "the same push spread over a smaller area gives more pressure.",
+     "**চাপ** হলো কোনো পৃষ্ঠের প্রতি একক ক্ষেত্রফলের উপর ক্রিয়াশীল বল: "
+     "একই ধাক্কা ছোট ক্ষেত্রফলে পড়লে চাপ বেশি হয়।",
+     "Think of a knife and a spoon with the same push: the knife edge is "
+     "tiny, so its pressure is huge and it cuts; a camel's wide feet "
+     "spread its weight, so it does not sink in sand.",
+     "ছুরি আর চামচে একই ধাক্কা দাও: ছুরির ধার খুব ছোট, তাই চাপ বিশাল, "
+     "কেটে যায়; উটের চওড়া পা ওজন ছড়িয়ে দেয়, তাই বালিতে ডোবে না।",
+     "Memory trick: **P = F / A** -- Pressure is Force shared by Area. "
+     "Area down, pressure up.",
+     "মনে রাখো: **P = F / A** — চাপ হলো ক্ষেত্রফলে ভাগ করা বল। "
+     "ক্ষেত্রফল কমলে চাপ বাড়ে।"),
+    (("force", "বল"),
+     "**Force** is a push or a pull that can start, stop, speed up, slow "
+     "down or change the direction of motion. Its unit is the newton (N).",
+     "**বল** হলো ধাক্কা বা টান, যা গতি শুরু, বন্ধ, দ্রুত, ধীর বা "
+     "দিক বদলাতে পারে। এর একক নিউটন (N)।",
+     "No push or pull, no change: a still ball stays still until a force "
+     "acts on it.",
+     "ধাক্কা বা টান না থাকলে বদল নেই: স্থির বল স্থিরই থাকে, বল প্রয়োগ "
+     "করলেই নড়ে।",
+     "Memory trick: force = push/pull; always ask 'which way?'",
+     "মনে রাখো: বল মানেই ধাক্কা/টান; সবসময় ভাবো 'কোন দিকে?'"),
+    (("algebraic formula", "বীজগণিতীয় সূত্র", "algebra"),
+     "An **algebraic formula** is a memorised pattern that replaces a long "
+     "multiplication or factorisation with one short, reliable step.",
+     "**বীজগণিতীয় সূত্র** হলো মুখস্থ প্যাটার্ন, যা লম্বা গুণ বা "
+     "উৎপাদকের বদলে একটা ছোট নির্ভরযোগ্য ধাপ দেয়।",
+     "Like a shortcut road: (a + b)² looks long, but the pattern "
+     "a² + 2ab + b² takes you there in seconds.",
+     "শর্টকাট রাস্তার মতো: (a + b)² লম্বা দেখালেও a² + 2ab + b² "
+     "প্যাটার্নে সেকেন্ডে পৌঁছে যাও।",
+     "Memory trick: square, double-product, square -- the middle 2ab "
+     "is the bridge, never drop it.",
+     "মনে রাখো: বর্গ, দ্বিগুণ গুণফল, বর্গ — মাঝের 2ab হলো সেতু, "
+     "কখনো বাদ নয়।"),
+    (("photosynthesis", "সালোকসংশ্লেষণ"),
+     "**Photosynthesis** is how green plants make food: using sunlight, "
+     "water and carbon dioxide to produce glucose and release oxygen.",
+     "**সালোকসংশ্লেষণ** হলো সবুজ উদ্ভিদের খাদ্য তৈরির প্রক্রিয়া: "
+     "সূর্যের আলো, পানি ও কার্বন ডাই-অক্সাইড দিয়ে গ্লুকোজ তৈরি হয়, "
+     "অক্সিজেন বের হয়।",
+     "A leaf is a tiny kitchen: sunlight is the stove, water and air are "
+     "the ingredients, glucose is the cooked food.",
+     "পাতা হলো ছোট রান্নাঘর: সূর্যের আলো চুলা, পানি আর বাতাস উপকরণ, "
+     "গ্লুকোজ রান্না করা খাবার।",
+     "Memory trick: light + water + CO₂ in, food + oxygen out.",
+     "মনে রাখো: আলো + পানি + CO₂ ঢোকে, খাদ্য + অক্সিজেন বের হয়।"),
+    (("velocity", "বেগ"),
+     "**Velocity** is speed in a particular direction: displacement "
+     "divided by time, v = s / t.",
+     "**বেগ** হলো নির্দিষ্ট দিকে দ্রুতি: সরণ ভাগ সময়, v = s / t।",
+     "Speed says how fast; velocity also says which way -- 40 km/h north "
+     "is velocity, 40 km/h alone is only speed.",
+     "দ্রুতি বলে কত জোরে; বেগ দিকও বলে — উত্তরে ৪০ km/h হলো বেগ, "
+     "শুধু ৪০ km/h হলো দ্রুতি।",
+     "Memory trick: velocity = speed + direction.",
+     "মনে রাখো: বেগ = দ্রুতি + দিক।"),
+    (("acceleration", "ত্বরণ"),
+     "**Acceleration** is how fast velocity changes: change in velocity "
+     "divided by time, a = (v − u) / t.",
+     "**ত্বরণ** হলো বেগ কত দ্রুত বদলায়: বেগের পরিবর্তন ভাগ সময়, "
+     "a = (v − u) / t।",
+     "A rickshaw starting from rest and speeding up is accelerating; "
+     "braking is negative acceleration.",
+     "থামা রিকশা চলতে শুরু করে গতি বাড়ালে ত্বরণ; ব্রেক করলে ঋণাত্মক ত্বরণ।",
+     "Memory trick: final minus initial, divided by time.",
+     "মনে রাখো: শেষ বেগ বিয়োগ আদি বেগ, ভাগ সময়।"),
+    (("subset", "উপসেট"),
+     "A **subset** is a set whose every element also belongs to another "
+     "set, written A ⊆ B.",
+     "**উপসেট** হলো এমন সেট যার প্রতিটি উপাদান অন্য সেটেও আছে, "
+     "লেখা হয় A ⊆ B।",
+     "If every student of class 8-A is also a student of the school, "
+     "8-A is a subset of the school set.",
+     "অষ্টম শ্রেণির সব ছাত্রই স্কুলের ছাত্র হলে অষ্টম শ্রেণি স্কুল "
+     "সেটের উপসেট।",
+     "Memory trick: subset = fully inside, nothing sticks out.",
+     "মনে রাখো: উপসেট মানে পুরোপুরি ভিতরে, কিছুই বাইরে নয়।"),
+    (("percentage", "শতকরা"),
+     "**Percentage** means 'out of 100': 25% is 25 parts out of every 100.",
+     "**শতকরা** মানে 'প্রতি ১০০-তে': ২৫% হলো প্রতি ১০০ ভাগের ২৫ ভাগ।",
+     "Marks out of 100 are already percentages; out of 50, double them.",
+     "১০০-তে পাওয়া নম্বরই শতকরা; ৫০-তে পেলে দ্বিগুণ করলেই শতকরা।",
+     "Memory trick: percent = per hundred, always divide by 100 first.",
+     "মনে রাখো: শতকরা মানেই প্রতি শতে, আগে ১০০ দিয়ে ভাগ।"),
+    (("cell", "কোষ"),
+     "A **cell** is the smallest structural and functional unit of a "
+     "living organism.",
+     "**কোষ** হলো জীবদেহের সবচেয়ে ছোট গাঠনিক ও কার্যকরী একক।",
+     "Like one brick in a wall: millions of cells together build the "
+     "whole body, each doing its own job.",
+     "দেয়ালের একটা ইটের মতো: লক্ষ লক্ষ কোষ মিলে পুরো দেহ, "
+     "প্রতিটা নিজের কাজ করে।",
+     "Memory trick: cell = smallest living unit.",
+     "মনে রাখো: কোষ = জীবনের সবচেয়ে ছোট একক।"),
+    (("electric current", "তড়িৎ প্রবাহ", "current electricity"),
+     "**Electric current** is the rate of flow of electric charge through "
+     "a conductor, I = Q / t, measured in amperes (A).",
+     "**তড়িৎ প্রবাহ** হলো পরিবাহীর মধ্য দিয়ে তড়িৎ আধানের প্রবাহের হার, "
+     "I = Q / t, একক অ্যাম্পিয়ার (A)।",
+     "Like water in a pipe: more charge passing each second means a "
+     "bigger current.",
+     "পাইপে পানির মতো: প্রতি সেকেন্ডে বেশি আধান গেলেই প্রবাহ বেশি।",
+     "Memory trick: current = charge per second.",
+     "মনে রাখো: প্রবাহ = প্রতি সেকেন্ডে আধান।"),
+]
+
+_SYMBOL_MEANINGS = [
+    ("P = F / A", ["P = pressure (Pa)", "F = force (N)",
+                   "A = area (m²)"],
+     ["P = চাপ (Pa)", "F = বল (N)", "A = ক্ষেত্রফল (m²)"]),
+    ("v = s / t", ["v = velocity (m/s)", "s = displacement (m)",
+                   "t = time (s)"],
+     ["v = বেগ (m/s)", "s = সরণ (m)", "t = সময় (s)"]),
+    ("I = Q / t", ["I = current (A)", "Q = charge (C)", "t = time (s)"],
+     ["I = প্রবাহ (A)", "Q = আধান (C)", "t = সময় (s)"]),
+    ("(a + b)", ["a and b = the two terms being squared; 2ab = twice "
+                 "their product (the middle term)"],
+     ["a ও b = বর্গ করা দুটি পদ; 2ab = তাদের গুণফলের দ্বিগুণ "
+      "(মাঝের পদ)"]),
+]
+
+
+def _teacher_enrich(sections, title, subject, en):
+    """Add definition (never empty), symbols, intuition, memory trick."""
+    hay = " ".join([str(title or ""), str(subject or "")]
+                   + sections.get("core", []) + sections.get("defs", [])
+                   ).lower()
+    match = None
+    for entry in _GLOSSARY:
+        if any(k in hay for k in entry[0]):
+            match = entry
+            break
+    defs = list(sections.get("defs") or [])
+    has_def = any(any(cue in b.lower() for cue in
+                      (" is ", " means ", "হলো", "কাকে বলে", "per unit",
+                       "প্রতি একক")) for b in defs)
+    if match and not has_def:
+        defs.insert(0, match[1] if en else match[2])
+    if not defs:
+        core = sections.get("core") or []
+        if core:
+            defs = [f"**{title}**: {core[0]}"]
+        else:
+            defs = [(f"**{title}** — first say in one line what this topic "
+                     "means, then learn its formula/rule and one example."
+                     if en else
+                     f"**{title}** — আগে এক লাইনে বলো এই টপিক মানে কী, "
+                     "তারপর সূত্র/নিয়ম আর একটা উদাহরণ শেখো।")]
+    joined = " ".join(defs)
+    for formula, en_syms, bn_syms in _SYMBOL_MEANINGS:
+        if formula in joined:
+            for sym in (en_syms if en else bn_syms):
+                line = ("Symbol: " if en else "চিহ্ন: ") + sym
+                if line not in defs:
+                    defs.append(line)
+    if match:
+        intuition = [match[3] if en else match[4]]
+        memory = [match[5] if en else match[6]]
+    else:
+        intuition = [("Teach it like a teacher: say the idea in your own "
+                      "words, connect it to one daily-life example, then "
+                      "do the formula. If you can explain it simply, you "
+                      "know it." if en else
+                      "শিক্ষকের মতো বুঝো: নিজের ভাষায় ধারণাটা বলো, "
+                      "দৈনন্দিন জীবনের একটা উদাহরণে মেলাও, তারপর সূত্রে "
+                      "যাও। সহজে বোঝাতে পারলেই শেখা হয়েছে।")]
+        memory = [("Memory trick: definition in one line + formula + one "
+                   "example — repeat this trio out loud twice."
+                   if en else
+                   "মনে রাখার কৌশল: এক লাইনে সংজ্ঞা + সূত্র + একটা "
+                   "উদাহরণ — এই তিনটা মুখে দুইবার বলো।")]
+    sections = dict(sections)
+    sections["defs"] = defs
+    sections["intuition"] = intuition
+    sections["memory"] = memory
+    return sections
+
 
 def _hsc_full_notes(topics, class_level, limit):
     """HSC/admission (11-13) original notes matched by subject/title."""
@@ -456,17 +641,33 @@ Master these two and tomorrow's sessions get much lighter.
 - Every formula works both ways — expand with it, factorise with it.
 
 ### Definitions & formulas
+- An **algebraic formula** is a memorised pattern that replaces a long
+  multiplication or factorisation with one short, reliable step.
 - **(a + b)² = a² + 2ab + b²**
 - **(a − b)² = a² − 2ab + b²**
 - **a² − b² = (a + b)(a − b)**
 - **(a + b)² + (a − b)² = 2(a² + b²)** and
   **(a + b)² − (a − b)² = 4ab**
+- Symbol: a and b = the two terms being squared; 2ab = twice their
+  product (the middle term).
+
+### Teacher's intuition
+Like a shortcut road: (a + b)² looks long, but the pattern
+a² + 2ab + b² takes you there in seconds. Say it as a story — first
+term squared, twice the product, second term squared — and the formula
+stops being random symbols.
+
+### Memory trick
+Square, double-product, square. The middle 2ab is the bridge; never
+drop it.
 
 ### Worked example
 **Simplify (3x + 2)².**
-Here a = 3x and b = 2, so (3x + 2)² = (3x)² + 2·(3x)(2) + 2²
-= **9x² + 12x + 4**. Notice the middle term 2ab — it is the part
-students forget.
+Step 1: match the pattern — here a = 3x and b = 2.
+Step 2: write the pattern: (3x + 2)² = (3x)² + 2·(3x)(2) + 2².
+Step 3: simplify each part: 9x² + 12x + 4.
+Notice the middle term 2ab — it is the part students forget, and it
+carries easy marks.
 
 ### Common mistakes
 - Writing (a + b)² = a² + b². The middle term **2ab** is never optional.
@@ -485,13 +686,31 @@ students forget.
   bigger pressure. That is why a knife cuts and a spoon does not.
 
 ### Definitions & formulas
+- **Pressure** is the force acting on each unit area of a surface:
+  the same push spread over a smaller area gives more pressure.
+- **Force** is a push or pull, measured in newtons (N).
 - **Pressure = Force ÷ Area**, written **P = F / A**.
+- Symbol: P = pressure (Pa); F = force (N); A = area (m²).
 - Unit of pressure: **pascal (Pa)** = newton per square metre (N/m²).
+
+### Teacher's intuition
+Think of a knife and a spoon with the same push: the knife edge is
+tiny, so its pressure is huge and it cuts. A camel's wide feet spread
+its weight over more area, so pressure on sand stays low and it does
+not sink. Same force, different area, different pressure — that one
+sentence is the whole chapter.
+
+### Memory trick
+**P = F / A** — Pressure is Force shared by Area. Area down,
+pressure up; area up, pressure down.
 
 ### Worked example
 **A box pushes down with 200 N on an area of 0.5 m². Find the pressure.**
-P = F / A = 200 ÷ 0.5 = **400 Pa**. Halve the area and the pressure
-doubles — area is in the denominator.
+Step 1: write what is given — F = 200 N, A = 0.5 m².
+Step 2: choose the formula — P = F / A.
+Step 3: substitute and divide — P = 200 ÷ 0.5 = **400 Pa**.
+Check: halve the area and the pressure doubles, because area sits in
+the denominator.
 
 ### Common mistakes
 - Mixing up force and pressure: force is the push, pressure is push
@@ -541,14 +760,31 @@ doubles — area is in the denominator.
 - প্রতিটা সূত্র দুই দিকেই কাজ করে — বিস্তারেও, উৎপাদকেও।
 
 ### সংজ্ঞা ও সূত্র
+- **বীজগণিতীয় সূত্র** হলো মুখস্থ প্যাটার্ন, যা লম্বা গুণ বা
+  উৎপাদকের বদলে একটা ছোট নির্ভরযোগ্য ধাপ দেয়।
 - **(a + b)² = a² + 2ab + b²**
 - **(a − b)² = a² − 2ab + b²**
 - **a² − b² = (a + b)(a − b)**
+- **(a + b)² + (a − b)² = 2(a² + b²)** আর
+  **(a + b)² − (a − b)² = 4ab**
+- চিহ্ন: a ও b = বর্গ করা দুটি পদ; 2ab = তাদের গুণফলের দ্বিগুণ
+  (মাঝের পদ)।
+
+### শিক্ষকের মতো বুঝো
+শর্টকাট রাস্তার মতো: (a + b)² লম্বা দেখালেও a² + 2ab + b²
+প্যাটার্নে সেকেন্ডে পৌঁছে যাও। গল্পের মতো বলো — প্রথম পদের বর্গ,
+দ্বিগুণ গুণফল, দ্বিতীয় পদের বর্গ — তাহলেই সূত্রটা আর এলোমেলো
+চিহ্ন মনে হবে না।
+
+### মনে রাখার কৌশল
+বর্গ, দ্বিগুণ গুণফল, বর্গ। মাঝের 2ab হলো সেতু, কখনো বাদ নয়।
 
 ### উদাহরণ
 **(3x + 2)² সরল করো।**
-এখানে a = 3x, b = 2, তাই (3x + 2)² = (3x)² + 2·(3x)(2) + 2²
-= **9x² + 12x + 4**। মাঝের পদ 2ab — এটাই সবাই ভুলে যায়।
+ধাপ ১: প্যাটার্ন মেলাও — এখানে a = 3x, b = 2।
+ধাপ ২: সূত্র বসাও: (3x + 2)² = (3x)² + 2·(3x)(2) + 2²।
+ধাপ ৩: প্রতিটা অংশ সরল করো: 9x² + 12x + 4।
+মাঝের পদ 2ab — এটাই সবাই ভুলে যায়, আর এখানেই সহজ নম্বর।
 
 ### সাধারণ ভুল
 - (a + b)² = a² + b² লেখা। মাঝের **2ab** কখনো বাদ দেওয়া যাবে না।
@@ -566,12 +802,29 @@ doubles — area is in the denominator.
   ক্ষেত্রফল, বেশি চাপ। তাই ছুরি কাটে, চামচ কাটে না।
 
 ### সংজ্ঞা ও সূত্র
+- **চাপ** হলো কোনো পৃষ্ঠের প্রতি একক ক্ষেত্রফলের উপর ক্রিয়াশীল
+  বল: একই ধাক্কা ছোট ক্ষেত্রফলে পড়লে চাপ বেশি হয়।
+- **বল** হলো ধাক্কা বা টান, একক নিউটন (N)।
 - **চাপ = বল ÷ ক্ষেত্রফল**, অর্থাৎ **P = F / A**।
+- চিহ্ন: P = চাপ (Pa); F = বল (N); A = ক্ষেত্রফল (m²)।
 - চাপের একক: **প্যাসকেল (Pa)** = নিউটন প্রতি বর্গমিটার (N/m²)।
+
+### শিক্ষকের মতো বুঝো
+ছুরি আর চামচে একই ধাক্কা দাও: ছুরির ধার খুব ছোট, তাই চাপ বিশাল,
+কেটে যায়। উটের চওড়া পা ওজন বেশি ক্ষেত্রফলে ছড়িয়ে দেয়, তাই
+বালিতে চাপ কম থাকে, ডোবে না। একই বল, ক্ষেত্রফল বদলালে চাপ
+বদলায় — এই এক লাইনই পুরো অধ্যায়।
+
+### মনে রাখার কৌশল
+**P = F / A** — চাপ হলো ক্ষেত্রফলে ভাগ করা বল। ক্ষেত্রফল কমলে
+চাপ বাড়ে, ক্ষেত্রফল বাড়লে চাপ কমে।
 
 ### উদাহরণ
 **একটা বাক্স 0.5 m² ক্ষেত্রফলে 200 N বল দেয়। চাপ কত?**
-P = F / A = 200 ÷ 0.5 = **400 Pa**।
+ধাপ ১: দেওয়া আছে লেখো — F = 200 N, A = 0.5 m²।
+ধাপ ২: সূত্র বেছে নাও — P = F / A।
+ধাপ ৩: মান বসিয়ে ভাগ করো — P = 200 ÷ 0.5 = **400 Pa**।
+যাচাই: ক্ষেত্রফল অর্ধেক হলে চাপ দ্বিগুণ, কারণ ক্ষেত্রফল হরে আছে।
 
 ### সাধারণ ভুল
 - বল আর চাপ গুলিয়ে ফেলা: বল হলো ধাক্কা, চাপ হলো প্রতি একক
@@ -600,12 +853,16 @@ P = F / A = 200 ÷ 0.5 = **400 Pa**।
 *ThinkBuddy তোমার জন্য বানিয়েছে · বেস নোটে ০ AI টোকেন*
 """
     if style == "short":
+        # Short still teaches: both topics and every definition stay;
+        # only the intro and practice are trimmed.
         keep, out = True, []
         for line in body.splitlines():
-            if line.startswith("## 2.") or line.startswith("## ২."):
+            if line.startswith("## Why") or line.startswith("## কেন"):
                 keep = False
-            if line.startswith("## Practice") or line.startswith("## অনুশীলন"):
+            if line.startswith("## 1.") or line.startswith("## ১."):
                 keep = True
+            if line.startswith("## Practice") or line.startswith("## অনুশীলন"):
+                keep = False
             if keep:
                 out.append(line)
         body = "\n".join(out) + "\n"
@@ -662,8 +919,8 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
                                     "Force and pressure"]},
         }
 
-    per_section = {"short": 3, "bullet": 5, "example": 4,
-                   "simple_bn": 4}.get(style, 5)
+    per_section = {"short": 5, "bullet": 8, "example": 6,
+                   "simple_bn": 6}.get(style, 8)
     topic_names = []
     for note in notes:
         label = note.get("chapter") or note.get("title") or ""
@@ -713,7 +970,9 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
     headings = {
         "core": "Core concepts" if en else "মূল ধারণা",
         "defs": "Definitions & formulas" if en else "সংজ্ঞা ও সূত্র",
+        "intuition": "Teacher's intuition" if en else "শিক্ষকের মতো বুঝো",
         "example": "Worked example" if en else "উদাহরণ",
+        "memory": "Memory trick" if en else "মনে রাখার কৌশল",
         "mistakes": "Common mistakes" if en else "সাধারণ ভুল",
         "revision": "Quick revision" if en else "দ্রুত রিভিশন",
     }
@@ -732,18 +991,27 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
         sections = parse_note_sections(note.get("markdown", ""))
         if not any(sections.values()) and note.get("excerpt"):
             sections["core"] = [_clean_bullet(note["excerpt"])]
-        for key in ("core", "defs", "example", "mistakes", "revision"):
+        sections = _teacher_enrich(sections, title, subject, en)
+        for key in ("core", "defs", "intuition", "example", "memory",
+                    "mistakes", "revision"):
             bullets = sections.get(key) or []
-            if key == "example" and style != "example":
+            if key == "example":
+                bullets = bullets[:4 if style == "example" else 3]
+            elif key in ("intuition", "memory"):
                 bullets = bullets[:2]
-            bullets = bullets[:per_section]
+            else:
+                bullets = bullets[:per_section]
             if not bullets:
                 continue
             lines += ["", f"### {headings[key]}"]
             if key == "revision":
                 lines += [f"- [ ] {b}" for b in bullets]
             elif key == "example":
-                lines += [f"> {b}" for b in bullets]
+                step = "Step" if en else "ধাপ"
+                lines += [f"> {step} {i}: {b}"
+                          for i, b in enumerate(bullets, 1)]
+            elif key in ("intuition", "memory"):
+                lines += bullets
             else:
                 lines += [f"- {b}" for b in bullets]
 
