@@ -845,3 +845,158 @@ def get_subject_by_slug(slug: str) -> NCTBSubjectMeta | None:
         if s.slug == slug:
             return s
     return None
+
+
+# ---------------------------------------------------------------------------
+# Routine-topic -> notes bridge (2026-12-23 real-user Today's Note fix).
+# Wizard topics carry catalog slugs (c9_higher_math, c9_physics,
+# c9_ict_sci, c9_general_math, c9_religion_sci...) and ENGLISH chapter
+# titles, while study notes / topper parts use plain subject slugs
+# (higher_math, physics, ict, math, islam) and BANGLA chapter titles.
+# Without this bridge every real routine topic failed to match a part
+# and Today's Note fell back to generic cards.
+# ---------------------------------------------------------------------------
+import re as _re
+
+_SUBJECT_ALIASES = {
+    "maths": "math", "mathematics": "math", "general_math": "math",
+    "higher_mathematics": "higher_math",
+    "general_science": "science",
+    "bangladesh_and_global_studies": "bgs",
+    "bangladesh_studies": "bgs",
+    "information_and_communication_technology": "ict",
+    "computer": "ict", "religion": "islam", "islamic_studies": "islam",
+    "business_ent": "business", "business_entrepreneurship": "business",
+    "business_organisation": "business_org",
+    "business_organization": "business_org",
+    "general_knowledge": "gk",
+}
+_BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+
+
+def normalize_subject_slug(subject) -> str:
+    """Catalog/display subject -> notes subject slug ('' if unknown)."""
+    slug = _re.sub(r"[^a-z0-9]+", "_",
+                   str(subject or "").strip().lower()).strip("_")
+    slug = _re.sub(r"^c\d+_", "", slug)          # c9_higher_math
+    slug = _re.sub(r"_(sci|bus|hum)$", "", slug)  # c9_ict_sci, bangla_bus
+    return _SUBJECT_ALIASES.get(slug, slug)
+
+
+def parse_chapter_number(topic_id=None, title=None, explicit=None):
+    """Chapter number from explicit field, wizard topic id, or title.
+
+    Wizard topic ids are '<catalog slug>-<chapter number>'
+    (c9_higher_math-1); titles may be 'Chapter 1: ...' / 'অধ্যায় ১ ...'.
+    """
+    if explicit is not None:
+        try:
+            return int(explicit)
+        except (TypeError, ValueError):
+            pass
+    m = _re.search(r"-(\d+)$", str(topic_id or ""))
+    if m:
+        return int(m.group(1))
+    text = str(title or "").translate(_BN_DIGITS)
+    m = _re.search(r"(?:chapter|অধ্যায়|unit|lesson|পাঠ)\s*[-:]?\s*(\d+)",
+                   text, _re.I)
+    return int(m.group(1)) if m else None
+
+
+def curriculum_chapter_titles(class_level, subject, chapter_number=None,
+                              title=None) -> list[str]:
+    """Bangla+English chapter titles for one routine topic, from catalog."""
+    if not class_level:
+        return []
+    want_subject = normalize_subject_slug(subject)
+    want_title = " ".join(str(title or "").lower().split())
+    classes = {int(class_level), 9} if int(class_level) in (9, 10) \
+        else {int(class_level)}
+    out: list[str] = []
+    for subj in NCTB_SUBJECTS_CATALOG:
+        if subj.class_level not in classes:
+            continue
+        if want_subject and normalize_subject_slug(subj.slug) != want_subject:
+            continue
+        for ch in subj.chapters:
+            if chapter_number is not None and ch.number == chapter_number:
+                out += [ch.title_bn, ch.title_en]
+            elif want_title and want_title in (
+                    ch.title_bn.lower(), ch.title_en.lower()):
+                out += [ch.title_bn, ch.title_en]
+    # Generic generated chapters ("অধ্যায় 1: বাংলা পাঠ 1") carry no topic
+    # signal; chapter-number matching handles those subjects instead.
+    return [t for t in dict.fromkeys(out)
+            if t and "পাঠ" not in t and "Lesson" not in t]
+
+
+_NUMBER_WORDS = ("one", "two", "three", "four", "five", "six", "seven",
+                 "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+                 "fourteen", "fifteen", "sixteen", "seventeen",
+                 "eighteen", "nineteen", "twenty")
+
+
+def chapter_number_score(number, chapter_number, chapter_title) -> int:
+    """Score a topic chapter number vs a note chapter.
+
+    Exact number > n+1 (front-matter offset in some books) > English
+    'Unit One' style titles with no numeric chapter_number.
+    """
+    if number is None:
+        return 0
+    if chapter_number is not None:
+        if int(chapter_number) == number:
+            return 5
+        if int(chapter_number) == number + 1:
+            return 4
+        return 0
+    title = str(chapter_title or "").lower()
+    if 1 <= number <= len(_NUMBER_WORDS) and \
+            f"unit {_NUMBER_WORDS[number - 1]}" in title:
+        return 5
+    return 0
+
+
+def topic_title_candidates(topic: dict, class_level) -> list[str]:
+    """All title spellings for a routine topic (EN title + catalog BN)."""
+    title = topic.get("chapter") or topic.get("title")
+    number = parse_chapter_number(
+        topic.get("topic_id") or topic.get("id"), title,
+        topic.get("chapter_number"))
+    subject = topic.get("subject_slug") or topic.get("subject")
+    titles = [str(title)] if title else []
+    titles += curriculum_chapter_titles(class_level, subject, number, title)
+    return list(dict.fromkeys(titles))
+
+
+def title_match_score(candidates: list[str], chapter: str,
+                      broad_points=()) -> int:
+    """Exact/containment/token-overlap score of titles vs a note chapter."""
+    chapter_norm = " ".join(str(chapter or "").lower().split())
+    if not chapter_norm:
+        return 0
+    # Whitespace tokens only: \w splits Bangla combining marks.
+    chapter_tokens = {t.strip(".,:;()&-") for t in chapter_norm.split()
+                      if len(t.strip(".,:;()&-")) > 2}
+    best = 0
+    for cand in candidates:
+        cand_norm = " ".join(str(cand or "").lower().split())
+        if not cand_norm:
+            continue
+        if cand_norm == chapter_norm:
+            best = max(best, 10)
+        elif cand_norm in chapter_norm or chapter_norm in cand_norm:
+            best = max(best, 8)
+        else:
+            tokens = {t.strip(".,:;()&-") for t in cand_norm.split()
+                      if len(t.strip(".,:;()&-")) > 2}
+            overlap = len(tokens & chapter_tokens)
+            if overlap:
+                # ভৌত রাশি ও পরিমাপ vs ভৌত রাশি এবং তাদের পরিমাপ -> 2
+                best = max(best, 3 + overlap)
+        for point in broad_points or ():
+            point_norm = " ".join(str(point or "").lower().split())
+            if point_norm and (cand_norm in point_norm
+                               or point_norm in cand_norm):
+                best = max(best, 6)
+    return best

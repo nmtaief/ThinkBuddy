@@ -158,6 +158,7 @@ def _pick(topics: list[dict[str, Any]], minutes: int, kind: str, today: date,
         left -= mins
         tasks.append({
             "topic_id": t.get("id"), "subject": t.get("subject"),
+            "subject_slug": t.get("subject_slug"),
             "title": t.get("title"), "kind": kind, "minutes": mins,
             "priority": priority(t, today, focus),
             "score": t.get("score"),
