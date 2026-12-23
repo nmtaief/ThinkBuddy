@@ -361,7 +361,9 @@ export default function PlanTimelineView({
     total_chapters: 55,
   };
 
-  const daysLeft = currentPhase.days_to_first_exam ?? examInfo.days_left ?? 0;
+  const daysLeft: number | null = (examInfo as any).exam_date
+    ? examInfo.days_left
+    : currentPhase.next_exam ? currentPhase.days_to_first_exam : null;
   const currentDayPlan = schedule[activeDayIndex] || schedule[0];
 
   const dayLabels = [
@@ -437,7 +439,7 @@ export default function PlanTimelineView({
           <div className="text-xl font-black">{localizeText(lang, examInfo.exam_name)}</div>
           <div className="flex items-baseline gap-2 pt-1">
             <span className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-              {lang === "bn" ? fmtNum(lang, daysLeft) : daysLeft}
+              {daysLeft === null ? "—" : lang === "bn" ? fmtNum(lang, daysLeft) : daysLeft}
             </span>
             <span className="text-sm text-indigo-100 font-semibold">
               {lang === "bn" ? "দিন বাকি" : "Days Left"}
@@ -446,7 +448,7 @@ export default function PlanTimelineView({
           <div className="w-full bg-white/20 h-1.5 rounded-full overflow-hidden mt-2">
             <div
               className="bg-white h-full rounded-full"
-              style={{ width: `${Math.min(100, Math.max(10, (1 - daysLeft / 60) * 100))}%` }}
+              style={{ width: `${daysLeft === null ? 0 : Math.min(100, Math.max(10, (1 - daysLeft / 60) * 100))}%` }}
             />
           </div>
         </div>

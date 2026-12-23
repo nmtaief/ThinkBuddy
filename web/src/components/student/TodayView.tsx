@@ -372,9 +372,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const firstName = lang === "en" && rawFirstName === "ডেমো" ? "Demo"
     : lang === "bn" && rawFirstName === "Demo" ? "ডেমো" : rawFirstName;
   const totalHours = Math.round((_totalMins / 60) * 10) / 10;
-  const examDaysLeft = examPlan?.hours_to_next_exam !== undefined
-    ? Math.max(0, Math.ceil(examPlan.hours_to_next_exam / 24)) : null;
-  const targetLabel = examPlan?.next_exam
+  const examDaysLeft = todayData.exam_countdown?.exam_date
+    ? todayData.exam_countdown.days_left
+    : examPlan?.next_exam && examPlan?.hours_to_next_exam !== undefined
+      ? Math.max(0, Math.ceil(examPlan.hours_to_next_exam / 24)) : null;
+  const targetLabel = todayData.exam_countdown?.exam_date && todayData.exam_countdown.exam_name
+    ? localizeText(lang, todayData.exam_countdown.exam_name)
+    : examPlan?.next_exam
     ? localizeText(lang, lang === "bn" ? examPlan.next_exam.subject_name_bn : (examPlan.next_exam.subject_name_en || examPlan.next_exam.subject_name_bn))
     : L(lang, "টার্গেট পরীক্ষা", "Target Exam");
 

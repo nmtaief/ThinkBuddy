@@ -42,7 +42,11 @@ export default function ParentPage() {
           <strong style={{ fontSize: 20 }}>ThinkBuddy<span style={{ color: "var(--tb-highlight)" }}>.</span> {bn ? "অভিভাবক" : "Parent"}</strong>
           <a href="/" style={{ fontSize: 14 }}>{bn ? "শিক্ষার্থী সাইট" : "Student site"}</a>
         </header>
-        {!checked ? <p>{bn ? "লোড হচ্ছে…" : "Loading…"}</p> : user ? (
+        {!checked ? (
+          <div className="tb-skeleton-home" role="status" aria-busy="true" aria-label={bn ? "লোড হচ্ছে" : "Loading"}>
+            <div className="tb-skeleton-box"><div className="tb-skeleton-line w40" /><div className="tb-skeleton-line tall w80" /></div>
+            <div className="tb-skeleton-box"><div className="tb-skeleton-line" /><div className="tb-skeleton-line w60" /></div>
+          </div>) : user ? (
           <ParentView lang={lang} studentId={sid} studentName={user.name} isDemo={!!user.is_demo} />
         ) : (
           <section style={{ background: "var(--color-surface)", border: "1px solid var(--tb-line)", borderRadius: 16, padding: 24, maxWidth: 440, margin: "24px auto", width: "100%", display: "grid", gap: 12 }}>

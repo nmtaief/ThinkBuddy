@@ -33,7 +33,19 @@ import { examCountdown as syncedExamCountdown } from "@/lib/exam-target";
 
 
 /** Local starter plan so Today is never blank (judge/demo first-run). */
-function buildFallbackToday(studentId: string): TodayPayload {
+function buildFallbackToday(studentId: string, isDemo = false): TodayPayload {
+  if (!isDemo) {
+    // Real account, no setup/backend tasks yet: honest empty day.
+    // (Tour bug: "Do later" left profile blank yet a seeded routine ran.)
+    return {
+      student_id: studentId,
+      date: new Date().toISOString().split("T")[0],
+      day_type: "school_day", streak_days: 0,
+      tasks_completed_count: 0, tasks_total_count: 0,
+      remaining_minutes: 0, exam_countdown: syncedExamCountdown(),
+      tasks: [],
+    };
+  }
   const seed: Array<Pick<StudyTask, "subject" | "title" | "task_type" | "estimated_minutes" | "guidelines">> = [
     {
       subject: "সাধারণ গণিত",
@@ -79,14 +91,14 @@ function buildFallbackToday(studentId: string): TodayPayload {
     tasks_completed_count: 0,
     tasks_total_count: tasks.length,
     remaining_minutes: tasks.reduce((s, t) => s + (t.estimated_minutes || 0), 0),
-    exam_countdown: syncedExamCountdown(60),
+    exam_countdown: syncedExamCountdown(),
     tasks,
   };
 }
 
 /** Maps backend TodayHomePayload (study/quiz/revision/homework lists) to the UI TodayPayload. */
-function normalizeTodayPayload(raw: any, studentId: string): TodayPayload {
-  if (!raw || typeof raw !== "object") return buildFallbackToday(studentId);
+function normalizeTodayPayload(raw: any, studentId: string, isDemo = false): TodayPayload {
+  if (!raw || typeof raw !== "object") return buildFallbackToday(studentId, isDemo);
 
   // Already in UI shape (local schedule / mock).
   if (Array.isArray(raw.tasks)) return raw as TodayPayload;
@@ -132,13 +144,13 @@ function normalizeTodayPayload(raw: any, studentId: string): TodayPayload {
   }
   merged.push(...hwT);
 
-  if (merged.length === 0) return buildFallbackToday(studentId);
+  if (merged.length === 0) return buildFallbackToday(studentId, isDemo);
 
   const completed = merged.filter((t) => t.status === "completed").length;
-  const countdownDays =
-    raw.exam_countdown_days && typeof raw.exam_countdown_days === "object"
-      ? Math.min(...Object.values(raw.exam_countdown_days).map((v: any) => Number(v) || 60))
-      : 60;
+  const countdownVals = raw.exam_countdown_days && typeof raw.exam_countdown_days === "object"
+    ? Object.values(raw.exam_countdown_days).map((v: any) => Number(v)).filter(Number.isFinite)
+    : [];
+  const countdownDays = countdownVals.length ? Math.min(...countdownVals) : null;
   return {
     student_id: studentId,
     date: String(raw.date || new Date().toISOString().split("T")[0]),
@@ -147,7 +159,10 @@ function normalizeTodayPayload(raw: any, studentId: string): TodayPayload {
     tasks_completed_count: completed,
     tasks_total_count: merged.length,
     remaining_minutes: merged.reduce((s, t) => s + (t.estimated_minutes || 0), 0),
-    exam_countdown: syncedExamCountdown(Number.isFinite(countdownDays) ? countdownDays : 60),
+    exam_countdown: (() => { const s = syncedExamCountdown();
+      if (s.exam_date || countdownDays === null) return s;
+      const d = new Date(); d.setDate(d.getDate() + countdownDays);
+      return { ...s, days_left: countdownDays, exam_date: d.toISOString().split("T")[0] }; })(),
     tasks: merged,
   };
 }
@@ -158,7 +173,7 @@ async function withStudyLoopTasks(td:any, sid:string){
     if(!res.ok) return td; const json=await res.json(); storeLoopPayload(json); const day=json?.routine?.[0];
     if(!day?.tasks?.length) return td;
     const tasks=day.tasks.map((t:any,i:number)=>enrichStudyTaskWithCurriculumData({id:`loop_${t.kind}_${t.topic_id}_${i}`,subject:t.subject,title:`${t.subject} — ${t.title}`,task_type:t.kind==="revision"?"revision":t.kind==="quiz"?"quiz":"study",estimated_minutes:t.minutes,status:"pending",guidelines:t.reason} as StudyTask));
-    return {...td,tasks,tasks_total_count:tasks.length,tasks_completed_count:0,remaining_minutes:tasks.reduce((a:number,t:any)=>a+(t.estimated_minutes||0),0),exam_countdown:syncedExamCountdown(td?.exam_countdown?.days_left??60)};
+    return {...td,tasks,tasks_total_count:tasks.length,tasks_completed_count:0,remaining_minutes:tasks.reduce((a:number,t:any)=>a+(t.estimated_minutes||0),0),exam_countdown: syncedExamCountdown().exam_date ? syncedExamCountdown() : td.exam_countdown};
   }catch{return td;}
 }
 function HomeSkeleton({ lang }: { lang: string }) {
@@ -285,6 +300,12 @@ export default function Home() {
   }, []);
 
 
+  // Tab/login/logout must start at the top: the landing scroll position
+  // used to carry into Today/Profile, hiding the header/greeting.
+  useEffect(() => {
+    try { window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior }); } catch { window.scrollTo(0, 0); }
+  }, [currentTab, user?.id, showSetup]);
+
   // Ask AI (DeepSeek) buttons in quiz review hand off to Buddy chat
   // via this event (prefill itself rides localStorage, see quiz-help).
   useEffect(() => {
@@ -302,7 +323,7 @@ export default function Home() {
 
   useEffect(() => {
     const syncExam = () => {
-      setTodayData((td:any)=> td ? {...td, exam_countdown: syncedExamCountdown(td.exam_countdown?.days_left ?? 60)} : td);
+      setTodayData((td:any)=> td ? {...td, exam_countdown: syncedExamCountdown().exam_date ? syncedExamCountdown() : td.exam_countdown} : td);
       if (user?.role === "student") {
         const sid = user.student_id || user.id;
         setTodayData((td:any)=>{ if (td) withStudyLoopTasks(td, sid).then(setTodayData); return td; });
@@ -346,9 +367,9 @@ export default function Home() {
         let td: TodayPayload | null = null;
         try {
           const rawToday = await apiClient.getToday(sid);
-          td = normalizeTodayPayload(rawToday, sid);
+          td = normalizeTodayPayload(rawToday, sid, !!user.is_demo);
         } catch {
-          td = buildFallbackToday(sid);
+          td = buildFallbackToday(sid, !!user.is_demo);
         }
 
         // Check if student has activated a custom day-by-day plan in localStorage
@@ -413,7 +434,7 @@ export default function Home() {
                 tasks_completed_count: 0,
                 tasks_total_count: customTasks.length,
                 remaining_minutes: customTasks.reduce((acc, t) => acc + (t.estimated_minutes || 0), 0),
-                exam_countdown: syncedExamCountdown(td?.exam_countdown?.days_left ?? 60),
+                exam_countdown: td?.exam_countdown?.exam_date ? td.exam_countdown : syncedExamCountdown(),
                 tasks: customTasks,
               };
             }
@@ -524,9 +545,9 @@ export default function Home() {
       const sid = res.user.student_id || res.user.id;
       try {
         const rawToday = await apiClient.getToday(sid);
-        setTodayData(normalizeTodayPayload(rawToday, sid));
+        setTodayData(normalizeTodayPayload(rawToday, sid, !!res.user.is_demo));
       } catch {
-        setTodayData(buildFallbackToday(sid));
+        setTodayData(buildFallbackToday(sid, !!res.user.is_demo));
       }
       setCurrentTab("today");
     }
@@ -711,6 +732,9 @@ export default function Home() {
                     <StudentOnboardingWizard
                       lang={lang}
                       studentId={user.student_id || user.id}
+                      initialClass={user.class_level}
+                      initialGroup={(user as any).group}
+                      initialMedium={user.medium}
                       onComplete={() => {
                         try {
                           localStorage.setItem(`tb_setup_seen_${user.student_id || user.id}`, "1");

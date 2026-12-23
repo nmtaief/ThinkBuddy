@@ -48,7 +48,15 @@ export function QuickRevisionRail({
   const [apiCards, setApiCards] = useState<RevisionCard[] | null>(null);
   const [cardsSettled, setCardsSettled] = useState(false);
   const cardsLoading = !cardsSettled && !(apiCards && apiCards.length > 0);
-  const cards = apiCards && apiCards.length > 0 ? apiCards : cardsSettled ? fallback : [];
+  // Other-track guard (tour: Accounting cards for a science student).
+  // Whitelist matching breaks on Bangla/English subject-name variants,
+  // so drop only known commerce/arts subjects absent from the routine.
+  const routineText = routineTopics.map((t) => String(t.subject || "").toLowerCase()).join(" ");
+  const otherTrack = /accounting|finance|business|হিসাববিজ্ঞান|ফাইন্যান্স|ব্যবসায়/;
+  const guardedApi = (apiCards || []).filter((c) =>
+    !(routineText && otherTrack.test(String(c.subject || "").toLowerCase())
+      && !otherTrack.test(routineText)));
+  const cards = guardedApi.length > 0 ? guardedApi : cardsSettled ? fallback : [];
 
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
