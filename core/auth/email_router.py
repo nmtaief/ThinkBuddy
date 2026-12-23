@@ -128,7 +128,13 @@ async def register_with_email(
     if not _EMAIL_RE.match(email):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"code": "INVALID_EMAIL", "message": "Invalid email address format."},
+            detail={
+
+                "code": "INVALID_EMAIL",
+
+                "message": "Invalid email address format.",
+
+            },
         )
     if email.endswith(_DEMO_EMAIL_SUFFIX):
         raise HTTPException(
@@ -141,7 +147,13 @@ async def register_with_email(
     if payload.role not in ("student", "parent"):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"code": "INVALID_ROLE", "message": "Role must be student or parent."},
+            detail={
+
+                "code": "INVALID_ROLE",
+
+                "message": "Role must be student or parent.",
+
+            },
         )
 
     pw_err = validate_password_strength(payload.password)
@@ -210,13 +222,25 @@ async def login_with_email(
         await verify_dummy_password(payload.password)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "USER_NOT_FOUND", "message": "User not found. Check your email or register."},
+            detail={
+
+                "code": "USER_NOT_FOUND",
+
+                "message": "User not found. Check your email or register.",
+
+            },
         )
     if user.is_demo or user.password_hash is None:
         await verify_dummy_password(payload.password)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "INVALID_CREDENTIALS", "message": "Wrong credentials. Check your email and password."},
+            detail={
+
+                "code": "INVALID_CREDENTIALS",
+
+                "message": "Wrong credentials. Check your email and password.",
+
+            },
         )
 
     if user.locked_until is not None and user.locked_until > now:
@@ -224,7 +248,13 @@ async def login_with_email(
         logger.warning("email_login_locked", extra={"user_id": str(user.id)})
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "INVALID_CREDENTIALS", "message": "Wrong credentials. Check your email and password."},
+            detail={
+
+                "code": "INVALID_CREDENTIALS",
+
+                "message": "Wrong credentials. Check your email and password.",
+
+            },
         )
 
     is_valid, needs_rehash = await verify_password(payload.password, user.password_hash)
@@ -236,7 +266,13 @@ async def login_with_email(
         logger.warning("email_login_failed", extra={"user_id": str(user.id)})
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "INVALID_CREDENTIALS", "message": "Wrong credentials. Check your email and password."},
+            detail={
+
+                "code": "INVALID_CREDENTIALS",
+
+                "message": "Wrong credentials. Check your email and password.",
+
+            },
         )
 
     user.failed_login_count = 0
@@ -261,20 +297,38 @@ async def change_or_set_password(
     if current_user.is_demo:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "DEMO_FORBIDDEN", "message": "Demo accounts cannot change passwords."},
+            detail={
+
+                "code": "DEMO_FORBIDDEN",
+
+                "message": "Demo accounts cannot change passwords.",
+
+            },
         )
 
     if current_user.password_hash is not None:
         if not payload.current_password:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail={"code": "INVALID_CREDENTIALS", "message": "Current password is required."},
+                detail={
+
+                    "code": "INVALID_CREDENTIALS",
+
+                    "message": "Current password is required.",
+
+                },
             )
         ok, _ = await verify_password(payload.current_password, current_user.password_hash)
         if not ok:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail={"code": "INVALID_CREDENTIALS", "message": "Current password is incorrect."},
+                detail={
+
+                    "code": "INVALID_CREDENTIALS",
+
+                    "message": "Current password is incorrect.",
+
+                },
             )
 
     pw_err = validate_password_strength(payload.new_password)
@@ -373,14 +427,26 @@ async def confirm_password_reset(
     if reset_row is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": "INVALID_RESET_TOKEN", "message": "Invalid or expired reset token."},
+            detail={
+
+                "code": "INVALID_RESET_TOKEN",
+
+                "message": "Invalid or expired reset token.",
+
+            },
         )
 
     user = (await db.execute(select(User).where(User.id == reset_row.user_id))).scalar_one_or_none()
     if user is None or user.is_demo:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": "INVALID_RESET_TOKEN", "message": "Invalid or expired reset token."},
+            detail={
+
+                "code": "INVALID_RESET_TOKEN",
+
+                "message": "Invalid or expired reset token.",
+
+            },
         )
 
     reset_row.used_at = now
