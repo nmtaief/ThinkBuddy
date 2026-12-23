@@ -9,6 +9,7 @@ blocked mid-presentation by earlier judges.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import uuid
 from datetime import date, datetime
@@ -23,10 +24,36 @@ RATE_OUT_USD_PER_1M = 0.60
 BDT_PER_USD = 122.0
 
 
+DEFAULT_LIMIT_BDT = 0.15
+DEFAULT_DEMO_LIMIT_BDT = 15.0
+
+
+def _parse_limit(env_name: str, default: float) -> float:
+    """Malformed env must never crash the check or fail it open: a bad
+    value (empty, text, <=0, inf/nan) falls back to the safe default
+    cap and enforcement continues."""
+    raw = os.getenv(env_name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = float(raw.strip())
+    except ValueError:
+        logging.getLogger(__name__).warning(
+            "Ignoring malformed %s=%r; using default limit %s BDT", env_name, raw, default
+        )
+        return default
+    if not math.isfinite(value) or value <= 0:
+        logging.getLogger(__name__).warning(
+            "Ignoring non-positive %s=%r; using default limit %s BDT", env_name, raw, default
+        )
+        return default
+    return value
+
+
 def limit_bdt(is_demo: bool = False) -> float:
     if is_demo:
-        return float(os.getenv("AI_COST_LIMIT_DEMO_BDT_MONTH", "15"))
-    return float(os.getenv("AI_COST_LIMIT_BDT_MONTH", "0.15"))
+        return _parse_limit("AI_COST_LIMIT_DEMO_BDT_MONTH", DEFAULT_DEMO_LIMIT_BDT)
+    return _parse_limit("AI_COST_LIMIT_BDT_MONTH", DEFAULT_LIMIT_BDT)
 
 
 def cost_bdt(tokens_in: int, tokens_out: int) -> float:
@@ -55,15 +82,33 @@ def month_bounds(today: date | None = None) -> tuple[date, date]:
     return start, end
 
 
-def limit_message(language: str | None) -> str:
+def _format_limit_en(amount: float) -> str:
+    if amount < 1:
+        return f"{round(amount * 100)} paisa"
+    return f"\u09f3{amount:g}"
+
+
+def _format_limit_bn(amount: float) -> str:
+    digits = str.maketrans("0123456789.", "০১২৩৪৫৬৭৮৯.")
+    if amount < 1:
+        return f"{round(amount * 100)} পয়সা".translate(digits)
+    return f"{amount:g} টাকা".translate(digits)
+
+
+def limit_message(language: str | None, limit: float | None = None, is_demo: bool = False) -> str:
+    # Message must state the cap actually enforced (env/demo), not a
+    # hardcoded 15 paisa that goes stale when the limit is configured.
+    amount = (
+        limit if (limit is not None and math.isfinite(limit) and limit > 0) else limit_bdt(is_demo)
+    )
     if (language or "").lower().startswith("en"):
         return (
-            "You've reached this month's free AI limit (15 paisa). "
+            f"You've reached this month's free AI limit ({_format_limit_en(amount)}). "
             "Cached answers, notes, quiz and revision still work free. "
             "The AI limit resets next month."
         )
     return (
-        "এই মাসের ফ্রি AI সীমা (১৫ পয়সা) শেষ হয়ে গেছে। "
+        f"এই মাসের ফ্রি AI সীমা ({_format_limit_bn(amount)}) শেষ হয়ে গেছে। "
         "ক্যাশ করা উত্তর, নোট, কুইজ আর রিভিশন ফ্রিতেই চলবে। "
         "পরের মাসে AI সীমা আবার চালু হবে।"
     )

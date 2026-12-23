@@ -14,6 +14,7 @@ import logging
 import uuid
 from datetime import UTC, date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
@@ -124,6 +125,12 @@ APPROVED_REASON_TEMPLATES: dict[str, dict[str, str]] = {
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+def dhaka_today() -> date:
+    """Student-local today. Server clock is UTC, so date.today() was a
+    day behind for Bangladesh (UTC+6) every morning until 6am."""
+    return datetime.now(ZoneInfo("Asia/Dhaka")).date()
 
 
 def sanitize_non_labeling_reason(text: str) -> str:
@@ -344,7 +351,7 @@ class ParentService:
         stmt_setups = select(StudySetup).where(StudySetup.student_id == student_id)
         res_setups = await db.execute(stmt_setups)
         setups = res_setups.scalars().all()
-        today_date = date.today()
+        today_date = dhaka_today()
         upcoming_exams: list[ParentExamCountdown] = []
         for s in setups:
             delta_days = (s.exam_date - today_date).days
@@ -614,7 +621,7 @@ class ParentService:
 
         if "exam_date" in changes:
             ed = date.fromisoformat(changes["exam_date"])
-            if ed <= date.today():
+            if ed <= dhaka_today():
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail={
