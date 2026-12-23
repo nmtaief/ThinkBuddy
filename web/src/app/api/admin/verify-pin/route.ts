@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { ADMIN_COOKIE_NAME, ADMIN_COOKIE_OPTIONS, isAdminCookieValid, makeAdminCookie, pinConfigured, verifyPin } from "@/lib/admin-auth";
-import { getSession } from "@/lib/session";
+import { BACKEND_GATEWAY_URL, getSession } from "@/lib/session";
 import { clearCounter, getCounter, incrementCounter } from "@/lib/redis";
 
 const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
@@ -16,6 +16,31 @@ function validateOrigin(req: NextRequest): boolean {
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
   if (!origin || !host) return true;
   try { return new URL(origin).host === host; } catch { return false; }
+}
+
+
+// Serverless instances do not share memory and Vercel has no REDIS_URL, so
+// PIN failures are also recorded in the backend Redis via the gateway admin
+// forward (which locks out after repeated 401s). Best-effort: local counter
+// above still applies if the backend is unreachable.
+async function probeBackendPin(pin: string, ip: string): Promise<number> {
+  try {
+    const res = await fetch(`${BACKEND_GATEWAY_URL}/v1/admin/graph`, {
+      headers: {
+        "X-Admin-Pin": pin,
+        "X-Client-Platform": "web",
+        "X-Client-Form-Factor": "desktop",
+        "X-App-Version": "1.0.0",
+        "X-Device-Id": "admin-pin-check",
+        "Accept-Language": "en",
+        "X-Forwarded-For": ip,
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    return res.status;
+  } catch {
+    return 0;
+  }
 }
 
 export async function GET() {
@@ -35,6 +60,13 @@ export async function POST(req: NextRequest) {
   }
   const { pin } = await req.json().catch(() => ({ pin: "" }));
   if (!verifyPin(String(pin || ""))) {
+    const probeStatus = await probeBackendPin(String(pin || ""), clientIp(req));
+    if (probeStatus === 429) {
+      return NextResponse.json(
+        { error: "Too many PIN attempts. Try again later.", retryAfter: WINDOW_SECONDS },
+        { status: 429, headers: { ...NO_STORE, "Retry-After": String(WINDOW_SECONDS) } }
+      );
+    }
     const { count, retryAfterSeconds } = await incrementCounter(failKey, WINDOW_SECONDS);
     if (count >= MAX_FAILURES) {
       return NextResponse.json(
@@ -45,6 +77,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid PIN" }, { status: 401, headers: NO_STORE });
   }
   await clearCounter(failKey);
+  await probeBackendPin(String(pin || ""), clientIp(req));
   (await cookies()).set(ADMIN_COOKIE_NAME, makeAdminCookie(), ADMIN_COOKIE_OPTIONS);
   return NextResponse.json({ authenticated: true }, { headers: NO_STORE });
 }
