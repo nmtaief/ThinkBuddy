@@ -296,7 +296,11 @@ export default function Home() {
           : authStatus.user.role === "parent" ? "dashboard" : "today");
       }
     }
-    init().finally(() => setIsBooting(false));
+    init().finally(() => {
+      setIsBooting(false);
+      // Boot succeeded: re-arm the error boundary's one-shot DOM recovery.
+      try { sessionStorage.removeItem("tb_dom_recover"); } catch {}
+    });
   }, []);
 
 

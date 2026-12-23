@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   description:
     "Smart routine, practice quiz and AI textbook companion for Class 6–Admission students (NCTB + HSC).",
   applicationName: "ThinkBuddy",
+  // The app ships its own Bangla/English toggle. Browser auto-translate
+  // (Chrome Translate) rewrites React-owned text nodes into <font> wrappers;
+  // when login then unmounts the landing tree, React's removeChild throws
+  // NotFoundError and the whole page crashes to the error screen.
+  other: { google: "notranslate" },
   manifest: "/manifest.json",
   icons: {
     icon: "/favicon.ico",
@@ -48,7 +53,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="bn" data-theme="light" suppressHydrationWarning>
+    <html lang="bn" data-theme="light" translate="no" className="notranslate" suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{ __html: "html{background:#f4f7f2}html[data-theme='dark']{background:#111613;color-scheme:dark}" }} />
         <link rel="manifest" href="/manifest.json" />
