@@ -25,11 +25,19 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess }: EmailPas
   async function submitWithColdStartRetry(url: string, payload: Record<string, unknown>) {
     const maxAttempts = 3;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      } catch (err) {
+        if (attempt >= maxAttempts) throw err;
+        setStatusMessage(lang === "bn" ? `সার্ভার চালু হচ্ছে, আবার চেষ্টা করা হচ্ছে (${attempt}/${maxAttempts})...` : `Server is starting, retrying (${attempt}/${maxAttempts})...`);
+        await new Promise((r) => setTimeout(r, 2000 * attempt));
+        continue;
+      }
 
       if ((res.status === 503 || res.status === 504) && attempt < maxAttempts) {
         setStatusMessage(lang === "bn" ? `সার্ভার চালু হচ্ছে, আবার চেষ্টা করা হচ্ছে (${attempt}/${maxAttempts})...` : `Server is starting, retrying (${attempt}/${maxAttempts})...`);
@@ -60,7 +68,7 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess }: EmailPas
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setError(data.error ? localizeText(lang, data.error) : L(lang, "অনুরোধ সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।", "The request could not be completed. Please try again."));
+        setError(data.error ? localizeText(lang, typeof data.error === "string" ? data.error : data.error?.message) || L(lang, "অনুরোধ সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।", "The request could not be completed. Please try again.") : L(lang, "অনুরোধ সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।", "The request could not be completed. Please try again."));
         return;
       }
       onSuccess(data.user);
