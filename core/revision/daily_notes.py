@@ -96,7 +96,8 @@ def _repeated_questions(state, limit=5):
     return out
 
 
-def personal_signals(*, state, mistakes, tasks, weak, locale):
+def personal_signals(*, state, mistakes, tasks, weak, locale,
+                     topper_parts=None):
     """Compact own-student signals for the personal layer (no profile)."""
     def topic(t):
         return {"title": t.get("title"),
@@ -114,6 +115,13 @@ def personal_signals(*, state, mistakes, tasks, weak, locale):
              "stem": str(m.get("stem") or "")[:160], "date": m.get("date")}
             for m in list(reversed(mistakes or []))[:5]],
         "repeated_questions": _repeated_questions(state),
+        # Today's pre-made topper parts: personal layer may only add
+        # weakness/style guidance on THESE broad points, never generic.
+        "today_parts": [
+            {"subject": p.get("subject"), "chapter": p.get("chapter"),
+             "broad_points": [str(b)[:80] for b in
+                              (p.get("broad_points") or [])][:5]}
+            for p in (topper_parts or [])[:3]],
     }
 
 
@@ -146,6 +154,9 @@ def personal_messages(signals, base_excerpt, style, locale):
         "one thing to fix first. Extra practice: extra example/practice "
         "for weak topics and recent mistakes only. Skip for now: strong "
         "topics to compress or skip today (say none if there are none). "
+        "Name today's chapters/broad points from today_parts in every "
+        "section; never write generic advice like 'read the book part "
+        "again' or 'recall the main points'. "
         f"Style: {_STYLE_INSTRUCTIONS.get(style, _STYLE_INSTRUCTIONS['bullet'])} "
         "Be concise; this is a revision layer, not an essay.")
     payload = {"student_signals": signals,
@@ -247,14 +258,16 @@ def _due_topics(state: dict[str, Any] | None, today: date) -> list[dict[str, Any
     return due
 
 
-def _routine_tasks(state: dict[str, Any] | None, today: date) -> list[dict[str, Any]]:
+def _routine_tasks(state: dict[str, Any] | None, today: date,
+                   part_progress: dict[str, Any] | None = None,
+                   ) -> list[dict[str, Any]]:
     if not state or not state.get("topics"):
         return []
     try:
         from core.planner.study_loop import build_routine
         try:
             from core.revision.topper_parts import attach_parts_to_state
-            state = attach_parts_to_state(state)
+            state = attach_parts_to_state(state, part_progress)
         except Exception:
             pass
         routine = build_routine(state, today, days=1)
@@ -600,11 +613,14 @@ def _hsc_full_notes(topics, class_level, limit):
 
 
 def _topic_notes(tasks, weak, class_level, limit):
-    topics = [{"title": t.get("title"), "subject": t.get("subject"),
+    topics = [{"id": t.get("topic_id"), "title": t.get("title"),
+               "subject": t.get("subject"),
+               "subject_slug": t.get("subject_slug"),
                "reason": t.get("reason"), "kind": t.get("kind"),
                "minutes": t.get("minutes")} for t in tasks]
-    topics += [{"title": t.get("title"),
+    topics += [{"id": t.get("id"), "title": t.get("title"),
                 "subject": t.get("subject_slug") or t.get("subject"),
+                "subject_slug": t.get("subject_slug"),
                 "reason": None, "kind": "weak", "minutes": None}
                for t in weak]
     if class_level is not None and class_level >= 11:
@@ -879,6 +895,7 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
                is_demo_sample: bool = False,
                mistakes: list[dict[str, Any]] | None = None,
                style: str = "bullet",
+               part_progress: dict[str, Any] | None = None,
                ) -> dict[str, Any]:
     """Beautiful topic study note. Deterministic, 0 AI tokens.
 
@@ -892,7 +909,11 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
     en = locale == "en" and style != "simple_bn"
     weak = _weak_topics(state)
     due = _due_topics(state, today)
-    tasks = _routine_tasks(state, today)
+    # Routine class is authoritative: profile class can lag a re-setup,
+    # and matching notes in the wrong class returns nothing/generic.
+    if state and state.get("class_level"):
+        class_level = int(state["class_level"])
+    tasks = _routine_tasks(state, today, part_progress)
     exam_date = (state or {}).get("exam_date")
     days_to_exam = None
     if exam_date:
@@ -913,9 +934,26 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
             logger.exception("daily notes: topper part notes failed")
     notes = [] if is_demo_sample else _topic_notes(
         tasks, weak, class_level, limit)
-    cards = daily_cards(student_id,
-                        class_level or (9 if is_demo_sample else None),
-                        None, 4, today)
+    # Practice cards only from TODAY'S routine subjects. Unfiltered
+    # daily cards leaked random subjects (accounting/agriculture/arts
+    # for a science student) as generic "recall the main points".
+    from core.curriculum.nctb_subjects import normalize_subject_slug
+    task_subjects = []
+    for t in tasks:
+        slug = normalize_subject_slug(
+            t.get("subject_slug") or t.get("subject"))
+        if slug and slug not in task_subjects:
+            task_subjects.append(slug)
+    cards = []
+    if not part_notes:
+        for slug in task_subjects[:3]:
+            cards += daily_cards(
+                student_id,
+                class_level or (9 if is_demo_sample else None),
+                slug, 2, today)
+        cards = [c for c in cards
+                 if "মূল পয়েন্টগুলো মনে করো" not in str(c.get("front"))]
+        cards = cards[:4]
 
     if is_demo_sample:
         markdown = demo_sample_markdown(today, locale, style)
@@ -1106,6 +1144,7 @@ def build_note(*, student_id: uuid.UUID, display_name: str,
                               "part_index": p["part_index"],
                               "part_count": p["part_count"],
                               "note_ids": p["note_ids"],
+                              "broad_points": p.get("broad_points") or [],
                               "minutes": p["minutes"]}
                              for p in part_notes],
             "quiz_mistakes": listed_mistakes,
@@ -1140,7 +1179,8 @@ async def _personal_layer(db, *, current_user, target_id, row, state,
         weak=[{"title": t["title"], "subject": t["subject"],
                "score": t["score"]} for t in
               note["sections"].get("weak_topics") or []],
-        locale=locale)
+        locale=locale,
+        topper_parts=note["sections"].get("topper_parts") or [])
     data_hash = personal_data_hash(signals, style, today)
     adjustments = dict(row.ai_adjustments or {}) if row is not None else {}
     personal = dict(adjustments.get(PERSONAL_KEY) or {})
@@ -1182,9 +1222,16 @@ async def _personal_layer(db, *, current_user, target_id, row, state,
         return fallback("provider_not_deepseek")
     await db.rollback()  # do not hold a DB transaction across the AI call
     try:
+        # Excerpt = definition/formula/trap lines from today's part
+        # notes, not the title/why header (that produced generic text).
+        excerpt_lines = [ln for ln in note["markdown"].splitlines()
+                         if any(m in ln for m in
+                                ("🔵", "🔴", "⚠️", "সহজ কথায়",
+                                 "In simple words"))]
+        excerpt = "\n".join(excerpt_lines)[:2400] \
+            or note["markdown"][:2400]
         result = await gateway.generate_chat(
-            personal_messages(signals, note["markdown"][:2400], style,
-                              locale),
+            personal_messages(signals, excerpt, style, locale),
             timeout=35.0, max_tokens=personal_max_tokens())
     except Exception:
         logger.exception("daily note personal: DeepSeek call failed")
@@ -1193,6 +1240,13 @@ async def _personal_layer(db, *, current_user, target_id, row, state,
     result_model = getattr(result, "model", None) or model
     if not content or result_model == "upstream-error" or len(content) < 40:
         return fallback("llm_output_unusable")
+    # Generic-output guard: with today's parts known, the layer must
+    # name at least one of today's chapters/broad points.
+    part_words = [str(w) for p in signals.get("today_parts") or []
+                  for w in [p.get("chapter")]
+                  + list(p.get("broad_points") or []) if w]
+    if part_words and not any(w[:24] in content for w in part_words):
+        return fallback("llm_output_generic")
     tokens_in = int(getattr(result, "tokens_in", 0) or 0)
     tokens_out = int(getattr(result, "tokens_out", 0) or 0)
     cost = estimate_personal_cost(tokens_in, tokens_out)
@@ -1286,6 +1340,8 @@ async def _note_for(db: AsyncSession, current_user: User,
         locale=current_user.locale or "bn",
         today=today, state=state, progress=progress,
         is_demo_sample=is_demo_sample,
+        part_progress=(((row.ai_adjustments or {}).get("topper_parts_v1")
+                         or {}) if row is not None else {}),
     )
     note["style"] = style
     note["personal"] = await _personal_layer(

@@ -283,6 +283,14 @@ def match_note_for_topic(topic: dict[str, Any],
     subject = topic.get("subject_slug") or topic.get("subject")
     if not title and not subject:
         return None
+    from core.curriculum.nctb_subjects import (
+        parse_chapter_number, title_match_score, topic_title_candidates)
+
+    candidates = topic_title_candidates(topic, class_level)
+    number = parse_chapter_number(
+        topic.get("topic_id") or topic.get("id"),
+        topic.get("chapter") or topic.get("title"),
+        topic.get("chapter_number"))
     cls = shard_class(class_level)
     best: tuple[int, int, dict[str, Any]] | None = None
     for idx, s in enumerate(summaries()):
@@ -292,29 +300,19 @@ def match_note_for_topic(topic: dict[str, Any],
             continue
         if subject and not _subject_compat(s.get("subject"), subject):
             continue
-        score = 0
-        chapter, part, note_title = (_norm(s.get("chapter")),
-                                     _norm(s.get("part")),
-                                     _norm(s.get("title")))
-        if title:
-            if title == chapter:
-                score += 6
-            elif title in chapter or chapter in title:
-                score += 4
-            if title == part:
-                score += 5
-            elif part and (title in part or part in title):
-                score += 3
-            if title in note_title:
-                score += 2
-            if score == 0:
-                continue
+        score = title_match_score(candidates, s.get("chapter"),
+                                  [s.get("part")])
+        from core.curriculum.nctb_subjects import chapter_number_score
+        score += chapter_number_score(number, s.get("chapter_number"),
+                                      s.get("chapter"))
+        if candidates and score == 0:
+            continue
         if not s.get("thin"):
             score += 1
         cand = (score, -idx, s)
         if best is None or cand[:2] > best[:2]:
             best = cand
-    return best[2] if best else None
+    return best[2] if best and best[0] > 0 else None
 
 
 def matched_note_excerpts(topics: list[dict[str, Any]],

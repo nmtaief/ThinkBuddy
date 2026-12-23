@@ -76,8 +76,11 @@ def load_cards() -> list[dict[str, Any]]:
 def _norm_subject(subject: str | None) -> str | None:
     if not subject:
         return None
-    slug = "-".join(subject.strip().lower().replace("_", "-").split())
-    return _SUBJECT_ALIASES.get(slug, slug.replace("-", "_"))
+    # Catalog slugs (c9_higher_math, c9_ict_sci) and display names must
+    # land on the dataset slug, else routine topics match nothing.
+    from core.curriculum.nctb_subjects import normalize_subject_slug
+
+    return normalize_subject_slug(subject) or None
 
 
 def _filter(cards: list[dict[str, Any]], class_level: int | None,

@@ -125,7 +125,11 @@ def profile_for(subject: Any) -> dict[str, Any]:
 
 
 def subject_slug(subject: Any) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "_", str(subject or "").lower()).strip("_")
+    # Catalog slugs (c9_higher_math, c9_ict_sci, c9_general_math,
+    # c9_religion_sci) -> dataset slug; see curriculum bridge.
+    from core.curriculum.nctb_subjects import normalize_subject_slug
+
+    slug = normalize_subject_slug(subject)
     return _ALIASES.get(slug, slug)
 
 
@@ -262,8 +266,15 @@ def match_part_for_topic(topic: dict[str, Any],
     """
     if not class_level:
         return None
+    from core.curriculum.nctb_subjects import (
+        parse_chapter_number, title_match_score, topic_title_candidates)
+
     subject = topic.get("subject_slug") or topic.get("subject")
-    title = _norm(topic.get("chapter") or topic.get("title"))
+    candidates = topic_title_candidates(topic, class_level)
+    number = parse_chapter_number(
+        topic.get("topic_id") or topic.get("id"),
+        topic.get("chapter") or topic.get("title"),
+        topic.get("chapter_number"))
     parts = build_parts(class_level, subject_slug(subject) or None)
     if subject and not parts:  # subject slug unknown to dataset
         parts = build_parts(class_level)
@@ -271,24 +282,20 @@ def match_part_for_topic(topic: dict[str, Any],
     for part in parts:
         if subject and subject_slug(part["subject"]) != subject_slug(subject):
             continue
-        chapter, ptitle = _norm(part["chapter"]), _norm(part["title"])
-        score = 0
-        if title:
-            if title == chapter:
-                score += 6
-            elif title in chapter or chapter in title:
-                score += 4
-            if any(title in _norm(b) or _norm(b) in title
-                   for b in part["broad_points"] if b):
-                score += 3
-            if title in ptitle:
-                score += 2
-            if score == 0:
-                continue
+        score = title_match_score(candidates, part["chapter"],
+                                  part.get("broad_points"))
+        # Chapter-number match: wizard id c9_physics-1 = catalog ch.1;
+        # some note books number that chapter 2 (front-matter offset),
+        # so n+1 counts too, below an exact-title match.
+        from core.curriculum.nctb_subjects import chapter_number_score
+        score += chapter_number_score(number, part.get("chapter_number"),
+                                      part["chapter"])
+        if candidates and score == 0:
+            continue
         cand = (score, part)
         if best is None or cand[0] > best[0]:
             best = cand
-    return best[1] if best else None
+    return best[1] if best and best[0] > 0 else None
 
 
 def attach_parts_to_state(state: dict[str, Any],
@@ -307,19 +314,19 @@ def attach_parts_to_state(state: dict[str, Any],
         item = dict(topic)
         part = None
         if class_level:
-            subject = item.get("subject_slug") or item.get("subject")
-            title = _norm(item.get("chapter") or item.get("title"))
-            candidates = [p for p in build_parts(
-                int(class_level), subject_slug(subject) or None)
-                if not title or title == _norm(p["chapter"])
-                or title in _norm(p["chapter"])
-                or _norm(p["chapter"]) in title]
-            if candidates:
+            best = match_part_for_topic(item, int(class_level))
+            if best is not None:
+                # All parts of the matched chapter, in order; progress
+                # decides which part is next for this student.
+                candidates = sorted(
+                    (p for p in build_parts(int(class_level), best["subject"])
+                     if p["chapter"] == best["chapter"]),
+                    key=lambda p: p["part_index"])
                 part = next(
                     (p for p in candidates
                      if (progress.get(p["part_id"]) or {}).get("status")
                      != "done"),
-                    candidates[-1])
+                    candidates[-1] if candidates else best)
         if part:
             item["part_id"] = part["part_id"]
             item["part_title"] = part["title"]
@@ -498,11 +505,16 @@ def todays_part_notes(tasks: list[dict[str, Any]],
             part = part_by_id(str(task["part_id"]))
         if part is None:
             part = match_part_for_topic(
-                {"title": task.get("title"),
-                 "subject": task.get("subject")}, class_level)
-        if part is None or part["part_id"] in seen:
+                {"id": task.get("topic_id"), "title": task.get("title"),
+                 "subject": task.get("subject"),
+                 "subject_slug": task.get("subject_slug"),
+                 "chapter_number": task.get("chapter_number")},
+                class_level)
+        chapter_key = (part["subject"], part["chapter"]) if part else None
+        if part is None or part["part_id"] in seen or chapter_key in seen:
             continue
         seen.add(part["part_id"])
+        seen.add(chapter_key)
         out.append({**part, "markdown": render_topper_note(part, locale),
                     "task_title": task.get("title"),
                     "task_kind": task.get("kind"),
