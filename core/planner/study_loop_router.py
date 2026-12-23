@@ -415,13 +415,19 @@ class ProfileIn(BaseModel):
     # Aliases: clients sending display_name/daily_study_hours were
     # silently ignored (stored=true, nothing changed).
     name: str | None = Field(
-        default=None, min_length=1, max_length=120,
-        validation_alias=AliasChoices("name", "display_name"))
+        default=None,
+        min_length=1,
+        max_length=120,
+        validation_alias=AliasChoices("name", "display_name"),
+    )
     group: Literal["science", "commerce", "arts", "not_applicable"] | None = None
     exam_date: date | None = None
     daily_hours: float | None = Field(
-        default=None, ge=0.5, le=12,
-        validation_alias=AliasChoices("daily_hours", "daily_study_hours"))
+        default=None,
+        ge=0.5,
+        le=12,
+        validation_alias=AliasChoices("daily_hours", "daily_study_hours"),
+    )
     focus_subjects: list[str] | None = Field(default=None, max_length=2)
 
 

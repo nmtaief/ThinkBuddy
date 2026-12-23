@@ -1379,8 +1379,7 @@ async def _personal_layer(
 
     if not any(
         signals.get(k)
-        for k in ("weak_topics", "strong_topics", "today_tasks",
-                  "recent_mistakes", "today_parts")
+        for k in ("weak_topics", "strong_topics", "today_tasks", "recent_mistakes", "today_parts")
     ):
         # No own-student signal yet (setup incomplete): a paid call can
         # only produce generic text. Live bug: 576 tokens spent on an

@@ -253,9 +253,7 @@ async def load_state(db: Any, student_id: Any) -> dict[str, Any] | None:
         from core.families.models import StudentProfile
 
         profile = (
-            await db.execute(
-                select(StudentProfile).where(StudentProfile.user_id == student_id)
-            )
+            await db.execute(select(StudentProfile).where(StudentProfile.user_id == student_id))
         ).scalar_one_or_none()
         if profile is None:
             return state
