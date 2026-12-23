@@ -57,11 +57,9 @@ def load_cards() -> list[dict[str, Any]]:
                 cards.append(row)
     except Exception:
         logger.exception("revision cards dataset failed to load from %s", path)
-    try:
-        from core.hsc.router import hsc_cards
-        cards = cards + hsc_cards()
-    except Exception:
-        pass
+    # HSC cards are NOT merged here: they live in subject shards and are
+    # merged lazily by class/subject in daily/list/meta/get below, so a
+    # Class 6-10 request never decodes the HSC corpus.
     _CACHE["path"] = str(path)
     _CACHE["cards"] = cards
     try:
@@ -115,8 +113,15 @@ def daily_cards(student_id: uuid.UUID, class_level: int | None,
     round-robin keeps the set mixed instead of one-subject heavy.
     """
     day = on or datetime.now(ZoneInfo("Asia/Dhaka")).date()
-    pool = _filter(load_cards(), class_level, subject, None, None)
-    if not pool and class_level is not None:
+    base = load_cards()
+    if class_level is None or class_level >= 11:
+        try:
+            from core.hsc.router import hsc_cards
+            base = base + hsc_cards(class_level, subject)
+        except Exception:
+            pass
+    pool = _filter(base, class_level, subject, None, None)
+    if not pool and class_level is not None and class_level < 11:
         pool = _filter(load_cards(), None, subject, None, None)
 
     def key(card: dict[str, Any]) -> str:
@@ -147,8 +152,16 @@ async def revision_cards_meta(
     cards = load_cards()
     by_class = collections.Counter(c.get("class_level") for c in cards)
     by_subject = collections.Counter(c.get("subject") for c in cards)
+    try:
+        from core.hsc.router import load_manifest
+        for slug, info in load_manifest().get("shards", {}).items():
+            by_subject[slug] += info.get("cards", 0)
+            for cls, n in info.get("cards_by_class", {}).items():
+                by_class[int(cls)] += n
+    except Exception:
+        pass
     return {
-        "total": len(cards),
+        "total": sum(by_subject.values()),
         "by_class": {str(k): by_class[k] for k in sorted(by_class, key=lambda v: v or 0)},
         "by_subject": dict(sorted(by_subject.items())),
         "subjects": sorted(by_subject),
@@ -199,8 +212,15 @@ async def list_revision_cards(
     offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
     """Browse/filter cards. An unmappable subject honestly returns empty."""
-    cards = _filter(load_cards(), class_level, subject, chapter, q)
-    return {"total": len(cards), "items": cards[offset:offset + limit],
+    base = load_cards()
+    if class_level is None or class_level >= 11:
+        try:
+            from core.hsc.router import hsc_cards
+            base = base + hsc_cards(class_level, subject)
+        except Exception:
+            pass
+    cards = _filter(base, class_level, subject, chapter, q)
+    return {"total": sum(by_subject.values()), "items": cards[offset:offset + limit],
             "limit": limit, "offset": offset}
 
 
@@ -209,6 +229,14 @@ async def get_revision_card(
     card_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
+    if card_id.startswith("hsc-card-"):
+        try:
+            from core.hsc.router import hsc_card_by_id
+            found = hsc_card_by_id(card_id)
+            if found:
+                return found
+        except Exception:
+            pass
     for card in load_cards():
         if card.get("id") == card_id:
             return card

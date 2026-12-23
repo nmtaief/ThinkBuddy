@@ -413,10 +413,10 @@ async def get_study_note(
 ) -> dict[str, Any]:
     """One full note (markdown + source pages); shard decoded lazily."""
     if note_id.startswith("hsc-note-"):
-        from core.hsc.router import load_hsc
-        for _n in load_hsc().get("notes", []):
-            if _n.get("id") == note_id:
-                return {**_n, "version": 1}
+        from core.hsc.router import hsc_note_by_id
+        _n = hsc_note_by_id(note_id)
+        if _n:
+            return {**_n, "version": 2}
     note = await run_in_threadpool(get_note, note_id)
     if note is None:
         raise HTTPException(

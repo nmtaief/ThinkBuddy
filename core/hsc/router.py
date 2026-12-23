@@ -1,166 +1,167 @@
-"""HSC (Class 11-12) + university admission phase 1, legal way.
+"""HSC (Class 11-12) + university admission, legal public-source way.
 
 Original ThinkBuddy notes/cards/questions grounded in syllabus topics
-(NCTB curriculum chapter names + official admission circulars).
-No private HSC author book text and no guide (Udvash/ACS/etc.)
-questions or solutions are copied; old admission questions were used
-only as topic/pattern reference for original variants. Facts and
-formulas are public knowledge; wording is ours.
+(NCTB curriculum chapter names + official admission circulars:
+BMDC/DGME medical, GST, DU, BUET/CKRUET). Facts and formulas are
+public knowledge; all wording, examples and questions are ours.
+No private HSC author book text/examples/exercises and no guide
+(Udvash/ACS/etc.) questions or solutions are copied; old admission
+questions were used only as topic/pattern reference for original
+variants.
 
-Dataset: core/hsc/data/hsc_admission.json (~120 KB), lazy-loaded on
-first HSC request and idle-unloaded, so the Class 6-10 graph/RAM
-budget is untouched. Class 13 = Admission in selectors.
+Dataset v2 is sharded by subject under data/shards/ (manifest +
+15 subject shards, ~3.3 MB total). Only the requested subject
+shard is decoded, cached, and idle-unloaded (HSC_IDLE_SECONDS,
+default 900), so steady-state RAM is one shard (<=~390 KB JSON)
+instead of the whole corpus. Class 13 = Admission in selectors.
 """
-
 from __future__ import annotations
-
-import json
-import logging
+import json, logging
 from pathlib import Path
 from typing import Annotated, Any
-
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-
 from core.auth.dependencies import get_current_user
 from core.auth.models import User
-
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["HSC Admission"])
-_DATA = Path(__file__).resolve().parent / "data" / "hsc_admission.json"
+_DIR = Path(__file__).resolve().parent / "data" / "shards"
 _CACHE: dict[str, Any] = {}
+_ALIASES = {"higher-math": "higher_math", "math": "higher_math",
+    "business-organisation": "business_org", "business-organization": "business_org",
+    "general-knowledge": "gk", "general_knowledge": "gk",
+    "information-and-communication-technology": "ict"}
 
+def _norm_subject(subject):
+    if not subject: return None
+    slug = subject.strip().lower().replace(" ", "_")
+    return _ALIASES.get(slug, _ALIASES.get(slug.replace("_", "-"), slug))
 
-def load_hsc() -> dict[str, Any]:
+def _schedule_unload(key):
     try:
         from core.common.memory import idle_ttl, schedule_idle_unload
+        schedule_idle_unload(f"hsc-{key}", idle_ttl("HSC_IDLE_SECONDS", 900),
+                             lambda k=key: _CACHE.pop(k, None))
+    except Exception: pass
 
-        schedule_idle_unload(
-            "hsc-admission", idle_ttl("HSC_IDLE_SECONDS", 900),
-            lambda: _CACHE.pop("data", None))
-    except Exception:
-        pass
-    if "data" not in _CACHE:
-        try:
-            _CACHE["data"] = json.loads(_DATA.read_text(encoding="utf-8"))
+def load_manifest():
+    _schedule_unload("manifest")
+    if "manifest" not in _CACHE:
+        try: _CACHE["manifest"] = json.loads((_DIR / "manifest.json").read_text(encoding="utf-8"))
         except Exception:
-            logger.exception("hsc dataset failed to load")
-            _CACHE["data"] = {"papers": {}, "tracks": [], "notes": [],
-                              "cards": [], "questions": [], "headings": []}
-    return _CACHE["data"]
+            logger.exception("hsc manifest failed to load")
+            _CACHE["manifest"] = {"papers": {}, "tracks": [], "shards": {}, "counts": {}}
+    return _CACHE["manifest"]
 
+def load_shard(subject):
+    slug = _norm_subject(subject) or ""
+    _schedule_unload(slug)
+    if slug not in _CACHE:
+        try: _CACHE[slug] = json.loads((_DIR / f"{slug}.json").read_text(encoding="utf-8"))
+        except Exception:
+            logger.exception("hsc shard %s failed to load", slug)
+            _CACHE[slug] = {"notes": [], "cards": [], "questions": [], "headings": []}
+    return _CACHE[slug]
 
-def hsc_notes(class_level: int | None = None, subject: str | None = None,
-              q: str | None = None) -> list[dict[str, Any]]:
-    rows = load_hsc().get("notes", [])
-    out = []
-    for n in rows:
-        if class_level is not None and n.get("class_level") != class_level:
-            continue
-        if subject and n.get("subject") != subject:
-            continue
-        if q and q.lower() not in (
-                n.get("title", "") + n.get("chapter", "")).lower():
-            continue
-        out.append(n)
+def _subjects(subject):
+    slug = _norm_subject(subject)
+    if slug: return [slug] if slug in load_manifest().get("shards", {}) else []
+    return sorted(load_manifest().get("shards", {}))
+
+def load_hsc():
+    """Whole dataset (tests/admin only; loads every shard)."""
+    man = load_manifest()
+    out = {**man, "notes": [], "cards": [], "questions": [], "headings": []}
+    for slug in _subjects(None):
+        shard = load_shard(slug)
+        for key in ("notes", "cards", "questions", "headings"):
+            out[key].extend(shard.get(key, []))
     return out
 
-
-def hsc_cards(class_level: int | None = None) -> list[dict[str, Any]]:
-    return [c for c in load_hsc().get("cards", [])
-            if class_level is None or c.get("class_level") == class_level]
-
-
-def hsc_questions(class_level: int | None = None,
-                  subject: str | None = None,
-                  chapter: str | None = None,
-                  limit: int = 20) -> list[dict[str, Any]]:
+def hsc_notes(class_level=None, subject=None, q=None):
     out = []
-    for row in load_hsc().get("questions", []):
-        if class_level is not None and row.get("class_level") != class_level:
-            continue
-        if subject and row.get("subject") != subject:
-            continue
-        if chapter and chapter.lower() not in (
-                row.get("chapter", "") + row.get("topic", "")).lower():
-            continue
-        out.append(row)
-    return out[:limit]
+    for slug in _subjects(subject):
+        for n in load_shard(slug).get("notes", []):
+            if class_level is not None and n.get("class_level") != class_level: continue
+            if q and q.lower() not in (n.get("title", "") + n.get("chapter", "")).lower(): continue
+            out.append(n)
+    return out
 
+def _by_id(kind, row_id):
+    parts = row_id.split("-")
+    subjects = [parts[2]] if len(parts) > 2 and parts[2] in load_manifest().get("shards", {}) else _subjects(None)
+    for slug in subjects:
+        for row in load_shard(slug).get(kind, []):
+            if row.get("id") == row_id: return row
+    return None
 
-def hsc_heading_hint(query: str, class_level: int | None = None) -> str:
-    """Topic-index hint for Buddy concept answers (HSC/admission)."""
-    q = (query or "").lower()
-    hits = [h for h in load_hsc().get("headings", [])
-            if h.get("h", "").lower() in q
-            or any(w in q for w in h.get("h", "").lower().split()
-                   if len(w) > 4)]
-    if not hits:
-        return ""
-    h = hits[0]
-    level = "Admission" if h.get("c") == 13 else f"HSC Class {h.get('c')}"
-    return (f"{level} {h.get('s')} chapter '{h.get('ct')}', "
-            f"topic '{h.get('h')}' (original ThinkBuddy note available)")
+def hsc_note_by_id(note_id): return _by_id("notes", note_id)
+def hsc_card_by_id(card_id): return _by_id("cards", card_id)
 
+def hsc_cards(class_level=None, subject=None):
+    out = []
+    for slug in _subjects(subject):
+        out.extend(c for c in load_shard(slug).get("cards", [])
+                   if class_level is None or c.get("class_level") == class_level)
+    return out
+
+def hsc_questions(class_level=None, subject=None, chapter=None, limit=20, format=None):
+    want = None
+    if format:
+        want = {"short": "short_answer", "short_answer": "short_answer", "mcq": "mcq"}.get(format.lower(), format.lower())
+    out = []
+    for slug in _subjects(subject):
+        for row in load_shard(slug).get("questions", []):
+            if class_level is not None and row.get("class_level") != class_level: continue
+            if want and row.get("format") != want: continue
+            if chapter and chapter.lower() not in (row.get("chapter", "") + row.get("topic", "")).lower(): continue
+            out.append(row)
+            if len(out) >= limit: return out
+    return out
+
+def hsc_heading_hint(query, class_level=None):
+    # Headings index lives in the manifest (~90 KB) so Buddy hint never
+    # decodes subject shards.
+    q = (query or "").lower(); best = None
+    for h in load_manifest().get("headings", []):
+        head = h.get("h", "").lower()
+        if head and head in q: best = h; break
+        if best is None and any(w in q for w in head.split() if len(w) > 4): best = h
+    if best is None: return ""
+    level = "Admission" if best.get("c") == 13 else f"HSC Class {best.get('c')}"
+    return (f"{level} {best.get('s')} chapter '{best.get('ct')}', "
+            f"topic '{best.get('h')}' (original ThinkBuddy note available)")
 
 @router.get("/hsc/meta", response_model=dict[str, Any])
-async def hsc_meta(
-    current_user: Annotated[User, Depends(get_current_user)],
-) -> dict[str, Any]:
-    data = load_hsc()
-    chapters = sum(len(v) for g in data.get("papers", {}).values()
-                   for v in g.values())
-    return {
-        "classes": [11, 12, 13],
-        "class_labels": {"11": "Class 11 (HSC)", "12": "Class 12 (HSC)",
-                         "13": "Admission"},
-        "papers": data.get("papers", {}),
-        "tracks": data.get("tracks", []),
-        "counts": {"chapters": chapters,
-                   "notes": len(data.get("notes", [])),
-                   "cards": len(data.get("cards", [])),
-                   "questions": len(data.get("questions", []))},
-        "provenance": data.get("provenance"),
-        "sources": data.get("sources", []),
-    }
-
+async def hsc_meta(current_user: Annotated[User, Depends(get_current_user)]):
+    man = load_manifest()
+    chapters = sum(len(v) for g in man.get("papers", {}).values() for v in g.values())
+    counts = dict(man.get("counts", {})); counts["chapters"] = chapters
+    return {"classes": [11, 12, 13],
+            "class_labels": {"11": "Class 11 (HSC)", "12": "Class 12 (HSC)", "13": "Admission"},
+            "papers": man.get("papers", {}), "tracks": man.get("tracks", []),
+            "counts": counts, "shards": man.get("shards", {}),
+            "provenance": man.get("provenance"), "sources": man.get("sources", [])}
 
 @router.get("/hsc/notes", response_model=dict[str, Any])
-async def list_hsc_notes(
-    current_user: Annotated[User, Depends(get_current_user)],
-    class_level: int | None = Query(None, ge=11, le=13),
-    subject: str | None = None,
-    q: str | None = Query(None, max_length=200),
-    limit: int = Query(20, ge=1, le=50),
-    offset: int = Query(0, ge=0),
-) -> dict[str, Any]:
+async def list_hsc_notes(current_user: Annotated[User, Depends(get_current_user)],
+    class_level: int | None = Query(None, ge=11, le=13), subject: str | None = None,
+    q: str | None = Query(None, max_length=200), limit: int = Query(20, ge=1, le=50),
+    offset: int = Query(0, ge=0)):
     rows = hsc_notes(class_level, subject, q)
-    items = [{k: v for k, v in n.items() if k != "markdown"}
-             for n in rows[offset:offset + limit]]
-    return {"total": len(rows), "items": items, "limit": limit,
-            "offset": offset, "class_level": class_level}
-
+    items = [{k: v for k, v in n.items() if k != "markdown"} for n in rows[offset:offset + limit]]
+    return {"total": len(rows), "items": items, "limit": limit, "offset": offset, "class_level": class_level}
 
 @router.get("/hsc/notes/{note_id}", response_model=dict[str, Any])
-async def get_hsc_note(
-    note_id: str,
-    current_user: Annotated[User, Depends(get_current_user)],
-) -> dict[str, Any]:
-    for n in load_hsc().get("notes", []):
-        if n.get("id") == note_id:
-            return n
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
-                        detail={"code": "HSC_NOTE_NOT_FOUND",
-                                "message": "HSC note not found."})
-
+async def get_hsc_note(note_id: str, current_user: Annotated[User, Depends(get_current_user)]):
+    note = hsc_note_by_id(note_id)
+    if note is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail={"code": "HSC_NOTE_NOT_FOUND", "message": "HSC note not found."})
+    return note
 
 @router.get("/hsc/questions", response_model=dict[str, Any])
-async def list_hsc_questions(
-    current_user: Annotated[User, Depends(get_current_user)],
-    class_level: int | None = Query(None, ge=11, le=13),
-    subject: str | None = None,
-    chapter: str | None = None,
-    limit: int = Query(20, ge=1, le=50),
-) -> dict[str, Any]:
-    items = hsc_questions(class_level, subject, chapter, limit)
-    return {"total": len(items), "items": items,
-            "matched_scope": "hsc-original"}
+async def list_hsc_questions(current_user: Annotated[User, Depends(get_current_user)],
+    class_level: int | None = Query(None, ge=11, le=13), subject: str | None = None,
+    chapter: str | None = None, format: str | None = None, limit: int = Query(20, ge=1, le=50)):
+    items = hsc_questions(class_level, subject, chapter, limit, format)
+    return {"total": len(items), "items": items, "matched_scope": "hsc-original"}
