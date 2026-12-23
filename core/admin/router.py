@@ -232,9 +232,9 @@ async def admin_users(
         )
         last_active = {str(k): v for k, v in act.all()}
         settings_rows = await db.execute(
-            select(
-                StudentStudySettings.student_id, StudentStudySettings.ai_adjustments
-            ).where(StudentStudySettings.student_id.in_(ids))
+            select(StudentStudySettings.student_id, StudentStudySettings.ai_adjustments).where(
+                StudentStudySettings.student_id.in_(ids)
+            )
         )
         for sid, adjustments in settings_rows.all():
             state = (adjustments or {}).get("study_loop_v1") or {}
