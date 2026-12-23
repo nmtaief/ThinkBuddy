@@ -13,7 +13,6 @@ import {
   User,
   Camera,
   RotateCcw,
-  Sparkles,
   X,
   Mic,
   Square,
@@ -65,13 +64,6 @@ function citationChapterLabel(cite: ChatCitation, lang: Language = "bn"): string
 
 
 // No subject selector: backend auto-detects subject from the question.
-
-const STARTER_CHIPS = [
-  { label: "অনুশীলনী ১ এর ৩ নং সমাধান", query: "Class 8 math boi er chapter 1 er 3 no kore deo" },
-  { label: "অধ্যায় ১ (প্যাটার্ন) বুঝিয়ে দাও", query: "Class 8 math অধ্যায় ১ প্যাটার্ন এর মূল বিষয়গুলো সহজ করে বুঝিয়ে দাও" },
-  { label: "এসএসসি গণিত বই কি আছে?", query: "Ssc books?" },
-  { label: "গণিতে কীভাবে ভালো করব?", query: "How can I improve my maths?" },
-];
 
 export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass, isDemo }) => {
   const t = translations[lang];
@@ -770,46 +762,6 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass, isDe
               </button>
             </div>
 
-            {/* Quick Suggestions Centered */}
-            <div style={{ width: "100%", maxWidth: 520 }}>
-              <div
-                style={{
-                  fontSize: "var(--text-xs)",
-                  color: "var(--color-text-muted)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6,
-                  marginBottom: "var(--space-2)",
-                  fontWeight: 600,
-                }}
-              >
-                <Sparkles size={13} color="var(--tb-accent)" />
-                <span>{lang === "bn" ? "অথবা যেকোনো একটি বিষয় দিয়ে শুরু করো:" : "Or pick a topic to start:"}</span>
-              </div>
-              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "var(--space-2)" }}>
-                {STARTER_CHIPS.map((chip, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handleSend(chip.query)}
-                    style={{
-                      fontSize: "11px",
-                      padding: "6px 12px",
-                      borderRadius: "var(--radius-full)",
-                      border: "1px solid var(--color-border)",
-                      backgroundColor: "var(--color-surface)",
-                      color: "var(--color-text-primary)",
-                      cursor: "pointer",
-                      fontWeight: 500,
-                      boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
-                      transition: "all 0.15s ease",
-                    }}
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
         ) : (
           <>
