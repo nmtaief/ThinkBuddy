@@ -71,3 +71,32 @@ def test_never_cache_personal_followup_homework():
     assert ac.is_cacheable_question("What is photosynthesis?")
     assert not ac.answer_is_cacheable("Note: not from your textbook — x" * 5, 0.9)
     assert not ac.answer_is_cacheable(ANSWER, 0.2)  # low confidence
+
+
+def test_bujhlam_na_never_cached_and_escalates():
+    # "bujhlam na" = make a NEW simpler explanation, never reuse old.
+    from core.chat.orchestrator import (
+        _confusion_level, _is_confusion_followup, _is_context_followup,
+        _prompt_question)
+    for phrase in ("bujhlam na", "bujhlam na aro sohoj kore bolo",
+                   "bujhi nai", "aro sohoj kore dao", "বুঝলাম না",
+                   "আরো সহজ করে বলো", "I didn't understand",
+                   "explain simpler please"):
+        assert _is_confusion_followup(phrase), phrase
+        assert _is_context_followup(phrase), phrase
+        assert not ac.is_cacheable_question(phrase)
+    assert not _is_confusion_followup("What is photosynthesis?")
+    hist = [{"role": "user", "content": "What is Coulomb law?"},
+            {"role": "assistant", "content": "F = kq1q2/r^2 ..."},
+            {"role": "user", "content": "bujhlam na"},
+            {"role": "assistant", "content": "simple try ..."}]
+    assert _confusion_level("bujhlam na", hist[:2]) == 1
+    assert _confusion_level("bujhlam na", hist) == 2
+    q1 = _prompt_question("bujhlam na", hist[:2], True,
+                          "What is Coulomb law?", "old example A",
+                          confusion_level=1)
+    q2 = _prompt_question("bujhlam na", hist, True,
+                          "What is Coulomb law?", "old example B",
+                          confusion_level=2)
+    assert "BRAND-NEW" in q1 and "NEW everyday example" in q1
+    assert "MUCH simpler" in q2 and q1 != q2
