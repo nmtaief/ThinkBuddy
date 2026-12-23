@@ -256,7 +256,7 @@ export function ThinkBuddyMascot({
           }}
           title={uiLang === "en" ? "Tap Buddy!" : "বাডিকে স্পর্শ করো!"}
         >
-          <span className="text-[13px] font-bold tracking-tight leading-tight block" style={{ color: "var(--tb-ink)" }}>
+          <span className="text-[13px] font-bold tracking-tight leading-tight block" style={{ color: "#17301f" }}>
             {currentBubbleText}
           </span>
           {/* Triangle pointer */}
