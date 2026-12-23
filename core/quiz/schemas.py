@@ -94,6 +94,7 @@ class StartAttemptResponse(BaseModel):
     # Honest practice matching scope: chapter+class / subject+class /
     # subject / generic / none (never a silently wrong subject).
     matched_scope: str | None = None
+    scope_counts: dict[str, int] = {}
     current_item: AttemptItemPublic | None = None
 
 

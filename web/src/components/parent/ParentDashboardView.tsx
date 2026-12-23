@@ -493,44 +493,33 @@ export const ParentDashboardView: React.FC<ParentDashboardViewProps> = ({
         )}
       </div>
 
-      {/* Review Quiz Results Section */}
+      {/* Review Quiz Results Section: real backend average or honest
+          empty -- never a fabricated 100% quiz. */}
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
         <h2 style={{ fontSize: "var(--text-lg)", fontWeight: 700, margin: 0 }}>
           {lang === "bn" ? "সাম্প্রতিক শিখন মূল্যায়ন ও পর্যালোচনা কুইজ" : "Recent Mastery & Assessment Quizzes"}
         </h2>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            backgroundColor: "var(--color-surface-hover)",
-            padding: "var(--space-3) var(--space-4)",
-            borderRadius: "var(--radius-md)",
-            border: "1px solid var(--color-border)",
-          }}
-        >
-          <div>
-            <div style={{ fontWeight: 600 }}>
-              {lang === "bn" ? "বিজ্ঞান: সালোকসংশ্লেষণ ও পুষ্টি (পৃষ্ঠা ৪২–৪৪) শিখন মূল্যায়ন" : "Science: Photosynthesis (Pages 42–44) Mastery Quiz"}
+        {activeChild.quiz_score_avg === null || activeChild.quiz_score_avg === undefined ? (
+          <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-secondary)", margin: 0 }}>
+            {lang === "bn"
+              ? "এখনো কোনো কুইজের ফলাফল নেই। কুইজ দিলে এখানে আসল স্কোর দেখা যাবে।"
+              : "No quiz results yet. Real scores will appear here after a quiz."}
+          </p>
+        ) : (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", backgroundColor: "var(--color-surface-hover)", padding: "var(--space-3) var(--space-4)", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)" }}>
+            <div>
+              <div style={{ fontWeight: 600 }}>
+                {lang === "bn" ? "কুইজের গড় স্কোর" : "Average quiz score"}
+              </div>
+              <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
+                {lang === "bn" ? "ব্যাকএন্ডে সংরক্ষিত আসল ফলাফল থেকে" : "From real results stored on the backend"}
+              </div>
             </div>
-            <div style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-              {lang === "bn" ? "জমা দেওয়া হয়েছে: আজ • ৩টি প্রশ্নের ৩টিই সঠিক" : "Submitted: Today • 3 out of 3 correct"}
-            </div>
-          </div>
-          <div>
-            <span
-              className="badge"
-              style={{
-                backgroundColor: "rgba(16, 185, 129, 0.15)",
-                color: "var(--color-success)",
-                fontWeight: 700,
-                fontSize: "var(--text-xs)",
-              }}
-            >
-              ১০০% সফল (A+)
+            <span className="badge" style={{ backgroundColor: "rgba(16, 185, 129, 0.15)", color: "var(--color-success)", fontWeight: 700, fontSize: "var(--text-xs)" }}>
+              {fmtNum(lang, Math.round(Number(activeChild.quiz_score_avg)))}%
             </span>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

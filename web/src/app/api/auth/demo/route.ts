@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
       name: data.user?.display_name || (role === "parent" ? "ডেমো অভিভাবক" : "ডেমো শিক্ষার্থী"),
       role,
       student_id: data.user?.student_id,
-      active_child_id: role === "parent" ? (data.user?.active_child_id || "stu_101") : undefined,
+      active_child_id: role === "parent" ? (data.user?.active_child_id) : undefined,
       class_level: data.user?.class_level,
       is_demo: true,
     };

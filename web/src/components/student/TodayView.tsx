@@ -52,6 +52,26 @@ export const TodayView: React.FC<TodayViewProps> = ({
     return new Set();
   });
 
+  // Backend completion is authoritative: a task the server already
+  // marks completed must show done on home even with empty
+  // localStorage (new browser / after logout cleared progress keys).
+  useEffect(() => {
+    const backendDone = (todayData.tasks || [])
+      .filter((task: any) => task.status === "completed")
+      .map((task: any) => task.id);
+    if (!backendDone.length) return;
+    setCompletedTaskIds((prev) => {
+      if (backendDone.every((id: string) => prev.has(id))) return prev;
+      const next = new Set(prev);
+      backendDone.forEach((id: string) => next.add(id));
+      try {
+        const key = `tb_completed_task_ids_${`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`}`;
+        localStorage.setItem(key, JSON.stringify(Array.from(next)));
+      } catch {}
+      return next;
+    });
+  }, [todayData.tasks]);
+
   const [selectedStudyTask, setSelectedStudyTask] = useState<StudyTask | null>(null);
   // Daily routine quiz opens a direct-start sheet for that exact topic
   // (never the generic Quiz practice panel).
@@ -662,6 +682,7 @@ const DailyQuizSheet: React.FC<{
   const [loadError, setLoadError] = useState<string | null>(null);
   const [questions, setQuestions] = useState<DailyQuizQuestion[]>([]);
   const [scope, setScope] = useState("");
+  const [scopeCounts, setScopeCounts] = useState<Record<string, number>>({});
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [score, setScore] = useState(0);
   const [validation, setValidation] = useState<string | null>(null);
@@ -688,6 +709,7 @@ const DailyQuizSheet: React.FC<{
       });
       const items = Array.isArray(r?.items) ? r.items : [];
       setScope(r?.matched_scope || "");
+      setScopeCounts(r?.scope_counts || {});
       setQuestions(items.map((q: any) => ({
         id: String(q.id),
         question: q.question,
@@ -727,7 +749,11 @@ const DailyQuizSheet: React.FC<{
     if (q.level) acc[q.level] = (acc[q.level] || 0) + 1;
     return acc;
   }, {});
-  const exactChapter = scope.startsWith("chapter");
+  const exactChapter = scope.startsWith("chapter") || scope.startsWith("exact-chapter");
+  const exactCount = Object.entries(scopeCounts)
+    .filter(([k]) => k.startsWith("chapter") || k.startsWith("exact-chapter"))
+    .reduce((a, [, v]) => a + (Number(v) || 0), 0);
+  const mixedCount = Math.max(0, questions.length - exactCount);
 
   const propagateScore = async (finalScore: number) => {
     try {
@@ -849,11 +875,15 @@ const DailyQuizSheet: React.FC<{
                 : ` · ${bn ? "সহজ + মাঝারি + কঠিন" : "easy + medium + hard"}`}</span>
               {task.estimated_minutes ? <span>{fmtNum(lang, task.estimated_minutes)} {bn ? "মিনিট" : "min"}</span> : null}
             </div>
-            {!loading && questions.length > 0 && !exactChapter && (
+            {!loading && questions.length > 0 && mixedCount > 0 && (
               <p className="tb-quizsheet-note">
-                {bn
-                  ? `এই অধ্যায়ের আলাদা প্রশ্নসেট এখনো ব্যাংকে নেই, তাই তোমার ক্লাসের ${subjectLabel} থেকে মিশ্র প্রশ্ন দেওয়া হচ্ছে।`
-                  : `No exact chapter set in the bank yet, so this is a mixed ${subjectLabel} set for your class.`}
+                {exactCount > 0
+                  ? (bn
+                    ? `${fmtNum(lang, exactCount)}টি এই অধ্যায়ের, বাকি ${fmtNum(lang, mixedCount)}টি তোমার ক্লাসের ${subjectLabel} থেকে মিশ্র প্রশ্ন।`
+                    : `${exactCount} from this chapter, ${mixedCount} mixed ${subjectLabel} questions for your class.`)
+                  : (bn
+                    ? `এই অধ্যায়ের আলাদা প্রশ্নসেট এখনো ব্যাংকে নেই, তাই তোমার ক্লাসের ${subjectLabel} থেকে মিশ্র প্রশ্ন দেওয়া হচ্ছে।`
+                    : `No exact chapter set in the bank yet, so this is a mixed ${subjectLabel} set for your class.`)}
               </p>
             )}
             {!loading && questions.length > 0 && questions.length < 20 && (

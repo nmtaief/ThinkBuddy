@@ -73,3 +73,28 @@ export function storageRemove(key: string): void {
     if (typeof window !== "undefined") localStorage.removeItem(key);
   } catch {}
 }
+
+/** Preference keys that may survive logout (no student progress). */
+const LOGOUT_KEEP = new Set<string>([
+  STORAGE_KEYS.theme, "tb_theme_v2", STORAGE_KEYS.lang,
+  STORAGE_KEYS.sidebarCollapsed, STORAGE_KEYS.homeBottomRatio,
+  "tb_voice_lang",
+]);
+
+/**
+ * Logout must not leak one student's progress to the next login on the
+ * same browser: clear every tb_* key except pure UI preferences,
+ * including date-scoped completed-task / buddy-path keys.
+ */
+export function clearUserProgressStorage(): void {
+  try {
+    for (const store of [localStorage, sessionStorage]) {
+      const keys: string[] = [];
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i);
+        if (k && k.startsWith("tb_") && !LOGOUT_KEEP.has(k)) keys.push(k);
+      }
+      keys.forEach((k) => store.removeItem(k));
+    }
+  } catch {}
+}

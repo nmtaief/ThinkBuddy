@@ -106,24 +106,66 @@ def hsc_cards(class_level=None, subject=None):
     return out
 
 def hsc_questions(class_level=None, subject=None, chapter=None, limit=20, format=None, target=None, board=None):
+    items, _counts = hsc_questions_scoped(
+        class_level, subject, chapter, limit, format=format,
+        target=target, board=board)
+    return items
+
+def hsc_questions_scoped(class_level=None, subject=None, chapter=None, limit=20, format=None, target=None, board=None):
+    """(items, scope_counts). Exact chapter first; any subject-level
+    padding is counted separately so callers label it mixed instead of
+    silently diluting the chapter. Homework has no HSC format: honest
+    empty, never creative_part relabelled as homework."""
     want = None
     if format:
         want = {"short": "short_answer", "short_answer": "short_answer", "mcq": "mcq",
                 "creative_part": "creative_part", "cq": "creative_part", "creative": "creative_part",
-                "broad": "creative_part", "homework": "creative_part"}.get(format.lower(), format.lower())
-    out = []
+                "broad": "creative_part"}.get(format.lower())
+        if want is None:
+            return [], {}
+    pool = []
     for slug in _subjects(subject):
         for row in load_shard(slug).get("questions", []):
             if class_level is not None and row.get("class_level") != class_level: continue
             if want and row.get("format") != want: continue
-            if chapter and chapter.lower() not in (row.get("chapter", "") + row.get("topic", "")).lower(): continue
             if target and target not in (row.get("targets") or []): continue
             if board and not row.get("board"): continue
-            out.append(row)
-            if len(out) >= limit: return out
-    return out
+            pool.append(row)
+    if not chapter:
+        items = pool[:limit]
+        return items, {"hsc-original": len(items)} if items else {}
+    ch = chapter.lower().strip()
+    exact = [r for r in pool if ch in str(r.get("chapter", "")).lower()]
+    topic = [r for r in pool if r not in exact
+             and ch in str(r.get("topic", "")).lower()]
+    rest = [r for r in pool if r not in exact and r not in topic]
+    items, counts = [], {}
+    for name, rows in (("exact-chapter+class", exact),
+                       ("chapter-topic+class", topic),
+                       ("subject+class", rest)):
+        take = rows[:max(0, limit - len(items))]
+        if take:
+            counts[name] = len(take)
+            items.extend(take)
+        if len(items) >= limit:
+            break
+    return items, counts
+
+def _hsc_relevant(query, class_level=None):
+    """HSC context must never leak into a Class 6-10 answer (audit:
+    Class 8 Coulomb answer ended with an HSC Class 12 footer). Only
+    Class 11/12/13 students, or an explicit HSC/admission mention."""
+    if class_level is not None and class_level >= 11:
+        return True
+    q = (query or "").lower()
+    import re as _re
+    return bool(_re.search(
+        r"\bhsc\b|এইচএসসি|admission|ভর্তি|class\s*(11|12)\b|"
+        r"(11|12)\s*(?:class|শ্রেণি)", q))
 
 def hsc_heading_hint(query, class_level=None):
+    if not _hsc_relevant(query, class_level):
+        return ""
     # Headings index lives in the manifest (~90 KB) so Buddy hint never
     # decodes subject shards.
     q = (query or "").lower(); best = None
@@ -153,6 +195,8 @@ def hsc_context(query, class_level=None, subject=None, limit=3):
     decoded), syllabus chapter names, and admission track marks
     from official circulars. Returns "" when nothing matches.
     """
+    if not _hsc_relevant(query, class_level):
+        return ""
     man = load_manifest(); toks = _qtokens(query)
     if not toks and not subject: return ""
     scored = []

@@ -22,6 +22,7 @@ import {
 import RevisionSessionView from "./RevisionSessionView";
 import { QuickRevisionRail } from "./QuickRevisionCarousel";
 import StudyNotesBrowser from "./StudyNotesBrowser";
+import TopperPartsBrowser from "./TopperPartsBrowser";
 import { toBengaliDigits, Language, fmtNum, L, localizeText } from "@/lib/i18n";
 
 interface RevisionQueueViewProps {
@@ -154,6 +155,9 @@ export default function RevisionQueueView({
 
       {/* Real study notes, inside Revision (no new tab/section) */}
       <StudyNotesBrowser lang={lang} classLevel={classLevel} />
+
+      {/* Topper parts: one-day broad-point parts with pre-made notes */}
+      <TopperPartsBrowser lang={lang} classLevel={classLevel} />
 
       {/* Leitner 4-Box Pipeline Visualization */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">

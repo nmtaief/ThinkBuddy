@@ -82,6 +82,12 @@ _STOP = {
 def classify_buddy_query(content: str, intent: Any = None) -> str:
     """Route a Buddy question: textbook_explicit | concept_general | textbook_topic."""
     text = (content or "").strip()
+    if ("Please explain this quiz question" in text
+            or "এই কুইজ প্রশ্নটি" in text):
+        # Quiz Ask-AI handoff: explain the question itself. Its
+        # subject/chapter/options must not trigger textbook retrieval
+        # or irrelevant citation chips.
+        return "concept_general"
     # Strip UI prefixes like [বিষয় / Subject: Physics] and length clauses.
     text = re.sub(r"^\s*\[[^\]]*\]\s*", " ", text)
     if intent is not None and (
@@ -193,8 +199,18 @@ def search_headings(
     scored.sort(key=lambda x: -x[0])
     out = []
     for score, e in scored[:limit]:
+        # Cross-class matches are context only, never a citation/footer:
+        # a Class 8 Coulomb ask must not end with an HSC/Class 12 (or
+        # Class 9) textbook location presented as the student's book.
+        _ec = e.get("c")
+        _same_class = (
+            not class_level or not _ec
+            or int(_ec) == int(class_level)
+            or {int(_ec), int(class_level)} <= {9, 10})
         out.append({**e, "score": round(score, 2),
-                    "strong": score >= 8.0 and e.get("_coverage", 0) > 0.5})
+                    "strong": bool(score >= 8.0
+                                   and e.get("_coverage", 0) > 0.5
+                                   and _same_class)})
     return out
 
 

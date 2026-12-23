@@ -28,6 +28,7 @@ import { storeLoopPayload } from "@/lib/routine-sync";
 import { enrichStudyTaskWithCurriculumData } from "@/lib/curriculum-study-engine";
 import { SessionUser, ClientConfig, TodayPayload, ChildSummary, StudyTask } from "@/lib/types";
 import { applyTheme, initialTheme, readStoredTheme, Theme } from "@/lib/theme";
+import { clearUserProgressStorage } from "@/lib/storage-keys";
 import { examCountdown as syncedExamCountdown, storedExamCountdown } from "@/lib/exam-target";
 
 
@@ -166,6 +167,11 @@ function HomeSkeleton({ lang }: { lang: string }) {
   );
 }
 
+const STUDENT_TABS = ["today", "onboarding", "plan", "revision", "quiz",
+  "broad-answer", "chat", "progress", "change-request"];
+const PARENT_TABS = ["children", "dashboard", "study-setup", "suggestions",
+  "auto-adjustments", "change-requests", "notifications"];
+
 export default function Home() {
   const [lang, setLang] = useState<Language>(() => (typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "bn"));
   const [theme, setTheme] = useState<Theme>(initialTheme);
@@ -201,7 +207,7 @@ export default function Home() {
   // Mock domain data
   const [todayData, setTodayData] = useState<TodayPayload | null>(null);
   const [childrenList, setChildrenList] = useState<ChildSummary[]>([]);
-  const [activeChildId, setActiveChildId] = useState<string>("stu_101");
+  const [activeChildId, setActiveChildId] = useState<string>("");
 
   // Load config & auth on startup
   useEffect(() => {
@@ -238,8 +244,11 @@ export default function Home() {
       }
 
       const tabParam = new URLSearchParams(window.location.search).get("tab");
-      if (tabParam && authStatus.authenticated) {
-        setCurrentTab(tabParam);
+      if (tabParam && authStatus.authenticated && authStatus.user) {
+        const valid = authStatus.user.role === "parent" ? PARENT_TABS : STUDENT_TABS;
+        // Invalid ?tab= must fall back, never render a blank page.
+        setCurrentTab(valid.includes(tabParam) ? tabParam
+          : authStatus.user.role === "parent" ? "dashboard" : "today");
       }
     }
     init().finally(() => setIsBooting(false));
@@ -251,7 +260,10 @@ export default function Home() {
   useEffect(() => {
     const onNavigate = (e: Event) => {
       const tab = (e as CustomEvent).detail;
-      if (typeof tab === "string" && tab) setCurrentTab(tab);
+      if (typeof tab === "string" && tab
+          && (STUDENT_TABS.includes(tab) || PARENT_TABS.includes(tab))) {
+        setCurrentTab(tab);
+      }
     };
     window.addEventListener("tb_navigate_tab", onNavigate);
     return () => window.removeEventListener("tb_navigate_tab", onNavigate);
@@ -337,10 +349,18 @@ export default function Home() {
 
         if (td) setTodayData(await withStudyLoopTasks(td, sid));
       } else if (user?.role === "parent") {
-        const kids = await apiClient.getChildren();
-        setChildrenList(kids);
-        if (kids.length > 0 && !activeChildId) {
-          setActiveChildId(kids[0].student_id);
+        try {
+          const kids = await apiClient.getChildren();
+          setChildrenList(kids);
+          // Reload must select a real linked child, never a stale id.
+          if (kids.length > 0
+              && !kids.some((k: any) => k.student_id === activeChildId)) {
+            setActiveChildId(kids[0].student_id);
+          }
+          if (kids.length === 0) setActiveChildId("");
+        } catch {
+          setChildrenList([]);
+          setActiveChildId("");
         }
       }
     }
@@ -447,10 +467,11 @@ export default function Home() {
       // cookie (if it survived) is the only thing a reload could restore.
     } finally {
       // Next student/demo on this browser must not inherit subjects/scores.
-      try { ["tb_study_loop_scores","tb_study_loop_topics","tb_study_loop_routine","tb_active_schedule","tb_selected_subject_slugs","tb_selected_subject_names","tb_buddy_prefill"].forEach((k)=>localStorage.removeItem(k)); } catch {}
+      clearUserProgressStorage();
       setUser(null);
       setTodayData(null);
       setChildrenList([]);
+      setActiveChildId("");
       setCurrentTab("today");
     }
   };
@@ -571,6 +592,23 @@ export default function Home() {
           <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0, 0, 0, 0)", border: 0 }}>
             ThinkBuddy Smart Learning Platform
           </h1>
+          {user?.role === "student" && !STUDENT_TABS.includes(currentTab) && todayData && (
+            <TodayView
+              studentId={user.student_id || user.id}
+              todayData={todayData}
+              lang={lang}
+              studentName={user.name}
+              onToggleTask={handleToggleTask}
+              onNavigateTab={setCurrentTab}
+            />
+          )}
+          {user?.role === "parent" && !PARENT_TABS.includes(currentTab) && (
+            <div className="card" style={{ textAlign: "center", padding: "var(--space-8)" }}>
+              <button onClick={() => setCurrentTab("dashboard")} className="btn-primary touch-target">
+                {lang === "bn" ? "ড্যাশবোর্ডে যাও" : "Go to dashboard"}
+              </button>
+            </div>
+          )}
           {/* STUDENT VIEWS */}
           {user?.role === "student" && (
             <>

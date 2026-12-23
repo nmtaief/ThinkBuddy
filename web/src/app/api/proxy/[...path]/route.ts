@@ -34,6 +34,7 @@ export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "parent_change_request_approve", pattern: /^parents\/me\/students\/[^/]+\/change-requests\/[^/]+\/approve$/, methods: ["POST"] },
   { name: "parent_change_request_decline", pattern: /^parents\/me\/students\/[^/]+\/change-requests\/[^/]+\/decline$/, methods: ["POST"] },
   { name: "parent_students", pattern: /^parents\/me\/students$/, methods: ["GET"] },
+  { name: "parent_dashboard", pattern: /^parents\/me\/dashboard$/, methods: ["GET"] },
   { name: "notification_preferences", pattern: /^notifications\/preferences$/, methods: ["GET", "PUT"] },
   { name: "notifications", pattern: /^notifications$/, methods: ["GET"] },
   { name: "families", pattern: /^families$/, methods: ["POST"] },

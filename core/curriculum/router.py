@@ -192,14 +192,90 @@ async def get_chapter_detail(
     )
 
 
+_HSC_SUBJECT_NAMES = {
+    "bangla": ("বাংলা", "Bangla"), "english": ("ইংরেজি", "English"),
+    "ict": ("তথ্য ও যোগাযোগ প্রযুক্তি", "ICT"),
+    "physics": ("পদার্থবিজ্ঞান", "Physics"),
+    "chemistry": ("রসায়ন", "Chemistry"),
+    "biology": ("জীববিজ্ঞান", "Biology"),
+    "higher_math": ("উচ্চতর গণিত", "Higher Math"),
+    "accounting": ("হিসাববিজ্ঞান", "Accounting"),
+    "finance": ("ফিন্যান্স, ব্যাংকিং ও বিমা", "Finance, Banking & Insurance"),
+    "business_org": ("ব্যবসায় সংগঠন ও ব্যবস্থাপনা", "Business Organisation & Management"),
+    "economics": ("অর্থনীতি", "Economics"),
+    "civics": ("পৌরনীতি ও সুশাসন", "Civics & Good Governance"),
+    "logic": ("যুক্তিবিদ্যা", "Logic"),
+    "sociology": ("সমাজবিজ্ঞান", "Sociology"),
+    "gk": ("সাধারণ জ্ঞান", "General Knowledge"),
+    "aptitude": ("বিশ্লেষণী দক্ষতা", "Analytical Aptitude"),
+}
+_HSC_STEM = {"physics", "chemistry", "biology", "higher_math", "ict"}
+
+
+def _hsc_subjects(class_level: int, group: str) -> list[dict[str, Any]]:
+    """HSC (11/12) and Admission (13) subjects from the HSC manifest.
+
+    Class 11 = 1st-paper chapters, Class 12 = 2nd-paper chapters,
+    Admission = both papers plus GK/aptitude. Previously the route
+    capped class_level at 10, so 11/12/13 fell through to a frontend
+    fallback that returned the identical SSC subject list for all.
+    """
+    from core.hsc.router import load_manifest
+
+    papers = load_manifest().get("papers", {})
+    group_key = {
+        "science": "science", "commerce": "commerce",
+        "business_studies": "commerce", "business": "commerce",
+        "humanities": "arts", "arts": "arts",
+    }.get((group or "general").lower())
+    wanted_groups = ["compulsory"] + (
+        [group_key] if group_key else ["science", "commerce", "arts"])
+    by_subject: dict[str, list[str]] = {}
+    for gname in wanted_groups:
+        for paper, chapters in papers.get(gname, {}).items():
+            slug, _, num = paper.rpartition("_")
+            if not slug or num not in ("1", "2"):
+                continue
+            if class_level == 11 and num != "1":
+                continue
+            if class_level == 12 and num != "2":
+                continue
+            by_subject.setdefault(slug, []).extend(chapters)
+    if class_level == 13:
+        for slug in ("gk", "aptitude"):
+            by_subject.setdefault(slug, [])
+    out = []
+    for slug, chapters in by_subject.items():
+        name_bn, name_en = _HSC_SUBJECT_NAMES.get(
+            slug, (slug.replace("_", " ").title(),
+                   slug.replace("_", " ").title()))
+        out.append({
+            "slug": slug, "name_bn": name_bn, "name_en": name_en,
+            "class_level": class_level,
+            "group": group_key or "general",
+            "total_chapters": len(chapters),
+            "base_difficulty": 1.3 if slug in _HSC_STEM else 1.1,
+            "is_stem": slug in _HSC_STEM,
+            "recommended_min_weekly_minutes": 180 if slug in _HSC_STEM else 120,
+            "chapters": [
+                {"number": i + 1, "title_bn": title, "title_en": title,
+                 "estimated_study_hours": 4.0, "is_hard": False}
+                for i, title in enumerate(chapters)
+            ],
+        })
+    return out
+
+
 @router.get("/curriculum/subjects")
 async def get_curriculum_subjects(
-    class_level: int = Query(default=8, ge=6, le=10, description="Class level (6-10)"),
+    class_level: int = Query(default=8, ge=6, le=13, description="Class level (6-13, 13=Admission)"),
     group: str = Query(
         default="general", description="Group (general, science, humanities, business_studies)"
     ),
 ) -> list[dict[str, Any]]:
     """Retrieve official NCTB subjects catalog with metadata for class and group."""
+    if class_level >= 11:
+        return _hsc_subjects(class_level, group)
     from core.curriculum.nctb_subjects import get_subjects_for_class_and_group
 
     subjects = get_subjects_for_class_and_group(class_level, group)
