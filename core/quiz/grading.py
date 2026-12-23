@@ -17,7 +17,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -146,6 +146,7 @@ class QuizGradingService:
             select(Question).where(Question.id.in_([it.question_id for it in items]))
         )
         questions = {q.id: q for q in q_res.scalars().all()}
+        await self._resolve_chapter_ids(questions)
 
         now = datetime.now(UTC)
         signal_rows: list[dict[str, Any]] = []
@@ -204,6 +205,7 @@ class QuizGradingService:
                 .on_conflict_do_nothing(index_elements=["student_id", "source", "ref_id"])
             )
         await self.db.flush()
+        await self._record_progress_daily(attempt, items)
         await self._propagate_to_study_loop(attempt, items, questions)
         try:
             from core.progress.service import ProgressService
@@ -212,6 +214,129 @@ class QuizGradingService:
         except Exception:  # mastery recompute must not fail grading
             logger.exception("mastery recompute after quiz failed")
         return final_score
+
+    async def _resolve_chapter_ids(self, questions: dict) -> None:
+        """Backfill chapter_id from rubric subject/chapter/class.
+
+        Bank rows are rubric-only; without a chapter_id their learning
+        signals are skipped by mastery recompute, so quiz results did
+        not propagate to progress. Match Book by normalized subject
+        variants + class, then Chapter by title tokens; leave NULL when
+        ambiguous (read-side signal grouping still covers progress).
+        """
+        try:
+            from core.curriculum.models import Book, Chapter
+            from core.quiz.topic_bank import chapter_tokens, subject_slugs
+
+            cache: dict[tuple[str, str, str], Any] = {}
+            for q in questions.values():
+                if q.chapter_id:
+                    continue
+                rubric = q.rubric or {}
+                subject = str(rubric.get("subject") or "")
+                chapter = str(rubric.get("chapter") or "")
+                class_raw = str(rubric.get("class_level") or "")
+                key = (subject, chapter, class_raw)
+                if key in cache:
+                    q.chapter_id = cache[key]
+                    continue
+                slugs = subject_slugs(subject)
+                tokens = chapter_tokens(chapter)
+                resolved = None
+                if slugs and tokens:
+                    class_level = None
+                    for part in class_raw.replace("-", " ").split():
+                        if part.isdigit():
+                            class_level = int(part)
+                            break
+                    # Title check in Python: token overlap, unique best.
+                    title_stmt = (
+                        select(Chapter.id, Chapter.title)
+                        .join(Book, Chapter.book_id == Book.id)
+                        .where(func.lower(Book.subject).in_(slugs))
+                    )
+                    if class_level:
+                        title_stmt = title_stmt.where(Book.class_level == class_level)
+                    scored: list[tuple[int, Any]] = []
+                    for chapter_id, title in (await self.db.execute(title_stmt)).all():
+                        title_tokens = set(chapter_tokens(str(title or "")))
+                        score = len(set(tokens) & title_tokens)
+                        if score:
+                            scored.append((score, chapter_id))
+                    if scored:
+                        scored.sort(key=lambda item: -item[0])
+                        if len(scored) == 1 or scored[0][0] > scored[1][0]:
+                            resolved = scored[0][1]
+                cache[key] = resolved
+                q.chapter_id = resolved
+        except Exception:
+            logger.exception("chapter_id resolution from rubric failed")
+
+    async def _record_progress_daily(self, attempt: QuizAttempt, items: list) -> None:
+        """Upsert today's ProgressDaily from submitted attempts (idempotent).
+
+        History read ProgressDaily only and nothing wrote it on quiz
+        submit, so /progress/history stayed empty. Recomputing the day
+        from attempts makes re-finalize safe (no double count).
+        """
+        try:
+            from core.progress.models import ProgressDaily
+            from core.quiz.models import QuizAttempt as _Attempt
+
+            day = (attempt.submitted_at or datetime.now(UTC)).date()
+            rows = (
+                (
+                    await self.db.execute(
+                        select(_Attempt).where(
+                            _Attempt.student_id == attempt.student_id,
+                            _Attempt.submitted_at.is_not(None),
+                            _Attempt.score.is_not(None),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            scores = [
+                float(row.score or 0.0) / 100.0
+                for row in rows
+                if row.submitted_at and row.submitted_at.date() == day
+            ]
+            if attempt.score is not None and float(attempt.score) / 100.0 not in scores:
+                scores.append(float(attempt.score) / 100.0)
+            minutes = int(sum((it.time_spent_ms or 0) for it in items) / 60000)
+            existing = (
+                await self.db.execute(
+                    select(ProgressDaily).where(
+                        ProgressDaily.student_id == attempt.student_id,
+                        ProgressDaily.date == day,
+                    )
+                )
+            ).scalar_one_or_none()
+            quiz_avg = round(sum(scores) / len(scores), 4) if scores else None
+            now = datetime.now(UTC)
+            if existing is None:
+                self.db.add(
+                    ProgressDaily(
+                        id=uuid.uuid4(),
+                        student_id=attempt.student_id,
+                        date=day,
+                        minutes=minutes,
+                        tasks_done=0,
+                        tasks_total=0,
+                        quiz_avg=quiz_avg,
+                        streak=0,
+                        created_at=now,
+                        updated_at=now,
+                    )
+                )
+            else:
+                existing.quiz_avg = quiz_avg
+                existing.minutes = max(existing.minutes or 0, minutes)
+                existing.updated_at = now
+            await self.db.flush()
+        except Exception:
+            logger.exception("progress_daily record after quiz failed")
 
     async def _propagate_to_study_loop(
         self, attempt: QuizAttempt, items: list, questions: dict | None = None

@@ -26,9 +26,12 @@ async def can_access_student(
     session: AsyncSession,
 ) -> bool:
     """Evaluate whether the given user is authorized to read or manage student data."""
-    # 1. Students can only access their own data
+    # 1. Own data is always own data: the parent view uses the same
+    # credentials as the student account, so role must not 403 self.
+    if user.id == student_id:
+        return True
     if user.role == "student":
-        return user.id == student_id
+        return False
 
     # 2. Parents can only access active, verified linked students
     if user.role == "parent":

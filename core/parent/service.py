@@ -190,6 +190,9 @@ class ParentService:
         student_id: uuid.UUID,
     ) -> None:
         """Verify active parent-student family linkage and consent status (Rule 9)."""
+        if parent_id == student_id:
+            # Same-credentials parent view of own progress.
+            return
         stmt = select(ParentStudentLink).where(
             ParentStudentLink.parent_id == parent_id,
             ParentStudentLink.student_id == student_id,
@@ -541,7 +544,8 @@ class ParentService:
         req = res.scalars().first()
         if not req:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Student change request not found"
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Student change request not found",
             )
 
         if req.status != "pending":
@@ -660,7 +664,8 @@ class ParentService:
             setup_obj = res_setup.scalars().first()
             if not setup_obj:
                 raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND, detail="Study setup not found"
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Study setup not found",
                 )
             if req.setup_version is not None and setup_obj.version != req.setup_version:
                 raise HTTPException(
@@ -739,7 +744,8 @@ class ParentService:
         req = res.scalars().first()
         if not req:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Student change request not found"
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Student change request not found",
             )
 
         if req.status != "pending":
@@ -796,7 +802,8 @@ class ParentService:
         settings_obj = res.scalars().first()
         if not settings_obj:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Student settings not found"
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Student settings not found",
             )
 
         # Optimistic locking check (Item 5)

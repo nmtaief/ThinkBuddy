@@ -408,7 +408,10 @@ async def execute_student_plan_regeneration(
         # Suggestions processing: de-duplication, daily cap (3/day), non-labeling rationales, and auto_within_limits (Items 2, 4, 7)
         from core.families.models import ParentStudentLink
         from core.notifications.service import NotificationService
-        from core.parent.service import localize_rationale_bn, sanitize_non_labeling_reason
+        from core.parent.service import (
+            localize_rationale_bn,
+            sanitize_non_labeling_reason,
+        )
 
         stmt_plink = select(ParentStudentLink.parent_id).where(
             ParentStudentLink.student_id == student_id,
@@ -548,7 +551,8 @@ async def execute_student_plan_regeneration(
                         stmt_pol = (
                             select(AdminPolicy)
                             .where(
-                                AdminPolicy.class_band == band, AdminPolicy.status == "published"
+                                AdminPolicy.class_band == band,
+                                AdminPolicy.status == "published",
                             )
                             .order_by(AdminPolicy.version.desc())
                         )
@@ -795,7 +799,10 @@ async def upsert_study_setup(
     if not student or student.role != "student":
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "STUDENT_NOT_FOUND", "message": "Student account not found."},
+            detail={
+                "code": "STUDENT_NOT_FOUND",
+                "message": "Student account not found.",
+            },
         )
 
     profile = student.student_profile
@@ -1044,7 +1051,8 @@ async def submit_student_change_request(
         )
 
     stmt_setup = select(StudySetup).where(
-        StudySetup.student_id == student_id, StudySetup.subject == subject.lower().strip()
+        StudySetup.student_id == student_id,
+        StudySetup.subject == subject.lower().strip(),
     )
     res_setup = await db.execute(stmt_setup)
     setup = res_setup.scalar_one_or_none()
@@ -1079,6 +1087,76 @@ async def submit_student_change_request(
         expires_at=req.expires_at,
         created_at=req.created_at,
     )
+
+
+async def _routine_state(db: AsyncSession, student_id: uuid.UUID) -> dict[str, Any]:
+    """Study-loop routine state (topics) for plan/today fallbacks."""
+    row = (
+        await db.execute(
+            select(StudentStudySettings).where(StudentStudySettings.student_id == student_id)
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        return {}
+    state = (row.ai_adjustments or {}).get("study_loop_v1")
+    return state if isinstance(state, dict) else {}
+
+
+def _topic_task(
+    student_id: uuid.UUID, topic: dict[str, Any], day: date, minutes: int
+) -> TaskResponse:
+    subject = str(topic.get("subject_slug") or topic.get("subject") or "general")
+    title = str(topic.get("title") or subject)
+    return TaskResponse(
+        id=uuid.uuid5(uuid.NAMESPACE_URL, f"thinkbuddy:today:{student_id}:{day}:{topic.get('id')}"),
+        plan_day_id=uuid.uuid5(uuid.NAMESPACE_URL, f"thinkbuddy:day:{student_id}:{day}"),
+        student_id=student_id,
+        subject=subject,
+        type="revision" if topic.get("revision_due") else "study",
+        chapter_id=None,
+        refs={
+            "title": title,
+            "chapter_title": title,
+            "subject_slug": subject,
+            "topic_id": topic.get("id"),
+            "source": "routine",
+        },
+        est_minutes=max(10, minutes),
+        status="done" if topic.get("mark") == "done" else "todo",
+        source="planner",
+        completed_at=None,
+    )
+
+
+async def _fallback_topics(
+    db: AsyncSession, student_id: uuid.UUID
+) -> tuple[list[dict[str, Any]], int]:
+    """Routine topics, else setup subjects as topics; plus daily minutes."""
+    state = await _routine_state(db, student_id)
+    topics = [t for t in (state.get("topics") or []) if isinstance(t, dict)]
+    daily_mins = int(round(float(state.get("daily_hours") or 2.5) * 60))
+    if topics:
+        return topics, daily_mins
+    setups = (
+        (await db.execute(select(StudySetup).where(StudySetup.student_id == student_id)))
+        .scalars()
+        .all()
+    )
+    profile = (
+        await db.execute(select(StudentProfile).where(StudentProfile.user_id == student_id))
+    ).scalar_one_or_none()
+    if profile and profile.daily_minutes:
+        daily_mins = int(profile.daily_minutes)
+    topics = [
+        {
+            "id": f"{setup.subject}-1",
+            "subject_slug": setup.subject,
+            "subject": setup.subject,
+            "title": setup.subject,
+        }
+        for setup in setups
+    ]
+    return topics, daily_mins
 
 
 @router.get("/students/{student_id}/plan", response_model=PlanResponse)
@@ -1118,9 +1196,52 @@ async def get_student_plan(
     res_plan = await db.execute(stmt_plan)
     plans = res_plan.scalars().all()
     if not plans:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "PLAN_NOT_FOUND", "message": "No active study plan found for student."},
+        # Routine/onboarding existed but no Plan row was ever generated
+        # (onboarding created setups only): serve the routine as the
+        # plan instead of 404 while home shows a routine.
+        topics, daily_mins = await _fallback_topics(db, student_id)
+        if not topics:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={
+                    "code": "PLAN_NOT_FOUND",
+                    "message": "No active study plan found for student.",
+                },
+            )
+        setup_row = (
+            (await db.execute(select(StudySetup).where(StudySetup.student_id == student_id)))
+            .scalars()
+            .first()
+        )
+        today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
+        per_task = max(10, daily_mins // max(1, min(6, len(topics))))
+        days: list[PlanDayResponse] = []
+        for offset in range(7):
+            day = today + timedelta(days=offset)
+            day_topics = [
+                topics[(offset * 3 + i) % len(topics)] for i in range(min(3, len(topics)))
+            ]
+            tasks = [_topic_task(student_id, topic, day, per_task) for topic in day_topics]
+            days.append(
+                PlanDayResponse(
+                    date=day,
+                    planned_minutes=sum(task.est_minutes for task in tasks),
+                    day_type="study",
+                    tasks=tasks,
+                )
+            )
+        return PlanResponse(
+            setup_id=setup_row.id
+            if setup_row
+            else uuid.uuid5(uuid.NAMESPACE_URL, f"thinkbuddy:setup:{student_id}"),
+            student_id=student_id,
+            version=1,
+            generated_at=datetime.now(UTC),
+            reason="initial",
+            status="active",
+            days=days,
+            warnings=[],
+            generation_reason="routine_fallback",
         )
 
     primary_plan = plans[0]
@@ -1278,6 +1399,34 @@ async def get_today_payload(
         elif task.type in {"quiz", "review_quiz"}:
             quiz_tasks.append(t_resp)
 
+    if not rows:
+        # No Plan tasks (onboarding/routine only): today must match the
+        # routine the student sees, not an empty home.
+        topics, daily_mins = await _fallback_topics(db, student_id)
+        if topics:
+
+            def _due(topic: dict[str, Any]) -> int:
+                due = str(topic.get("revision_due") or "")
+                if topic.get("mark") == "shaky":
+                    return 0
+                if due and due <= today_date.isoformat():
+                    return 1
+                if topic.get("mark") == "done":
+                    return 3
+                return 2
+
+            ordered = sorted(topics, key=_due)
+            per_task = max(10, daily_mins // max(1, min(6, len(ordered))))
+            for topic in ordered[:6]:
+                task_resp = _topic_task(student_id, topic, today_date, per_task)
+                total_planned += task_resp.est_minutes
+                if task_resp.status == "done":
+                    completed_mins += task_resp.est_minutes
+                if task_resp.type == "revision":
+                    rev_tasks.append(task_resp)
+                else:
+                    study_tasks.append(task_resp)
+
     # 3. Calculate exam countdowns and resolve active plan provenance in a single query
     stmt_setups_plan = (
         select(
@@ -1385,7 +1534,10 @@ async def update_task_status(
     if task.student_id != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "FORBIDDEN", "message": "Cannot modify another student's task."},
+            detail={
+                "code": "FORBIDDEN",
+                "message": "Cannot modify another student's task.",
+            },
         )
 
     # 1. Status state machine
@@ -1698,7 +1850,11 @@ async def update_student_study_settings(
 
     unavail_json = [b.model_dump() for b in payload.recurring_unavailable_blocks]
     blackouts_json = [
-        {"start_date": str(b.start_date), "end_date": str(b.end_date), "reason": b.reason}
+        {
+            "start_date": str(b.start_date),
+            "end_date": str(b.end_date),
+            "reason": b.reason,
+        }
         for b in payload.custom_blackout_dates
     ]
 
@@ -1759,7 +1915,11 @@ async def update_student_study_settings(
         action="student_study_settings.update",
         target_type="student_study_settings",
         target_id=str(raw.id),
-        meta={"old_value": old_dict, "new_value": new_dict, "student_id": str(student_id)},
+        meta={
+            "old_value": old_dict,
+            "new_value": new_dict,
+            "student_id": str(student_id),
+        },
     )
     db.add(audit_row)
 
@@ -1949,7 +2109,8 @@ async def approve_ai_suggestion(
     """Parent approves an AI planner suggestion (priority or minute-change), updating settings and regenerating plan."""
     if current_user.role != "parent" and current_user.role != "admin":
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="Parent authorization required"
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Parent authorization required",
         )
     if current_user.role == "parent":
         await verify_parent_access_to_student(current_user, student_id, db)
@@ -2103,7 +2264,8 @@ async def reject_ai_suggestion(
     """Parent rejects an AI planner suggestion."""
     if current_user.role != "parent" and current_user.role != "admin":
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="Parent authorization required"
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Parent authorization required",
         )
     if current_user.role == "parent":
         await verify_parent_access_to_student(current_user, student_id, db)
@@ -2155,7 +2317,7 @@ class CalculateAllocationPayload(BaseModel):
 
 
 class StudentOnboardingPayload(BaseModel):
-    class_level: int = Field(default=8, ge=6, le=10)
+    class_level: int = Field(default=8, ge=6, le=13)
     medium: str = Field(default="bn")
     group: str = Field(default="general")
     selected_subject_slugs: list[str] = Field(default_factory=list)
@@ -2237,6 +2399,12 @@ async def submit_student_onboarding(
     profile = (await db.execute(stmt_prof)).scalar_one_or_none()
     daily_mins = int(round(payload.daily_study_hours * 60))
 
+    # weekly_off_days are OFF days; available_days is the inverse.
+    # Storing off-days as available made the planner schedule only on
+    # the student's holidays.
+    _all_days = ["sat", "sun", "mon", "tue", "wed", "thu", "fri"]
+    _off = {str(day).strip().lower()[:3] for day in payload.weekly_off_days}
+    available_days = [day for day in _all_days if day not in _off] or _all_days
     if not profile:
         profile = StudentProfile(
             user_id=student_id,
@@ -2246,7 +2414,7 @@ async def submit_student_onboarding(
             school=None,
             optional_subject_ids=[],
             daily_minutes=daily_mins,
-            available_days=payload.weekly_off_days,
+            available_days=available_days,
             time_zone="Asia/Dhaka",
         )
         db.add(profile)
@@ -2255,7 +2423,7 @@ async def submit_student_onboarding(
         profile.group = payload.group
         profile.medium = payload.medium
         profile.daily_minutes = daily_mins
-        profile.available_days = payload.weekly_off_days
+        profile.available_days = available_days
 
     # 2. Update or create StudentStudySettings
     stmt_settings = select(StudentStudySettings).where(
@@ -2276,7 +2444,9 @@ async def submit_student_onboarding(
             custom_blackout_dates=[],
             subject_priorities=payload.subject_priorities,
             version=1,
-            updated_by_user_id=current_user.id,
+            # NOTE: StudentStudySettings has no updated_by_user_id
+            # column; passing it raised TypeError -> onboarding 500 for
+            # every student without a settings row yet.
         )
         db.add(settings_obj)
     else:
@@ -2295,6 +2465,7 @@ async def submit_student_onboarding(
         except ValueError as _exc:
             logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
+    setups: list[StudySetup] = []
     for slug in payload.selected_subject_slugs:
         stmt_setup = select(StudySetup).where(
             StudySetup.student_id == student_id,
@@ -2317,6 +2488,7 @@ async def submit_student_onboarding(
             setup.exam_name = payload.exam_name
             setup.exam_date = exam_target_date
             setup.version = (setup.version or 1) + 1
+        setups.append(setup)
 
     # Persist class/medium/onboarding on the user row: admin class column
     # and login/wizard gating read these; profile-only saves left them
@@ -2330,6 +2502,88 @@ async def submit_student_onboarding(
         student_user.onboarding_completed = True
 
     await db.flush()
+
+    # 3b. Generate a real active plan + today's tasks. Onboarding used
+    # to create setups only, so /plan 404'd and /today was empty even
+    # though a routine existed.
+    if setups:
+        try:
+            from core.curriculum.nctb_subjects import (
+                get_subjects_for_class_and_group,
+                normalize_subject_slug,
+            )
+
+            catalog = {
+                normalize_subject_slug(subject.slug): subject
+                for subject in get_subjects_for_class_and_group(payload.class_level, payload.group)
+            }
+            today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
+            per_subject = max(10, daily_mins // max(1, len(setups)))
+            for setup in setups:
+                active = (
+                    (
+                        await db.execute(
+                            select(Plan).where(Plan.setup_id == setup.id, Plan.status == "active")
+                        )
+                    )
+                    .scalars()
+                    .first()
+                )
+                if active is not None:
+                    continue
+                max_version = (
+                    await db.execute(
+                        select(func.coalesce(func.max(Plan.version), 0)).where(
+                            Plan.setup_id == setup.id
+                        )
+                    )
+                ).scalar_one()
+                plan = Plan(
+                    id=uuid.uuid4(),
+                    setup_id=setup.id,
+                    student_id=student_id,
+                    version=int(max_version) + 1,
+                    reason="initial",
+                    status="active",
+                    params={"source": "onboarding", "subject": setup.subject},
+                    generation_reason="onboarding_initial",
+                )
+                db.add(plan)
+                subject_meta = catalog.get(normalize_subject_slug(setup.subject))
+                chapters = list(subject_meta.chapters) if subject_meta else []
+                for offset in range(14):
+                    day = today + timedelta(days=offset)
+                    chapter = chapters[offset % len(chapters)] if chapters else None
+                    plan_day = PlanDay(
+                        id=uuid.uuid4(),
+                        plan_id=plan.id,
+                        date=day,
+                        planned_minutes=per_subject,
+                        day_type="study",
+                    )
+                    db.add(plan_day)
+                    db.add(
+                        Task(
+                            id=uuid.uuid4(),
+                            plan_day_id=plan_day.id,
+                            student_id=student_id,
+                            type="study",
+                            chapter_id=None,
+                            refs={
+                                "subject_slug": setup.subject,
+                                "chapter_number": chapter.number if chapter else offset + 1,
+                                "chapter_title": chapter.title_en if chapter else setup.subject,
+                                "title": chapter.title_en if chapter else setup.subject,
+                                "source": "onboarding",
+                            },
+                            est_minutes=per_subject,
+                            status="todo",
+                            source="planner",
+                        )
+                    )
+            await db.flush()
+        except Exception:
+            logger.exception("onboarding plan generation failed")
 
     # 4. Generate balanced time and revision allocation dataset
     summary = calculate_study_and_revision_dataset(
@@ -2348,6 +2602,7 @@ async def submit_student_onboarding(
         "status": "success",
         "message": "Student study onboarding completed successfully.",
         "summary": asdict(summary),
+        "plan_generated": bool(setups),
     }
 
 

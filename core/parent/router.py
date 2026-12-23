@@ -42,6 +42,10 @@ async def get_my_parent_overview_dashboard(
     db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> ParentOverviewResponse:
     """Retrieve consolidated overview across all linked children for authenticated parent."""
+    if current_user.role == "student":
+        # /parent login uses the student's own credentials.
+        own = await ParentService.get_student_dashboard(db, current_user.id, current_user.id)
+        return ParentOverviewResponse(parent_id=current_user.id, students=[own])
     if current_user.role not in ("parent", "admin"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -80,7 +84,12 @@ async def get_my_student_dashboard(
     db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> StudentDashboardResponse:
     """Retrieve growth-oriented dashboard for a student linked to authenticated parent."""
-    if current_user.role not in ("parent", "admin"):
+    if current_user.role == "student" and student_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Parent authorization required",
+        )
+    if current_user.role not in ("parent", "admin", "student"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Parent authorization required",

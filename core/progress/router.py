@@ -38,7 +38,10 @@ async def resolve_student_access(
         if requested_student_id and requested_student_id != current_user.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail={"code": "FORBIDDEN", "message": "Students can only access their own data."},
+                detail={
+                    "code": "FORBIDDEN",
+                    "message": "Students can only access their own data.",
+                },
             )
         return current_user.id
 
@@ -75,7 +78,10 @@ async def resolve_student_access(
 
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
-        detail={"code": "FORBIDDEN", "message": "Unauthorized role for progress access."},
+        detail={
+            "code": "FORBIDDEN",
+            "message": "Unauthorized role for progress access.",
+        },
     )
 
 
@@ -139,7 +145,63 @@ async def get_progress_history_endpoint(
     )
     res = await db.execute(stmt)
     records = list(res.scalars().all())
-    return [DailyProgressRecord.model_validate(r) for r in records]
+    by_date = {r.date: DailyProgressRecord.model_validate(r) for r in records}
+
+    # ProgressDaily was never written on quiz submit, so history stayed
+    # empty after real quizzes. Derive missing days (and quiz_avg) from
+    # submitted attempts; stored rows still win for minutes/tasks.
+    from core.quiz.models import AttemptItem, QuizAttempt
+
+    stmt_attempts = (
+        select(QuizAttempt)
+        .where(
+            QuizAttempt.student_id == target_id,
+            QuizAttempt.submitted_at.is_not(None),
+            QuizAttempt.score.is_not(None),
+        )
+        .order_by(QuizAttempt.submitted_at.desc())
+    )
+    attempts = list((await db.execute(stmt_attempts)).scalars().all())
+    attempt_ids = [a.id for a in attempts]
+    minutes_by_attempt: dict[uuid.UUID, int] = {}
+    if attempt_ids:
+        item_rows = (
+            await db.execute(
+                select(AttemptItem.attempt_id, AttemptItem.time_spent_ms).where(
+                    AttemptItem.attempt_id.in_(attempt_ids)
+                )
+            )
+        ).all()
+        for attempt_id, spent_ms in item_rows:
+            minutes_by_attempt[attempt_id] = minutes_by_attempt.get(attempt_id, 0) + int(
+                (spent_ms or 0) / 60000
+            )
+    scores_by_date: dict[Any, list[float]] = {}
+    minutes_by_date: dict[Any, int] = {}
+    for attempt in attempts:
+        if attempt.submitted_at is None:
+            continue
+        day = attempt.submitted_at.date()
+        if day < start_date:
+            continue
+        scores_by_date.setdefault(day, []).append(float(attempt.score or 0.0) / 100.0)
+        minutes_by_date[day] = minutes_by_date.get(day, 0) + minutes_by_attempt.get(attempt.id, 0)
+    for day, scores in scores_by_date.items():
+        quiz_avg = round(sum(scores) / len(scores), 4)
+        existing = by_date.get(day)
+        if existing is None:
+            by_date[day] = DailyProgressRecord(
+                date=day,
+                minutes=minutes_by_date.get(day, 0),
+                tasks_done=0,
+                tasks_total=0,
+                quiz_avg=quiz_avg,
+                streak=0,
+            )
+        elif existing.quiz_avg is None:
+            existing.quiz_avg = quiz_avg
+            existing.minutes = max(existing.minutes, minutes_by_date.get(day, 0))
+    return [by_date[day] for day in sorted(by_date, reverse=True)]
 
 
 @router.get("/revision/daily", response_model=list[RevisionItemResponse])
@@ -198,7 +260,10 @@ async def review_revision_item_endpoint(
     if not updated:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "REVISION_ITEM_NOT_FOUND", "message": "Revision item not found."},
+            detail={
+                "code": "REVISION_ITEM_NOT_FOUND",
+                "message": "Revision item not found.",
+            },
         )
 
     ch_title = updated.chapter.title if updated.chapter else "General Topic"
