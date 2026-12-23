@@ -736,7 +736,9 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass, isDe
                   background: voice.isRecording
                     ? "var(--tb-wrong)"
                     : "var(--tb-accent)",
-                  color: "#ffffff",
+                  color: voice.isRecording
+                    ? "var(--tb-on-wrong, #ffffff)"
+                    : "var(--tb-on-accent)",
                   fontWeight: 700,
                   fontSize: "13px",
                   border: "none",
@@ -1048,12 +1050,12 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass, isDe
             <button
               type="button"
               onClick={voice.stopRecording}
-              aria-label="Stop recording"
+              aria-label={lang === "bn" ? "রেকর্ডিং থামাও" : "Stop recording"}
               style={{
                 padding: "6px 10px",
                 borderRadius: "var(--radius-md)",
                 backgroundColor: "var(--tb-wrong)",
-                color: "#fff",
+                color: "var(--tb-on-wrong, #fff)",
                 border: "none",
                 cursor: "pointer",
                 display: "inline-flex",
@@ -1063,12 +1065,12 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass, isDe
               }}
             >
               <Square size={12} />
-              <span>Stop</span>
+              <span>{lang === "bn" ? "থামাও" : "Stop"}</span>
             </button>
             <button
               type="button"
               onClick={voice.cancelRecording}
-              aria-label="Cancel recording"
+              aria-label={lang === "bn" ? "রেকর্ডিং বাতিল করো" : "Cancel recording"}
               style={{
                 padding: "6px 8px",
                 borderRadius: "var(--radius-md)",
