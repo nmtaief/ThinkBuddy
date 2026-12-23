@@ -95,15 +95,11 @@ def _format_limit_bn(amount: float) -> str:
     return f"{amount:g} টাকা".translate(digits)
 
 
-def limit_message(
-    language: str | None, limit: float | None = None, is_demo: bool = False
-) -> str:
+def limit_message(language: str | None, limit: float | None = None, is_demo: bool = False) -> str:
     # Message must state the cap actually enforced (env/demo), not a
     # hardcoded 15 paisa that goes stale when the limit is configured.
     amount = (
-        limit
-        if (limit is not None and math.isfinite(limit) and limit > 0)
-        else limit_bdt(is_demo)
+        limit if (limit is not None and math.isfinite(limit) and limit > 0) else limit_bdt(is_demo)
     )
     if (language or "").lower().startswith("en"):
         return (
