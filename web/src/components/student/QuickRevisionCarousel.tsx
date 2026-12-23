@@ -361,6 +361,7 @@ export function DailyNotesCard({
   });
   const notes = remote ?? local;
   const personal = notes.personal;
+  const [personalOpen, setPersonalOpen] = useState(false);
 
   const chooseStyle = async (next: DailyNoteStyle) => {
     setStyle(next);
@@ -489,7 +490,11 @@ export function DailyNotesCard({
           <p className="tb-note-personal-title">
             {L(lang, "তোমার জন্য ব্যক্তিগত স্তর", "Personal layer for you")}
           </p>
-          <pre className="tb-dailynotes-body">{personal.markdown}</pre>
+          <pre className={`tb-dailynotes-body${personalOpen ? "" : " is-compact"}`}>{personal.markdown}</pre>
+          <button type="button" className="tb-note-expand" aria-expanded={personalOpen}
+                  onClick={() => setPersonalOpen((v) => !v)}>
+            {personalOpen ? L(lang, "কম দেখাও", "Show less") : L(lang, "আরো দেখাও", "Show more")}
+          </button>
         </div>
       )}
       {enabled ? (

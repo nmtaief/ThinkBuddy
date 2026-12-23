@@ -86,6 +86,34 @@ export const TodayView: React.FC<TodayViewProps> = ({
     const stop = setTimeout(() => setBuddyMoving(false), 140 + 1250);
     return () => { clearTimeout(timer); clearTimeout(stop); };
   });
+  // Bottom Note/Progress split: drag to resize, persisted, dblclick resets.
+  const [bottomRatio, setBottomRatio] = useState<number>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const v = parseFloat(localStorage.getItem("tb_home_bottom_ratio") || "");
+        if (v >= 0.3 && v <= 0.7) return v;
+      } catch {}
+    }
+    return 0.5;
+  });
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const saveBottomRatio = useCallback((r: number) => {
+    const clamped = Math.max(0.3, Math.min(0.7, r));
+    setBottomRatio(clamped);
+    try { localStorage.setItem("tb_home_bottom_ratio", String(clamped)); } catch {}
+  }, []);
+  const onBottomDrag = useCallback((e: React.PointerEvent) => {
+    const box = bottomRef.current?.getBoundingClientRect();
+    if (!box || box.width < 700) return;
+    e.preventDefault();
+    const move = (ev: PointerEvent) => saveBottomRatio((ev.clientX - box.left) / box.width);
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }, [saveBottomRatio]);
   const [pathW, setPathW] = useState(900);
   const pathRo = useRef<ResizeObserver | null>(null);
   const pathRef = useCallback((el: HTMLDivElement | null) => {
@@ -534,7 +562,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
       {/* Bottom of home: quick-revision entry (full carousel lives on
           the Revision page), then Today's Note last. */}
-      <div className="tb-home-bottom">
+      <div
+        className="tb-home-bottom"
+        ref={bottomRef}
+        style={{ "--tb-bottom-ratio": bottomRatio } as React.CSSProperties}
+      >
       <div className="tb-home-bottom-main">
       <button
         type="button"
@@ -556,6 +588,20 @@ export const TodayView: React.FC<TodayViewProps> = ({
         }))}
       />
       </div>
+      <div
+        className="tb-home-bottom-drag"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={L(lang, "নোট ও অগ্রগতির আকার বদলাও", "Resize notes and progress")}
+        tabIndex={0}
+        title={L(lang, "টেনে আকার বদলাও · ডাবল-ক্লিকে রিসেট", "Drag to resize · double-click to reset")}
+        onPointerDown={onBottomDrag}
+        onDoubleClick={() => saveBottomRatio(0.5)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft") { e.preventDefault(); saveBottomRatio(bottomRatio - 0.03); }
+          if (e.key === "ArrowRight") { e.preventDefault(); saveBottomRatio(bottomRatio + 0.03); }
+        }}
+      ><i /></div>
       <aside className="tb-home-progress-card tb-neu" aria-label={L(lang, "আজকের অগ্রগতি", "Today's progress")}>
         <h2>{L(lang, "আজকের অগ্রগতি", "Today's progress")}</h2>
         <div className="tb-home-progress-big">{fmtNum(lang, dailyProgressPct)}%</div>
