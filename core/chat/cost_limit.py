@@ -1,4 +1,4 @@
-"""Per-user monthly paid-AI cost cap: 15 paisa (৳0.15)/user/month.
+"""Per-user monthly paid-AI cost cap: ৳2/user/month.
 
 Rates match existing admin analytics: input $0.15/1M, output
 $0.60/1M, ৳122/$. Cached/free answers never count. The shared
@@ -24,7 +24,7 @@ RATE_OUT_USD_PER_1M = 0.60
 BDT_PER_USD = 122.0
 
 
-DEFAULT_LIMIT_BDT = 0.15
+DEFAULT_LIMIT_BDT = 2.0
 DEFAULT_DEMO_LIMIT_BDT = 15.0
 
 
@@ -97,7 +97,7 @@ def _format_limit_bn(amount: float) -> str:
 
 def limit_message(language: str | None, limit: float | None = None, is_demo: bool = False) -> str:
     # Message must state the cap actually enforced (env/demo), not a
-    # hardcoded 15 paisa that goes stale when the limit is configured.
+    # hardcoded amount that goes stale when the limit is configured.
     amount = (
         limit if (limit is not None and math.isfinite(limit) and limit > 0) else limit_bdt(is_demo)
     )

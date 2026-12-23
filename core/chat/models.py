@@ -154,7 +154,7 @@ class UsageCounter(Base):
     tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     tokens_in: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     tokens_out: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    # Paid-AI cost ledger in micro-BDT (৳0.15/month cap = 150000).
+    # Paid-AI cost ledger in micro-BDT (৳2/month cap = 2000000).
     cost_bdt_micro: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
 
 

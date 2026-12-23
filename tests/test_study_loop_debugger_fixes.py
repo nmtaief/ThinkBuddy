@@ -74,7 +74,7 @@ def test_measured_strong_clears_shaky_mark() -> None:
 def test_malformed_cost_limit_env_falls_back_to_default_cap() -> None:
     for bad in ("abc", "", "-5", "0", "inf", "nan"):
         with mock.patch.dict(os.environ, {"AI_COST_LIMIT_BDT_MONTH": bad}):
-            assert limit_bdt() == 0.15
+            assert limit_bdt() == 2.0
     with mock.patch.dict(os.environ, {"AI_COST_LIMIT_BDT_MONTH": "0.30"}):
         assert limit_bdt() == 0.30
         assert "30 paisa" in limit_message("en")
@@ -82,7 +82,7 @@ def test_malformed_cost_limit_env_falls_back_to_default_cap() -> None:
 
 def test_cost_limit_message_states_actual_cap() -> None:
     with mock.patch.dict(os.environ, {}, clear=True):
-        assert "15 paisa" in limit_message("en")
-        assert "১৫ পয়সা" in limit_message("bn")
+        assert "৳2" in limit_message("en")
+        assert "২ টাকা" in limit_message("bn")
         assert "15" in limit_message("en", is_demo=True)
-        assert "15 paisa" not in limit_message("en", is_demo=True)
+        assert "৳2" not in limit_message("en", is_demo=True)

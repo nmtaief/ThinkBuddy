@@ -3,9 +3,9 @@ from datetime import date
 from core.chat.cost_limit import cost_bdt, cost_micro_bdt, limit_bdt, month_bounds
 
 
-def test_limit_is_15_paisa_per_month():
-    assert limit_bdt(False) == 0.15
-    assert limit_bdt(True) > limit_bdt(False)  # judges demo abuse cap
+def test_limit_is_2_bdt_per_month():
+    assert limit_bdt(False) == 2.0
+    assert limit_bdt(True) > limit_bdt(False)  # judges demo abuse cap (unchanged)
 
 
 def test_cost_rates_match_admin_analytics():
