@@ -21,7 +21,7 @@ async def test_runtime_engine_presents_stored_steps():
     """Verify runtime engine presentation of stored steps and LaTeX."""
     async with AsyncSessionLocal() as session:
         # Test Case 1: SSC General Math Chapter 3.1 Q7 (a + 1/a = 2)
-        intent = parse_math_query("chapter 3 er 7 no", default_class=9)
+        intent = parse_math_query("math chapter 3 er 7 no", default_class=9)
         res = await lookup_math_item(session, intent)
         assert res.status == "single_match"
         assert res.item is not None
@@ -40,7 +40,7 @@ async def test_runtime_engine_presents_stored_steps():
         assert ("খসড়া সমাধান" in formatted) or ("যাচাইকৃত সমাধান" in formatted)
 
         # Test Case 2: Class 8 Chapter 9 Q4 (with Figure)
-        intent_fig = parse_math_query("chapter 9 er 4 no", default_class=8)
+        intent_fig = parse_math_query("math chapter 9 er 4 no", default_class=8)
         res_fig = await lookup_math_item(session, intent_fig)
         assert res_fig.status == "single_match"
         formatted_fig = format_math_engine_response(res_fig)
@@ -57,7 +57,7 @@ async def test_tutor_explains_solution_without_altering_answer():
     """Verify tutor explains solution on 'bujhtisi na' without altering stored final answer."""
     async with AsyncSessionLocal() as session:
         # Student asked Class 8 Chapter 1 Question 6 (গ)
-        intent = parse_math_query("chapter 1 er 6 no গ", default_class=8)
+        intent = parse_math_query("math chapter 1 er 6 no গ", default_class=8)
         res = await lookup_math_item(session, intent)
         assert res.status == "single_match"
         item = res.item

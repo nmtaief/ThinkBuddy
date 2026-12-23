@@ -34,17 +34,22 @@ class CoreServiceClient:
         if self._client is None or self._client.is_closed:
             self._client = httpx.AsyncClient(
                 transport=self.transport,
+                trust_env=False,
                 timeout=httpx.Timeout(60.0, connect=5.0),
                 # keepalive_expiry < uvicorn's 5s keep-alive: reusing a socket
                 # core already closed surfaced as gateway 500s on submit.
-                limits=httpx.Limits(max_connections=64, max_keepalive_connections=32, keepalive_expiry=4.0),
+                limits=httpx.Limits(
+                    max_connections=64, max_keepalive_connections=32, keepalive_expiry=4.0
+                ),
             )
         return self._client
 
     def _get_headers(self, extra_headers: dict[str, str] | None = None) -> dict[str, str]:
         headers = {}
         if extra_headers:
-            headers.update({k: v for k, v in extra_headers.items() if k.lower() != "x-internal-service-token"})
+            headers.update(
+                {k: v for k, v in extra_headers.items() if k.lower() != "x-internal-service-token"}
+            )
         headers["X-Internal-Service-Token"] = self.service_token
         headers["X-Request-Id"] = request_id_ctx.get() or ""
         return headers

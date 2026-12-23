@@ -531,7 +531,9 @@ async def get_llm_usage_analytics(
         by_model[mod]["total_tokens"] += m.tokens_in + m.tokens_out
 
     for stats in by_model.values():
-        m_cost = (stats["tokens_in"] * 0.15 / 1_000_000.0) + (stats["tokens_out"] * 0.60 / 1_000_000.0)
+        m_cost = (stats["tokens_in"] * 0.15 / 1_000_000.0) + (
+            stats["tokens_out"] * 0.60 / 1_000_000.0
+        )
         stats["estimated_cost_usd"] = round(m_cost, 6)
         stats["estimated_cost_bdt"] = round(m_cost * 122.0, 2)
 

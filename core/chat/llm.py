@@ -90,8 +90,13 @@ class OpenRouterGateway(LLMGateway):
         # Speed: reasoning models (deepseek-v4-pro/reasoner) stream reasoning_content
         # with empty content for 30-70s -> blank bubble + fallback second call.
         def _fast(m: str) -> str:
-            ml=(m or "").lower()
-            return "deepseek-chat" if ml.startswith("deepseek") and any(x in ml for x in ("v4-pro","reasoner","r1")) else m
+            ml = (m or "").lower()
+            return (
+                "deepseek-chat"
+                if ml.startswith("deepseek") and any(x in ml for x in ("v4-pro", "reasoner", "r1"))
+                else m
+            )
+
         self.primary_model = _fast(primary_model)
         self.fallback_model = _fast(fallback_model)
         self.classifier_model = classifier_model
@@ -99,10 +104,16 @@ class OpenRouterGateway(LLMGateway):
         self.api_base = (api_base or "https://openrouter.ai/api/v1").rstrip("/")
         # Defense in depth: never send a DeepSeek key/model to OpenRouter
         # (401 "invalid API key, not OpenRouter" in prod logs).
-        if (primary_model or "").lower().startswith("deepseek") and "deepseek.com" not in self.api_base:
-            logger.warning("DeepSeek model with non-DeepSeek base %s; forcing api.deepseek.com", self.api_base)
+        if (primary_model or "").lower().startswith(
+            "deepseek"
+        ) and "deepseek.com" not in self.api_base:
+            logger.warning(
+                "DeepSeek model with non-DeepSeek base %s; forcing api.deepseek.com", self.api_base
+            )
             self.api_base = "https://api.deepseek.com"
-        if "deepseek.com" in self.api_base and not (fallback_model or "").lower().startswith("deepseek"):
+        if "deepseek.com" in self.api_base and not (fallback_model or "").lower().startswith(
+            "deepseek"
+        ):
             self.fallback_model = "deepseek-chat"
         self.temperature = temperature
         self.max_tokens = max_tokens
@@ -178,16 +189,43 @@ class OpenRouterGateway(LLMGateway):
         # Learning/doubt/summarize/explain is never quiz cheating, even
         # if it mentions quiz/exam/test as a topic (audit false positive).
         learning_terms = [
-            "explain", "bujhiye", "bujhao", "বুঝিয়ে", "বুঝাও", "difference",
-            "পার্থক্য", "summarize", "summary", "সংক্ষেপ", "doubt", "শিখতে",
-            "learn", "how to", "কীভাবে", "কেন", "why", "example", "উদাহরণ",
+            "explain",
+            "bujhiye",
+            "bujhao",
+            "বুঝিয়ে",
+            "বুঝাও",
+            "difference",
+            "পার্থক্য",
+            "summarize",
+            "summary",
+            "সংক্ষেপ",
+            "doubt",
+            "শিখতে",
+            "learn",
+            "how to",
+            "কীভাবে",
+            "কেন",
+            "why",
+            "example",
+            "উদাহরণ",
         ]
         # Only active-assessment / answer-key requests are integrity issues.
         quiz_keywords = [
-            "quiz choltese", "exam choltese", "quiz cholche", "exam cholche",
-            "পরীক্ষা চলছে", "কুইজ চলছে", "কুইজের উত্তর", "পরীক্ষার উত্তর",
-            "answer key", "shob answer", "mcq er answer", "direct mcq answer",
-            "answer to question", "give me the answer only", "শুধু উত্তর দাও",
+            "quiz choltese",
+            "exam choltese",
+            "quiz cholche",
+            "exam cholche",
+            "পরীক্ষা চলছে",
+            "কুইজ চলছে",
+            "কুইজের উত্তর",
+            "পরীক্ষার উত্তর",
+            "answer key",
+            "shob answer",
+            "mcq er answer",
+            "direct mcq answer",
+            "answer to question",
+            "give me the answer only",
+            "শুধু উত্তর দাও",
         ]
         if any(term in q_lower for term in quiz_keywords) and not any(
             term in q_lower for term in learning_terms
@@ -356,7 +394,8 @@ class OpenRouterGateway(LLMGateway):
         if include_privacy and "openrouter" in self.api_base:
             payload["provider"] = {"data_collection": "deny"}
         if "deepseek" in self.api_base:
-            payload.pop("num_ctx", None); payload.pop("options", None)
+            payload.pop("num_ctx", None)
+            payload.pop("options", None)
 
         if tools:
             payload["tools"] = tools
@@ -383,13 +422,17 @@ class OpenRouterGateway(LLMGateway):
             if isinstance(timeout, httpx.Timeout)
             else httpx.Timeout(connect=10.0, read=float(timeout), write=20.0, pool=30.0)
         )
-        async with httpx.AsyncClient(timeout=client_timeout) as client:
+        async with httpx.AsyncClient(timeout=client_timeout, trust_env=False) as client:
             # 1. Multi-turn Tool Calling Execution Loop (cap max 3 iterations)
             if tools and tool_executor:
                 tool_iterations = 0
                 while tool_iterations < 3:
                     payload = self._build_payload(
-                        target_model, current_messages, tools=tools, stream=False, max_tokens=max_tokens
+                        target_model,
+                        current_messages,
+                        tools=tools,
+                        stream=False,
+                        max_tokens=max_tokens,
                     )
                     try:
                         resp = await client.post(chat_url, headers=headers, json=payload)
@@ -502,7 +545,12 @@ class OpenRouterGateway(LLMGateway):
             # 2. Final Answer Token Streaming Loop
             for active_model in dict.fromkeys([target_model, self.fallback_model]):
                 payload = self._build_payload(
-                    active_model, current_messages, tools=None, stream=True, include_privacy=True, max_tokens=max_tokens
+                    active_model,
+                    current_messages,
+                    tools=None,
+                    stream=True,
+                    include_privacy=True,
+                    max_tokens=max_tokens,
                 )
                 try:
                     tokens_yielded = 0
@@ -584,13 +632,17 @@ class OpenRouterGateway(LLMGateway):
             if isinstance(timeout, httpx.Timeout)
             else httpx.Timeout(connect=10.0, read=float(timeout), write=20.0, pool=30.0)
         )
-        async with httpx.AsyncClient(timeout=client_timeout) as client:
+        async with httpx.AsyncClient(timeout=client_timeout, trust_env=False) as client:
             # 1. Multi-turn Tool Calling Execution Loop
             if tools and tool_executor:
                 tool_iterations = 0
                 while tool_iterations < 3:
                     payload = self._build_payload(
-                        target_model, current_messages, tools=tools, stream=False, max_tokens=max_tokens
+                        target_model,
+                        current_messages,
+                        tools=tools,
+                        stream=False,
+                        max_tokens=max_tokens,
                     )
                     try:
                         resp = await client.post(chat_url, headers=headers, json=payload)
@@ -696,13 +748,23 @@ class OpenRouterGateway(LLMGateway):
 
             for active_model in dict.fromkeys([target_model, self.fallback_model]):
                 payload = self._build_payload(
-                    active_model, current_messages, tools=None, stream=False, include_privacy=True, max_tokens=max_tokens
+                    active_model,
+                    current_messages,
+                    tools=None,
+                    stream=False,
+                    include_privacy=True,
+                    max_tokens=max_tokens,
                 )
                 try:
                     resp = await client.post(chat_url, headers=headers, json=payload)
 
                     if not resp.is_success:
-                        logger.error("Generation failed on %s status %s: %s", active_model, resp.status_code, resp.text[:300])
+                        logger.error(
+                            "Generation failed on %s status %s: %s",
+                            active_model,
+                            resp.status_code,
+                            resp.text[:300],
+                        )
                         continue
                     if resp.is_success:
                         res_json = resp.json()
@@ -761,8 +823,8 @@ async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
                 # admin fix, with DeepSeek model/key): DeepSeek model/base wins,
                 # otherwise gateway defaulted to OpenRouter with a DeepSeek key
                 # and every chat turn failed with the generic Bangla error.
-                primary = (config.primary_model or "").strip() or "deepseek-chat"
-                fallback = (config.fallback_model or "").strip()
+                primary: str = str(config.primary_model or "").strip() or "deepseek-chat"
+                fallback: str = str(config.fallback_model or "").strip()
                 raw_base = (config.api_base or "").strip().rstrip("/")
                 if raw_base.endswith("/chat/completions"):
                     raw_base = raw_base[: -len("/chat/completions")]
@@ -772,7 +834,7 @@ async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
                     or (config.llm_provider or "").strip().lower() == "deepseek"
                 )
                 if is_deepseek:
-                    base_url = "https://api.deepseek.com"
+                    base_url: str | None = "https://api.deepseek.com"
                     if not fallback.lower().startswith("deepseek") or fallback == primary:
                         fallback = "deepseek-chat"
                 elif (config.llm_provider or "").strip().lower() == "openrouter":
@@ -780,7 +842,7 @@ async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
                     fallback = fallback or "openrouter/free"
                 else:
                     base_url = raw_base or None
-                    fallback = fallback or primary
+                    fallback = str(fallback or primary or "")
                 return OpenRouterGateway(
                     primary_model=primary,
                     fallback_model=fallback,
@@ -795,8 +857,8 @@ async def get_active_llm_gateway(db: Any | None = None) -> LLMGateway | None:
             # the whole chat 503s as DATABASE_UNAVAILABLE.
             try:
                 await db.rollback()
-            except Exception:
-                pass
+            except Exception as _exc:
+                logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
     deepseek_key = os.getenv("DEEPSEEK_API_KEY")
     if deepseek_key:

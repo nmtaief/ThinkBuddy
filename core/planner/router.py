@@ -7,7 +7,7 @@ import uuid
 import zlib
 from asyncio import Lock
 from datetime import UTC, date, datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -310,7 +310,7 @@ async def execute_student_plan_regeneration(
             p.tasks_total - p.tasks_done for p in progress_days if p.tasks_total > p.tasks_done
         )
 
-        learning_signals = {
+        learning_signals: Any = {
             "quiz_accuracy": round(avg_quiz_acc, 2),
             "speed_vs_expected": 1.0,
             "repeated_chat_topics": [],
@@ -1088,7 +1088,7 @@ async def get_student_plan(
     from_date: date | None = Query(default=None),
     to_date: date | None = Query(default=None),
     current_user: Annotated[User, Depends(get_current_user)] = None,  # type: ignore[assignment]
-    db: Annotated[AsyncSession, Depends(get_db_session)] = None,  # type: ignore[assignment]
+    db: Annotated[AsyncSession, Depends(get_db_session)] = cast(Any, None),
 ) -> PlanResponse:
     """Fetch active study plan with tasks and planned minutes."""
     has_access = await can_access_student(current_user, student_id, db)
@@ -1998,8 +1998,8 @@ async def approve_ai_suggestion(
                     status_code=status.HTTP_410_GONE,
                     detail="Suggestion has expired",
                 )
-        except (ValueError, TypeError):
-            pass
+        except (ValueError, TypeError) as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
     # 2. Re-validate at approval against active student study settings (Item 4)
     stmt_settings = (
@@ -2292,8 +2292,8 @@ async def submit_student_onboarding(
     if payload.exam_date:
         try:
             exam_target_date = datetime.strptime(payload.exam_date[:10], "%Y-%m-%d").date()
-        except ValueError:
-            pass
+        except ValueError as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
     for slug in payload.selected_subject_slugs:
         stmt_setup = select(StudySetup).where(

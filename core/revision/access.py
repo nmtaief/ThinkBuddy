@@ -25,22 +25,25 @@ async def resolve_student_id(
         if requested_student_id and requested_student_id != current_user.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail={"code": "FORBIDDEN",
-                        "message": "Students can only access their own data."},
+                detail={"code": "FORBIDDEN", "message": "Students can only access their own data."},
             )
         return current_user.id
     if current_user.role in ("parent", "admin"):
         if not requested_student_id:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail={"code": "STUDENT_ID_REQUIRED",
-                        "message": "student_id is required for parent/admin access."},
+                detail={
+                    "code": "STUDENT_ID_REQUIRED",
+                    "message": "student_id is required for parent/admin access.",
+                },
             )
         if not await can_access_student(current_user, requested_student_id, db):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail={"code": "FORBIDDEN_STUDENT_ACCESS",
-                        "message": "You cannot access this student's data."},
+                detail={
+                    "code": "FORBIDDEN_STUDENT_ACCESS",
+                    "message": "You cannot access this student's data.",
+                },
             )
         return requested_student_id
     raise HTTPException(

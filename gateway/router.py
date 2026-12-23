@@ -12,7 +12,6 @@ import uuid
 from typing import Any
 
 import httpx
-
 from fastapi import APIRouter, Header, Request, Response, status
 from fastapi.responses import JSONResponse, StreamingResponse
 
@@ -93,13 +92,24 @@ from gateway.client import core_client
 router = APIRouter(prefix="/v1")
 logger = logging.getLogger(__name__)
 
-_HOP_BY_HOP = {"content-length", "content-encoding", "transfer-encoding",
-               "connection", "keep-alive", "proxy-authenticate",
-               "proxy-authorization", "te", "trailer", "upgrade"}
+_HOP_BY_HOP = {
+    "content-length",
+    "content-encoding",
+    "transfer-encoding",
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailer",
+    "upgrade",
+}
 
 
 async def forward_to_core(
-    request: Request, json_body: Any = None, timeout: float = 60.0,
+    request: Request,
+    json_body: Any = None,
+    timeout: float = 60.0,
     retries: int = 0,
 ) -> Response:
     """Forward incoming Gateway request to Core service and relay response.
@@ -139,25 +149,28 @@ async def forward_to_core(
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             logger.warning(
                 "gateway->core %s %s failed (%s, attempt %d/%d)",
-                request.method, request.url.path, type(exc).__name__,
-                attempt + 1, retries + 1,
+                request.method,
+                request.url.path,
+                type(exc).__name__,
+                attempt + 1,
+                retries + 1,
             )
             if attempt >= retries:
                 return JSONResponse(
                     status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                     headers={"Retry-After": "2"},
-                    content={"error": {
-                        "code": "CORE_UNAVAILABLE_RETRYABLE",
-                        "message": "সার্ভারে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
-                        "retryable": True,
-                        "request_id": request_id_ctx.get() or "",
-                    }},
+                    content={
+                        "error": {
+                            "code": "CORE_UNAVAILABLE_RETRYABLE",
+                            "message": "সার্ভারে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
+                            "retryable": True,
+                            "request_id": request_id_ctx.get() or "",
+                        }
+                    },
                 )
-    assert core_res is not None
-    response_headers = {
-        k: v for k, v in core_res.headers.items()
-        if k.lower() not in _HOP_BY_HOP
-    }
+    if core_res is None:
+        raise RuntimeError("core response missing")
+    response_headers = {k: v for k, v in core_res.headers.items() if k.lower() not in _HOP_BY_HOP}
 
     return Response(
         content=core_res.content,
@@ -219,7 +232,11 @@ async def voice_capabilities_gateway(request: Request) -> Response:
 @router.post("/voice/speak", tags=["Voice"])
 async def voice_speak_gateway(request: Request) -> Response:
     # Piper first-load + synthesis can take a few seconds; allow 30s.
-    headers = {k: v for k, v in request.headers.items() if k.lower() not in {"host", "content-length", "x-internal-service-token"}}
+    headers = {
+        k: v
+        for k, v in request.headers.items()
+        if k.lower() not in {"host", "content-length", "x-internal-service-token"}
+    }
     body = await request.body()
     core_res = await core_client.request(
         method="POST", path=request.url.path, content=body, headers=headers, timeout=30.0
@@ -234,7 +251,11 @@ async def voice_speak_gateway(request: Request) -> Response:
 
 @router.post("/voice/transcribe", tags=["Voice"])
 async def voice_transcribe_gateway(request: Request) -> Response:
-    headers = {k: v for k, v in request.headers.items() if k.lower() not in {"host", "content-length", "x-internal-service-token"}}
+    headers = {
+        k: v
+        for k, v in request.headers.items()
+        if k.lower() not in {"host", "content-length", "x-internal-service-token"}
+    }
     body = await request.body()
     core_res = await core_client.request(
         method="POST", path=request.url.path, content=body, headers=headers, timeout=60.0
@@ -458,9 +479,11 @@ async def logout(payload: RefreshTokenRequest, request: Request) -> Response:
     return await forward_to_core(request, json_body=payload.model_dump(mode="json"))
 
 
-
 async def _auth_rate_limit(
-    request: Request, action: str, max_requests: int, window_seconds: int,
+    request: Request,
+    action: str,
+    max_requests: int,
+    window_seconds: int,
     identifier: str | None = None,
 ) -> JSONResponse | None:
     """Per-IP (and optional hashed-identifier) fixed-window limit for auth routes.
@@ -492,11 +515,14 @@ async def _auth_rate_limit(
             )
     return None
 
+
 @router.post("/auth/register", tags=["Auth"])
 async def register_with_email(request: Request) -> Response:
     """Register a new user with email and password (rate limited)."""
     body = await request.json()
-    limited = await _auth_rate_limit(request, "register", 60, 3600, str(body.get("email") or "") or None)
+    limited = await _auth_rate_limit(
+        request, "register", 60, 3600, str(body.get("email") or "") or None
+    )
     if limited is not None:
         return limited
     return await forward_to_core(request, json_body=body)
@@ -506,7 +532,9 @@ async def register_with_email(request: Request) -> Response:
 async def login_with_email(request: Request) -> Response:
     """Authenticate with email and password (rate limited; core also locks per account)."""
     body = await request.json()
-    limited = await _auth_rate_limit(request, "login", 90, 300, str(body.get("email") or "") or None)
+    limited = await _auth_rate_limit(
+        request, "login", 90, 300, str(body.get("email") or "") or None
+    )
     if limited is not None:
         return limited
     return await forward_to_core(request, json_body=body)
@@ -526,7 +554,9 @@ async def change_password(request: Request) -> Response:
 async def request_password_reset(request: Request) -> Response:
     """Request a password reset email (rate limited against email bombing)."""
     body = await request.json()
-    limited = await _auth_rate_limit(request, "reset_request", 30, 3600, str(body.get("email") or "") or None)
+    limited = await _auth_rate_limit(
+        request, "reset_request", 30, 3600, str(body.get("email") or "") or None
+    )
     if limited is not None:
         return limited
     return await forward_to_core(request, json_body=body)
@@ -1542,6 +1572,7 @@ async def daily_note_gateway(note_date: str, request: Request) -> Response:
 # Admin Configuration & Governance
 # -------------------------------------------------------------------------
 
+
 async def _forward_admin(request: Request) -> Response:
     trusted_ip = get_trusted_client_ip(request)
     fail_key = f"rl:admin_pin:ip:{trusted_ip}"
@@ -1566,6 +1597,7 @@ async def _forward_admin(request: Request) -> Response:
     elif res.status_code < 400:
         await RateLimiter.record_success(fail_key)
     return res
+
 
 @router.get("/admin/{path:path}", tags=["Admin"], operation_id="gateway_admin_get")
 async def forward_admin_get(path: str, request: Request) -> Response:

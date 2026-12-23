@@ -18,8 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.auth.dependencies import get_current_user, require_role
 from core.auth.models import User
 from core.common.database import get_db_session
-from core.common.service_token import require_internal_service_token
 from core.common.policy import can_access_student
+from core.common.service_token import require_internal_service_token
 from core.quiz.models import OPEN_ATTEMPT_STATES, QuizAttempt
 from core.quiz.schemas import (
     AllowAttemptRequest,
@@ -75,19 +75,22 @@ async def create_student_quiz(
         )
 
     service = QuizService(db)
-    chapter_ids = []
+    chapter_ids: list[uuid.UUID] = []
     for c in payload.get("chapter_ids") or []:
-        try: chapter_ids.append(uuid.UUID(str(c)))
-        except (ValueError, AttributeError): pass
-    chapter_ids = chapter_ids or None
+        try:
+            chapter_ids.append(uuid.UUID(str(c)))
+        except (ValueError, AttributeError) as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
+    chapter_ids_or_none: list[uuid.UUID] | None = chapter_ids or None
     quiz = await service.builder.build_quiz(
         student_id=student_id,
-        chapter_ids=chapter_ids,
+        chapter_ids=chapter_ids_or_none,
         concept_ids=payload.get("concept_ids"),
         title=payload.get("title", "Daily Quiz"),
         kind=payload.get("kind", "daily"),
         mode=payload.get("mode", "assessed"),
-        question_count=payload.get("question_count") or (20 if payload.get("mode", "assessed") == "practice" else 5),
+        question_count=payload.get("question_count")
+        or (20 if payload.get("mode", "assessed") == "practice" else 5),
         time_limit_s=payload.get("time_limit_s", 600),
     )
     await db.commit()
@@ -493,16 +496,16 @@ async def is_assessed_attempt_active(
 def _cq_parts(question: str) -> list[dict[str, Any]]:
     """ক/খ/গ/ঘ part structure of a creative question, when present."""
     import re as _re
+
     marks = {"ক": 1, "খ": 2, "গ": 3, "ঘ": 4}
     hits = list(_re.finditer(r"\(([কখগঘ])\)\s*", question or ""))
     parts = []
     for i, m in enumerate(hits):
         end = hits[i + 1].start() if i + 1 < len(hits) else len(question)
-        text = question[m.end():end].strip()
+        text = question[m.end() : end].strip()
         text = _re.sub(r"\s*\([1-4]\)\s*$", "", text).strip()
         if text:
-            parts.append({"part": m.group(1), "marks": marks[m.group(1)],
-                          "text": text})
+            parts.append({"part": m.group(1), "marks": marks[m.group(1)], "text": text})
     return parts if len(parts) >= 2 else []
 
 
@@ -531,27 +534,36 @@ async def written_questions(
     """
     if class_level is not None and class_level >= 11:
         from core.hsc.router import hsc_questions_scoped
+
         _items, _counts = hsc_questions_scoped(
-            class_level, subject, chapter, max(1, min(limit, 50)),
-            format=format or "short")
-        _items = [{**_i, "parts": _cq_parts(_i.get("question") or "")}
-                  for _i in _items]
-        return {"total": len(_items), "exact_total": len(_items),
-                "items": _items,
-                "matched_scope": (next(reversed(_counts), "none")
-                                  if _counts else "none"),
-                "scope_counts": _counts,
-                "requested_format": format,
-                "formats_served": sorted({str(_i.get("format"))
-                                           for _i in _items})}
-    from sqlalchemy import func as _func, or_ as _or
+            class_level, subject, chapter, max(1, min(limit, 50)), format=format or "short"
+        )
+        _items = [{**_i, "parts": _cq_parts(_i.get("question") or "")} for _i in _items]
+        return {
+            "total": len(_items),
+            "exact_total": len(_items),
+            "items": _items,
+            "matched_scope": (next(reversed(_counts), "none") if _counts else "none"),
+            "scope_counts": _counts,
+            "requested_format": format,
+            "formats_served": sorted({str(_i.get("format")) for _i in _items}),
+        }
+    from sqlalchemy import func as _func
+    from sqlalchemy import or_ as _or
+
     from core.quiz.models import Question, QuestionKey
     from core.quiz.seed_bank import (
-        ensure_class6_10_qbank, ensure_drive_qbank, ensure_open_qbanks,
+        ensure_class6_10_qbank,
+        ensure_drive_qbank,
+        ensure_open_qbanks,
     )
     from core.quiz.topic_bank import (
-        chapter_tokens, class_level_values, generic_explanation, subject_slugs,
+        chapter_tokens,
+        class_level_values,
+        generic_explanation,
+        subject_slugs,
     )
+
     try:
         await ensure_drive_qbank(db)
         await ensure_class6_10_qbank(db)
@@ -563,8 +575,13 @@ async def written_questions(
     want = max(1, min(limit, 50))
     slugs = subject_slugs(subject)
     if subject and not slugs:
-        return {"total": 0, "items": [], "matched_scope": "none",
-                "requested_format": format, "formats_served": []}
+        return {
+            "total": 0,
+            "items": [],
+            "matched_scope": "none",
+            "requested_format": format,
+            "formats_served": [],
+        }
     class_values = class_level_values(class_level)
     tokens = chapter_tokens(chapter)
 
@@ -580,16 +597,21 @@ async def written_questions(
         "numerical": (["numerical"], ["short_answer", "short"]),
     }
     exact_formats, fallback_formats = _FORMAT_GROUPS.get(
-        format or "", ([format] if format else [], []))
+        format or "", ([format] if format else [], [])
+    )
 
-    def _base(formats: list[str], use_chapter: bool = True):
-        stmt = (select(Question, QuestionKey)
-                .join(QuestionKey, QuestionKey.question_id == Question.id,
-                      isouter=True)
-                .where(Question.type == "broad",
-                       Question.origin.in_(["drive-qbank", "class6-10-qbank",
-                                    "nctbench-qbank", "benqa-qbank"]),
-                       Question.review_status == "approved"))
+    def _base(formats: list[str], use_chapter: bool = True) -> Any:
+        stmt = (
+            select(Question, QuestionKey)
+            .join(QuestionKey, QuestionKey.question_id == Question.id, isouter=True)
+            .where(
+                Question.type == "broad",
+                Question.origin.in_(
+                    ["drive-qbank", "class6-10-qbank", "nctbench-qbank", "benqa-qbank"]
+                ),
+                Question.review_status == "approved",
+            )
+        )
         if slugs:
             stmt = stmt.where(Question.rubric["subject"].astext.in_(slugs))
         if level in ("easy", "medium", "hard"):
@@ -597,13 +619,11 @@ async def written_questions(
         if board:
             stmt = stmt.where(Question.rubric["board"].astext == "true")
         if class_values:
-            stmt = stmt.where(
-                Question.rubric["class_level"].astext.in_(class_values))
+            stmt = stmt.where(Question.rubric["class_level"].astext.in_(class_values))
         if use_chapter and tokens:
-            stmt = stmt.where(_or(*[
-                Question.rubric["chapter"].astext.ilike(f"%{tok}%")
-                for tok in tokens
-            ]))
+            stmt = stmt.where(
+                _or(*[Question.rubric["chapter"].astext.ilike(f"%{tok}%") for tok in tokens])
+            )
         if formats:
             stmt = stmt.where(Question.rubric["format"].astext.in_(formats))
         return stmt
@@ -615,24 +635,29 @@ async def written_questions(
     scope_counts: dict[str, int] = {}
     tiers: list[tuple[str, list[str], bool]] = []
     if tokens:
-        tiers.append(("chapter+class" if class_values else "chapter",
-                      exact_formats, True))
-    tiers.append(("subject+class" if class_values else "subject",
-                  exact_formats, False))
+        tiers.append(("chapter+class" if class_values else "chapter", exact_formats, True))
+    tiers.append(("subject+class" if class_values else "subject", exact_formats, False))
     if fallback_formats:
-        tiers.append(("subject+class+format_fallback" if class_values
-                      else "subject+format_fallback", fallback_formats, False))
+        tiers.append(
+            (
+                "subject+class+format_fallback" if class_values else "subject+format_fallback",
+                fallback_formats,
+                False,
+            )
+        )
     if exact_formats:
         # Honest exact-format pool size (subject+class), never the
         # padded fallback count relabelled as the requested format.
-        total = (await db.execute(select(_func.count()).select_from(
-            _base(exact_formats, False).subquery()))).scalar() or 0
+        total = (
+            await db.execute(
+                select(_func.count()).select_from(_base(exact_formats, False).subquery())
+            )
+        ).scalar() or 0
     for scope, formats, use_chapter in tiers:
         if len(rows) >= want:
             break
         stmt = _base(formats, use_chapter)
-        found = (await db.execute(
-            stmt.order_by(_func.random()).limit(want * 3))).all()
+        found = (await db.execute(stmt.order_by(_func.random()).limit(want * 3))).all()
         added = 0
         for q, k in found:
             key = " ".join(str((q.stem or {}).get("text", "")).lower().split())
@@ -650,29 +675,41 @@ async def written_questions(
     for q, k in rows[:want]:
         rubric = q.rubric or {}
         model_answer = (k.correct_text if k else None) or (q.explanation or {}).get("text", "")
-        items.append({
-            "id": str(q.id), "question": (q.stem or {}).get("text", ""),
-            "subject": rubric.get("subject"), "chapter": rubric.get("chapter"),
-            "level": rubric.get("level"), "board": bool(rubric.get("board")),
-            "format": rubric.get("format"), "part": rubric.get("part"),
-            "parts": _cq_parts((q.stem or {}).get("text", "")),
-            "class_level": rubric.get("class_level"),
-            "model_answer": model_answer,
-            "explanation": generic_explanation(
-                (q.explanation or {}).get("text", ""),
-                correct_answer=model_answer,
-                chapter=rubric.get("chapter"), subject=rubric.get("subject"),
-                language=q.language),
-            "attribution": rubric.get("attribution"),
-            "license": rubric.get("license"),
-            "source_dataset": rubric.get("source_dataset"),
-            "source_url": rubric.get("source_url"),
-        })
-    return {"total": len(items), "exact_total": total,
-            "items": items, "matched_scope": matched if items else "none",
-            "scope_counts": scope_counts,
-            "requested_format": format,
-            "formats_served": sorted({str(i["format"]) for i in items})}
+        items.append(
+            {
+                "id": str(q.id),
+                "question": (q.stem or {}).get("text", ""),
+                "subject": rubric.get("subject"),
+                "chapter": rubric.get("chapter"),
+                "level": rubric.get("level"),
+                "board": bool(rubric.get("board")),
+                "format": rubric.get("format"),
+                "part": rubric.get("part"),
+                "parts": _cq_parts((q.stem or {}).get("text", "")),
+                "class_level": rubric.get("class_level"),
+                "model_answer": model_answer,
+                "explanation": generic_explanation(
+                    (q.explanation or {}).get("text", ""),
+                    correct_answer=model_answer,
+                    chapter=rubric.get("chapter"),
+                    subject=rubric.get("subject"),
+                    language=q.language,
+                ),
+                "attribution": rubric.get("attribution"),
+                "license": rubric.get("license"),
+                "source_dataset": rubric.get("source_dataset"),
+                "source_url": rubric.get("source_url"),
+            }
+        )
+    return {
+        "total": len(items),
+        "exact_total": total,
+        "items": items,
+        "matched_scope": matched if items else "none",
+        "scope_counts": scope_counts,
+        "requested_format": format,
+        "formats_served": sorted({str(i["format"]) for i in items}),
+    }
 
 
 @router.get("/topic-questions", response_model=dict[str, Any])
@@ -697,21 +734,32 @@ async def topic_questions(
     """
     if class_level is not None and class_level >= 11:
         from core.hsc.router import hsc_questions_scoped
+
         _items, _counts = hsc_questions_scoped(
-            class_level, subject, chapter, max(1, min(limit, 50)),
-            format="mcq")
-        return {"total": len(_items), "items": _items,
-                "matched_scope": (next(reversed(_counts), "none")
-                                  if _counts else "none"),
-                "scope_counts": _counts}
-    from sqlalchemy import func as _func, or_ as _or
+            class_level, subject, chapter, max(1, min(limit, 50)), format="mcq"
+        )
+        return {
+            "total": len(_items),
+            "items": _items,
+            "matched_scope": (next(reversed(_counts), "none") if _counts else "none"),
+            "scope_counts": _counts,
+        }
+    from sqlalchemy import func as _func
+    from sqlalchemy import or_ as _or
+
     from core.quiz.models import Question, QuestionKey
     from core.quiz.seed_bank import (
-        ensure_class6_10_qbank, ensure_drive_qbank, ensure_open_qbanks,
+        ensure_class6_10_qbank,
+        ensure_drive_qbank,
+        ensure_open_qbanks,
     )
     from core.quiz.topic_bank import (
-        chapter_tokens, class_level_values, generic_explanation, subject_slugs,
+        chapter_tokens,
+        class_level_values,
+        generic_explanation,
+        subject_slugs,
     )
+
     try:
         await ensure_drive_qbank(db)
         await ensure_class6_10_qbank(db)
@@ -725,16 +773,18 @@ async def topic_questions(
     class_values = class_level_values(class_level)
     want = max(1, min(limit, 50))
     if subject and not slugs:
-        return {"total": 0, "matched_scope": "none", "scope_counts": {},
-                "items": []}
+        return {"total": 0, "matched_scope": "none", "scope_counts": {}, "items": []}
 
-    def _base(use_language: bool = True):
-        stmt = (select(Question, QuestionKey)
-                .join(QuestionKey,
-                      QuestionKey.question_id == Question.id, isouter=True)
-                .where(Question.type == "mcq",
-                       Question.review_status == "approved",
-                       Question.pool.in_(["practice", "both"])))
+    def _base(use_language: bool = True) -> Any:
+        stmt = (
+            select(Question, QuestionKey)
+            .join(QuestionKey, QuestionKey.question_id == Question.id, isouter=True)
+            .where(
+                Question.type == "mcq",
+                Question.review_status == "approved",
+                Question.pool.in_(["practice", "both"]),
+            )
+        )
         if slugs:
             stmt = stmt.where(Question.rubric["subject"].astext.in_(slugs))
         if use_language and language in ("bn", "en"):
@@ -749,36 +799,61 @@ async def topic_questions(
                 chapter_name = chapter_name.rsplit(_sep, 1)[-1].strip()
                 break
         import re as _re_ch
+
         chapter_name = _re_ch.sub(
-            r"^(?:chapter|ch|অধ্যায়|অধ্যায়)\s*[0-9০-৯]+\s*[:.\-–]?\s*",
-            "", chapter_name, flags=_re_ch.I).strip()
+            r"^(?:chapter|ch|অধ্যায়|অধ্যায়)\s*[0-9০-৯]+\s*[:.\-–]?\s*", "", chapter_name, flags=_re_ch.I
+        ).strip()
         if len(chapter_name) < 3 or chapter_name.isdigit():
             chapter_name = ""
     scopes: list[tuple[str, Any]] = []
     for use_language in (True, False):
         suffix = "" if use_language or language not in ("bn", "en") else "+language_relaxed"
         if chapter_name and class_values:
-            scopes.append((f"exact-chapter+class{suffix}", lambda st: st.where(
-                Question.rubric["class_level"].astext.in_(class_values),
-                Question.rubric["chapter"].astext.ilike(
-                    f"%{chapter_name}%"))))
+            scopes.append(
+                (
+                    f"exact-chapter+class{suffix}",
+                    lambda st: st.where(
+                        Question.rubric["class_level"].astext.in_(class_values),
+                        Question.rubric["chapter"].astext.ilike(f"%{chapter_name}%"),
+                    ),
+                )
+            )
         elif chapter_name:
-            scopes.append((f"exact-chapter{suffix}", lambda st: st.where(
-                Question.rubric["chapter"].astext.ilike(
-                    f"%{chapter_name}%"))))
+            scopes.append(
+                (
+                    f"exact-chapter{suffix}",
+                    lambda st: st.where(
+                        Question.rubric["chapter"].astext.ilike(f"%{chapter_name}%")
+                    ),
+                )
+            )
         if tokens and class_values:
-            scopes.append((f"chapter+class{suffix}", lambda st: st.where(
-                Question.rubric["class_level"].astext.in_(class_values),
-                _or(*[Question.rubric["chapter"].astext.ilike(f"%{t}%")
-                      for t in tokens]))))
+            scopes.append(
+                (
+                    f"chapter+class{suffix}",
+                    lambda st: st.where(
+                        Question.rubric["class_level"].astext.in_(class_values),
+                        _or(*[Question.rubric["chapter"].astext.ilike(f"%{t}%") for t in tokens]),
+                    ),
+                )
+            )
         elif tokens:
-            scopes.append((f"chapter{suffix}", lambda st: st.where(
-                _or(*[Question.rubric["chapter"].astext.ilike(f"%{t}%")
-                      for t in tokens]))))
+            scopes.append(
+                (
+                    f"chapter{suffix}",
+                    lambda st: st.where(
+                        _or(*[Question.rubric["chapter"].astext.ilike(f"%{t}%") for t in tokens])
+                    ),
+                )
+            )
         if class_values:
             scope_name = "subject+class" if slugs else "class"
-            scopes.append((f"{scope_name}{suffix}", lambda st: st.where(
-                Question.rubric["class_level"].astext.in_(class_values))))
+            scopes.append(
+                (
+                    f"{scope_name}{suffix}",
+                    lambda st: st.where(Question.rubric["class_level"].astext.in_(class_values)),
+                )
+            )
         elif slugs:
             scopes.append((f"subject{suffix}", lambda st: st))
         if language not in ("bn", "en"):
@@ -817,27 +892,35 @@ async def topic_questions(
     for q, k in rows[:want]:
         options = [o.get("text", "") for o in (q.options or [])]
         correct_index = next(
-            i for i, o in enumerate(q.options or [])
-            if o.get("id") == k.correct_option_id)
+            i for i, o in enumerate(q.options or []) if o.get("id") == k.correct_option_id
+        )
         rubric = q.rubric or {}
-        items.append({
-            "id": str(q.id),
-            "question": (q.stem or {}).get("text", ""),
-            "options": options,
-            "correct_index": correct_index,
-            "explanation": generic_explanation(
-                (q.explanation or {}).get("text", ""),
-                correct_answer=options[correct_index],
-                chapter=rubric.get("chapter"), subject=rubric.get("subject"),
-                language=q.language),
-            "subject": rubric.get("subject"),
-            "chapter": rubric.get("chapter"),
-            "level": rubric.get("level"),
-            "board": bool(rubric.get("board")),
-            "class_level": rubric.get("class_level"),
-            "language": q.language,
-            "attribution": rubric.get("attribution"),
-            "license": rubric.get("license"),
-        })
-    return {"total": len(items), "matched_scope": matched,
-            "scope_counts": scope_counts, "items": items}
+        items.append(
+            {
+                "id": str(q.id),
+                "question": (q.stem or {}).get("text", ""),
+                "options": options,
+                "correct_index": correct_index,
+                "explanation": generic_explanation(
+                    (q.explanation or {}).get("text", ""),
+                    correct_answer=options[correct_index],
+                    chapter=rubric.get("chapter"),
+                    subject=rubric.get("subject"),
+                    language=q.language,
+                ),
+                "subject": rubric.get("subject"),
+                "chapter": rubric.get("chapter"),
+                "level": rubric.get("level"),
+                "board": bool(rubric.get("board")),
+                "class_level": rubric.get("class_level"),
+                "language": q.language,
+                "attribution": rubric.get("attribution"),
+                "license": rubric.get("license"),
+            }
+        )
+    return {
+        "total": len(items),
+        "matched_scope": matched,
+        "scope_counts": scope_counts,
+        "items": items,
+    }

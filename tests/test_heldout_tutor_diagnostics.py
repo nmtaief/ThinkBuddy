@@ -104,7 +104,7 @@ async def test_heldout_4_higher_math_fractional_exponent_confusion():
 async def test_heldout_5_algebra_different_valid_method():
     """Held-out Problem 5: SSC General Math Ch 3.1 Q6 - Valid alternative method."""
     async with AsyncSessionLocal() as session:
-        intent = parse_math_query("chapter 3 er 6 no", default_class=9)
+        intent = parse_math_query("math chapter 3 er 6 no", default_class=9)
         res = await lookup_math_item(session, intent)
         assert res.status == "single_match"
         item = res.item

@@ -388,8 +388,8 @@ class ToolExecutor:
                 stmt_fallback = stmt_fallback.where(Chapter.number == ch_num)
                 res_fb = await self.db.execute(stmt_fallback)
                 rows = res_fb.all()
-            except ValueError:
-                pass
+            except ValueError as _exc:
+                logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
         if not rows:
             # Fallback: Search chunk text for the exercise item in the target chapter/book
@@ -402,8 +402,8 @@ class ToolExecutor:
             if chapter:
                 try:
                     target_ch_num = int(chapter)
-                except ValueError:
-                    pass
+                except ValueError as _exc:
+                    logging.getLogger(__name__).debug("suppressed: %s", _exc)
             elif exercise_label:
                 m = re.search(r"(\d+)(?:\.\d+)?", exercise_label.translate(bn_to_ascii))
                 if m:
@@ -678,8 +678,8 @@ class ToolExecutor:
         if chapter:
             try:
                 chapter_number = int(chapter)
-            except ValueError:
-                pass
+            except ValueError as _exc:
+                logging.getLogger(__name__).debug("suppressed: %s", _exc)
         try:
             hits = await HybridGraphRetriever(get_graph_store()).search(
                 query,

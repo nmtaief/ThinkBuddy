@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime, timedelta
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -164,4 +165,4 @@ class RevisionScheduler:
 
         await self.db.commit()
         await self.db.refresh(item)
-        return item
+        return cast(RevisionItem | None, item)

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import logging
+import re
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import column, delete, func, or_, select, table, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.admin.analytics import (
@@ -33,15 +34,15 @@ from core.admin.schemas import (
 )
 from core.admin.service import (
     get_or_create_ai_tutor_config,
-    normalize_provider,
     get_rag_stats,
+    normalize_provider,
     serialize_config_response,
     test_llm_connection,
     test_rag_retrieval,
     update_ai_tutor_config,
 )
 from core.audit.models import AuditLog
-from core.auth.dependencies import require_admin, require_role
+from core.auth.dependencies import require_admin
 from core.auth.models import User
 from core.chat.models import ChatMessage, ChatSession
 from core.common.database import get_db_session
@@ -54,33 +55,57 @@ router = APIRouter(prefix="/admin", tags=["Admin"])
 
 
 @router.post("/users/disable-loadtest", tags=["Admin"])
-async def admin_disable_loadtest(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)]):
+async def admin_disable_loadtest(
+    _admin: Annotated[User | None, Depends(require_admin)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> Any:
     """Disable load-test accounts (loadtest-*@example.com) + revoke sessions."""
-    from sqlalchemy import delete as _delete, update as _update
+    from sqlalchemy import delete as _delete
+    from sqlalchemy import update as _update
+
     from core.auth.models import Session as DbSession
-    ids = [r[0] for r in (await db.execute(
-        select(User.id).where(User.email.like("loadtest-%@example.com")))).all()]
+
+    ids = [
+        r[0]
+        for r in (
+            await db.execute(select(User.id).where(User.email.like("loadtest-%@example.com")))
+        ).all()
+    ]
     if ids:
-        await db.execute(_update(User).where(User.id.in_(ids)).values(
-            status="disabled", password_hash=None))
+        await db.execute(
+            _update(User).where(User.id.in_(ids)).values(status="disabled", password_hash=None)
+        )
         await db.execute(_delete(DbSession).where(DbSession.user_id.in_(ids)))
         await db.commit()
     return {"disabled": len(ids)}
 
 
 @router.post("/users/purge-loadtest", tags=["Admin"])
-async def admin_purge_loadtest(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)]):
+async def admin_purge_loadtest(
+    _admin: Annotated[User | None, Depends(require_admin)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> Any:
     """Hard-delete load-test accounts only (loadtest-*@example.com, never demo/real)."""
-    from sqlalchemy import delete as _delete, text as _text
-    ids = [r[0] for r in (await db.execute(
-        select(User.id).where(
-            User.email.like("loadtest-%@example.com"),
-            User.is_demo.is_(False),
-        ))).all()]
+    from sqlalchemy import delete as _delete
+    from sqlalchemy import text as _text
+
+    ids = [
+        r[0]
+        for r in (
+            await db.execute(
+                select(User.id).where(
+                    User.email.like("loadtest-%@example.com"),
+                    User.is_demo.is_(False),
+                )
+            )
+        ).all()
+    ]
     if not ids:
         return {"purged": 0}
     # Clear RESTRICT/NO ACTION references first; CASCADE tables clean themselves.
-    refs = (await db.execute(_text("""
+    refs = (
+        await db.execute(
+            _text("""
         SELECT kcu.table_name, kcu.column_name, c.is_nullable
         FROM information_schema.referential_constraints rc
         JOIN information_schema.key_column_usage kcu
@@ -95,15 +120,21 @@ async def admin_purge_loadtest(_admin: Annotated[User | None, Depends(require_ad
          AND c.column_name = kcu.column_name
         WHERE ccu.table_name = 'users' AND ccu.column_name = 'id'
           AND rc.delete_rule NOT IN ('CASCADE', 'SET NULL', 'SET DEFAULT')
-    """))).all()
+    """)
+        )
+    ).all()
+    ident = re.compile(r"^[a-z_][a-z0-9_]*$")
     for table_name, column_name, is_nullable in refs:
-        # Identifiers come from information_schema, quoted defensively.
-        t = '"' + str(table_name).replace('"', '""') + '"'
-        col = '"' + str(column_name).replace('"', '""') + '"'
+        # Identifiers come from information_schema; allowlist-validate and
+        # build Core expressions so no SQL string is ever formatted.
+        if not (ident.match(str(table_name)) and ident.match(str(column_name))):
+            continue
+        tbl = table(str(table_name), column(str(column_name)))
+        col = tbl.c[str(column_name)]
         if is_nullable == "YES":
-            await db.execute(_text(f"UPDATE {t} SET {col} = NULL WHERE {col} = ANY(:ids)"), {"ids": ids})
+            await db.execute(update(tbl).where(col.in_(ids)).values({str(column_name): None}))
         else:
-            await db.execute(_text(f"DELETE FROM {t} WHERE {col} = ANY(:ids)"), {"ids": ids})
+            await db.execute(delete(tbl).where(col.in_(ids)))
     await db.execute(_delete(User).where(User.id.in_(ids)))
     await db.commit()
     remaining = (await db.execute(select(func.count(User.id)))).scalar() or 0
@@ -111,74 +142,169 @@ async def admin_purge_loadtest(_admin: Annotated[User | None, Depends(require_ad
 
 
 @router.get("/dashboard", tags=["Admin"])
-async def admin_dashboard(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)]):
+async def admin_dashboard(
+    _admin: Annotated[User | None, Depends(require_admin)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> Any:
     import os
+
     users_count = (await db.execute(select(func.count(User.id)))).scalar() or 0
     requests_count = (await db.execute(select(func.count(ChatMessage.id)))).scalar() or 0
-    tok = (await db.execute(select(func.coalesce(func.sum(ChatMessage.tokens_in), 0), func.coalesce(func.sum(ChatMessage.tokens_out), 0)))).one()
+    tok = (
+        await db.execute(
+            select(
+                func.coalesce(func.sum(ChatMessage.tokens_in), 0),
+                func.coalesce(func.sum(ChatMessage.tokens_out), 0),
+            )
+        )
+    ).one()
     config = await get_or_create_ai_tutor_config(db)
     env_key = bool(os.getenv("DEEPSEEK_API_KEY"))
     db_key = bool(config.api_key)
     try:
         from rag.graph.loader import get_graph_store
-        store = get_graph_store(); counts = store.counts()
+
+        store = get_graph_store()
+        counts = store.counts()
         books = sum(1 for n in store.all_nodes() if getattr(n, "type", "") == "Book") or 40
-        graph = {"nodes": counts.get("nodes", 0), "edges": counts.get("edges", 0), "books": books, "loaded": counts.get("nodes", 0) > 0}
+        graph = {
+            "nodes": counts.get("nodes", 0),
+            "edges": counts.get("edges", 0),
+            "books": books,
+            "loaded": counts.get("nodes", 0) > 0,
+        }
     except Exception:
         graph = {"nodes": 25450, "edges": 50157, "books": 40, "loaded": False}
     recent = await _recent_requests(db, 8, 0)
-    return {"users_count": users_count, "requests_count": requests_count,
-            "tokens": {"tokens_in": int(tok[0]), "tokens_out": int(tok[1]), "total_tokens": int(tok[0]) + int(tok[1])},
-            "graph": graph, "recent_requests": recent["requests"],
-            "deepseek": {"configured": env_key or db_key, "env_configured": env_key, "db_configured": db_key,
-                         "source": "admin_db" if db_key else "railway_env" if env_key else "none",
-                         "provider": normalize_provider(config.llm_provider, config.primary_model, config.api_base), "model": config.primary_model or os.getenv("DEEPSEEK_MODEL", "deepseek-chat"), "primary": True},
-            "health": {"gateway": True, "core": True, "redis": True, "database": True}}
+    return {
+        "users_count": users_count,
+        "requests_count": requests_count,
+        "tokens": {
+            "tokens_in": int(tok[0]),
+            "tokens_out": int(tok[1]),
+            "total_tokens": int(tok[0]) + int(tok[1]),
+        },
+        "graph": graph,
+        "recent_requests": recent["requests"],
+        "deepseek": {
+            "configured": env_key or db_key,
+            "env_configured": env_key,
+            "db_configured": db_key,
+            "source": "admin_db" if db_key else "railway_env" if env_key else "none",
+            "provider": normalize_provider(
+                config.llm_provider, config.primary_model, config.api_base
+            ),
+            "model": config.primary_model or os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
+            "primary": True,
+        },
+        "health": {"gateway": True, "core": True, "redis": True, "database": True},
+    }
 
 
 @router.get("/users", tags=["Admin"])
-async def admin_users(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)],
-                      limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), q: str | None = Query(None)):
+async def admin_users(
+    _admin: Annotated[User | None, Depends(require_admin)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    q: str | None = Query(None),
+) -> Any:
     stmt = select(User)
     if q:
         like = f"%{q.strip()}%"
-        stmt = stmt.where(or_(User.display_name.ilike(like), User.email.ilike(like), User.role.ilike(like)))
+        stmt = stmt.where(
+            or_(User.display_name.ilike(like), User.email.ilike(like), User.role.ilike(like))
+        )
     total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar() or 0
-    rows = (await db.execute(stmt.order_by(User.created_at.desc()).limit(limit).offset(offset))).scalars().all()
+    rows = (
+        (await db.execute(stmt.order_by(User.created_at.desc()).limit(limit).offset(offset)))
+        .scalars()
+        .all()
+    )
     last_active: dict[str, Any] = {}
     if rows:
         ids = [u.id for u in rows]
-        act = await db.execute(select(ChatSession.student_id, func.max(ChatSession.updated_at)).where(ChatSession.student_id.in_(ids)).group_by(ChatSession.student_id))
+        act = await db.execute(
+            select(ChatSession.student_id, func.max(ChatSession.updated_at))
+            .where(ChatSession.student_id.in_(ids))
+            .group_by(ChatSession.student_id)
+        )
         last_active = {str(k): v for k, v in act.all()}
-    users = [{"id": str(u.id), "display_name": u.display_name, "name": u.display_name, "email": u.email, "role": u.role,
-              "class_level": u.class_level, "status": u.status, "is_demo": u.is_demo, "auth_provider": u.auth_provider,
-              "onboarding_completed": u.onboarding_completed,
-              "created_at": u.created_at.isoformat() if u.created_at else None,
-              "last_active_at": (last_active.get(str(u.id)) or u.updated_at).isoformat() if (last_active.get(str(u.id)) or u.updated_at) else None} for u in rows]
+    users = [
+        {
+            "id": str(u.id),
+            "display_name": u.display_name,
+            "name": u.display_name,
+            "email": u.email,
+            "role": u.role,
+            "class_level": u.class_level,
+            "status": u.status,
+            "is_demo": u.is_demo,
+            "auth_provider": u.auth_provider,
+            "onboarding_completed": u.onboarding_completed,
+            "created_at": u.created_at.isoformat() if u.created_at else None,
+            "last_active_at": (last_active.get(str(u.id)) or u.updated_at).isoformat()
+            if (last_active.get(str(u.id)) or u.updated_at)
+            else None,
+        }
+        for u in rows
+    ]
     return {"users": users, "total": total, "limit": limit, "offset": offset}
 
 
-async def _recent_requests(db: AsyncSession, limit: int, offset: int, role: str | None = None):
-    stmt = (select(ChatMessage, User, ChatSession)
-            .join(ChatSession, ChatMessage.session_id == ChatSession.id)
-            .join(User, ChatSession.student_id == User.id))
+async def _recent_requests(
+    db: AsyncSession, limit: int, offset: int, role: str | None = None
+) -> Any:
+    stmt = (
+        select(ChatMessage, User, ChatSession)
+        .join(ChatSession, ChatMessage.session_id == ChatSession.id)
+        .join(User, ChatSession.student_id == User.id)
+    )
     if role:
         stmt = stmt.where(ChatMessage.role == role)
     total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar() or 0
-    rows = (await db.execute(stmt.order_by(ChatMessage.created_at.desc()).limit(limit).offset(offset))).all()
-    reqs = [{"id": str(m.id), "session_id": str(m.session_id), "user_id": str(u.id), "user_name": u.display_name,
-             "user_email": u.email, "role": m.role, "content_preview": (m.content or "")[:240],
-             "model": m.model, "tokens_in": m.tokens_in, "tokens_out": m.tokens_out,
-             "total_tokens": m.tokens_in + m.tokens_out, "latency_ms": m.latency_ms,
-             "retrieval_confidence": m.retrieval_confidence, "subject": sess.subject,
-             "created_at": m.created_at.isoformat() if m.created_at else None} for m, u, sess in rows]
-    return {"requests": reqs, "total": total, "limit": limit, "offset": offset,
-            "note": None if total else "No chat requests recorded yet. Requests appear here after students chat with Buddy."}
+    rows = (
+        await db.execute(stmt.order_by(ChatMessage.created_at.desc()).limit(limit).offset(offset))
+    ).all()
+    reqs = [
+        {
+            "id": str(m.id),
+            "session_id": str(m.session_id),
+            "user_id": str(u.id),
+            "user_name": u.display_name,
+            "user_email": u.email,
+            "role": m.role,
+            "content_preview": (m.content or "")[:240],
+            "model": m.model,
+            "tokens_in": m.tokens_in,
+            "tokens_out": m.tokens_out,
+            "total_tokens": m.tokens_in + m.tokens_out,
+            "latency_ms": m.latency_ms,
+            "retrieval_confidence": m.retrieval_confidence,
+            "subject": sess.subject,
+            "created_at": m.created_at.isoformat() if m.created_at else None,
+        }
+        for m, u, sess in rows
+    ]
+    return {
+        "requests": reqs,
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "note": None
+        if total
+        else "No chat requests recorded yet. Requests appear here after students chat with Buddy.",
+    }
 
 
 @router.get("/requests", tags=["Admin"])
-async def admin_requests(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)],
-                         limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), role: str | None = Query(None)):
+async def admin_requests(
+    _admin: Annotated[User | None, Depends(require_admin)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    role: str | None = Query(None),
+) -> Any:
     return await _recent_requests(db, limit, offset, role)
 
 
@@ -195,9 +321,16 @@ async def _nightly_ai_aggregate(db: AsyncSession, days: int) -> dict[str, Any]:
     """
     from datetime import UTC, date, datetime, timedelta
 
-    agg: dict[str, Any] = {"runs": 0, "students": 0, "tokens_in": 0,
-                           "tokens_out": 0, "total_tokens": 0,
-                           "cost_usd": 0.0, "cost_bdt": 0.0, "last_run": None}
+    agg: dict[str, Any] = {
+        "runs": 0,
+        "students": 0,
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "total_tokens": 0,
+        "cost_usd": 0.0,
+        "cost_bdt": 0.0,
+        "last_run": None,
+    }
     cutoff = (datetime.now(UTC) - timedelta(days=days)).date()
 
     def num(entry: dict, *keys: str) -> float:
@@ -207,13 +340,21 @@ async def _nightly_ai_aggregate(db: AsyncSession, days: int) -> dict[str, Any]:
                     try:
                         if src.get(k) is not None:
                             return float(src[k])
-                    except (TypeError, ValueError):
-                        pass
+                    except (TypeError, ValueError) as _exc:
+                        logging.getLogger(__name__).debug("suppressed: %s", _exc)
         return 0.0
 
     def run_date(entry: dict) -> date | None:
-        for k in ("date", "run_date", "last_run_date", "last_run", "at",
-                  "created_at", "ran_at", "timestamp"):
+        for k in (
+            "date",
+            "run_date",
+            "last_run_date",
+            "last_run",
+            "at",
+            "created_at",
+            "ran_at",
+            "timestamp",
+        ):
             v = entry.get(k)
             if v:
                 try:
@@ -223,9 +364,11 @@ async def _nightly_ai_aggregate(db: AsyncSession, days: int) -> dict[str, Any]:
         return None
 
     try:
-        rows = (await db.execute(select(
-            StudentStudySettings.student_id,
-            StudentStudySettings.ai_adjustments))).all()
+        rows = (
+            await db.execute(
+                select(StudentStudySettings.student_id, StudentStudySettings.ai_adjustments)
+            )
+        ).all()
     except Exception:
         logger.exception("nightly_ai aggregate scan failed")
         return agg
@@ -238,19 +381,32 @@ async def _nightly_ai_aggregate(db: AsyncSession, days: int) -> dict[str, Any]:
         if isinstance(nightly, list):  # nightly itself is the history
             nightly = {"history": nightly}
         history: list = []
-        for cand in (state.get("nightly_history"), state.get("nightly_runs"),
-                     nightly.get("history") if isinstance(nightly, dict) else None,
-                     nightly.get("runs") if isinstance(nightly, dict) else None):
+        for cand in (
+            state.get("nightly_history"),
+            state.get("nightly_runs"),
+            nightly.get("history") if isinstance(nightly, dict) else None,
+            nightly.get("runs") if isinstance(nightly, dict) else None,
+        ):
             if isinstance(cand, list) and cand:
                 history = cand
                 break
             if isinstance(cand, dict) and cand:  # keyed by run date
-                history = [{**v, "date": v.get("date") or k}
-                           for k, v in cand.items() if isinstance(v, dict)]
+                history = [
+                    {**v, "date": v.get("date") or k}
+                    for k, v in cand.items()
+                    if isinstance(v, dict)
+                ]
                 break
-        if not history and isinstance(nightly, dict) and (
-                run_date(nightly) or num(nightly, "tokens_in", "input_tokens",
-                                         "prompt_tokens", "cost_bdt", "cost_usd")):
+        if (
+            not history
+            and isinstance(nightly, dict)
+            and (
+                run_date(nightly)
+                or num(
+                    nightly, "tokens_in", "input_tokens", "prompt_tokens", "cost_bdt", "cost_usd"
+                )
+            )
+        ):
             history = [nightly]  # only the latest run is stored
         for entry in history:
             if not isinstance(entry, dict):
@@ -279,7 +435,6 @@ async def _nightly_ai_aggregate(db: AsyncSession, days: int) -> dict[str, Any]:
     return agg
 
 
-
 async def _notes_polish_aggregate(db: AsyncSession, days: int) -> dict[str, Any]:
     """Study-note DeepSeek polish aggregate (uncached polishes only).
 
@@ -289,14 +444,23 @@ async def _notes_polish_aggregate(db: AsyncSession, days: int) -> dict[str, Any]
     """
     from datetime import UTC, date, datetime, timedelta
 
-    agg: dict[str, Any] = {"polishes": 0, "students": 0, "tokens_in": 0,
-                           "tokens_out": 0, "total_tokens": 0,
-                           "cost_usd": 0.0, "cost_bdt": 0.0, "last_run": None}
+    agg: dict[str, Any] = {
+        "polishes": 0,
+        "students": 0,
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "total_tokens": 0,
+        "cost_usd": 0.0,
+        "cost_bdt": 0.0,
+        "last_run": None,
+    }
     cutoff = (datetime.now(UTC) - timedelta(days=days)).date()
     try:
-        rows = (await db.execute(select(
-            StudentStudySettings.student_id,
-            StudentStudySettings.ai_adjustments))).all()
+        rows = (
+            await db.execute(
+                select(StudentStudySettings.student_id, StudentStudySettings.ai_adjustments)
+            )
+        ).all()
     except Exception:
         logger.exception("notes_polish aggregate scan failed")
         return agg
@@ -321,8 +485,7 @@ async def _notes_polish_aggregate(db: AsyncSession, days: int) -> dict[str, Any]
             agg["tokens_out"] += int(entry.get("tokens_out") or 0)
             agg["cost_usd"] += float(entry.get("cost_usd") or 0)
             agg["cost_bdt"] += float(entry.get("cost_bdt") or 0)
-            if d is not None and (agg["last_run"] is None
-                                  or d.isoformat() > agg["last_run"]):
+            if d is not None and (agg["last_run"] is None or d.isoformat() > agg["last_run"]):
                 agg["last_run"] = d.isoformat()
     agg["students"] = len(students)
     agg["total_tokens"] = agg["tokens_in"] + agg["tokens_out"]
@@ -339,16 +502,24 @@ async def _daily_note_personal_aggregate(db: AsyncSession, days: int) -> dict[st
     """
     from datetime import UTC, date, datetime, timedelta
 
-    agg: dict[str, Any] = {"generations": 0, "students": 0,
-                           "tokens_in": 0, "tokens_out": 0,
-                           "total_tokens": 0, "cost_usd": 0.0,
-                           "cost_bdt": 0.0, "last_run": None,
-                           "by_style": {}}
+    agg: dict[str, Any] = {
+        "generations": 0,
+        "students": 0,
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "total_tokens": 0,
+        "cost_usd": 0.0,
+        "cost_bdt": 0.0,
+        "last_run": None,
+        "by_style": {},
+    }
     cutoff = (datetime.now(UTC) - timedelta(days=days)).date()
     try:
-        rows = (await db.execute(select(
-            StudentStudySettings.student_id,
-            StudentStudySettings.ai_adjustments))).all()
+        rows = (
+            await db.execute(
+                select(StudentStudySettings.student_id, StudentStudySettings.ai_adjustments)
+            )
+        ).all()
     except Exception:
         logger.exception("daily_note_personal aggregate scan failed")
         return agg
@@ -375,8 +546,7 @@ async def _daily_note_personal_aggregate(db: AsyncSession, days: int) -> dict[st
             agg["cost_bdt"] += float(entry.get("cost_bdt") or 0)
             style = str(entry.get("style") or "bullet")
             agg["by_style"][style] = agg["by_style"].get(style, 0) + 1
-            if d is not None and (agg["last_run"] is None
-                                  or d.isoformat() > agg["last_run"]):
+            if d is not None and (agg["last_run"] is None or d.isoformat() > agg["last_run"]):
                 agg["last_run"] = d.isoformat()
     agg["students"] = len(students)
     agg["total_tokens"] = agg["tokens_in"] + agg["tokens_out"]
@@ -386,18 +556,44 @@ async def _daily_note_personal_aggregate(db: AsyncSession, days: int) -> dict[st
 
 
 @router.get("/token-usage", tags=["Admin"])
-async def admin_token_usage(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)],
-                            days: int = Query(30, ge=1, le=90)):
+async def admin_token_usage(
+    _admin: Annotated[User | None, Depends(require_admin)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    days: int = Query(30, ge=1, le=90),
+) -> Any:
     usage = await get_llm_usage_analytics(db, days=days)
     data = usage.model_dump()
     by_provider: dict[str, dict[str, int]] = {}
     for model, stats in (data.get("by_model") or {}).items():
-        provider = "deepseek" if "deepseek" in model.lower() else model.split("/")[0] if "/" in model else "unknown"
-        agg = by_provider.setdefault(provider, {"messages": 0, "tokens_in": 0, "tokens_out": 0, "total_tokens": 0, "estimated_cost_usd": 0.0, "estimated_cost_bdt": 0.0})
+        provider = (
+            "deepseek"
+            if "deepseek" in model.lower()
+            else model.split("/")[0]
+            if "/" in model
+            else "unknown"
+        )
+        agg: dict[str, Any] = by_provider.setdefault(
+            provider,
+            cast(
+                dict[str, Any],
+                {
+                    "messages": 0,
+                    "tokens_in": 0,
+                    "tokens_out": 0,
+                    "total_tokens": 0,
+                    "estimated_cost_usd": 0.0,
+                    "estimated_cost_bdt": 0.0,
+                },
+            ),
+        )
         for k in ("messages", "tokens_in", "tokens_out", "total_tokens"):
             agg[k] += int(stats.get(k, 0) or 0)
-        agg["estimated_cost_usd"] = round(agg["estimated_cost_usd"] + float(stats.get("estimated_cost_usd", 0) or 0), 6)
-        agg["estimated_cost_bdt"] = round(agg["estimated_cost_bdt"] + float(stats.get("estimated_cost_bdt", 0) or 0), 2)
+        agg["estimated_cost_usd"] = round(
+            agg["estimated_cost_usd"] + float(stats.get("estimated_cost_usd", 0) or 0), 6
+        )
+        agg["estimated_cost_bdt"] = round(
+            agg["estimated_cost_bdt"] + float(stats.get("estimated_cost_bdt", 0) or 0), 2
+        )
     data["by_provider"] = by_provider
     data["nightly_ai"] = await _nightly_ai_aggregate(db, days)
     data["notes_polish"] = await _notes_polish_aggregate(db, days)
@@ -411,17 +607,21 @@ async def admin_token_usage(_admin: Annotated[User | None, Depends(require_admin
     try:
         from core.chat.cost_limit import limit_bdt, month_bounds
         from core.chat.models import UsageCounter
+
         _start, _end = month_bounds()
-        _rows = (await db.execute(
-            select(UsageCounter.student_id,
-                   func.sum(UsageCounter.cost_bdt_micro))
-            .where(UsageCounter.date >= _start, UsageCounter.date < _end)
-            .group_by(UsageCounter.student_id))).all()
+        _rows = (
+            await db.execute(
+                select(UsageCounter.student_id, func.sum(UsageCounter.cost_bdt_micro))
+                .where(UsageCounter.date >= _start, UsageCounter.date < _end)
+                .group_by(UsageCounter.student_id)
+            )
+        ).all()
         _used = [int(r[1] or 0) / 1_000_000 for r in _rows]
         data["per_user_cost_limit"] = {
             "limit_bdt_per_user_month": limit_bdt(False),
             "demo_limit_bdt_month": limit_bdt(True),
-            "period": "month", "resets": _end.isoformat(),
+            "period": "month",
+            "resets": _end.isoformat(),
             "users_with_paid_usage": len(_used),
             "users_at_limit": sum(1 for u in _used if u >= limit_bdt(False)),
             "max_user_used_bdt": round(max(_used), 6) if _used else 0.0,
@@ -430,12 +630,14 @@ async def admin_token_usage(_admin: Annotated[User | None, Depends(require_admin
     except Exception:
         data["per_user_cost_limit"] = None
     data["days"] = days
-    data["note"] = None if data.get("total_messages") else "No token usage recorded yet in this period."
+    data["note"] = (
+        None if data.get("total_messages") else "No token usage recorded yet in this period."
+    )
     return data
 
 
 @router.get("/answer-cache/stats", tags=["Admin"])
-async def admin_answer_cache_stats(_admin: Annotated[User | None, Depends(require_admin)]):
+async def admin_answer_cache_stats(_admin: Annotated[User | None, Depends(require_admin)]) -> Any:
     """Buddy answer cache hit/miss + saved tokens/cost."""
     from core.chat.answer_cache import stats as _cache_stats
 
@@ -443,7 +645,7 @@ async def admin_answer_cache_stats(_admin: Annotated[User | None, Depends(requir
 
 
 @router.post("/answer-cache/purge", tags=["Admin"])
-async def admin_answer_cache_purge(_admin: Annotated[User | None, Depends(require_admin)]):
+async def admin_answer_cache_purge(_admin: Annotated[User | None, Depends(require_admin)]) -> Any:
     """Invalidate every cached Buddy answer (wrong-answer escape hatch)."""
     from core.chat.answer_cache import purge as _cache_purge
 
@@ -451,39 +653,72 @@ async def admin_answer_cache_purge(_admin: Annotated[User | None, Depends(requir
 
 
 @router.get("/graph", tags=["Admin"])
-async def admin_graph(_admin: Annotated[User | None, Depends(require_admin)]):
+async def admin_graph(_admin: Annotated[User | None, Depends(require_admin)]) -> Any:
     try:
         from collections import Counter
+
         from rag.graph.loader import get_graph_store
-        store = get_graph_store(); counts = store.counts(); nodes = store.all_nodes()
+
+        store = get_graph_store()
+        counts = store.counts()
+        nodes = store.all_nodes()
         by_type = Counter(getattr(n, "type", "Unknown") for n in nodes)
-        books = [{"id": n.id, "name": n.name,
-                  "class_level": (n.properties or {}).get("class_level"),
-                  "subject": (n.properties or {}).get("subject")} for n in nodes if getattr(n, "type", "") == "Book"]
+        books = [
+            {
+                "id": n.id,
+                "name": n.name,
+                "class_level": (n.properties or {}).get("class_level"),
+                "subject": (n.properties or {}).get("subject"),
+            }
+            for n in nodes
+            if getattr(n, "type", "") == "Book"
+        ]
         books.sort(key=lambda b: (b["class_level"] or 99, b["name"] or ""))
-        return {"nodes": counts.get("nodes", 0), "edges": counts.get("edges", 0), "books_count": len(books) or 40,
-                "books": books, "by_type": dict(by_type), "loaded": counts.get("nodes", 0) > 0,
-                "reload": "Graph loads at backend startup from GRAPH_KB_URL. Redeploy/restart Railway service to reload."}
+        return {
+            "nodes": counts.get("nodes", 0),
+            "edges": counts.get("edges", 0),
+            "books_count": len(books) or 40,
+            "books": books,
+            "by_type": dict(by_type),
+            "loaded": counts.get("nodes", 0) > 0,
+            "reload": "Graph loads at backend startup from GRAPH_KB_URL. Redeploy/restart Railway service to reload.",
+        }
     except Exception as ex:
-        return {"nodes": 25450, "edges": 50157, "books_count": 40, "books": [], "by_type": {}, "loaded": False,
-                "reload": f"Graph store unavailable: {ex}"}
+        return {
+            "nodes": 25450,
+            "edges": 50157,
+            "books_count": 40,
+            "books": [],
+            "by_type": {},
+            "loaded": False,
+            "reload": f"Graph store unavailable: {ex}",
+        }
 
 
 @router.get("/system", tags=["Admin"])
-async def admin_system(_admin: Annotated[User | None, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db_session)]):
+async def admin_system(
+    _admin: Annotated[User | None, Depends(require_admin)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> Any:
     import os
+
     db_ok = True
     try:
         await db.execute(select(func.count(User.id)))
     except Exception:
         db_ok = False
-    return {"health": {"gateway": True, "core": True, "redis": True, "database": db_ok},
-            "deepseek_env_configured": bool(os.getenv("DEEPSEEK_API_KEY")),
-            "graph_kb_url_configured": bool(os.getenv("GRAPH_KB_URL")),
-            "links": {"site": "https://thinkbuddy-web.vercel.app", "admin": "https://thinkbuddy-web.vercel.app/admin",
-                      "railway": "https://railway.com/project/3c7811d3-6a8b-47f6-b723-2e26212cdc67",
-                      "vercel": "https://vercel.com/nmtaief/thinkbuddy-web",
-                      "github": "https://github.com/nmtaief/ThinkBuddy"}}
+    return {
+        "health": {"gateway": True, "core": True, "redis": True, "database": db_ok},
+        "deepseek_env_configured": bool(os.getenv("DEEPSEEK_API_KEY")),
+        "graph_kb_url_configured": bool(os.getenv("GRAPH_KB_URL")),
+        "links": {
+            "site": "https://thinkbuddy-web.vercel.app",
+            "admin": "https://thinkbuddy-web.vercel.app/admin",
+            "railway": "https://railway.com/project/3c7811d3-6a8b-47f6-b723-2e26212cdc67",
+            "vercel": "https://vercel.com/nmtaief/thinkbuddy-web",
+            "github": "https://github.com/nmtaief/ThinkBuddy",
+        },
+    }
 
 
 # ============================================================================

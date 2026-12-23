@@ -18,7 +18,7 @@ import os
 import uuid
 from datetime import date, datetime
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -36,8 +36,11 @@ _DEFAULT_PATH = Path(__file__).resolve().parent / "data" / "revision_cards.json"
 _CACHE: dict[str, Any] = {}
 
 _SUBJECT_ALIASES = {
-    "maths": "math", "mathematics": "math", "higher-mathematics": "higher_math",
-    "general-science": "science", "bangladesh-and-global-studies": "bgs",
+    "maths": "math",
+    "mathematics": "math",
+    "higher-mathematics": "higher_math",
+    "general-science": "science",
+    "bangladesh-and-global-studies": "bgs",
     "information-and-communication-technology": "ict",
 }
 
@@ -47,7 +50,7 @@ def load_cards() -> list[dict[str, Any]]:
     path = Path(os.getenv("REVISION_CARDS_PATH") or _DEFAULT_PATH)
     cached = _CACHE.get("cards")
     if cached is not None and _CACHE.get("path") == str(path):
-        return cached
+        return cast(list[dict[str, Any]], cached)
     cards: list[dict[str, Any]] = []
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
@@ -66,10 +69,12 @@ def load_cards() -> list[dict[str, Any]]:
         from core.common.memory import idle_ttl, schedule_idle_unload
 
         schedule_idle_unload(
-            "revision-cards", idle_ttl("REVISION_CARDS_IDLE_SECONDS", 900),
-            lambda: _CACHE.pop("cards", None))
-    except Exception:
-        pass
+            "revision-cards",
+            idle_ttl("REVISION_CARDS_IDLE_SECONDS", 900),
+            lambda: _CACHE.pop("cards", None),
+        )
+    except Exception as _exc:
+        logging.getLogger(__name__).debug("suppressed: %s", _exc)
     return cards
 
 
@@ -83,9 +88,13 @@ def _norm_subject(subject: str | None) -> str | None:
     return normalize_subject_slug(subject) or None
 
 
-def _filter(cards: list[dict[str, Any]], class_level: int | None,
-            subject: str | None, chapter: str | None,
-            query: str | None) -> list[dict[str, Any]]:
+def _filter(
+    cards: list[dict[str, Any]],
+    class_level: int | None,
+    subject: str | None,
+    chapter: str | None,
+    query: str | None,
+) -> list[dict[str, Any]]:
     slug = _norm_subject(subject)
     chapter_norm = " ".join(chapter.lower().split()) if chapter else None
     query_norm = " ".join(query.lower().split()) if query else None
@@ -98,18 +107,21 @@ def _filter(cards: list[dict[str, Any]], class_level: int | None,
         if chapter_norm and chapter_norm not in str(card.get("chapter", "")).lower():
             continue
         if query_norm:
-            haystack = " ".join(str(card.get(k, "")) for k in
-                                ("chapter", "topic", "front")).lower()
+            haystack = " ".join(str(card.get(k, "")) for k in ("chapter", "topic", "front")).lower()
             if query_norm not in haystack:
                 continue
         out.append(card)
     return out
 
 
-def daily_cards(student_id: uuid.UUID, class_level: int | None,
-                subject: str | None, limit: int,
-                on: date | None = None,
-                allowed: set[str] | None = None) -> list[dict[str, Any]]:
+def daily_cards(
+    student_id: uuid.UUID,
+    class_level: int | None,
+    subject: str | None,
+    limit: int,
+    on: date | None = None,
+    allowed: set[str] | None = None,
+) -> list[dict[str, Any]]:
     """Deterministic per-student daily set: same student+date, same cards.
 
     Rotation is a stable hash order seeded by student id + Asia/Dhaka date,
@@ -121,12 +133,14 @@ def daily_cards(student_id: uuid.UUID, class_level: int | None,
     if class_level is None or class_level >= 11:
         try:
             from core.hsc.router import hsc_cards
+
             base = base + hsc_cards(class_level, subject)
-        except Exception:
-            pass
+        except Exception as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
     pool = _filter(base, class_level, subject, None, None)
     if allowed is not None:
         from core.revision.personalization import subject_allowed
+
         pool = [c for c in pool if subject_allowed(c.get("subject"), allowed)]
     if not pool and class_level is not None and class_level < 11 and allowed is None:
         pool = _filter(load_cards(), None, subject, None, None)
@@ -161,12 +175,13 @@ async def revision_cards_meta(
     by_subject = collections.Counter(c.get("subject") for c in cards)
     try:
         from core.hsc.router import load_manifest
+
         for slug, info in load_manifest().get("shards", {}).items():
             by_subject[slug] += info.get("cards", 0)
             for cls, n in info.get("cards_by_class", {}).items():
                 by_class[int(cls)] += n
-    except Exception:
-        pass
+    except Exception as _exc:
+        logging.getLogger(__name__).debug("suppressed: %s", _exc)
     return {
         "total": sum(by_subject.values()),
         "by_class": {str(k): by_class[k] for k in sorted(by_class, key=lambda v: v or 0)},
@@ -194,10 +209,14 @@ async def revision_cards_daily(
     target_id = await resolve_student_id(current_user, db, student_id)
     is_demo_sample = bool(getattr(current_user, "is_demo", False))
     from core.revision.personalization import (
-        allowed_subjects, load_state, order_personalized, subject_allowed)
+        allowed_subjects,
+        load_state,
+        order_personalized,
+        subject_allowed,
+    )
+
     state = None if is_demo_sample else await load_state(db, target_id)
-    effective_class = class_level or (state or {}).get("class_level") \
-        or current_user.class_level
+    effective_class = class_level or (state or {}).get("class_level") or current_user.class_level
     if effective_class is None and is_demo_sample:
         effective_class = 8  # demo sample is Class 8 general, no group split
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
@@ -207,26 +226,30 @@ async def revision_cards_daily(
     elif state:
         # Personalized: due > studied today/yesterday > today/yesterday
         # routine > upcoming > shaky, filler only from own subjects.
-        pool = daily_cards(target_id, effective_class, subject,
-                           max(limit * 6, 60), today, allowed=allowed)
+        pool = daily_cards(
+            target_id, effective_class, subject, max(limit * 6, 60), today, allowed=allowed
+        )
         ordered = order_personalized(pool, state, effective_class, today)
-        items = [{**c, "basis": c.get("_basis"),
-                  "match_score": c.get("_match_score", 0)}
-                 for c in ordered[:limit]]
+        items = [
+            {**c, "basis": c.get("_basis"), "match_score": c.get("_match_score", 0)}
+            for c in ordered[:limit]
+        ]
         for c in items:
-            c.pop("_basis", None); c.pop("_match_score", None)
+            c.pop("_basis", None)
+            c.pop("_match_score", None)
     else:
-        items = daily_cards(target_id, effective_class, subject, limit,
-                            today, allowed=allowed)
+        items = daily_cards(target_id, effective_class, subject, limit, today, allowed=allowed)
     from core.planner.calendar_bd import day_info
+
     return {
         "date": today.isoformat(),
         "student_id": str(target_id),
         "class_level": effective_class,
         "group": (state or {}).get("group"),
         "personalized": bool(state),
-        "calendar": day_info(today, effective_class,
-                             bool((state or {}).get("admission_candidate"))),
+        "calendar": day_info(
+            today, effective_class, bool((state or {}).get("admission_candidate"))
+        ),
         "is_demo_sample": is_demo_sample,
         "total": len(items),
         "items": items,
@@ -249,20 +272,25 @@ async def list_revision_cards(
     if class_level is None or class_level >= 11:
         try:
             from core.hsc.router import hsc_cards
+
             base = base + hsc_cards(class_level, subject)
-        except Exception:
-            pass
+        except Exception as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
     cards = _filter(base, class_level, subject, chapter, q)
     if not getattr(current_user, "is_demo", False):
-        from core.revision.personalization import (
-            allowed_subjects, load_state, subject_allowed)
+        from core.revision.personalization import allowed_subjects, load_state, subject_allowed
+
         state = await load_state(db, current_user.id)
-        allowed = allowed_subjects(state, class_level
-                                   or (state or {}).get("class_level")
-                                   or current_user.class_level)
+        allowed = allowed_subjects(
+            state, class_level or (state or {}).get("class_level") or current_user.class_level
+        )
         cards = [c for c in cards if subject_allowed(c.get("subject"), allowed)]
-    return {"total": len(cards), "items": cards[offset:offset + limit],
-            "limit": limit, "offset": offset}
+    return {
+        "total": len(cards),
+        "items": cards[offset : offset + limit],
+        "limit": limit,
+        "offset": offset,
+    }
 
 
 @router.get("/revision-cards/{card_id}", response_model=dict[str, Any])
@@ -273,18 +301,18 @@ async def get_revision_card(
     if card_id.startswith("hsc-card-"):
         try:
             from core.hsc.router import hsc_card_by_id
+
             found = hsc_card_by_id(card_id)
             if found:
-                return found
-        except Exception:
-            pass
+                return cast(dict[str, Any], found)
+        except Exception as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
     for card in load_cards():
         if card.get("id") == card_id:
             return card
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
-        detail={"code": "REVISION_CARD_NOT_FOUND",
-                "message": "Revision card not found."},
+        detail={"code": "REVISION_CARD_NOT_FOUND", "message": "Revision card not found."},
     )
 
 
@@ -324,17 +352,20 @@ def _subject_compat(card_subject: Any, topic: dict[str, Any]) -> bool:
     card_slug = _norm_subject(str(card_subject or "")) or ""
     for raw in (topic.get("subject_slug"), topic.get("subject")):
         slug = _norm_subject(str(raw or "")) or ""
-        if slug and card_slug and (
-            slug == card_slug
-            or card_slug.startswith(slug + "_")
-            or slug.startswith(card_slug + "_")
+        if (
+            slug
+            and card_slug
+            and (
+                slug == card_slug
+                or card_slug.startswith(slug + "_")
+                or slug.startswith(card_slug + "_")
+            )
         ):
             return True
     return False
 
 
-def match_study_topic(state: dict[str, Any] | None,
-                      card: dict[str, Any]) -> dict[str, Any] | None:
+def match_study_topic(state: dict[str, Any] | None, card: dict[str, Any]) -> dict[str, Any] | None:
     """The single study-loop topic this card belongs to, else None.
 
     Guarded: exact normalized chapter/topic title match plus compatible
@@ -345,9 +376,9 @@ def match_study_topic(state: dict[str, Any] | None,
     if not titles:
         return None
     matches = [
-        t for t in (state or {}).get("topics") or []
-        if _norm_text(t.get("title")) in titles
-        and _subject_compat(card.get("subject"), t)
+        t
+        for t in (state or {}).get("topics") or []
+        if _norm_text(t.get("title")) in titles and _subject_compat(card.get("subject"), t)
     ]
     return matches[0] if len(matches) == 1 else None
 
@@ -357,7 +388,7 @@ def nudge_topic(topic: dict[str, Any], action: str, today: date) -> dict[str, An
     from core.planner.study_loop import clamp, next_revision_date
 
     t = dict(topic)
-    score = float(t.get("score") if t.get("score") is not None else 45.0)
+    score = float(cast(Any, t.get("score")) if t.get("score") is not None else 45.0)
     if action == "know":
         t["score"] = round(clamp(score + KNOW_SCORE_NUDGE), 1)
         due = t.get("revision_due")
@@ -389,22 +420,28 @@ async def revision_card_action(
     if card is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "REVISION_CARD_NOT_FOUND",
-                    "message": "Revision card not found."},
+            detail={"code": "REVISION_CARD_NOT_FOUND", "message": "Revision card not found."},
         )
     target_id = await resolve_student_id(current_user, db, payload.student_id)
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
     if getattr(current_user, "is_demo", False):
-        return {"ok": True, "card_id": card_id, "action": payload.action,
-                "stored": False, "is_demo_sample": True,
-                "topic_matched": False, "topic_id": None}
+        return {
+            "ok": True,
+            "card_id": card_id,
+            "action": payload.action,
+            "stored": False,
+            "is_demo_sample": True,
+            "topic_matched": False,
+            "topic_id": None,
+        }
 
     from core.planner.models import StudentStudySettings
 
-    row = (await db.execute(
-        select(StudentStudySettings).where(
-            StudentStudySettings.student_id == target_id)
-    )).scalar_one_or_none()
+    row = (
+        await db.execute(
+            select(StudentStudySettings).where(StudentStudySettings.student_id == target_id)
+        )
+    ).scalar_one_or_none()
     if row is None:
         row = StudentStudySettings(student_id=target_id)
         db.add(row)
@@ -415,8 +452,7 @@ async def revision_card_action(
     previous = marks.get(card_id) or {}
     # Same card + same action + same day is a retry/double-tap: keep the
     # stored mark but do not nudge the topic score twice.
-    repeat = (previous.get("action") == payload.action
-              and previous.get("date") == today.isoformat())
+    repeat = previous.get("action") == payload.action and previous.get("date") == today.isoformat()
     marks[card_id] = {
         "action": payload.action,
         "date": today.isoformat(),
@@ -436,15 +472,23 @@ async def revision_card_action(
         matched = match_study_topic(state, card)
         if matched is not None:
             topic_id = matched.get("id")
-            state = {**state, "topics": [
-                nudge_topic(t, payload.action, today)
-                if t.get("id") == topic_id else t
-                for t in state.get("topics") or []
-            ]}
+            state = {
+                **cast(dict[str, Any], state),
+                "topics": [
+                    nudge_topic(t, payload.action, today) if t.get("id") == topic_id else t
+                    for t in cast(dict[str, Any], state).get("topics") or []
+                ],
+            }
             adjustments[STUDY_LOOP_KEY] = state
 
     row.ai_adjustments = adjustments  # reassign: JSONB change tracked
     await db.commit()
-    return {"ok": True, "card_id": card_id, "action": payload.action,
-            "stored": True, "is_demo_sample": False,
-            "topic_matched": topic_id is not None, "topic_id": topic_id}
+    return {
+        "ok": True,
+        "card_id": card_id,
+        "action": payload.action,
+        "stored": True,
+        "is_demo_sample": False,
+        "topic_matched": topic_id is not None,
+        "topic_id": topic_id,
+    }

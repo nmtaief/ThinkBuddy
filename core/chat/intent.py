@@ -13,6 +13,7 @@ Scope Hierarchy: Explicit in current message > Earlier conversation turns > Stud
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -140,31 +141,322 @@ def parse_student_intent(text: str) -> ExtractedIntent:
 
     # 4. Subject detection (all graph subjects; longest/most specific first)
     _subjects = [
-        ("higher_math", ["higher mathematics", "higher math", "higher-math", "উচ্চতর গণিত", "উচ্চতরগণিত", "হায়ার ম্যাথ", "হায়ার ম্যাথ", "ucchotoro gonit", "ucchotor gonit", "uchchotoro gonit", "uchchotor gonit", "ucchotor"]),
-        ("bangla_grammar", ["bangla grammar", "বাংলা ব্যাকরণ", "সমাস", "সন্ধি", "কারক", "ব্যাসবাক্য", "সাধু", "চলিত", "ধ্বনি", "বর্ণ", "উপসর্গ", "প্রত্যয়", "বাগধারা", "এক কথায় প্রকাশ", "সমার্থক", "বিপরীতার্থক"]),
-        ("english_grammar", ["english grammar and composition", "english grammar", "grammar and composition", "ইংরেজি ব্যাকরণ", "tense", "parts of speech", "voice", "narration", "preposition", "article", "modal", "punctuation", "synonym", "antonym", "adverb", "adjective", "pronoun", "right form of verb", "tag question", "grammar"]),
+        (
+            "higher_math",
+            [
+                "higher mathematics",
+                "higher math",
+                "higher-math",
+                "উচ্চতর গণিত",
+                "উচ্চতরগণিত",
+                "হায়ার ম্যাথ",
+                "হায়ার ম্যাথ",
+                "ucchotoro gonit",
+                "ucchotor gonit",
+                "uchchotoro gonit",
+                "uchchotor gonit",
+                "ucchotor",
+            ],
+        ),
+        (
+            "bangla_grammar",
+            [
+                "bangla grammar",
+                "বাংলা ব্যাকরণ",
+                "সমাস",
+                "সন্ধি",
+                "কারক",
+                "ব্যাসবাক্য",
+                "সাধু",
+                "চলিত",
+                "ধ্বনি",
+                "বর্ণ",
+                "উপসর্গ",
+                "প্রত্যয়",
+                "বাগধারা",
+                "এক কথায় প্রকাশ",
+                "সমার্থক",
+                "বিপরীতার্থক",
+            ],
+        ),
+        (
+            "english_grammar",
+            [
+                "english grammar and composition",
+                "english grammar",
+                "grammar and composition",
+                "ইংরেজি ব্যাকরণ",
+                "tense",
+                "parts of speech",
+                "voice",
+                "narration",
+                "preposition",
+                "article",
+                "modal",
+                "punctuation",
+                "synonym",
+                "antonym",
+                "adverb",
+                "adjective",
+                "pronoun",
+                "right form of verb",
+                "tag question",
+                "grammar",
+            ],
+        ),
         ("physics", ["physics", "পদার্থবিজ্ঞান", "podarthobiggan", "পদার্থ", "podartho"]),
         ("chemistry", ["chemistry", "রসায়নবিজ্ঞান", "রসায়ন", "roshayon"]),
-        ("biology", ["biology", "জীববিজ্ঞান", "jibbiggan", "photosynthesis", "saloksongshleshon", "সালোকসংশ্লেষণ", "mitochondria", "মাইটোকন্ড্রিয়া", "meiosis", "মিয়োসিস"]),
-        ("accounting", ["accounting", "হিসাববিজ্ঞান", "hisabbiggan", "debit", "credit", "journal", "ledger", "trial balance", "ডেবিট", "ক্রেডিট", "জাবেদা", "jabeda", "খতিয়ান", "রেওয়ামিল"]),
-        ("finance", ["finance and banking", "finance", "banking", "ফিন্যান্স", "ব্যাংকিং", "bank account", "central bank", "cheque", "ব্যাংক হিসাব", "কেন্দ্রীয় ব্যাংক", "চেক", "bank", "ব্যাংক"]),
-        ("business", ["business entrepreneurship", "ব্যবসায় উদ্যোগ", "entrepreneurship", "entrepreneur", "উদ্যোক্তা", "uddokta", "uddogta"]),
-        ("geography", ["geography", "ভূগোল", "bhugol", "climate", "weather", "jalbayu", "জলবায়ু", "আবহাওয়া", "ভূমিকম্প"]),
-        ("economics", ["economics", "অর্থনীতি", "orthoniti", "demand", "supply", "chahida", "jogan", "চাহিদা", "যোগান"]),
-        ("civics", ["civics", "পৌরনীতি", "pouroniti", "constitution", "songbidhan", "সংবিধান", "নাগরিক অধিকার", "গণতন্ত্র"]),
-        ("bgs", ["bangladesh and global studies", "bangladesh o bishwo porichoy", "bangladesh o bishwa porichoy", "bishwo porichoy", "bishwa porichoy", "global studies", "bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "বাংলাদেশ ও বিশ্ব পরিচয়", "বিশ্বপরিচয়", "বিশ্ব পরিচয়", "independence of bangladesh", "bangladesh independence", "independence", "স্বাধীন বাংলাদেশ", "বাংলাদেশের স্বাধীনতা", "স্বাধীনতা", "language movement", "ভাষা আন্দোলন", "rivers of bangladesh", "নদী", "nodi", "ক্ষুদ্র নৃ-গোষ্ঠী", "দুর্যোগ"]),
-        ("history", ["history", "ইতিহাস", "itihas", "liberation war", "muktijuddho", "মুক্তিযুদ্ধ", "1971", "১৯৭১", "বিশ্বসভ্যতা"]),
-        ("career", ["career education", "career", "kormo o jibonmukhi", "কর্ম ও জীবনমুখী শিক্ষা", "কর্ম ও জীবনমুখী", "জীবনমুখী শিক্ষা", "ক্যারিয়ার শিক্ষা", "ক্যারিয়ার"]),
-        ("physical_education", ["physical education", "sharirik shikkha", "sharirik shiksha", "শারীরিক শিক্ষা ও স্বাস্থ্য", "শারীরিক শিক্ষা", "স্বাস্থ্য শিক্ষা"]),
+        (
+            "biology",
+            [
+                "biology",
+                "জীববিজ্ঞান",
+                "jibbiggan",
+                "photosynthesis",
+                "saloksongshleshon",
+                "সালোকসংশ্লেষণ",
+                "mitochondria",
+                "মাইটোকন্ড্রিয়া",
+                "meiosis",
+                "মিয়োসিস",
+            ],
+        ),
+        (
+            "accounting",
+            [
+                "accounting",
+                "হিসাববিজ্ঞান",
+                "hisabbiggan",
+                "debit",
+                "credit",
+                "journal",
+                "ledger",
+                "trial balance",
+                "ডেবিট",
+                "ক্রেডিট",
+                "জাবেদা",
+                "jabeda",
+                "খতিয়ান",
+                "রেওয়ামিল",
+            ],
+        ),
+        (
+            "finance",
+            [
+                "finance and banking",
+                "finance",
+                "banking",
+                "ফিন্যান্স",
+                "ব্যাংকিং",
+                "bank account",
+                "central bank",
+                "cheque",
+                "ব্যাংক হিসাব",
+                "কেন্দ্রীয় ব্যাংক",
+                "চেক",
+                "bank",
+                "ব্যাংক",
+            ],
+        ),
+        (
+            "business",
+            [
+                "business entrepreneurship",
+                "ব্যবসায় উদ্যোগ",
+                "entrepreneurship",
+                "entrepreneur",
+                "উদ্যোক্তা",
+                "uddokta",
+                "uddogta",
+            ],
+        ),
+        (
+            "geography",
+            [
+                "geography",
+                "ভূগোল",
+                "bhugol",
+                "climate",
+                "weather",
+                "jalbayu",
+                "জলবায়ু",
+                "আবহাওয়া",
+                "ভূমিকম্প",
+            ],
+        ),
+        (
+            "economics",
+            [
+                "economics",
+                "অর্থনীতি",
+                "orthoniti",
+                "demand",
+                "supply",
+                "chahida",
+                "jogan",
+                "চাহিদা",
+                "যোগান",
+            ],
+        ),
+        (
+            "civics",
+            [
+                "civics",
+                "পৌরনীতি",
+                "pouroniti",
+                "constitution",
+                "songbidhan",
+                "সংবিধান",
+                "নাগরিক অধিকার",
+                "গণতন্ত্র",
+            ],
+        ),
+        (
+            "bgs",
+            [
+                "bangladesh and global studies",
+                "bangladesh o bishwo porichoy",
+                "bangladesh o bishwa porichoy",
+                "bishwo porichoy",
+                "bishwa porichoy",
+                "global studies",
+                "bgs",
+                "বাংলাদেশ ও বিশ্বপরিচয়",
+                "বাংলাদেশ ও বিশ্ব পরিচয়",
+                "বিশ্বপরিচয়",
+                "বিশ্ব পরিচয়",
+                "independence of bangladesh",
+                "bangladesh independence",
+                "independence",
+                "স্বাধীন বাংলাদেশ",
+                "বাংলাদেশের স্বাধীনতা",
+                "স্বাধীনতা",
+                "language movement",
+                "ভাষা আন্দোলন",
+                "rivers of bangladesh",
+                "নদী",
+                "nodi",
+                "ক্ষুদ্র নৃ-গোষ্ঠী",
+                "দুর্যোগ",
+            ],
+        ),
+        (
+            "history",
+            [
+                "history",
+                "ইতিহাস",
+                "itihas",
+                "liberation war",
+                "muktijuddho",
+                "মুক্তিযুদ্ধ",
+                "1971",
+                "১৯৭১",
+                "বিশ্বসভ্যতা",
+            ],
+        ),
+        (
+            "career",
+            [
+                "career education",
+                "career",
+                "kormo o jibonmukhi",
+                "কর্ম ও জীবনমুখী শিক্ষা",
+                "কর্ম ও জীবনমুখী",
+                "জীবনমুখী শিক্ষা",
+                "ক্যারিয়ার শিক্ষা",
+                "ক্যারিয়ার",
+            ],
+        ),
+        (
+            "physical_education",
+            [
+                "physical education",
+                "sharirik shikkha",
+                "sharirik shiksha",
+                "শারীরিক শিক্ষা ও স্বাস্থ্য",
+                "শারীরিক শিক্ষা",
+                "স্বাস্থ্য শিক্ষা",
+            ],
+        ),
         ("agriculture", ["agriculture", "কৃষি শিক্ষা", "krishi", "ফসল উৎপাদন"]),
         ("home_science", ["home science", "গার্হস্থ্য বিজ্ঞান", "গার্হস্থ্য", "খাদ্য ও পুষ্টি"]),
         ("arts", ["arts and crafts", "চারু ও কারুকলা", "চারুকলা", "চিত্রাঙ্কন"]),
-        ("ict", ["ict", "তথ্য ও যোগাযোগ", "computer", "কম্পিউটার", " ram", " rom", "internet", "ইন্টারনেট", "binary", "বাইনারি", "logic gate", "লজিক গেট"]),
-        ("islam", ["islam", "ইসলাম", "five pillars", "ইসলামের স্তম্ভ", "নামাজ", "রোজা", "truthfulness", "সত্যবাদিতা", "সত্যবাদী"]),
-        ("math", ["math", "maths", "গণিত", "gonit", "onko", "অঙ্ক", "algebra", "geometry", "trigonometry", "ত্রিকোণমিতি", "পরিসংখ্যান", "statistics"]),
-        ("science", ["general science", "science", "সাধারণ বিজ্ঞান", "বিজ্ঞান", "biggan", "measurement and unit", "পরিমাপ ও একক"]),
+        (
+            "ict",
+            [
+                "ict",
+                "তথ্য ও যোগাযোগ",
+                "computer",
+                "কম্পিউটার",
+                " ram",
+                " rom",
+                "internet",
+                "ইন্টারনেট",
+                "binary",
+                "বাইনারি",
+                "logic gate",
+                "লজিক গেট",
+            ],
+        ),
+        (
+            "islam",
+            [
+                "islam",
+                "ইসলাম",
+                "five pillars",
+                "ইসলামের স্তম্ভ",
+                "নামাজ",
+                "রোজা",
+                "truthfulness",
+                "সত্যবাদিতা",
+                "সত্যবাদী",
+            ],
+        ),
+        (
+            "math",
+            [
+                "math",
+                "maths",
+                "গণিত",
+                "gonit",
+                "onko",
+                "অঙ্ক",
+                "algebra",
+                "geometry",
+                "trigonometry",
+                "ত্রিকোণমিতি",
+                "পরিসংখ্যান",
+                "statistics",
+            ],
+        ),
+        (
+            "science",
+            [
+                "general science",
+                "science",
+                "সাধারণ বিজ্ঞান",
+                "বিজ্ঞান",
+                "biggan",
+                "measurement and unit",
+                "পরিমাপ ও একক",
+            ],
+        ),
         ("english", ["english for today", "eft", "english", "ইংরেজি"]),
-        ("bangla", ["charupath", "চারুপাঠ", "anandapath", "আনন্দপাঠ", "saptoborna", "সপ্তবর্ণা", "sahitya kanika", "সাহিত্য কণিকা", "bangla", "বাংলা"]),
+        (
+            "bangla",
+            [
+                "charupath",
+                "চারুপাঠ",
+                "anandapath",
+                "আনন্দপাঠ",
+                "saptoborna",
+                "সপ্তবর্ণা",
+                "sahitya kanika",
+                "সাহিত্য কণিকা",
+                "bangla",
+                "বাংলা",
+            ],
+        ),
     ]
     # Answer-language request is not the subject: "in bangla" /
     # "banglay bolo" / "in english" after a math answer must not
@@ -175,21 +467,34 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         r"\bin\s+(?:bangla|english|banglish)\b"
         r"|\b(?:banglay|bangla\s+te|english\s+e|banglish\s+e)\s*(?:bolo|dao|explain|likho)?\b"
         r"|বাংলায়\s*(?:বলো|বলুন|দাও)?|বাংলাতে\s*(?:বলো|দাও)?|ইংরেজিতে\s*(?:বলো|দাও)?",
-        " ", clean_lower)
+        " ",
+        clean_lower,
+    )
     # Stream/group keyword is not the subject ("science group
     # physics" -> physics, not general science).
-    clean_lower = re.sub(r"\b(?:science|commerce|arts|humanities|business studies)\s+(?:group|stream|section)\b", " ", clean_lower)
+    clean_lower = re.sub(
+        r"\b(?:science|commerce|arts|humanities|business studies)\s+(?:group|stream|section)\b",
+        " ",
+        clean_lower,
+    )
     clean_lower = re.sub(r"(?:বিজ্ঞান|ব্যবসায়|ব্যবসায়|মানবিক)\s*(?:বিভাগ|শাখা)(?:ের|র)?", " ", clean_lower)
     if ("history" in clean_lower or "ইতিহাস" in clean_lower) and not any(
-            w in clean_lower for w in ("bgs", "বিশ্বপরিচয়", "global studies")):
+        w in clean_lower for w in ("bgs", "বিশ্বপরিচয়", "global studies")
+    ):
         intent.subject = "history"
     for _subj, _words in _subjects:
         if intent.subject:
             break
         # Latin aliases need word boundaries ("bank" in "bankrupt",
         # "arts" in "parts of speech", "set"/"stat" chapter names).
-        if any((bool(re.search(rf"\b{re.escape(w)}\b", clean_lower)) if w.isascii()
-                else w in clean_lower) for w in _words):
+        if any(
+            (
+                bool(re.search(rf"\b{re.escape(w)}\b", clean_lower))
+                if w.isascii()
+                else w in clean_lower
+            )
+            for w in _words
+        ):
             intent.subject = _subj
             break
 
@@ -198,9 +503,12 @@ def parse_student_intent(text: str) -> ExtractedIntent:
     if m_ch:
         intent.chapter = m_ch.group(1)
 
-    for ch_name, (subj, ch_num) in CHAPTER_NAME_MAP.items():
-        if (bool(re.search(rf"\b{re.escape(ch_name)}\b", clean_lower))
-                if ch_name.isascii() else ch_name in clean_lower):
+    for ch_name, (subj, _ch_num) in CHAPTER_NAME_MAP.items():
+        if (
+            bool(re.search(rf"\b{re.escape(ch_name)}\b", clean_lower))
+            if ch_name.isascii()
+            else ch_name in clean_lower
+        ):
             if not intent.subject:
                 intent.subject = subj
             # Do NOT pin chapter number from the name map: it is
@@ -221,7 +529,8 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         # ("3.5 cm", "pi 3.14"), which previously became exercise 3.5.
         m_dec = re.search(
             r"\b([0-9]+\.[0-9]+)\b(?=.*(?:\bno\b|নং|নম্বর|question|প্রশ্ন|exercise|অনুশীলনী|onushiloni|math|অঙ্ক))",
-            clean_lower)
+            clean_lower,
+        )
         if m_dec:
             intent.exercise_label = f"অনুশীলনী {m_dec.group(1)}"
             intent.chapter = m_dec.group(1).split(".")[0]
@@ -238,7 +547,8 @@ def parse_student_intent(text: str) -> ExtractedIntent:
         r"(?:subsection|sub-section|sub section|section|অংশ|উপঅধ্যায়|উপ-অধ্যায়)"
         r"\s*[-–]?\s*([0-9]+\.[0-9]+)"
         r"|([0-9]+\.[0-9]+)\s*(?:subsection|sub-section|section|অংশ)",
-        clean_lower)
+        clean_lower,
+    )
     if m_subsec:
         intent.subsection = m_subsec.group(1) or m_subsec.group(2)
         if not intent.chapter:
@@ -246,7 +556,9 @@ def parse_student_intent(text: str) -> ExtractedIntent:
     else:
         m_path = re.search(
             r"(?:পাঠ|path|part|অংশ|subsection|sub-section)"
-            r"\s*[-–]?\s*([0-9]+)(?!\s*\.\s*[0-9])", clean_lower)
+            r"\s*[-–]?\s*([0-9]+)(?!\s*\.\s*[0-9])",
+            clean_lower,
+        )
         if m_path:
             intent.subsection = f"পাঠ-{m_path.group(1)}"
 
@@ -254,8 +566,15 @@ def parse_student_intent(text: str) -> ExtractedIntent:
     # First match "no 3", "question 3", "নং ৩", "নম্বর ৩"
     # Strip page/chapter references first: "page 42 no" / "chapter 9 no"
     # are not question 42/9.
-    q_rest = re.sub(r"(?:page|পৃষ্ঠা|pristha|chapter|অধ্যায়|অধ্যায়|unit|lesson)\s*(?:no|নং)?\.?\s*[0-9]+(?:\.[0-9]+)?", " ", clean_lower)
-    m_q = re.search(r"(?:question|প্রশ্ন|proshno)\s*(?:no|নং|নম্বর|নাম্বার|number)?\s*[:.]?\s*([0-9]+)|(?:^|\s)no\.?\s*([0-9]+)\b", q_rest)
+    q_rest = re.sub(
+        r"(?:page|পৃষ্ঠা|pristha|chapter|অধ্যায়|অধ্যায়|unit|lesson)\s*(?:no|নং)?\.?\s*[0-9]+(?:\.[0-9]+)?",
+        " ",
+        clean_lower,
+    )
+    m_q = re.search(
+        r"(?:question|প্রশ্ন|proshno)\s*(?:no|নং|নম্বর|নাম্বার|number)?\s*[:.]?\s*([0-9]+)|(?:^|\s)no\.?\s*([0-9]+)\b",
+        q_rest,
+    )
     if m_q:
         intent.question_no = int(m_q.group(1) or m_q.group(2))
     else:
@@ -264,7 +583,9 @@ def parse_student_intent(text: str) -> ExtractedIntent:
             intent.question_no = int(m_q2.group(1))
 
     # 8. Subpart detection (e.g. "ক", "খ", "গ", "ঘ", "part a", "a")
-    m_sub = re.search(r"(?:question|প্রশ্ন|part|পার্ট)\s*([কখগঘabcd])\b|\b([কখগঘ])\s*(?:নং|পার্ট|part)\b", clean_lower)
+    m_sub = re.search(
+        r"(?:question|প্রশ্ন|part|পার্ট)\s*([কখগঘabcd])\b|\b([কখগঘ])\s*(?:নং|পার্ট|part)\b", clean_lower
+    )
     if m_sub and intent.question_no is not None:
         raw_sub = m_sub.group(1) or m_sub.group(2)
         # normalize a->ক, b->খ, c->গ, d->ঘ
@@ -302,17 +623,47 @@ def resolve_effective_scope(
         for msg in reversed(history_messages[-4:]):
             if msg.get("role") == "user":
                 hist_intent = parse_student_intent(msg.get("content", ""))
-                if hist_intent.class_level and effective_class in (None, int(profile.get('class_level', 8)) if 'effective_class'=='effective_class' else None):
+                if hist_intent.class_level and effective_class in (
+                    None,
+                    int(profile.get("class_level", 8))
+                    if "effective_class" == "effective_class"
+                    else None,
+                ):
                     effective_class = hist_intent.class_level
-                if hist_intent.subject and effective_subject in (None, int(profile.get('class_level', 8)) if 'effective_subject'=='effective_class' else None):
+                if hist_intent.subject and effective_subject in (
+                    None,
+                    int(profile.get("class_level", 8))
+                    if "effective_subject" == "effective_class"
+                    else None,
+                ):
                     effective_subject = hist_intent.subject
-                if hist_intent.chapter and effective_chapter in (None, int(profile.get('class_level', 8)) if 'effective_chapter'=='effective_class' else None):
+                if hist_intent.chapter and effective_chapter in (
+                    None,
+                    int(profile.get("class_level", 8))
+                    if "effective_chapter" == "effective_class"
+                    else None,
+                ):
                     effective_chapter = hist_intent.chapter
-                if hist_intent.exercise_label and effective_exercise in (None, int(profile.get('class_level', 8)) if 'effective_exercise'=='effective_class' else None):
+                if hist_intent.exercise_label and effective_exercise in (
+                    None,
+                    int(profile.get("class_level", 8))
+                    if "effective_exercise" == "effective_class"
+                    else None,
+                ):
                     effective_exercise = hist_intent.exercise_label
-                if hist_intent.question_no and effective_qno in (None, int(profile.get('class_level', 8)) if 'effective_qno'=='effective_class' else None):
+                if hist_intent.question_no and effective_qno in (
+                    None,
+                    int(profile.get("class_level", 8))
+                    if "effective_qno" == "effective_class"
+                    else None,
+                ):
                     effective_qno = hist_intent.question_no
-                if hist_intent.subpart and effective_subpart in (None, int(profile.get('class_level', 8)) if 'effective_subpart'=='effective_class' else None):
+                if hist_intent.subpart and effective_subpart in (
+                    None,
+                    int(profile.get("class_level", 8))
+                    if "effective_subpart" == "effective_class"
+                    else None,
+                ):
                     effective_subpart = hist_intent.subpart
                 if hist_intent.subsection and effective_subsection is None:
                     effective_subsection = hist_intent.subsection
@@ -326,8 +677,8 @@ def resolve_effective_scope(
             _co = int(class_override)
             if 6 <= _co <= 10:
                 effective_class = _co
-        except (TypeError, ValueError):
-            pass
+        except (TypeError, ValueError) as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
     # 3. Explicit current message ALWAYS overrides
     if current_intent.class_level is not None:
@@ -386,7 +737,8 @@ async def rewrite_conversational_query(
         r"|(?:banglay|bangla\s+te|english\s+e|banglish\s+e|বাংলায়|বাংলাতে|ইংরেজিতে)"
         r"(?:\s+(?:বলো|বলুন|দাও|explain|bolo|dao))?"
         r"|(?:abar|aro)\s+(?:bolo|dao|bujhiye\s+dao)|bujhlam\s+na"
-        r"|আবার\s*(?:বলো|বুঝিয়ে\s+বলো)|বুঝলাম\s+না|example\s+dao|উদাহরণ\s+দাও")
+        r"|আবার\s*(?:বলো|বুঝিয়ে\s+বলো)|বুঝলাম\s+না|example\s+dao|উদাহরণ\s+দাও"
+    )
     _q_stripped = re.sub(r"^\s*\[[^\]]*\]\s*", " ", q_lower)
     _q_stripped = re.sub(r"\([^)]*\)\s*$", " ", _q_stripped).strip(" \t\r\n।.!?,")
     if history_messages and re.fullmatch(_followup_re, _q_stripped):
@@ -481,8 +833,8 @@ async def rewrite_conversational_query(
                 logger.warning("Error querying dynamic last chapter: %s", ex)
                 try:
                     await db.rollback()
-                except Exception:
-                    pass
+                except Exception as _exc:
+                    logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
         rewritten = f"{subj} শ্রেণি {cl} শেষ অধ্যায়"
         logger.info("Rewrite last chapter query: '%s' -> '%s'", raw_query, rewritten)

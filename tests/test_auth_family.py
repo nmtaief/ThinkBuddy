@@ -129,6 +129,9 @@ async def test_client_config_platform_differences(gateway_client: AsyncClient) -
 def test_fake_auth_provider_guard_rejects_non_local() -> None:
     """Verify get_auth_provider always returns FirebaseAuthProvider across all environments."""
     original_env = settings.ENV
+    import core.auth.provider as _provider
+
+    _provider._firebase_provider = None  # drop conftest's test double
 
     try:
         for env_name in ("staging", "production", "local"):
@@ -601,33 +604,11 @@ async def test_db_backed_migrations_and_ownership_policy() -> None:
         # 2. Verify Alembic migration version in live Postgres
         res_version = await session.execute(text("SELECT version_num FROM alembic_version"))
         version = res_version.scalar_one()
-        assert version in (
-            "0002_p01_auth_roles_family",
-            "0003_p02_curriculum_rag",
-            "0004_p03_study_planner",
-            "0005_p03_student_plan_version",
-            "0006_p03_planner_v2_config",
-            "0007_p03_v2_adaptive_blackout",
-            "0008_p03_rest_and_p06a_prov",
-            "0009_p04_secure_quiz_tables",
-            "0010_p04_hardening",
-            "0011_p04_tail",
-            "0012_p05_chat_tables",
-            "0013_p06_progress_mastery",
-            "0014_p06_tail_shadow_runs_and_overrides",
-            "0015_p07_parent_notifications",
-            "0016_p07_delivery_and_rollout",
-            "0017_p07_tail_enhancements",
-            "0018_reseed_admin_policy_ceilings",
-            "0019_p08a_nonce_hash_and_attestation",
-            "0020_p08a_account_attestation_and_flags",
-            "0021_p07b_parent_consent_export_deletion",
-            "0022_p07b_consent_versions_and_deletion_ledger",
-            "0023_chat_idempotency_unique_constraint",
-            "0024_chat_idempotency_expires_at",
-            "0025_ai_tutor_and_rag_config",
-            "0029_math_solution_approval_hash_and_triggers",
-        )
+        from alembic.config import Config
+        from alembic.script import ScriptDirectory
+
+        head = ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
+        assert version == head
 
         # 3. Test policy directly against live Postgres DB rows
         parent_id = uuid.uuid4()

@@ -38,8 +38,8 @@ def malloc_trim() -> None:
     gc.collect()
     try:
         ctypes.CDLL("libc.so.6").malloc_trim(0)
-    except Exception:  # non-glibc platform (dev macOS etc.)
-        pass
+    except Exception as _exc:  # non-glibc platform (dev macOS etc.)
+        logging.getLogger(__name__).debug("malloc_trim unavailable: %s", _exc)
 
 
 def idle_ttl(env_name: str, default: int = 900) -> int:

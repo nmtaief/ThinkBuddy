@@ -41,10 +41,41 @@ _BDT_PER_USD = 122.0
 
 _BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 _STOP = {
-    "what", "is", "are", "the", "a", "an", "of", "me", "please", "explain",
-    "define", "definition", "tell", "can", "you", "could", "would", "how",
-    "ki", "er", "ta", "kore", "dao", "bolo", "bujhao", "bujiye",
-    "কী", "কি", "এর", "টা", "বলো", "দাও", "করে", "বুঝিয়ে", "বুঝিয়ে",
+    "what",
+    "is",
+    "are",
+    "the",
+    "a",
+    "an",
+    "of",
+    "me",
+    "please",
+    "explain",
+    "define",
+    "definition",
+    "tell",
+    "can",
+    "you",
+    "could",
+    "would",
+    "how",
+    "ki",
+    "er",
+    "ta",
+    "kore",
+    "dao",
+    "bolo",
+    "bujhao",
+    "bujiye",
+    "কী",
+    "কি",
+    "এর",
+    "টা",
+    "বলো",
+    "দাও",
+    "করে",
+    "বুঝিয়ে",
+    "বুঝিয়ে",
 }
 # Anything personal / student-specific / context-bound: never cache.
 _PERSONAL_RE = re.compile(
@@ -67,16 +98,26 @@ _CONTEXT_RE = re.compile(
     re.I,
 )
 _REFUSAL_MARKERS = (
-    "not from your textbook", "পাঠ্যবইয়ে এটি স্পষ্টভাবে পাওয়া যায়নি",
-    "couldn't find", "could not find", "খুঁজে পাওয়া যায়নি",
-    "server is", "একটু সমস্যা হয়েছে", "cannot provide", "পারব না",
+    "not from your textbook",
+    "পাঠ্যবইয়ে এটি স্পষ্টভাবে পাওয়া যায়নি",
+    "couldn't find",
+    "could not find",
+    "খুঁজে পাওয়া যায়নি",
+    "server is",
+    "একটু সমস্যা হয়েছে",
+    "cannot provide",
+    "পারব না",
 )
 
 # In-memory fallback + stats mirror (per process).
 _MEM: dict[str, dict[str, Any]] = {}
 _MEM_STATS: dict[str, float] = {
-    "hits": 0, "misses": 0, "stores": 0, "near_hits": 0,
-    "saved_tokens_in": 0, "saved_tokens_out": 0,
+    "hits": 0,
+    "misses": 0,
+    "stores": 0,
+    "near_hits": 0,
+    "saved_tokens_in": 0,
+    "saved_tokens_out": 0,
 }
 
 
@@ -87,15 +128,19 @@ def normalize_question(text: str) -> str:
     t = re.sub(
         r"\(\s*(?:Please answer (?:briefly|in detail)"
         r"|সংক্ষেপে উত্তর দাও|বিস্তারিতভাবে ধাপে ধাপে বুঝিয়ে উত্তর দাও)[^)]*\)",
-        " ", t, flags=re.I)
+        " ",
+        t,
+        flags=re.I,
+    )
     t = t.translate(_BN_DIGITS).lower()
     t = re.sub(r"[^\w\s\u0980-\u09ff./%+-]", " ", t)
     return re.sub(r"\s+", " ", t).strip()
 
 
 def _tokens(norm: str) -> set[str]:
-    return {w for w in re.findall(r"[0-9a-z\u0980-\u09ff]+", norm)
-            if w not in _STOP and len(w) >= 2}
+    return {
+        w for w in re.findall(r"[0-9a-z\u0980-\u09ff]+", norm) if w not in _STOP and len(w) >= 2
+    }
 
 
 def _numbers(norm: str) -> list[str]:
@@ -109,9 +154,9 @@ def _entities(original: str) -> list[str]:
     return sorted({e.lower() for e in ents})
 
 
-def is_cacheable_question(content: str, *, is_followup: bool = False,
-                          has_document: bool = False,
-                          has_image: bool = False) -> bool:
+def is_cacheable_question(
+    content: str, *, is_followup: bool = False, has_document: bool = False, has_image: bool = False
+) -> bool:
     if is_followup or has_document or has_image:
         return False
     text = (content or "").strip()
@@ -119,7 +164,8 @@ def is_cacheable_question(content: str, *, is_followup: bool = False,
         return False
     if _PERSONAL_RE.search(text) or _CONTEXT_RE.search(text):
         return False
-    return len(_tokens(normalize_question(text))) >= 2
+    toks = _tokens(normalize_question(text))
+    return len(toks) >= 2 or (len(toks) == 1 and len(next(iter(toks))) >= 4)
 
 
 def answer_is_cacheable(answer: str, confidence: float) -> bool:
@@ -130,8 +176,9 @@ def answer_is_cacheable(answer: str, confidence: float) -> bool:
     return not any(m.lower() in low for m in _REFUSAL_MARKERS)
 
 
-def make_scope(*, class_level: Any, subject: Any, language: str,
-               register: str, length: str, intent: str) -> dict[str, Any]:
+def make_scope(
+    *, class_level: Any, subject: Any, language: str, register: str, length: str, intent: str
+) -> dict[str, Any]:
     return {
         "class": int(class_level) if str(class_level or "").isdigit() else None,
         "subject": (str(subject).strip().lower() if subject else "auto"),
@@ -152,7 +199,7 @@ def _q_hash(norm: str) -> str:
     return hashlib.sha256(norm.encode()).hexdigest()[:32]
 
 
-def _redis():
+def _redis() -> Any:
     if os.getenv("BUDDY_CACHE_REDIS", "1") == "0":
         raise RuntimeError("answer cache redis disabled")
     from core.common.redis import get_redis_client
@@ -164,8 +211,8 @@ async def _bump(field: str, amount: float = 1) -> None:
     _MEM_STATS[field] = _MEM_STATS.get(field, 0) + amount
     try:
         await _redis().hincrbyfloat("buddy:ans:stats", field, amount)
-    except Exception:
-        pass
+    except Exception as _exc:
+        logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
 
 async def lookup(scope: dict[str, Any], content: str) -> dict[str, Any] | None:
@@ -194,8 +241,7 @@ async def lookup(scope: dict[str, Any], content: str) -> dict[str, Any] | None:
             raws = await _redis().mget([f"buddy:ans:v1:{sh}:{m}" for m in members])
             candidates = [json.loads(r) for r in raws if r]
     except Exception:
-        candidates = [v for k, v in _MEM.items()
-                      if k.startswith(f"buddy:ans:v1:{sh}:")]
+        candidates = [v for k, v in _MEM.items() if k.startswith(f"buddy:ans:v1:{sh}:")]
     best, best_score = None, 0.0
     for cand in candidates:
         if cand.get("numbers") != nums or cand.get("entities") != ents:
@@ -216,20 +262,32 @@ async def lookup(scope: dict[str, Any], content: str) -> dict[str, Any] | None:
     return None
 
 
-async def store(scope: dict[str, Any], content: str, *, answer: str,
-                citations: list[dict[str, Any]], confidence: float,
-                tokens_in: int, tokens_out: int) -> bool:
+async def store(
+    scope: dict[str, Any],
+    content: str,
+    *,
+    answer: str,
+    citations: list[dict[str, Any]],
+    confidence: float,
+    tokens_in: int,
+    tokens_out: int,
+) -> bool:
     if not answer_is_cacheable(answer, confidence):
         return False
     norm = normalize_question(content)
     sh, qh = _scope_hash(scope), _q_hash(norm)
     key = f"buddy:ans:v1:{sh}:{qh}"
     entry = {
-        "question_norm": norm, "tokens": sorted(_tokens(norm)),
-        "numbers": _numbers(norm), "entities": _entities(content),
-        "answer": answer, "citations": citations,
-        "confidence": confidence, "tokens_in": int(tokens_in),
-        "tokens_out": int(tokens_out), "scope": scope,
+        "question_norm": norm,
+        "tokens": sorted(_tokens(norm)),
+        "numbers": _numbers(norm),
+        "entities": _entities(content),
+        "answer": answer,
+        "citations": citations,
+        "confidence": confidence,
+        "tokens_in": int(tokens_in),
+        "tokens_out": int(tokens_out),
+        "scope": scope,
         "created_at": int(time.time()),
     }
     _MEM[key] = entry
@@ -250,23 +308,25 @@ async def stats() -> dict[str, Any]:
         raw = await _redis().hgetall("buddy:ans:stats")
         for k, v in (raw or {}).items():
             data[k] = float(v)
-    except Exception:
-        pass
+    except Exception as _exc:
+        logging.getLogger(__name__).debug("suppressed: %s", _exc)
     hits, misses = data.get("hits", 0), data.get("misses", 0)
-    saved_usd = (data.get("saved_tokens_in", 0) * _RATE_IN
-                 + data.get("saved_tokens_out", 0) * _RATE_OUT)
+    saved_usd = (
+        data.get("saved_tokens_in", 0) * _RATE_IN + data.get("saved_tokens_out", 0) * _RATE_OUT
+    )
     return {
-        "hits": int(hits), "misses": int(misses),
+        "hits": int(hits),
+        "misses": int(misses),
         "near_hits": int(data.get("near_hits", 0)),
         "stores": int(data.get("stores", 0)),
         "hit_rate": round(hits / (hits + misses), 4) if hits + misses else None,
         "saved_tokens_in": int(data.get("saved_tokens_in", 0)),
         "saved_tokens_out": int(data.get("saved_tokens_out", 0)),
-        "saved_tokens": int(data.get("saved_tokens_in", 0)
-                             + data.get("saved_tokens_out", 0)),
+        "saved_tokens": int(data.get("saved_tokens_in", 0) + data.get("saved_tokens_out", 0)),
         "saved_cost_usd": round(saved_usd, 6),
         "saved_cost_bdt": round(saved_usd * _BDT_PER_USD, 2),
-        "graph_version": GRAPH_VERSION, "ttl_seconds": TTL_SECONDS,
+        "graph_version": GRAPH_VERSION,
+        "ttl_seconds": TTL_SECONDS,
         "memory_entries": len(_MEM),
     }
 

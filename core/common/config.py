@@ -547,7 +547,6 @@ class CoreSettings(BaseSettings):
                 )
                 raise ValueError(msg)
 
-
         return self
 
 

@@ -25,7 +25,7 @@ from core.chat.math_engine import parse_math_query, lookup_math_item, handle_stu
 @pytest.mark.asyncio
 async def test_five_varied_answers_to_single_problem():
     async with AsyncSessionLocal() as session:
-        intent = parse_math_query("chapter 3 er 3 no", default_class=9)
+        intent = parse_math_query("math chapter 3 er 3 no", default_class=9)
         res = await lookup_math_item(session, intent)
         assert res.status == "single_match"
         assert res.item is not None

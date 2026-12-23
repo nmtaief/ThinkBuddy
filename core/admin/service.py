@@ -28,9 +28,22 @@ from core.curriculum.models import Book, Chapter, Chunk
 logger = logging.getLogger(__name__)
 
 _PROVIDER_ALIASES = {"google": "gemini", "deep-seek": "deepseek", "deep_seek": "deepseek"}
-_KNOWN_PROVIDERS = {"deepseek", "openrouter", "openai", "groq", "ollama", "custom", "gemini", "anthropic", "mock"}
+_KNOWN_PROVIDERS = {
+    "deepseek",
+    "openrouter",
+    "openai",
+    "groq",
+    "ollama",
+    "custom",
+    "gemini",
+    "anthropic",
+    "mock",
+}
 
-def normalize_provider(provider: str | None, model: str | None = None, api_base: str | None = None) -> str:
+
+def normalize_provider(
+    provider: str | None, model: str | None = None, api_base: str | None = None
+) -> str:
     """Normalize provider; DeepSeek model/base always wins (fixes stale 'gemini' DB row)."""
     if model and model.strip().lower().startswith("deepseek"):
         return "deepseek"
@@ -52,11 +65,27 @@ async def get_or_create_ai_tutor_config(db: AsyncSession) -> AITutorConfig:
         env_deepseek = os.getenv("DEEPSEEK_API_KEY")
         env_openrouter = os.getenv("OPENROUTER_API_KEY")
         config = AITutorConfig(
-            llm_provider="deepseek" if env_deepseek else "openrouter" if env_openrouter else "gemini",
+            llm_provider="deepseek"
+            if env_deepseek
+            else "openrouter"
+            if env_openrouter
+            else "gemini",
             api_key=env_deepseek or env_openrouter,
-            api_base="https://api.deepseek.com" if env_deepseek else "https://openrouter.ai/api/v1" if env_openrouter else None,
-            primary_model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat") if env_deepseek else "openrouter/auto" if env_openrouter else "gemini/gemini-1.5-flash",
-            fallback_model="deepseek-chat" if env_deepseek else "openrouter/free" if env_openrouter else "openai/gpt-4o-mini",
+            api_base="https://api.deepseek.com"
+            if env_deepseek
+            else "https://openrouter.ai/api/v1"
+            if env_openrouter
+            else None,
+            primary_model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
+            if env_deepseek
+            else "openrouter/auto"
+            if env_openrouter
+            else "gemini/gemini-1.5-flash",
+            fallback_model="deepseek-chat"
+            if env_deepseek
+            else "openrouter/free"
+            if env_openrouter
+            else "openai/gpt-4o-mini",
             temperature=0.3,
             system_prompt="You are Buddy, the friendly and encouraging AI study tutor for ThinkBuddy. "
             "You teach students according to the NCTB curriculum in Bangla and English. "
@@ -125,7 +154,9 @@ async def update_ai_tutor_config(
         config.fallback_model = request.fallback_model.strip()
 
     # Normalize provider (stale gemini row + DeepSeek model/base -> deepseek)
-    config.llm_provider = normalize_provider(config.llm_provider, config.primary_model, config.api_base)
+    config.llm_provider = normalize_provider(
+        config.llm_provider, config.primary_model, config.api_base
+    )
     if config.llm_provider == "deepseek" and not config.api_base:
         config.api_base = "https://api.deepseek.com"
 
@@ -166,12 +197,21 @@ async def test_llm_connection(config: AITutorConfig, req: TestLLMRequest) -> Tes
     """Diagnostic check to ping the configured LLM API and measure latency."""
     start_time = time.perf_counter()
     import os
+
     target_model = req.model or config.primary_model
-    target_provider = normalize_provider(req.provider or config.llm_provider, target_model, req.api_base or config.api_base)
+    target_provider = normalize_provider(
+        req.provider or config.llm_provider, target_model, req.api_base or config.api_base
+    )
     if target_provider == "deepseek" and not target_model:
         target_model = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
-    target_key = req.api_key or config.api_key or (os.getenv("DEEPSEEK_API_KEY") if target_provider == "deepseek" else None)
-    target_base = req.api_base or ("https://api.deepseek.com" if target_provider == "deepseek" else config.api_base)
+    target_key = (
+        req.api_key
+        or config.api_key
+        or (os.getenv("DEEPSEEK_API_KEY") if target_provider == "deepseek" else None)
+    )
+    target_base = req.api_base or (
+        "https://api.deepseek.com" if target_provider == "deepseek" else config.api_base
+    )
 
     # Check if mock or no key
     if target_provider == "mock" or (not target_key and target_provider not in ("ollama", "mock")):
@@ -190,7 +230,8 @@ async def test_llm_connection(config: AITutorConfig, req: TestLLMRequest) -> Tes
 
     # 1. Direct OpenAI-compatible / OpenRouter HTTP execution
     if target_key and (
-        target_provider in ("deepseek", "openrouter", "openai", "groq", "ollama", "custom") or target_base
+        target_provider in ("deepseek", "openrouter", "openai", "groq", "ollama", "custom")
+        or target_base
     ):
         base_url = target_base or (
             "https://api.deepseek.com"
@@ -238,7 +279,7 @@ async def test_llm_connection(config: AITutorConfig, req: TestLLMRequest) -> Tes
             try:
                 import httpx
 
-                async with httpx.AsyncClient(timeout=25.0) as client:
+                async with httpx.AsyncClient(timeout=25.0, trust_env=False) as client:
                     http_res = await client.post(chat_url, headers=headers, json=payload)
                     latency_ms = int((time.perf_counter() - start_time) * 1000)
 
@@ -333,6 +374,7 @@ async def test_llm_connection(config: AITutorConfig, req: TestLLMRequest) -> Tes
         "Select DeepSeek (https://api.deepseek.com) or set a custom api_base.",
     )
 
+
 async def test_rag_retrieval(
     db: AsyncSession, config: AITutorConfig, req: TestRAGRequest
 ) -> TestRAGResponse:
@@ -399,7 +441,9 @@ async def get_rag_stats(db: AsyncSession, config: AITutorConfig) -> AITutorStats
         total_chunks=total_chunks,
         total_chat_sessions=total_sessions,
         total_chat_messages=total_messages,
-        active_llm_provider=normalize_provider(config.llm_provider, config.primary_model, config.api_base),
+        active_llm_provider=normalize_provider(
+            config.llm_provider, config.primary_model, config.api_base
+        ),
         active_primary_model=config.primary_model,
         active_embedding_provider=config.embedding_provider,
         rag_chat_enabled=config.is_enabled,

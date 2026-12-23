@@ -23,8 +23,7 @@ WEEKEND_WEEKDAYS = (4, 5)  # Friday, Saturday (Mon=0)
 
 # Fixed Gregorian-date national holidays (every year).
 _FIXED = {
-    (2, 21): ("Shaheed Day & International Mother Language Day",
-              "শহীদ দিবস ও আন্তর্জাতিক মাতৃভাষা দিবস"),
+    (2, 21): ("Shaheed Day & International Mother Language Day", "শহীদ দিবস ও আন্তর্জাতিক মাতৃভাষা দিবস"),
     (3, 26): ("Independence & National Day", "স্বাধীনতা ও জাতীয় দিবস"),
     (4, 14): ("Pohela Boishakh", "পহেলা বৈশাখ"),
     (5, 1): ("May Day", "মে দিবস"),
@@ -51,8 +50,7 @@ _DATED: dict[str, tuple[str, str]] = {
     "2026-06-26": ("Ashura", "আশুরা"),
     "2026-09-04": ("Janmashtami", "জন্মাষ্টমী"),
     "2026-10-20": ("Durga Puja (Bijoya Dashami)", "দুর্গাপূজা (বিজয়া দশমী)"),
-    "2026-11-07": ("National Revolution & Solidarity Day",
-                   "জাতীয় বিপ্লব ও সংহতি দিবস"),
+    "2026-11-07": ("National Revolution & Solidarity Day", "জাতীয় বিপ্লব ও সংহতি দিবস"),
     "2027-01-24": ("Shab-e-Barat", "শবে বরাত"),
     "2027-03-05": ("Jumatul Bida", "জুমাতুল বিদা"),
     "2027-03-07": ("Shab-e-Qadr", "শবে কদর"),
@@ -71,8 +69,7 @@ _DATED: dict[str, tuple[str, str]] = {
     "2027-08-15": ("Eid-e-Miladunnabi", "ঈদে মিলাদুন্নবী"),
     "2027-10-09": ("Durga Puja (Nabami)", "দুর্গাপূজা (নবমী)"),
     "2027-10-10": ("Durga Puja (Bijoya Dashami)", "দুর্গাপূজা (বিজয়া দশমী)"),
-    "2027-11-07": ("National Revolution & Solidarity Day",
-                   "জাতীয় বিপ্লব ও সংহতি দিবস"),
+    "2027-11-07": ("National Revolution & Solidarity Day", "জাতীয় বিপ্লব ও সংহতি দিবস"),
 }
 
 
@@ -101,8 +98,7 @@ def is_weekend(day: date) -> bool:
     return day.weekday() in WEEKEND_WEEKDAYS
 
 
-def institution_for(class_level: int | None,
-                    admission_candidate: bool = False) -> str:
+def institution_for(class_level: int | None, admission_candidate: bool = False) -> str:
     """school (6-10) | college (11-12) | none (admission/13)."""
     if admission_candidate or (class_level or 0) >= 13:
         return "none"
@@ -118,8 +114,9 @@ _INSTITUTION_LABEL = {
 }
 
 
-def day_info(day: date, class_level: int | None = None,
-             admission_candidate: bool = False) -> dict[str, Any]:
+def day_info(
+    day: date, class_level: int | None = None, admission_candidate: bool = False
+) -> dict[str, Any]:
     institution = institution_for(class_level, admission_candidate)
     holiday = holiday_on(day)
     weekend = is_weekend(day)
@@ -150,8 +147,7 @@ def day_info(day: date, class_level: int | None = None,
     }
 
 
-def max_daily_hours(class_level: int | None,
-                    admission_candidate: bool = False) -> float:
+def max_daily_hours(class_level: int | None, admission_candidate: bool = False) -> float:
     return 12.0 if institution_for(class_level, admission_candidate) == "none" else 8.0
 
 

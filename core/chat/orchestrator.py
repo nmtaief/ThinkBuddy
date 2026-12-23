@@ -87,8 +87,7 @@ def _is_ask_ai_prefill(content: str) -> bool:
     subject/chapter/options/explanation, so textbook retrieval over the
     whole prompt produced irrelevant citation chips."""
     text = content or ""
-    return ("Please explain this quiz question" in text
-            or "এই কুইজ প্রশ্নটি" in text)
+    return "Please explain this quiz question" in text or "এই কুইজ প্রশ্নটি" in text
 
 
 def sanitize_chunk_text(text: str) -> str:
@@ -191,7 +190,9 @@ _BRIEF_RE = re.compile(
 _NOT_BRIEF_RE = re.compile(r"short\s+(?:story|question)|সংক্ষিপ্ত\s+প্রশ্ন", re.I)
 _DETAIL_RE = re.compile(
     r"\b(detail|detailed|in detail|elaborate|long answer)\b"
-    r"|বিস্তারিত|বড় করে|বিস্তারিতভাবে|bistarito|boro kore", re.I)
+    r"|বিস্তারিত|বড় করে|বিস্তারিতভাবে|bistarito|boro kore",
+    re.I,
+)
 
 
 def _is_brief(content: str) -> bool:
@@ -212,8 +213,21 @@ def _buddy_max_tokens(content: str, subject: str | None = None) -> int:
     if _DETAIL_RE.search(content or ""):
         return 1200
     text = f"{subject or ''} {content or ''}".lower()
-    keys = ("math", "higher_math", "proof", "creative", "geometry", "algebra",
-            "গণিত", "অঙ্ক", "প্রমাণ", "সৃজনশীল", "জ্যামিতি", "বীজগণিত", "পিথাগোরাস")
+    keys = (
+        "math",
+        "higher_math",
+        "proof",
+        "creative",
+        "geometry",
+        "algebra",
+        "গণিত",
+        "অঙ্ক",
+        "প্রমাণ",
+        "সৃজনশীল",
+        "জ্যামিতি",
+        "বীজগণিত",
+        "পিথাগোরাস",
+    )
     return 1400 if any(k in text for k in keys) else 800
 
 
@@ -221,7 +235,9 @@ def _length_instruction(content: str) -> str:
     if _is_brief(content):
         return "The student asked for brief: at most ~90 words, max 4 short points, no preamble. Plan the ending first and ALWAYS finish the last sentence; never stop mid-sentence or mid-list."
     if _DETAIL_RE.search(content or ""):
-        return "The student asked for detail: a fuller step-by-step answer (~350-450 words) is wanted."
+        return (
+            "The student asked for detail: a fuller step-by-step answer (~350-450 words) is wanted."
+        )
     return "Concise by default (~180-250 words unless solve/proof/detail asked)."
 
 
@@ -247,7 +263,14 @@ def _corrected_chapter(answer: str) -> int | None:
     return None
 
 
-def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "", query: str = "", expected_class: int | None = None):
+def _dedupe_citations(
+    chunks: Any,
+    confidence: float,
+    limit: int = 2,
+    answer: str = "",
+    query: str = "",
+    expected_class: int | None = None,
+) -> Any:
     """Unique citations; suppress weak/refused/irrelevant retrieval.
 
     Chips must never contradict the answer: if the model says not
@@ -269,9 +292,13 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
     if query:
         try:
             from rag.graph.retrieval import parse_structured_intent, query_topic_tokens
+
             _intent = parse_structured_intent(query)
-            if _intent is not None and _intent.kind in ("chapter", "subsection") \
-                    and _intent.chapter is not None:
+            if (
+                _intent is not None
+                and _intent.kind in ("chapter", "subsection")
+                and _intent.chapter is not None
+            ):
                 _tokens = query_topic_tokens(query)
                 if _tokens:
                     _per_ch: dict[int, tuple[int, int, float]] = {}
@@ -279,20 +306,22 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
                         _ch = getattr(c, "chapter_number", None)
                         if _ch is None:
                             continue
-                        _hay = " ".join(str(getattr(c, f, "") or "") for f in
-                                        ("text", "chapter_title",
-                                         "subsection_title", "topic")).lower()
+                        _hay = " ".join(
+                            str(getattr(c, f, "") or "")
+                            for f in ("text", "chapter_title", "subsection_title", "topic")
+                        ).lower()
                         _distinct = sum(1 for t in _tokens if t in _hay)
                         if not _distinct:
                             continue
                         _occ = min(5, sum(_hay.count(t) for t in _tokens))
                         _old = _per_ch.get(_ch, (0, 0, 0.0))
-                        _per_ch[_ch] = (max(_old[0], _distinct),
-                                        _old[1] + _occ,
-                                        _old[2] + getattr(c, "score", 0))
+                        _per_ch[_ch] = (
+                            max(_old[0], _distinct),
+                            _old[1] + _occ,
+                            _old[2] + getattr(c, "score", 0),
+                        )
                     _named = _per_ch.get(_intent.chapter, (0, 0, 0.0))
-                    _others = {ch: v for ch, v in _per_ch.items()
-                               if ch != _intent.chapter}
+                    _others = {ch: v for ch, v in _per_ch.items() if ch != _intent.chapter}
                     if _others and _named[0] == 0:
                         # Override the named chapter only when it has
                         # NO topic evidence at all; a stronger count in
@@ -315,21 +344,45 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
         if not chunks:
             return []
     low = (answer or "").lower()
-    if any(k in low for k in ("not found", "খুঁজে পাওয়া যায়নি", "খুঁজে পাওয়া যায়নি",
-                              "পাওয়া যাচ্ছে না", "পাওয়া যাচ্ছে না", "irrelevant",
-                              "প্রাসঙ্গিক নয়", "প্রাসঙ্গিক নয়", "তথ্য নেই", "উল্লেখ নেই",
-                              "pawa jayni", "pawa jay ni", "khuje pelam na",
-                              "exact exercise", "exact page", "exact problem",
-                              "supplied pages", "provided text", "not in the pages",
-                              "not from your textbook", "not from the textbook",
-                              "general knowledge", "পাঠ্যবই থেকে নয়", "পাঠ্যবই থেকে নয়",
-                              "boi theke noy", "general knowledge theke",
-                              "page is not available", "not available in")) and any(
-            k in low for k in ("not", "নয়", "নয়", "নেই", "যায়নি", "যায়নি", "jayni", "pelam na")):
+    if any(
+        k in low
+        for k in (
+            "not found",
+            "খুঁজে পাওয়া যায়নি",
+            "খুঁজে পাওয়া যায়নি",
+            "পাওয়া যাচ্ছে না",
+            "পাওয়া যাচ্ছে না",
+            "irrelevant",
+            "প্রাসঙ্গিক নয়",
+            "প্রাসঙ্গিক নয়",
+            "তথ্য নেই",
+            "উল্লেখ নেই",
+            "pawa jayni",
+            "pawa jay ni",
+            "khuje pelam na",
+            "exact exercise",
+            "exact page",
+            "exact problem",
+            "supplied pages",
+            "provided text",
+            "not in the pages",
+            "not from your textbook",
+            "not from the textbook",
+            "general knowledge",
+            "পাঠ্যবই থেকে নয়",
+            "পাঠ্যবই থেকে নয়",
+            "boi theke noy",
+            "general knowledge theke",
+            "page is not available",
+            "not available in",
+        )
+    ) and any(k in low for k in ("not", "নয়", "নয়", "নেই", "যায়নি", "যায়নি", "jayni", "pelam na")):
         return []
     if _corrected is None and re.search(
-            r"(?:not|isn'?t|no)[^।.\n]{0,30}?(?:in\s+)?(?:chapter|অধ্যায়|অধ্যায়)\s*\d|(?:chapter|অধ্যায়|অধ্যায়)\s*\d{1,2}[^।.\n]{0,20}?(?:নয়|নয়|নেই)",
-            (answer or "").translate(_BN_DIGIT_MAP), re.I):
+        r"(?:not|isn'?t|no)[^।.\n]{0,30}?(?:in\s+)?(?:chapter|অধ্যায়|অধ্যায়)\s*\d|(?:chapter|অধ্যায়|অধ্যায়)\s*\d{1,2}[^।.\n]{0,20}?(?:নয়|নয়|নেই)",
+        (answer or "").translate(_BN_DIGIT_MAP),
+        re.I,
+    ):
         return []  # answer rejects the named chapter; no chip may claim it
     # Exact structured hits only: neighbours/context chunks must not
     # become extra citation chips (audit: citation extras).
@@ -339,62 +392,107 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
     if query:
         try:
             from rag.graph.retrieval import detect_subject_with_strength, parse_structured_intent
+
             _subj, _strength = detect_subject_with_strength(query)
             if _intent is None:
                 _intent = parse_structured_intent(query)
-            def _verified(c):
+
+            def _verified(c: Any) -> Any:
                 _cc = getattr(c, "class_level", None)
                 if expected_class and _cc:
                     _want = 9 if expected_class == 10 else expected_class
                     _got = 9 if _cc == 10 else _cc
                     if _got != _want:
                         return False  # wrong-class chip never shown
-                if _subj and _strength == "explicit" and getattr(c, "subject", "") and c.subject != _subj:
+                if (
+                    _subj
+                    and _strength == "explicit"
+                    and getattr(c, "subject", "")
+                    and c.subject != _subj
+                ):
                     return False
-                _target_ch = _corrected if _corrected is not None else (
-                    _intent.chapter if _intent is not None else None)
+                _target_ch = (
+                    _corrected
+                    if _corrected is not None
+                    else (_intent.chapter if _intent is not None else None)
+                )
                 if _target_ch is not None and c.chapter_number is not None:
                     if _corrected is not None and c.chapter_number != _corrected:
                         return False  # replace wrong-chapter chip, never show it
-                    if _intent is not None and _intent.kind in ("chapter", "subsection") \
-                            and c.chapter_number != _target_ch:
+                    if (
+                        _intent is not None
+                        and _intent.kind in ("chapter", "subsection")
+                        and c.chapter_number != _target_ch
+                    ):
                         return False
-                    if _intent is not None and _intent.kind == "exercise" \
-                            and _corrected is None and abs(c.chapter_number - _target_ch) > 1:
+                    if (
+                        _intent is not None
+                        and _intent.kind == "exercise"
+                        and _corrected is None
+                        and abs(c.chapter_number - _target_ch) > 1
+                    ):
                         return False
                 if _intent is not None and _intent.kind == "subsection":
                     _sid = str(getattr(c, "subsection_id", "") or "")
                     if _intent.section and _sid and _sid != _intent.section:
                         return False
-                    if _intent.part and re.match(r"(?:পাঠ|path)-\d+$", _sid) \
-                            and _sid not in (f"পাঠ-{_intent.part}", f"path-{_intent.part}"):
+                    if (
+                        _intent.part
+                        and re.match(r"(?:পাঠ|path)-\d+$", _sid)
+                        and _sid not in (f"পাঠ-{_intent.part}", f"path-{_intent.part}")
+                    ):
                         return False
                 if _intent is not None and _intent.kind == "page" and _intent.page:
                     # Exact page only, and in the named chapter when
                     # one was named (audit: ch11 chip for ch1 page).
-                    if not (c.printed_page <= _intent.page
-                            <= (getattr(c, "printed_page_end", 0) or c.printed_page)):
+                    if not (
+                        c.printed_page
+                        <= _intent.page
+                        <= (getattr(c, "printed_page_end", 0) or c.printed_page)
+                    ):
                         return False
-                    if _intent.chapter is not None \
-                            and c.chapter_number is not None \
-                            and abs(c.chapter_number - _intent.chapter) > 1:
+                    if (
+                        _intent.chapter is not None
+                        and c.chapter_number is not None
+                        and abs(c.chapter_number - _intent.chapter) > 1
+                    ):
                         return False
                 return True
+
             chunks = [c for c in chunks if _verified(c)]
             if not chunks:
                 return []
-        except Exception:
-            pass
+        except Exception as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
     # Pure numeric solve with no textbook coordinate: chip only if
     # the chunk actually contains the student's numbers (audit:
     # geometry/food chips on fraction/speed solves).
-    if query and _intent is None and re.search(r"\d", query) and re.search(
-            r"solve|সমাধান|কত|how much|calculate|find|=", query, re.I):
-        _nums = set(re.findall(r"\d+(?:\.\d+)?", query.translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789"))))
+    if (
+        query
+        and _intent is None
+        and re.search(r"\d", query)
+        and re.search(r"solve|সমাধান|কত|how much|calculate|find|=", query, re.I)
+    ):
+        _nums = set(
+            re.findall(r"\d+(?:\.\d+)?", query.translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")))
+        )
         if len(_nums) >= 2:
-            chunks = [c for c in chunks if len(_nums & set(re.findall(
-                r"\d+(?:\.\d+)?", (getattr(c, "text", "") or "").translate(
-                    str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789"))))) >= 2]
+            chunks = [
+                c
+                for c in chunks
+                if len(
+                    _nums
+                    & set(
+                        re.findall(
+                            r"\d+(?:\.\d+)?",
+                            (getattr(c, "text", "") or "").translate(
+                                str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+                            ),
+                        )
+                    )
+                )
+                >= 2
+            ]
             if not chunks:
                 return []
     exact = [c for c in chunks if getattr(c, "exact_match", False)]
@@ -403,8 +501,11 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
         # neighbour chunk from that chapter is a valid replacement
         # even when retrieval marked only wrong-chapter hits exact.
         exact = exact or list(chunks)
-    elif _intent is not None and _intent.kind in ("chapter", "subsection") \
-            and _intent.chapter is not None:
+    elif (
+        _intent is not None
+        and _intent.kind in ("chapter", "subsection")
+        and _intent.chapter is not None
+    ):
         # Same replacement within the asked chapter: correct-chapter
         # chunks chip even if exact flag sat on a wrong-chapter hit.
         _in_ch = [c for c in chunks if getattr(c, "chapter_number", None) == _intent.chapter]
@@ -421,7 +522,8 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
     elif exact:
         chunks = exact
     chunks = sorted(chunks, key=lambda c: -getattr(c, "score", 0))
-    seen, out = set(), []
+    seen: set[Any] = set()
+    out: list[Any] = []
     top = chunks[0]
     top_score = getattr(top, "score", 0)
     for c in chunks:
@@ -431,10 +533,14 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
         # (same chapter title or a nearby page) AND near the top
         # score; same-book expansion chunks from another chapter
         # were previously shown as sources.
-        if out and (c.book_title != top.book_title
-                    or getattr(c, "score", 0) < 0.8 * top_score
-                    or not (c.chapter_title == top.chapter_title
-                            or abs((c.printed_page or 0) - (top.printed_page or 0)) <= 2)):
+        if out and (
+            c.book_title != top.book_title
+            or getattr(c, "score", 0) < 0.8 * top_score
+            or not (
+                c.chapter_title == top.chapter_title
+                or abs((c.printed_page or 0) - (top.printed_page or 0)) <= 2
+            )
+        ):
             continue
         key = (c.book_title, c.chapter_title, c.printed_page)
         if key in seen:
@@ -448,32 +554,106 @@ def _dedupe_citations(chunks, confidence: float, limit: int = 2, answer: str = "
     # (_corrected) / asked chapter. A bare "অধ্যায়"/"Chapter" with
     # no derivable number becomes "" so the UI omits the segment.
     for c in out:
-        _derived = getattr(c, "chapter_number", None) or _corrected or (
-            _intent.chapter if _intent is not None
-            and _intent.kind in ("chapter", "subsection") else None)
+        _derived = (
+            getattr(c, "chapter_number", None)
+            or _corrected
+            or (
+                _intent.chapter
+                if _intent is not None and _intent.kind in ("chapter", "subsection")
+                else None
+            )
+        )
         try:
-            c.chapter_title = _citation_chapter_label(
-                getattr(c, "chapter_title", ""), _derived)
+            c.chapter_title = _citation_chapter_label(getattr(c, "chapter_title", ""), _derived)
             if _derived and not getattr(c, "chapter_number", None):
                 c.chapter_number = _derived
-        except Exception:
-            pass
+        except Exception as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
     return out
 
 
 _BANGLISH_WORDS = {
-    "ami", "tumi", "amar", "tomar", "ki", "keno", "kivabe", "kibhabe",
-    "bujhiye", "bujhao", "bujhlam", "bolo", "dao", "deo", "kore", "koro",
-    "hobe", "ache", "nai", "er", "boi", "onushiloni", "proshno", "uttor",
-    "sohoj", "bistarito", "gonit", "biggan", "charupath", "oddhay",
-    "pristha", "prishtha", "samas", "sandhi", "karak", "bgs", "ssc",
-    "chapter", "no", "ta", "te", "theke", "jonno", "sathe", "ekta",
-    "konta", "kon", "kobe", "kothay", "chao", "chai", "lagbe", "parchi",
-    "parbo", "shikhte", "jante", "likhe", "solve", "kore",
-    "bujhai", "bujhaya", "bujha", "den", "din", "bolen", "koren",
-    "somadhan", "somadan", "uttor", "pora", "khata", "porikkha",
-    "sarangsho", "onko", "sir", "madam", "apni", "apnar", "tumi",
-    "tomar", "tumar", "amar", "amake", "ektu", "taratarai", "taratare",
+    "ami",
+    "tumi",
+    "amar",
+    "tomar",
+    "ki",
+    "keno",
+    "kivabe",
+    "kibhabe",
+    "bujhiye",
+    "bujhao",
+    "bujhlam",
+    "bolo",
+    "dao",
+    "deo",
+    "kore",
+    "koro",
+    "hobe",
+    "ache",
+    "nai",
+    "er",
+    "boi",
+    "onushiloni",
+    "proshno",
+    "uttor",
+    "sohoj",
+    "bistarito",
+    "gonit",
+    "biggan",
+    "charupath",
+    "oddhay",
+    "pristha",
+    "prishtha",
+    "samas",
+    "sandhi",
+    "karak",
+    "bgs",
+    "ssc",
+    "chapter",
+    "no",
+    "ta",
+    "te",
+    "theke",
+    "jonno",
+    "sathe",
+    "ekta",
+    "konta",
+    "kon",
+    "kobe",
+    "kothay",
+    "chao",
+    "chai",
+    "lagbe",
+    "parchi",
+    "parbo",
+    "shikhte",
+    "jante",
+    "likhe",
+    "solve",
+    "bujhai",
+    "bujhaya",
+    "bujha",
+    "den",
+    "din",
+    "bolen",
+    "koren",
+    "somadhan",
+    "somadan",
+    "pora",
+    "khata",
+    "porikkha",
+    "sarangsho",
+    "onko",
+    "sir",
+    "madam",
+    "apni",
+    "apnar",
+    "tumar",
+    "amake",
+    "ektu",
+    "taratarai",
+    "taratare",
 }
 # Words shared with plain English: do not count them alone.
 _BANGLISH_STRONG = _BANGLISH_WORDS - {"chapter", "no", "solve", "bgs", "ssc"}
@@ -495,16 +675,26 @@ def _strip_length_clause(text: str) -> str:
     text = re.sub(
         r"\(\s*(?:Please answer (?:briefly|in detail)"
         r"|সংক্ষেপে উত্তর দাও|বিস্তারিতভাবে ধাপে ধাপে বুঝিয়ে উত্তর দাও)"
-        r"[^)]*\)", " ", text, flags=re.I)
+        r"[^)]*\)",
+        " ",
+        text,
+        flags=re.I,
+    )
     # Legacy/non-parenthesised UI suffixes, trailing only.
     text = re.sub(
         r"(?:[\n।.!?]\s*|\s+)(?:please\s+)?"
         r"(?:answer briefly|brief answer|in short|short answer"
         r"|answer in detail|detailed answer)\b[^।.\n]*[।.]?\s*$",
-        " ", text, flags=re.I)
+        " ",
+        text,
+        flags=re.I,
+    )
     text = re.sub(
         r"(?:[\n।.!?]\s*|\s+)(?:উত্তরটি|উত্তর)\s+"
-        r"(?:সংক্ষেপে|বিস্তারিতভাবে)[^।.\n]*[।.]?\s*$", " ", text)
+        r"(?:সংক্ষেপে|বিস্তারিতভাবে)[^।.\n]*[।.]?\s*$",
+        " ",
+        text,
+    )
     text = re.sub(r"সর্বোচ্চ\s*[০-৯0-9]+\s*টি\s*পয়েন্টে?", " ", text)
     text = re.sub(r"\b(?:at most|max)\s+\d+\s+points?\b", " ", text, flags=re.I)
     return text
@@ -514,10 +704,11 @@ _BN_DIGITS_OUT = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 _ORDINAL_BN_RE = (
     "প্রথম|দ্বিতীয়|দ্বিতীয়|তৃতীয়|তৃতীয়|চতুর্থ|পঞ্চম|ষষ্ঠ|সপ্তম|অষ্টম"
     "|নবম|দশম|একাদশ|দ্বাদশ|ত্রয়োদশ|চতুর্দশ|পঞ্চদশ|ষোড়শ|সপ্তদশ"
-    "|অষ্টাদশ|ঊনবিংশ|বিংশ")
+    "|অষ্টাদশ|ঊনবিংশ|বিংশ"
+)
 
 
-def _citation_chapter_label(title: str, chapter_number) -> str:
+def _citation_chapter_label(title: str, chapter_number: Any) -> str:
     """Chip chapter label with its number, never bare অধ্যায়/Chapter.
 
     Mirrors rag.graph.retrieval.citation_chapter_title, plus the
@@ -535,9 +726,11 @@ def _citation_chapter_label(title: str, chapter_number) -> str:
     if n is None:
         return "" if re.fullmatch(r"(?:অধ্যায়|অধ্যায়|chapter)", t, re.I) else t
     bn = str(n).translate(_BN_DIGITS_OUT)
-    if (re.search(r"(?:অধ্যায়|অধ্যায়)\s*[-–:]?\s*[০-৯0-9]", t)
-            or re.search(rf"(?:{_ORDINAL_BN_RE})\s+(?:অধ্যায়|অধ্যায়)", t)
-            or re.search(r"\b(?:chapter|unit|lesson)\s*[-–:]?\s*\d", t, re.I)):
+    if (
+        re.search(r"(?:অধ্যায়|অধ্যায়)\s*[-–:]?\s*[০-৯0-9]", t)
+        or re.search(rf"(?:{_ORDINAL_BN_RE})\s+(?:অধ্যায়|অধ্যায়)", t)
+        or re.search(r"\b(?:chapter|unit|lesson)\s*[-–:]?\s*\d", t, re.I)
+    ):
         return t
     if re.fullmatch(r"(?:অধ্যায়|অধ্যায়)", t):
         return f"অধ্যায় {bn}"
@@ -545,13 +738,12 @@ def _citation_chapter_label(title: str, chapter_number) -> str:
         return f"Chapter {n}"
     m = re.match(r"(অধ্যায়|অধ্যায়)(?![\s\-–:]*[০-৯0-9])", t)
     if m:
-        return f"অধ্যায় {bn}{t[m.end():]}"
+        return f"অধ্যায় {bn}{t[m.end() :]}"
     m = re.match(r"chapter(?![\s\-–:]*\d)", t, re.I)
     if m:
-        return f"Chapter {n}{t[m.end():]}"
+        return f"Chapter {n}{t[m.end() :]}"
     if t:
-        return (f"অধ্যায় {bn}, {t}" if re.search(r"[\u0980-\u09ff]", t)
-                else f"Chapter {n}, {t}")
+        return f"অধ্যায় {bn}, {t}" if re.search(r"[\u0980-\u09ff]", t) else f"Chapter {n}, {t}"
     return f"অধ্যায় {bn}"
 
 
@@ -588,9 +780,18 @@ def _explicit_language_request(content: str) -> str | None:
     text = _strip_length_clause(content or "").lower()
     hits: list[tuple[int, str]] = []
     for lang, pat in (
-        ("banglish", r"\bin banglish\b|banglish\s*(?:e|te|tay)\s*(?:bolo|dao|explain|likho|answer)?\b|বাংলিশে"),
-        ("bn", r"\bin bangla\b|\bbangla\s*(?:te|tay|y)\s*(?:bolo|dao|explain|likho|answer)?\b|\bbanglay\s*(?:bolo|dao|explain|likho|answer)?\b|বাংলায়|বাংলাতে|বাংলা ভাষায়"),
-        ("en", r"\bin english\b|\benglish\s*(?:e|te|tay)\s*(?:bolo|dao|explain|likho|answer)?\b|\bingrejite\b|ইংরেজিতে|ইংরেজীতে"),
+        (
+            "banglish",
+            r"\bin banglish\b|banglish\s*(?:e|te|tay)\s*(?:bolo|dao|explain|likho|answer)?\b|বাংলিশে",
+        ),
+        (
+            "bn",
+            r"\bin bangla\b|\bbangla\s*(?:te|tay|y)\s*(?:bolo|dao|explain|likho|answer)?\b|\bbanglay\s*(?:bolo|dao|explain|likho|answer)?\b|বাংলায়|বাংলাতে|বাংলা ভাষায়",
+        ),
+        (
+            "en",
+            r"\bin english\b|\benglish\s*(?:e|te|tay)\s*(?:bolo|dao|explain|likho|answer)?\b|\bingrejite\b|ইংরেজিতে|ইংরেজীতে",
+        ),
     ):
         for m in re.finditer(pat, text):
             hits.append((m.start(), lang))
@@ -666,7 +867,8 @@ _CONFUSION_RE = re.compile(
     r"|did\s*n'?t\s+understand|do\s*n'?t\s+understand|not\s+clear"
     r"|explain\s+(?:it\s+)?(?:simpler|more\s+simply|easier)"
     r"|too\s+(?:hard|complicated|difficult)|simpler\s+please",
-    re.I)
+    re.I,
+)
 
 
 def _is_confusion_followup(content: str) -> bool:
@@ -674,16 +876,16 @@ def _is_confusion_followup(content: str) -> bool:
     return bool(text) and len(text) <= 140 and bool(_CONFUSION_RE.search(text))
 
 
-def _confusion_level(content: str, history_messages) -> int:
+def _confusion_level(content: str, history_messages: Any) -> int:
     """1 = first 'bujhlam na', higher = repeated, go simpler still."""
     if not _is_confusion_followup(content):
         return 0
     prior = sum(
-        1 for msg in (history_messages or [])
-        if msg.get("role") == "user"
-        and _is_confusion_followup(str(msg.get("content", ""))))
+        1
+        for msg in (history_messages or [])
+        if msg.get("role") == "user" and _is_confusion_followup(str(msg.get("content", "")))
+    )
     return min(1 + prior, 4)
-
 
 
 def _is_context_followup(content: str) -> bool:
@@ -706,7 +908,7 @@ def _is_context_followup(content: str) -> bool:
     return any(re.fullmatch(pat, text) for pat in _FOLLOWUP_PATTERNS)
 
 
-def _followup_prev(history_messages) -> tuple[str, str]:
+def _followup_prev(history_messages: Any) -> tuple[str, str]:
     """Last real user question + last assistant answer in this chat."""
     prev_user = ""
     prev_assistant = ""
@@ -724,9 +926,14 @@ def _followup_prev(history_messages) -> tuple[str, str]:
     return prev_user, prev_assistant
 
 
-def _prompt_question(content: str, history_messages, is_followup: bool,
-                     prev_user: str, prev_assistant: str,
-                     confusion_level: int = 0) -> str:
+def _prompt_question(
+    content: str,
+    history_messages: Any,
+    is_followup: bool,
+    prev_user: str,
+    prev_assistant: str,
+    confusion_level: int = 0,
+) -> str:
     """Question text for the LLM, carrying same-chat context.
 
     A follow-up redoes/continues the SAME previous answer (language
@@ -736,18 +943,26 @@ def _prompt_question(content: str, history_messages, is_followup: bool,
     """
     if is_followup and confusion_level:
         _how = {
-            1: ("Explain it a NEW way: shorter sentences, one idea at a "
+            1: (
+                "Explain it a NEW way: shorter sentences, one idea at a "
                 "time, step by step, with a NEW everyday example or "
-                "analogy the previous answer did not use."),
-            2: ("The student still did not understand. Go MUCH simpler: "
+                "analogy the previous answer did not use."
+            ),
+            2: (
+                "The student still did not understand. Go MUCH simpler: "
                 "tiny numbers or a tiny story, at most 4 short steps, "
                 "no formula first — idea first, formula last if needed. "
-                "Use a completely different example from before."),
-        }.get(confusion_level,
-              ("The student has said this several times. Explain like "
-               "to a 10-year-old: ONE simple analogy only, at most 3 "
-               "short steps, almost no technical words, then ask which "
-               "step is still unclear. Completely different example."))
+                "Use a completely different example from before."
+            ),
+        }.get(
+            confusion_level,
+            (
+                "The student has said this several times. Explain like "
+                "to a 10-year-old: ONE simple analogy only, at most 3 "
+                "short steps, almost no technical words, then ask which "
+                "step is still unclear. Completely different example."
+            ),
+        )
         return (
             f"Previous question in this chat: {sanitize_chunk_text(prev_user)}\n"
             f"Previous answer the student did NOT understand: "
@@ -758,7 +973,8 @@ def _prompt_question(content: str, history_messages, is_followup: bool,
             "example or same structure will fail again. Make a BRAND-NEW "
             f"explanation of the SAME topic. {_how} Keep every fact and "
             "formula correct. Start with one short friendly line, then "
-            "the new explanation. Do not change the topic.")
+            "the new explanation. Do not change the topic."
+        )
     if is_followup:
         return (
             f"Previous question in this chat: {sanitize_chunk_text(prev_user)}\n"
@@ -781,6 +997,7 @@ def _prompt_question(content: str, history_messages, is_followup: bool,
         )
     return sanitize_chunk_text(content)
 
+
 def _language_instruction(language: str) -> str:
     return {
         "bn": "Respond ENTIRELY in Bangla, friendly tutor register (তুমি). Do not switch to English.",
@@ -794,15 +1011,21 @@ def _chapter_only_prompt_note(content: str) -> str:
     if not lang:
         return ""
     name = {"en": "English", "bn": "Bangla", "banglish": "Banglish"}[lang]
-    return (f" The student asked with only a chapter number in {name}; "
-            f"the ENTIRE answer, headings included, must be in {name} "
-            f"even though the textbook context is in Bangla.")
+    return (
+        f" The student asked with only a chapter number in {name}; "
+        f"the ENTIRE answer, headings included, must be in {name} "
+        f"even though the textbook context is in Bangla."
+    )
 
 
 def _register_instruction(content: str, language: str) -> str:
     """Mirror formal (আপনি/apni, den/din/bolen) vs friendly (তুমি/tumi)."""
     low = (content or "").lower()
-    formal = bool(re.search(r"আপনি|আপনার|দিন\b|বলুন|করুন|\b(apni|apnar|den|din|bolen|koren|bujhai den|kore den)\b", low))
+    formal = bool(
+        re.search(
+            r"আপনি|আপনার|দিন\b|বলুন|করুন|\b(apni|apnar|den|din|bolen|koren|bujhai den|kore den)\b", low
+        )
+    )
     if language == "banglish":
         return "Use apni/apnar register." if formal else "Use tumi/tomar register."
     if language == "bn":
@@ -813,7 +1036,11 @@ def _register_instruction(content: str, language: str) -> str:
 def _strip_jargon(text: str) -> str:
     """Never leak retrieval jargon to students."""
     t = repair_mojibake(text or "")
-    t = re.sub(r"(?i)\b(?:provided|given|textbook)?\s*(?:context|chunk|retrieval|metadata|confidence score|source list)\b[^।.\n]*[।.]?", "", t)
+    t = re.sub(
+        r"(?i)\b(?:provided|given|textbook)?\s*(?:context|chunk|retrieval|metadata|confidence score|source list)\b[^।.\n]*[।.]?",
+        "",
+        t,
+    )
     t = re.sub(r"(প্রদত্ত|উপরের)\s*(কনটেক্সট|প্রসঙ্গ|তথ্যসূত্র)[^।\n]*।?", "", t)
     return re.sub(r"\n{3,}", "\n\n", t).strip()
 
@@ -822,17 +1049,30 @@ def _not_found_text(language: str) -> str:
     return {
         "bn": "তোমার পাঠ্যবইয়ে এই বিষয়টি স্পষ্টভাবে খুঁজে পাওয়া যায়নি। তুমি সংশ্লিষ্ট অধ্যায়টি দেখতে পারো।",
         "banglish": "Tomar boi e ei bisoyta sposto vabe khuje pawa jayni. Tumi somporkito chapter ta dekhte paro.",
-    }.get(language, "I couldn't find this topic in your textbook. You may want to check the relevant chapter.")
+    }.get(
+        language,
+        "I couldn't find this topic in your textbook. You may want to check the relevant chapter.",
+    )
 
 
 def _knowledge_fallback_label(language: str) -> str:
     return {
         "bn": "নোট: তোমার পাঠ্যবইয়ে এটি স্পষ্টভাবে পাওয়া যায়নি, তাই নিচের ব্যাখ্যাটি সাধারণ জ্ঞান থেকে দেওয়া হলো — পাঠ্যবইয়ের উদ্ধৃতি নয়।",
         "banglish": "Note: Tomar boi e eta sposto vabe pawa jayni, tai niche explanation ta general knowledge theke deya holo — boi er citation noy.",
-    }.get(language, "Note: I could not find this clearly in your textbook, so the explanation below is from general knowledge — not a textbook citation.")
+    }.get(
+        language,
+        "Note: I could not find this clearly in your textbook, so the explanation below is from general knowledge — not a textbook citation.",
+    )
 
 
-def _knowledge_fallback_messages(content: str, language: str, chunks, chapter_hint_text: str = "", class_level=None, subject=None) -> list[dict]:
+def _knowledge_fallback_messages(
+    content: str,
+    language: str,
+    chunks: Any,
+    chapter_hint_text: str = "",
+    class_level: Any = None,
+    subject: Any = None,
+) -> list[dict]:
     """DeepSeek knowledge fallback when retrieval is weak/topic-only.
 
     Answer helpfully from general knowledge, clearly labelled as not
@@ -841,11 +1081,17 @@ def _knowledge_fallback_messages(content: str, language: str, chunks, chapter_hi
     """
     hints = ""
     if chapter_hint_text:
-        hints += "\nTextbook chapter from heading index (trust this over guessing): " + chapter_hint_text
+        hints += (
+            "\nTextbook chapter from heading index (trust this over guessing): " + chapter_hint_text
+        )
     if chunks:
-        hints = "\nPossible topic hints only (may be incomplete/irrelevant, do not cite): " + "; ".join(
-            f"{getattr(c,'book_title','')} {getattr(c,'chapter_title','')} {getattr(c,'subsection_title','')}".strip()
-            for c in chunks[:3])
+        hints = (
+            "\nPossible topic hints only (may be incomplete/irrelevant, do not cite): "
+            + "; ".join(
+                f"{getattr(c, 'book_title', '')} {getattr(c, 'chapter_title', '')} {getattr(c, 'subsection_title', '')}".strip()
+                for c in chunks[:3]
+            )
+        )
     # HSC/admission: private-author books cannot be quoted directly.
     # User direction: Buddy explains from its own knowledge + public
     # syllabus/note context; for an exact page/exercise it warmly asks
@@ -853,61 +1099,75 @@ def _knowledge_fallback_messages(content: str, language: str, chunks, chapter_hi
     _hsc_ctx = ""
     try:
         from core.hsc.router import hsc_context
+
         _hsc_ctx = hsc_context(content, class_level=class_level, subject=subject)
     except Exception:
         _hsc_ctx = ""
     try:
         from core.chat.video_hints import video_hint_text
+
         hints += video_hint_text(content, class_level, subject)
-    except Exception:
-        pass
+    except Exception as _exc:
+        logging.getLogger(__name__).debug("suppressed: %s", _exc)
     if (class_level or 0) >= 11 or (_hsc_ctx and class_level is None):
         return [
-            {"role": "system", "content": (
-                "You are ThinkBuddy, a tutor for Bangladeshi HSC (Class 11-12) and "
-                "university admission students. HSC subject books are private-author "
-                "books, so you cannot quote a private book page directly; official NCTB "
-                "compulsory books (Bangla Sahityapath/Sahapath, English for Today, ICT) "
-                "may be cited by book and chapter exactly as given in context, never "
-                "with an invented page number. Explain from your "
-                "own knowledge grounded in the syllabus/topic context given. Never "
-                "refuse, never apologise, never say not found, never invent a "
-                "book/page/exercise citation or exact exercise data. If the student "
-                "asked for an exact page/exercise/book item you cannot see, warmly "
-                "ask them in one line to tell you the book topic or chapter name "
-                "(e.g. 'boier topic ta bolo, ami sundor kore bujhiye dicchi' in their "
-                "language), AND still explain the likely topic now if it can be "
-                "inferred. When a topic is given, explain beautifully and structured: "
-                "definition/formula first, symbols/terms, intuition, one worked "
-                "example, and one common mistake. End with the explanation itself: "
-                "no trailing generic/clarifying/textbook-location last line. "
-                f"{_language_instruction(language)} {_register_instruction(content, language)} "
-                f"{_length_instruction(content)} Use only the student language script. "
-                "Never mention retrieval, chunks, context, metadata or confidence.")},
-            {"role": "user", "content": f"Question: {sanitize_chunk_text(content)}\n{_hsc_ctx}{hints}"},
+            {
+                "role": "system",
+                "content": (
+                    "You are ThinkBuddy, a tutor for Bangladeshi HSC (Class 11-12) and "
+                    "university admission students. HSC subject books are private-author "
+                    "books, so you cannot quote a private book page directly; official NCTB "
+                    "compulsory books (Bangla Sahityapath/Sahapath, English for Today, ICT) "
+                    "may be cited by book and chapter exactly as given in context, never "
+                    "with an invented page number. Explain from your "
+                    "own knowledge grounded in the syllabus/topic context given. Never "
+                    "refuse, never apologise, never say not found, never invent a "
+                    "book/page/exercise citation or exact exercise data. If the student "
+                    "asked for an exact page/exercise/book item you cannot see, warmly "
+                    "ask them in one line to tell you the book topic or chapter name "
+                    "(e.g. 'boier topic ta bolo, ami sundor kore bujhiye dicchi' in their "
+                    "language), AND still explain the likely topic now if it can be "
+                    "inferred. When a topic is given, explain beautifully and structured: "
+                    "definition/formula first, symbols/terms, intuition, one worked "
+                    "example, and one common mistake. End with the explanation itself: "
+                    "no trailing generic/clarifying/textbook-location last line. "
+                    f"{_language_instruction(language)} {_register_instruction(content, language)} "
+                    f"{_length_instruction(content)} Use only the student language script. "
+                    "Never mention retrieval, chunks, context, metadata or confidence."
+                ),
+            },
+            {
+                "role": "user",
+                "content": f"Question: {sanitize_chunk_text(content)}\n{_hsc_ctx}{hints}",
+            },
         ]
     return [
-        {"role": "system", "content": (
-            "You are ThinkBuddy, a tutor for Bangladeshi NCTB students. Textbook search did not "
-            "find a clear/full match (weak result or only a topic name). Do NOT refuse and do NOT "
-            "only say not found. Answer the student's question helpfully from your general "
-            "knowledge, age-appropriate and step-by-step. Start with exactly this label on its "
-            f"own line: {_knowledge_fallback_label(language)} "
-            "Never claim this is from their textbook; never invent a book/page/chapter/exercise "
-            "citation or exact exercise numbers/prices/data. If they asked for an exact page or "
-            "exercise you cannot see, say you cannot see that exact item, explain the likely "
-            "topic if inferable, and ask them to share its wording. End with ONE short "
-            "clarifying question asking what exactly they want (definition/example/solve, or "
-            "class/chapter) so you can help better. "
-            f"{_language_instruction(language)} {_register_instruction(content, language)} "
-            f"{_length_instruction(content)} Use only the student language script. "
-            "Never mention retrieval, chunks, context, metadata or confidence.")},
+        {
+            "role": "system",
+            "content": (
+                "You are ThinkBuddy, a tutor for Bangladeshi NCTB students. Textbook search did not "
+                "find a clear/full match (weak result or only a topic name). Do NOT refuse and do NOT "
+                "only say not found. Answer the student's question helpfully from your general "
+                "knowledge, age-appropriate and step-by-step. Start with exactly this label on its "
+                f"own line: {_knowledge_fallback_label(language)} "
+                "Never claim this is from their textbook; never invent a book/page/chapter/exercise "
+                "citation or exact exercise numbers/prices/data. If they asked for an exact page or "
+                "exercise you cannot see, say you cannot see that exact item, explain the likely "
+                "topic if inferable, and ask them to share its wording. End with ONE short "
+                "clarifying question asking what exactly they want (definition/example/solve, or "
+                "class/chapter) so you can help better. "
+                f"{_language_instruction(language)} {_register_instruction(content, language)} "
+                f"{_length_instruction(content)} Use only the student language script. "
+                "Never mention retrieval, chunks, context, metadata or confidence."
+            ),
+        },
         {"role": "user", "content": f"Question: {sanitize_chunk_text(content)}{hints}"},
     ]
 
 
-
-def _concept_messages(content: str, language: str, matches, class_level=None, subject=None) -> list[dict]:
+def _concept_messages(
+    content: str, language: str, matches: Any, class_level: Any = None, subject: Any = None
+) -> list[dict]:
     """Direct concept explanation (no book reference in question).
 
     User correction 2026-12-23: do not search the book first, do not
@@ -921,73 +1181,83 @@ def _concept_messages(content: str, language: str, matches, class_level=None, su
     if not hint:
         try:
             from core.hsc.router import hsc_heading_hint
+
             hint = hsc_heading_hint(content, class_level=class_level)
         except Exception:
             hint = ""
     _hsc_ctx = ""
     try:
         from core.hsc.router import hsc_context
+
         _hsc_ctx = hsc_context(content, class_level=class_level, subject=subject)
     except Exception:
         _hsc_ctx = ""
     try:
         from core.chat.video_hints import video_hint_text
-        _hsc_ctx = (_hsc_ctx or "") + video_hint_text(
-            content, class_level, subject)
-    except Exception:
-        pass
+
+        _hsc_ctx = (_hsc_ctx or "") + video_hint_text(content, class_level, subject)
+    except Exception as _exc:
+        logging.getLogger(__name__).debug("suppressed: %s", _exc)
     _hsc_line = (
         "This is an HSC/admission topic: explain from your own knowledge grounded in "
         "the syllabus context in the user message, never claim to quote a "
         "private-author book, and cite an official NCTB book/chapter only exactly "
         "as given in context (no invented page). End with the explanation itself: no trailing "
         "generic/clarifying/textbook-location last line. "
-        if ((class_level or 0) >= 11
-            or (_hsc_ctx and class_level is None)) else "")
+        if ((class_level or 0) >= 11 or (_hsc_ctx and class_level is None))
+        else ""
+    )
     hint_line = (
         f"Textbook location found in the heading index: {hint}. You may end with ONE short "
         "line naming that book/chapter/page exactly as given, nothing more. "
-        if hint else
-        "No textbook location is given: do not mention the textbook, book pages, or "
+        if hint
+        else "No textbook location is given: do not mention the textbook, book pages, or "
         "searching at all, and do not invent a citation. "
     )
     return [
-        {"role": "system", "content": (
-            "You are ThinkBuddy, a tutor for Bangladeshi NCTB students. The student asked a "
-            "general concept/formula/definition question with no chapter/page/book reference. "
-            "Answer directly and beautifully: start with the definition or formula itself, "
-            "explain each symbol/term, give the intuition in plain words, one small worked "
-            "example or everyday example, and one common mistake if useful. Be complete even "
-            "when concise; never refuse, never say not found, never describe irrelevant book "
-            "pages, never ask which class/chapter before answering. A short optional "
-            "follow-up question at the very end is allowed only if genuinely useful. "
-            + _hsc_line + hint_line
-            + f"{_language_instruction(language)} {_register_instruction(content, language)} "
-            f"{_length_instruction(content)} Use only the student language script. "
-            "Never mention retrieval, chunks, context, metadata or confidence.")},
+        {
+            "role": "system",
+            "content": (
+                "You are ThinkBuddy, a tutor for Bangladeshi NCTB students. The student asked a "
+                "general concept/formula/definition question with no chapter/page/book reference. "
+                "Answer directly and beautifully: start with the definition or formula itself, "
+                "explain each symbol/term, give the intuition in plain words, one small worked "
+                "example or everyday example, and one common mistake if useful. Be complete even "
+                "when concise; never refuse, never say not found, never describe irrelevant book "
+                "pages, never ask which class/chapter before answering. A short optional "
+                "follow-up question at the very end is allowed only if genuinely useful. "
+                + _hsc_line
+                + hint_line
+                + f"{_language_instruction(language)} {_register_instruction(content, language)} "
+                f"{_length_instruction(content)} Use only the student language script. "
+                "Never mention retrieval, chunks, context, metadata or confidence."
+            ),
+        },
         {"role": "user", "content": f"Question: {sanitize_chunk_text(content)}\n{_hsc_ctx}"},
     ]
 
 
-def _concept_citations(matches) -> list[dict]:
+def _concept_citations(matches: Any) -> list[dict]:
     """Citation dicts only for strong heading-index matches."""
     import uuid as _uuid
 
     out = []
-    for m in (matches or []):
+    for m in matches or []:
         if not m.get("strong"):
             continue
         try:
             cid = _uuid.UUID(str(m.get("cid")))
         except (ValueError, TypeError):
             continue
-        out.append({
-            "chunk_id": cid,
-            "book_title": m.get("b", ""),
-            "chapter_title": _citation_chapter_label(m.get("ct", ""), m.get("ch")),
-            "chapter_number": int(m["ch"]) if str(m.get("ch", "")).isdigit() else None,
-            "printed_page": int(m.get("p") or 0),
-        })
+        out.append(
+            {
+                "chunk_id": cid,
+                "book_title": m.get("b", ""),
+                "chapter_title": _citation_chapter_label(m.get("ct", ""), m.get("ch")),
+                "chapter_number": int(m["ch"]) if str(m.get("ch", "")).isdigit() else None,
+                "printed_page": int(m.get("p") or 0),
+            }
+        )
         if len(out) >= 1:
             break
     return out
@@ -1003,22 +1273,28 @@ def _cache_length_bucket(content: str) -> str:
 
 def _cache_register(content: str) -> str:
     low = (content or "").lower()
-    return "formal" if re.search(
-        r"আপনি|আপনার|বলুন|করুন|\b(apni|apnar|den|bolen|koren)\b", low) else "friendly"
+    return (
+        "formal"
+        if re.search(r"আপনি|আপনার|বলুন|করুন|\b(apni|apnar|den|bolen|koren)\b", low)
+        else "friendly"
+    )
 
 
-def _serialise_citations(cits) -> list[dict]:
+def _serialise_citations(cits: Any) -> list[dict]:
     out = []
     for c in cits or []:
         if isinstance(c, dict):
             out.append({**c, "chunk_id": str(c.get("chunk_id") or uuid.uuid4())})
         else:  # retrieved chunk object
-            out.append({
-                "chunk_id": str(c.chunk_id), "book_title": c.book_title,
-                "chapter_title": _citation_chapter_label(c.chapter_title, c.chapter_number),
-                "chapter_number": c.chapter_number,
-                "printed_page": c.printed_page,
-            })
+            out.append(
+                {
+                    "chunk_id": str(c.chunk_id),
+                    "book_title": c.book_title,
+                    "chapter_title": _citation_chapter_label(c.chapter_title, c.chapter_number),
+                    "chapter_number": c.chapter_number,
+                    "printed_page": c.printed_page,
+                }
+            )
     return out
 
 
@@ -1050,16 +1326,19 @@ class ChatOrchestrator:
             return OpenRouterGateway()
         return gw
 
-
-    async def _cost_limit_state(self, student_id):
+    async def _cost_limit_state(self, student_id: Any) -> Any:
         from core.chat.cost_limit import check_cost_limit
+
         return await check_cost_limit(self.db, student_id)
 
-    async def _record_paid(self, student_id, tokens_in, tokens_out):
+    async def _record_paid(self, student_id: Any, tokens_in: Any, tokens_out: Any) -> Any:
         await self.chat_service.record_usage(
-            student_id, tokens=int(tokens_in or 0) + int(tokens_out or 0),
-            tokens_in=int(tokens_in or 0), tokens_out=int(tokens_out or 0),
-            paid=True)
+            student_id,
+            tokens=int(tokens_in or 0) + int(tokens_out or 0),
+            tokens_in=int(tokens_in or 0),
+            tokens_out=int(tokens_out or 0),
+            paid=True,
+        )
 
     async def _resolve_deepseek_db_config(self) -> dict[str, Any] | None:
         """Admin DB DeepSeek config (key/model/base) takes priority over env."""
@@ -1093,22 +1372,28 @@ class ChatOrchestrator:
                 await self.db.rollback()
             return None
 
-    def _answer_cache_scope(self, payload, effective_content, language,
-                            extracted_intent, effective_scope,
-                            is_followup: bool = False):
+    def _answer_cache_scope(
+        self,
+        payload: Any,
+        effective_content: Any,
+        language: Any,
+        extracted_intent: Any,
+        effective_scope: Any,
+        is_followup: bool = False,
+    ) -> Any:
         # Follow-ups (incl. "bujhlam na") never read or write the
         # answer cache: a fresh explanation must be generated, and
         # it must not overwrite the cached standard answer.
-        if is_followup or _is_confusion_followup(
-                getattr(payload, "content", "") or ""):
+        if is_followup or _is_confusion_followup(getattr(payload, "content", "") or ""):
             return None
         from core.chat.answer_cache import is_cacheable_question, make_scope
         from core.chat.concept_index import classify_buddy_query
 
         if not is_cacheable_question(
-                effective_content,
-                has_document=bool(getattr(payload, "document_context", None)),
-                has_image=bool(getattr(payload, "image_data", None))):
+            effective_content,
+            has_document=bool(getattr(payload, "document_context", None)),
+            has_image=bool(getattr(payload, "image_data", None)),
+        ):
             return None
         return make_scope(
             class_level=effective_scope.get("class_level"),
@@ -1119,7 +1404,9 @@ class ChatOrchestrator:
             intent=classify_buddy_query(effective_content, extracted_intent),
         )
 
-    async def _answer_cache_lookup(self, scope, effective_content, is_followup):
+    async def _answer_cache_lookup(
+        self, scope: Any, effective_content: Any, is_followup: Any
+    ) -> Any:
         if scope is None or is_followup:
             return None
         try:
@@ -1130,17 +1417,30 @@ class ChatOrchestrator:
             logger.debug("answer cache lookup skipped: %s", exc)
             return None
 
-    async def _answer_cache_store(self, scope, effective_content, answer,
-                                  citations, confidence, tokens_in, tokens_out):
+    async def _answer_cache_store(
+        self,
+        scope: Any,
+        effective_content: Any,
+        answer: Any,
+        citations: Any,
+        confidence: Any,
+        tokens_in: Any,
+        tokens_out: Any,
+    ) -> Any:
         if scope is None or _is_confusion_followup(effective_content):
             return
         try:
             from core.chat.answer_cache import store
 
-            await store(scope, effective_content, answer=answer,
-                        citations=_serialise_citations(citations),
-                        confidence=confidence,
-                        tokens_in=tokens_in, tokens_out=tokens_out)
+            await store(
+                scope,
+                effective_content,
+                answer=answer,
+                citations=_serialise_citations(citations),
+                confidence=confidence,
+                tokens_in=tokens_in,
+                tokens_out=tokens_out,
+            )
         except Exception as exc:
             logger.debug("answer cache store skipped: %s", exc)
 
@@ -1483,8 +1783,13 @@ class ChatOrchestrator:
             )
 
     async def stream_chat_turn(
-        self, student_id, session_id, payload, request=None,
-        student_profile=None, idempotency_key=None,
+        self,
+        student_id: Any,
+        session_id: Any,
+        payload: Any,
+        request: Any = None,
+        student_profile: Any = None,
+        idempotency_key: Any = None,
     ) -> AsyncIterator[str]:
         # Bounded concurrency queue: 100 simultaneous streams crashed
         # Core (OOM/503). 12 active, rest queued with heartbeat
@@ -1492,9 +1797,13 @@ class ChatOrchestrator:
         # load fails fast with a clear busy error instead of holding
         # unbounded streams/sessions until the proxy times out.
         global _CHAT_WAITING
-        yield ("event: meta\ndata: " + json.dumps(
-            {"session_id": str(session_id), "status": "queued",
-             "retrieval_confidence": None}) + "\n\n")
+        yield (
+            "event: meta\ndata: "
+            + json.dumps(
+                {"session_id": str(session_id), "status": "queued", "retrieval_confidence": None}
+            )
+            + "\n\n"
+        )
         # Release the pooled DB connection while queued: pre-stream
         # checks were reads, and 90+ queued requests each pinning a
         # Neon connection starved auth/login of pool checkouts. The
@@ -1511,10 +1820,16 @@ class ChatOrchestrator:
         _CHAT_WAITING += 1
         try:
             if _CHAT_WAITING > _CHAT_MAX_WAITING + _CHAT_ACTIVE:
-                yield ("event: error\ndata: " + json.dumps(
-                    {"code": "SERVER_BUSY",
-                     "message": "Server is very busy right now. Please try again in a few seconds."})
-                    + "\n\n")
+                yield (
+                    "event: error\ndata: "
+                    + json.dumps(
+                        {
+                            "code": "SERVER_BUSY",
+                            "message": "Server is very busy right now. Please try again in a few seconds.",
+                        }
+                    )
+                    + "\n\n"
+                )
                 return
             waited = 0.0
             while not acquired:
@@ -1524,19 +1839,38 @@ class ChatOrchestrator:
                 except TimeoutError:
                     waited += 2.0
                     if waited >= _CHAT_MAX_QUEUE_SECONDS:
-                        yield ("event: error\ndata: " + json.dumps(
-                            {"code": "SERVER_BUSY",
-                             "message": "Server is very busy right now. Please try again in a few seconds."})
-                            + "\n\n")
+                        yield (
+                            "event: error\ndata: "
+                            + json.dumps(
+                                {
+                                    "code": "SERVER_BUSY",
+                                    "message": "Server is very busy right now. Please try again in a few seconds.",
+                                }
+                            )
+                            + "\n\n"
+                        )
                         return
-                    yield ("event: meta\ndata: " + json.dumps(
-                        {"session_id": str(session_id), "status": "queued",
-                         "queue_waiting": _CHAT_WAITING,
-                         "retrieval_confidence": None}) + "\n\n")
+                    yield (
+                        "event: meta\ndata: "
+                        + json.dumps(
+                            {
+                                "session_id": str(session_id),
+                                "status": "queued",
+                                "queue_waiting": _CHAT_WAITING,
+                                "retrieval_confidence": None,
+                            }
+                        )
+                        + "\n\n"
+                    )
             try:
                 async for chunk in self._stream_chat_turn_inner(
-                    student_id, session_id, payload, request=request,
-                    student_profile=student_profile, idempotency_key=idempotency_key):
+                    student_id,
+                    session_id,
+                    payload,
+                    request=request,
+                    student_profile=student_profile,
+                    idempotency_key=idempotency_key,
+                ):
                     yield chunk
             except Exception as exc:  # noqa: BLE001
                 # Never raise through BaseHTTPMiddleware: it converts a
@@ -1545,12 +1879,19 @@ class ChatOrchestrator:
                 logger.exception("stream_chat_turn inner failed: %s", type(exc).__name__)
                 with suppress(Exception):
                     await self.db.rollback()
-                yield ("event: error\ndata: " + json.dumps(
-                    {"code": "DATABASE_UNAVAILABLE" if "sqlalchemy" in type(exc).__module__
-                     else "CHAT_STREAM_ERROR",
-                     "detail": type(exc).__name__,
-                     "message": "Server is busy right now. Please try again in a few seconds."})
-                    + "\n\n")
+                yield (
+                    "event: error\ndata: "
+                    + json.dumps(
+                        {
+                            "code": "DATABASE_UNAVAILABLE"
+                            if "sqlalchemy" in type(exc).__module__
+                            else "CHAT_STREAM_ERROR",
+                            "detail": type(exc).__name__,
+                            "message": "Server is busy right now. Please try again in a few seconds.",
+                        }
+                    )
+                    + "\n\n"
+                )
         finally:
             _CHAT_WAITING -= 1
             if acquired:
@@ -1592,9 +1933,19 @@ class ChatOrchestrator:
         _confusion = _confusion_level(payload.content, recent_history) if _is_followup else 0
         effective_content = _prev_user if (_is_followup and _prev_user) else payload.content
         prompt_question = _prompt_question(
-            payload.content, recent_history, _is_followup, _prev_user,
-            _prev_assistant, confusion_level=_confusion)
-        language = _mirror_language(payload.content, payload.language or (student_profile.get("medium") if student_profile else "bn") or "bn")
+            payload.content,
+            recent_history,
+            _is_followup,
+            _prev_user,
+            _prev_assistant,
+            confusion_level=_confusion,
+        )
+        language = _mirror_language(
+            payload.content,
+            payload.language
+            or (student_profile.get("medium") if student_profile else "bn")
+            or "bn",
+        )
 
         # 3.5. Demo AI call cap (judges cannot burn API quota): fixed 2h window per demo user,
         # aligned with the short-lived demo session. Fails open if Redis is unavailable.
@@ -1817,8 +2168,12 @@ class ChatOrchestrator:
             return
 
         # 4a. Pedagogical & Conversational Scope Override
-        pedagogical_override = None if _is_followup else await self._resolve_pedagogical_override(
-            effective_content, student_profile, recent_history, language
+        pedagogical_override = (
+            None
+            if _is_followup
+            else await self._resolve_pedagogical_override(
+                effective_content, student_profile, recent_history, language
+            )
         )
         if pedagogical_override is not None:
             ans_text, ans_cits = pedagogical_override
@@ -1974,6 +2329,7 @@ class ChatOrchestrator:
         if _provider in ("gemini", "deepseek", "claude"):
             if not (await self._cost_limit_state(student_id))["allowed"]:
                 from core.chat.cost_limit import limit_message as _lm
+
                 _msg = _lm(language)
                 yield f"event: meta\ndata: {json.dumps({'message_id': str(message_id), 'session_id': str(session.id), 'retrieval_confidence': 0, 'cost_limit': True})}\n\n"
                 yield f"event: token\ndata: {json.dumps({'delta': _msg}, ensure_ascii=False)}\n\n"
@@ -2090,25 +2446,34 @@ class ChatOrchestrator:
         # personal/homework/document questions never reach here
         # (scope is None / lookup refuses follow-ups).
         _cache_scope = self._answer_cache_scope(
-            payload, effective_content, language, extracted_intent,
-            effective_scope, is_followup=_is_followup)
-        _hit = await self._answer_cache_lookup(
-            _cache_scope, effective_content, _is_followup)
+            payload,
+            effective_content,
+            language,
+            extracted_intent,
+            effective_scope,
+            is_followup=_is_followup,
+        )
+        _hit = await self._answer_cache_lookup(_cache_scope, effective_content, _is_followup)
         if _hit:
             _text = _hit["answer"]
             _cits = _hit.get("citations") or []
             _conf = float(_hit.get("confidence") or 0.0)
             yield f"event: meta\ndata: {json.dumps({'message_id': str(message_id), 'session_id': str(session.id), 'retrieval_confidence': _conf, 'cache': _hit.get('cache')})}\n\n"
             for _i in range(0, len(_text), 240):  # fast chunked stream
-                yield f"event: token\ndata: {json.dumps({'delta': _text[_i:_i + 240]}, ensure_ascii=False)}\n\n"
+                yield f"event: token\ndata: {json.dumps({'delta': _text[_i : _i + 240]}, ensure_ascii=False)}\n\n"
             for _c in _cits:
                 yield f"event: citation\ndata: {json.dumps(_c, ensure_ascii=False)}\n\n"
             _lat = int((time.perf_counter() - start_time) * 1000)
             yield f"event: done\ndata: {json.dumps({'tokens_in': 0, 'tokens_out': 0, 'latency_ms': _lat, 'cache': _hit.get('cache')})}\n\n"
             await self.chat_service.save_turn(
-                session_id=session.id, student_id=student_id,
-                user_content=payload.content, assistant_content=_text,
-                citations=_cits, retrieval_confidence=_conf, language=language)
+                session_id=session.id,
+                student_id=student_id,
+                user_content=payload.content,
+                assistant_content=_text,
+                citations=_cits,
+                retrieval_confidence=_conf,
+                language=language,
+            )
             return
 
         # 5b. General concept question, no book reference: answer
@@ -2118,6 +2483,7 @@ class ChatOrchestrator:
         _cost_state = await self._cost_limit_state(student_id)
         if not _cost_state["allowed"]:
             from core.chat.cost_limit import limit_message as _lm
+
             _msg = _lm(language)
             yield f"event: meta\ndata: {json.dumps({'message_id': str(message_id), 'session_id': str(session.id), 'retrieval_confidence': 0, 'cost_limit': True})}\n\n"
             yield f"event: token\ndata: {json.dumps({'delta': _msg}, ensure_ascii=False)}\n\n"
@@ -2125,20 +2491,42 @@ class ChatOrchestrator:
             await self.chat_service.record_usage(student_id, tokens=0)
             return
         if classify_buddy_query(effective_content, extracted_intent) == "concept_general":
-            _matches = [] if _is_ask_ai_prefill(effective_content) else search_headings(
-                effective_query,
-                class_level=effective_scope.get("class_level"),
-                subject=effective_scope.get("subject") or extracted_intent.subject,
+            _matches = (
+                []
+                if _is_ask_ai_prefill(effective_content)
+                else search_headings(
+                    effective_query,
+                    class_level=effective_scope.get("class_level"),
+                    subject=effective_scope.get("subject") or extracted_intent.subject,
+                )
             )
             _cits = _concept_citations(_matches)
             _conf = 0.9 if _cits else 0.0
             try:
                 _res = await gateway.generate_chat(
-                    _concept_messages(prompt_question, language, _matches, class_level=effective_scope.get('class_level'), subject=effective_scope.get('subject') or extracted_intent.subject),
+                    _concept_messages(
+                        prompt_question,
+                        language,
+                        _matches,
+                        class_level=effective_scope.get("class_level"),
+                        subject=effective_scope.get("subject") or extracted_intent.subject,
+                    ),
                     timeout=35.0,
-                    max_tokens=max(800, _buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject)))
+                    max_tokens=max(
+                        800,
+                        _buddy_max_tokens(
+                            effective_content,
+                            effective_scope.get("subject") or extracted_intent.subject,
+                        ),
+                    ),
+                )
                 from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRC
-                _text = _strip_jargon(_res.content) if _res.content and _res.content.strip() != _ERRC else ""
+
+                _text = (
+                    _strip_jargon(_res.content)
+                    if _res.content and _res.content.strip() != _ERRC
+                    else ""
+                )
             except Exception:
                 _text = ""
             if _text:
@@ -2148,22 +2536,40 @@ class ChatOrchestrator:
                     yield f"event: citation\ndata: {json.dumps({**_c, 'chunk_id': str(_c['chunk_id'])}, ensure_ascii=False)}\n\n"
                 yield f"event: done\ndata: {json.dumps({'tokens_in': 30, 'tokens_out': max(30, len(_text.split())), 'latency_ms': 45})}\n\n"
                 await self.chat_service.save_turn(
-                    session_id=session.id, student_id=student_id,
-                    user_content=payload.content, assistant_content=_text,
-                    citations=_cits, retrieval_confidence=_conf, language=language)
+                    session_id=session.id,
+                    student_id=student_id,
+                    user_content=payload.content,
+                    assistant_content=_text,
+                    citations=_cits,
+                    retrieval_confidence=_conf,
+                    language=language,
+                )
                 await self._record_paid(student_id, _res.tokens_in, _res.tokens_out)
                 await self._answer_cache_store(
-                    _cache_scope, effective_content, _text, _cits,
-                    max(_conf, 0.8), 700, max(30, len(_text.split()) * 2))
+                    _cache_scope,
+                    effective_content,
+                    _text,
+                    _cits,
+                    max(_conf, 0.8),
+                    700,
+                    max(30, len(_text.split()) * 2),
+                )
                 return
             # LLM unavailable: fall through to retrieval flow below.
 
         chunks, confidence = await self.retriever.retrieve(
             query=effective_query,
-            student_profile={**(student_profile or {}),
-                             "class_level": effective_scope.get("class_level") or (student_profile or {}).get("class_level"),
-                             "subject": (effective_scope.get("subject") if extracted_intent.subject else (student_profile or {}).get("subject")),
-                             "chapter": effective_scope.get("chapter")},
+            student_profile={
+                **(student_profile or {}),
+                "class_level": effective_scope.get("class_level")
+                or (student_profile or {}).get("class_level"),
+                "subject": (
+                    effective_scope.get("subject")
+                    if extracted_intent.subject
+                    else (student_profile or {}).get("subject")
+                ),
+                "chapter": effective_scope.get("chapter"),
+            },
             document_context=payload.document_context,
         )
 
@@ -2181,8 +2587,8 @@ class ChatOrchestrator:
             if _ex_hit:
                 chunks = [exercise_chunk(_ex_hit)] + list(chunks or [])
                 confidence = max(confidence or 0.0, 0.95)
-        except Exception:
-            pass
+        except Exception as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
         # 6. Weak/topic-only retrieval: DeepSeek knowledge fallback,
         # labelled not-textbook, clarifying question, no citations.
@@ -2191,18 +2597,42 @@ class ChatOrchestrator:
             _fb = None
             try:
                 _fb = await gateway.generate_chat(
-                    _knowledge_fallback_messages(prompt_question, language, chunks, chapter_hint_text=__import__('core.chat.concept_index', fromlist=['chapter_hint']).chapter_hint(effective_scope.get('class_level'), effective_scope.get('subject') or extracted_intent.subject, effective_scope.get('chapter')), class_level=effective_scope.get('class_level'), subject=effective_scope.get('subject') or extracted_intent.subject),
+                    _knowledge_fallback_messages(
+                        prompt_question,
+                        language,
+                        chunks,
+                        chapter_hint_text=__import__(
+                            "core.chat.concept_index", fromlist=["chapter_hint"]
+                        ).chapter_hint(
+                            effective_scope.get("class_level"),
+                            effective_scope.get("subject") or extracted_intent.subject,
+                            effective_scope.get("chapter"),
+                        ),
+                        class_level=effective_scope.get("class_level"),
+                        subject=effective_scope.get("subject") or extracted_intent.subject,
+                    ),
                     timeout=35.0,
-                    max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
+                    max_tokens=_buddy_max_tokens(
+                        effective_content,
+                        effective_scope.get("subject") or extracted_intent.subject,
+                    ),
+                )
                 from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRFB
+
                 if _fb.content and _fb.content.strip() != _ERRFB:
                     fallback_text = _strip_jargon(_fb.content)
-                    if (effective_scope.get('class_level') or 0) < 11 and _knowledge_fallback_label(language) not in fallback_text:
+                    if (effective_scope.get("class_level") or 0) < 11 and _knowledge_fallback_label(
+                        language
+                    ) not in fallback_text:
                         fallback_text = _knowledge_fallback_label(language) + "\n\n" + fallback_text
-            except Exception:
-                pass
+            except Exception as _exc:
+                logging.getLogger(__name__).debug("suppressed: %s", _exc)
             meta_json = json.dumps(
-                {"message_id": str(message_id), "session_id": str(session.id), "retrieval_confidence": confidence}
+                {
+                    "message_id": str(message_id),
+                    "session_id": str(session.id),
+                    "retrieval_confidence": confidence,
+                }
             )
             yield f"event: meta\ndata: {meta_json}\n\n"
             yield f"event: token\ndata: {json.dumps({'delta': fallback_text})}\n\n"
@@ -2217,7 +2647,9 @@ class ChatOrchestrator:
                 retrieval_confidence=confidence,
                 language=language,
             )
-            await self._record_paid(student_id, getattr(_fb, "tokens_in", 0) or 0, getattr(_fb, "tokens_out", 0) or 0)
+            await self._record_paid(
+                student_id, getattr(_fb, "tokens_in", 0) or 0, getattr(_fb, "tokens_out", 0) or 0
+            )
             if idempotency_key:
                 await self.set_cached_turn(
                     student_id=student_id,
@@ -2233,7 +2665,13 @@ class ChatOrchestrator:
             return
 
         # 7. Confident Generation with Authoritative Citations
-        meta_json = json.dumps({"message_id": str(message_id), "session_id": str(session.id), "retrieval_confidence": confidence})
+        meta_json = json.dumps(
+            {
+                "message_id": str(message_id),
+                "session_id": str(session.id),
+                "retrieval_confidence": confidence,
+            }
+        )
         yield f"event: meta\ndata: {meta_json}\n\n"
 
         prompt_messages = [
@@ -2256,9 +2694,14 @@ class ChatOrchestrator:
                 "role": "user",
                 "content": (
                     "Context (Textbook Data - Reference Only):\n<context>\n"
-                    + "\n---\n".join(f"[{c.book_title} | chapter {c.chapter_number} {c.chapter_title} | printed page {c.printed_page}]\n" + sanitize_chunk_text(c.text[:1400]) for c in chunks[:6])
+                    + "\n---\n".join(
+                        f"[{c.book_title} | chapter {c.chapter_number} {c.chapter_title} | printed page {c.printed_page}]\n"
+                        + sanitize_chunk_text(c.text[:1400])
+                        for c in chunks[:6]
+                    )
                     + f"\n</context>\n\nQuestion: {prompt_question}"
-                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}" + _chapter_only_prompt_note(effective_content)
+                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}"
+                    + _chapter_only_prompt_note(effective_content)
                 ),
             },
         ]
@@ -2269,7 +2712,13 @@ class ChatOrchestrator:
         # Stream tokens with client disconnect cancellation
         try:
             _held_first: str | None = None
-            async for token in gateway.stream_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject)):
+            async for token in gateway.stream_chat(
+                prompt_messages,
+                timeout=35.0,
+                max_tokens=_buddy_max_tokens(
+                    effective_content, effective_scope.get("subject") or extracted_intent.subject
+                ),
+            ):
                 if request is not None and await request.is_disconnected():
                     logger.info("Client disconnected during SSE stream for %s.", student_id)
                     return
@@ -2294,14 +2743,22 @@ class ChatOrchestrator:
                 if _held_first.strip() == _ERR and chunks:
                     # Server unavailable: one non-stream retry first.
                     try:
-                        _retry = await gateway.generate_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
+                        _retry = await gateway.generate_chat(
+                            prompt_messages,
+                            timeout=35.0,
+                            max_tokens=_buddy_max_tokens(
+                                effective_content,
+                                effective_scope.get("subject") or extracted_intent.subject,
+                            ),
+                        )
                         if _retry.content and _retry.content.strip() != _ERR:
                             _txt = _strip_jargon(_retry.content)
-                            full_content_parts.append(_txt); tokens_out_count += 1
+                            full_content_parts.append(_txt)
+                            tokens_out_count += 1
                             yield f"event: token\ndata: {json.dumps({'delta': _txt}, ensure_ascii=False)}\n\n"
                             _held_first = None
-                    except Exception:
-                        pass
+                    except Exception as _exc:
+                        logging.getLogger(__name__).debug("suppressed: %s", _exc)
                 if _held_first is not None and _held_first.strip() == _ERR and chunks:
                     _snippet = (
                         f"পাঠ্যবইয়ের অধ্যায় {chunks[0].chapter_number} "
@@ -2331,7 +2788,13 @@ class ChatOrchestrator:
             full_content_parts.append(_snippet)
             yield f"event: token\ndata: {json.dumps({'delta': _snippet}, ensure_ascii=False)}\n\n"
         # Citations: SSE event for each chunk (Rule 8: printed_page strictly sent)
-        for chunk in _dedupe_citations(chunks, confidence, answer="".join(full_content_parts), query=effective_content, expected_class=effective_scope.get("class_level")):
+        for chunk in _dedupe_citations(
+            chunks,
+            confidence,
+            answer="".join(full_content_parts),
+            query=effective_content,
+            expected_class=effective_scope.get("class_level"),
+        ):
             citation_payload = {
                 "chunk_id": str(chunk.chunk_id),
                 "book_title": chunk.book_title,
@@ -2356,25 +2819,42 @@ class ChatOrchestrator:
             student_id=student_id,
             user_content=payload.content,
             assistant_content=full_assistant_text,
-            citations=_dedupe_citations(chunks, confidence, answer=full_assistant_text, query=effective_content, expected_class=effective_scope.get("class_level")),
+            citations=_dedupe_citations(
+                chunks,
+                confidence,
+                answer=full_assistant_text,
+                query=effective_content,
+                expected_class=effective_scope.get("class_level"),
+            ),
             retrieval_confidence=confidence,
             tokens_in=tokens_in_count,
             tokens_out=tokens_out_count,
             latency_ms=latency_ms,
             language=language,
         )
-        total_toks = tokens_in_count + tokens_out_count
+        tokens_in_count + tokens_out_count
         await self._record_paid(
             student_id,
-            getattr(gateway, "last_tokens_in", 0) or max(tokens_in_count, sum(len(m.get("content") or "") for m in prompt_messages) // 3),
-            getattr(gateway, "last_tokens_out", 0) or max(tokens_out_count, len(full_assistant_text.split()) * 2))
+            getattr(gateway, "last_tokens_in", 0)
+            or max(tokens_in_count, sum(len(m.get("content") or "") for m in prompt_messages) // 3),
+            getattr(gateway, "last_tokens_out", 0)
+            or max(tokens_out_count, len(full_assistant_text.split()) * 2),
+        )
         await self._answer_cache_store(
-            _cache_scope, effective_content, full_assistant_text,
-            _dedupe_citations(chunks, confidence, answer=full_assistant_text,
-                              query=effective_content,
-                              expected_class=effective_scope.get("class_level")),
-            confidence, max(tokens_in_count, 900),
-            max(tokens_out_count, len(full_assistant_text.split()) * 2))
+            _cache_scope,
+            effective_content,
+            full_assistant_text,
+            _dedupe_citations(
+                chunks,
+                confidence,
+                answer=full_assistant_text,
+                query=effective_content,
+                expected_class=effective_scope.get("class_level"),
+            ),
+            confidence,
+            max(tokens_in_count, 900),
+            max(tokens_out_count, len(full_assistant_text.split()) * 2),
+        )
 
         if idempotency_key:
             await self.set_cached_turn(
@@ -2389,7 +2869,9 @@ class ChatOrchestrator:
                         {
                             "chunk_id": str(chunk.chunk_id),
                             "book_title": chunk.book_title,
-                            "chapter_title": _citation_chapter_label(chunk.chapter_title, chunk.chapter_number),
+                            "chapter_title": _citation_chapter_label(
+                                chunk.chapter_title, chunk.chapter_number
+                            ),
                             "chapter_number": chunk.chapter_number,
                             "printed_page": chunk.printed_page,
                         }
@@ -2426,9 +2908,19 @@ class ChatOrchestrator:
         _confusion = _confusion_level(payload.content, recent_history) if _is_followup else 0
         effective_content = _prev_user if (_is_followup and _prev_user) else payload.content
         prompt_question = _prompt_question(
-            payload.content, recent_history, _is_followup, _prev_user,
-            _prev_assistant, confusion_level=_confusion)
-        language = _mirror_language(payload.content, payload.language or (student_profile.get("medium") if student_profile else "bn") or "bn")
+            payload.content,
+            recent_history,
+            _is_followup,
+            _prev_user,
+            _prev_assistant,
+            confusion_level=_confusion,
+        )
+        language = _mirror_language(
+            payload.content,
+            payload.language
+            or (student_profile.get("medium") if student_profile else "bn")
+            or "bn",
+        )
 
         # 2. Classification
         gateway = await self._get_gateway()
@@ -2532,8 +3024,12 @@ class ChatOrchestrator:
             return resp
 
         # 2a. Pedagogical & Conversational Scope Override
-        pedagogical_override = None if _is_followup else await self._resolve_pedagogical_override(
-            effective_content, student_profile, recent_history, language
+        pedagogical_override = (
+            None
+            if _is_followup
+            else await self._resolve_pedagogical_override(
+                effective_content, student_profile, recent_history, language
+            )
         )
         if pedagogical_override is not None:
             ans_text, ans_cits = pedagogical_override
@@ -2684,16 +3180,30 @@ class ChatOrchestrator:
         if _json_provider in ("gemini", "deepseek", "claude"):
             if not (await self._cost_limit_state(student_id))["allowed"]:
                 from core.chat.cost_limit import limit_message as _lm
+
                 _msg = _lm(language)
                 _, _asst = await self.chat_service.save_turn(
-                    session_id=session.id, student_id=student_id,
-                    user_content=payload.content, assistant_content=_msg,
-                    citations=[], retrieval_confidence=0.0, language=language)
+                    session_id=session.id,
+                    student_id=student_id,
+                    user_content=payload.content,
+                    assistant_content=_msg,
+                    citations=[],
+                    retrieval_confidence=0.0,
+                    language=language,
+                )
                 return ChatMessageResponse(
-                    id=_asst.id, session_id=session.id, role="assistant",
-                    content=_msg, language=language, citations=[],
-                    retrieval_confidence=0.0, tokens_in=0, tokens_out=0,
-                    latency_ms=0, created_at=_asst.created_at)
+                    id=_asst.id,
+                    session_id=session.id,
+                    role="assistant",
+                    content=_msg,
+                    language=language,
+                    citations=[],
+                    retrieval_confidence=0.0,
+                    tokens_in=0,
+                    tokens_out=0,
+                    latency_ms=0,
+                    created_at=_asst.created_at,
+                )
             from core.chat.tool_orchestrator import LLMToolOrchestrator
 
             tool_orch = LLMToolOrchestrator(
@@ -2759,31 +3269,49 @@ class ChatOrchestrator:
 
         # 3a. Buddy answer cache (same safe rules as streaming path).
         _cache_scope = self._answer_cache_scope(
-            payload, effective_content, language, extracted_intent,
-            effective_scope, is_followup=_is_followup)
-        _hit = await self._answer_cache_lookup(
-            _cache_scope, effective_content, _is_followup)
+            payload,
+            effective_content,
+            language,
+            extracted_intent,
+            effective_scope,
+            is_followup=_is_followup,
+        )
+        _hit = await self._answer_cache_lookup(_cache_scope, effective_content, _is_followup)
         if _hit:
             _cits = _hit.get("citations") or []
             _conf = float(_hit.get("confidence") or 0.0)
             _, asst_msg = await self.chat_service.save_turn(
-                session_id=session.id, student_id=student_id,
-                user_content=payload.content, assistant_content=_hit["answer"],
-                citations=_cits, retrieval_confidence=_conf, language=language)
+                session_id=session.id,
+                student_id=student_id,
+                user_content=payload.content,
+                assistant_content=_hit["answer"],
+                citations=_cits,
+                retrieval_confidence=_conf,
+                language=language,
+            )
             return ChatMessageResponse(
-                id=asst_msg.id, session_id=session.id, role="assistant",
-                content=_hit["answer"], language=language, citations=[
+                id=asst_msg.id,
+                session_id=session.id,
+                role="assistant",
+                content=_hit["answer"],
+                language=language,
+                citations=[
                     ChatCitationItem(
                         chunk_id=uuid.UUID(str(c["chunk_id"])),
                         book_title=c.get("book_title", ""),
                         chapter_title=c.get("chapter_title", ""),
                         chapter_number=c.get("chapter_number"),
                         printed_page=int(c.get("printed_page") or 0),
-                        score=_conf)
-                    for c in _cits],
-                retrieval_confidence=_conf, tokens_in=0, tokens_out=0,
+                        score=_conf,
+                    )
+                    for c in _cits
+                ],
+                retrieval_confidence=_conf,
+                tokens_in=0,
+                tokens_out=0,
                 latency_ms=int((time.perf_counter() - start_time) * 1000),
-                created_at=asst_msg.created_at)
+                created_at=asst_msg.created_at,
+            )
 
         # 3b. General concept question, no book reference: direct
         # explanation, heading index enriches/cites only if strong.
@@ -2792,63 +3320,128 @@ class ChatOrchestrator:
         _cost_state = await self._cost_limit_state(student_id)
         if not _cost_state["allowed"]:
             from core.chat.cost_limit import limit_message as _lm
+
             _msg = _lm(language)
             _, _asst = await self.chat_service.save_turn(
-                session_id=session.id, student_id=student_id,
-                user_content=payload.content, assistant_content=_msg,
-                citations=[], retrieval_confidence=0.0, language=language)
+                session_id=session.id,
+                student_id=student_id,
+                user_content=payload.content,
+                assistant_content=_msg,
+                citations=[],
+                retrieval_confidence=0.0,
+                language=language,
+            )
             await self.chat_service.record_usage(student_id, tokens=0)
             return ChatMessageResponse(
-                id=_asst.id, session_id=session.id, role="assistant",
-                content=_msg, language=language, citations=[],
-                retrieval_confidence=0.0, tokens_in=0, tokens_out=0,
-                latency_ms=0, created_at=_asst.created_at)
+                id=_asst.id,
+                session_id=session.id,
+                role="assistant",
+                content=_msg,
+                language=language,
+                citations=[],
+                retrieval_confidence=0.0,
+                tokens_in=0,
+                tokens_out=0,
+                latency_ms=0,
+                created_at=_asst.created_at,
+            )
         if classify_buddy_query(effective_content, extracted_intent) == "concept_general":
-            _matches = [] if _is_ask_ai_prefill(effective_content) else search_headings(
-                effective_query,
-                class_level=effective_scope.get("class_level"),
-                subject=effective_scope.get("subject") or extracted_intent.subject,
+            _matches = (
+                []
+                if _is_ask_ai_prefill(effective_content)
+                else search_headings(
+                    effective_query,
+                    class_level=effective_scope.get("class_level"),
+                    subject=effective_scope.get("subject") or extracted_intent.subject,
+                )
             )
             _cits = _concept_citations(_matches)
             _conf = 0.9 if _cits else 0.0
             try:
                 _res = await gateway.generate_chat(
-                    _concept_messages(prompt_question, language, _matches, class_level=effective_scope.get('class_level'), subject=effective_scope.get('subject') or extracted_intent.subject),
+                    _concept_messages(
+                        prompt_question,
+                        language,
+                        _matches,
+                        class_level=effective_scope.get("class_level"),
+                        subject=effective_scope.get("subject") or extracted_intent.subject,
+                    ),
                     timeout=35.0,
-                    max_tokens=max(800, _buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject)))
+                    max_tokens=max(
+                        800,
+                        _buddy_max_tokens(
+                            effective_content,
+                            effective_scope.get("subject") or extracted_intent.subject,
+                        ),
+                    ),
+                )
                 from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRC2
-                _text = _strip_jargon(_res.content) if _res.content and _res.content.strip() != _ERRC2 else ""
+
+                _text = (
+                    _strip_jargon(_res.content)
+                    if _res.content and _res.content.strip() != _ERRC2
+                    else ""
+                )
             except Exception:
                 _text = ""
             if _text:
                 _, asst_msg = await self.chat_service.save_turn(
-                    session_id=session.id, student_id=student_id,
-                    user_content=payload.content, assistant_content=_text,
-                    citations=_cits, retrieval_confidence=_conf, language=language)
+                    session_id=session.id,
+                    student_id=student_id,
+                    user_content=payload.content,
+                    assistant_content=_text,
+                    citations=_cits,
+                    retrieval_confidence=_conf,
+                    language=language,
+                )
                 await self._record_paid(student_id, _res.tokens_in, _res.tokens_out)
                 await self._answer_cache_store(
-                    _cache_scope, effective_content, _text, _cits,
-                    max(_conf, 0.8), 700, max(30, len(_text.split()) * 2))
+                    _cache_scope,
+                    effective_content,
+                    _text,
+                    _cits,
+                    max(_conf, 0.8),
+                    700,
+                    max(30, len(_text.split()) * 2),
+                )
                 return ChatMessageResponse(
-                    id=asst_msg.id, session_id=session.id, role="assistant",
-                    content=_text, language=language, citations=[
+                    id=asst_msg.id,
+                    session_id=session.id,
+                    role="assistant",
+                    content=_text,
+                    language=language,
+                    citations=[
                         ChatCitationItem(
-                            chunk_id=c["chunk_id"], book_title=c["book_title"],
+                            chunk_id=c["chunk_id"],
+                            book_title=c["book_title"],
                             chapter_title=c["chapter_title"],
                             chapter_number=c["chapter_number"],
-                            printed_page=c["printed_page"], score=0.9)
-                        for c in _cits],
-                    retrieval_confidence=_conf, tokens_in=30,
-                    tokens_out=max(30, len(_text.split())), latency_ms=45,
-                    created_at=asst_msg.created_at)
+                            printed_page=c["printed_page"],
+                            score=0.9,
+                        )
+                        for c in _cits
+                    ],
+                    retrieval_confidence=_conf,
+                    tokens_in=30,
+                    tokens_out=max(30, len(_text.split())),
+                    latency_ms=45,
+                    created_at=asst_msg.created_at,
+                )
             # LLM unavailable: fall through to retrieval flow below.
 
         chunks, confidence = await self.retriever.retrieve(
             query=effective_query,
-            student_profile={**(student_profile or {}),
-                             "class_level": effective_scope.get("class_level") or (student_profile or {}).get("class_level"),
-                             "subject": (effective_scope.get("subject") if extracted_intent.subject else (student_profile or {}).get("subject")),
-                             "chapter": effective_scope.get("chapter")},
+            student_profile={
+                **(student_profile or {}),
+                "class_level": effective_scope.get("class_level")
+                or (student_profile or {}).get("class_level"),
+                "subject": (
+                    effective_scope.get("subject")
+                    if extracted_intent.subject
+                    else (student_profile or {}).get("subject")
+                ),
+                "chapter": effective_scope.get("chapter"),
+            },
             document_context=payload.document_context,
         )
 
@@ -2864,8 +3457,8 @@ class ChatOrchestrator:
             if _ex_hit:
                 chunks = [exercise_chunk(_ex_hit)] + list(chunks or [])
                 confidence = max(confidence or 0.0, 0.95)
-        except Exception:
-            pass
+        except Exception as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
         # 4. Weak/topic-only retrieval: DeepSeek knowledge fallback,
         # labelled not-textbook, clarifying question, no citations.
@@ -2874,16 +3467,36 @@ class ChatOrchestrator:
             _fb = None
             try:
                 _fb = await gateway.generate_chat(
-                    _knowledge_fallback_messages(prompt_question, language, chunks, chapter_hint_text=__import__('core.chat.concept_index', fromlist=['chapter_hint']).chapter_hint(effective_scope.get('class_level'), effective_scope.get('subject') or extracted_intent.subject, effective_scope.get('chapter')), class_level=effective_scope.get('class_level'), subject=effective_scope.get('subject') or extracted_intent.subject),
+                    _knowledge_fallback_messages(
+                        prompt_question,
+                        language,
+                        chunks,
+                        chapter_hint_text=__import__(
+                            "core.chat.concept_index", fromlist=["chapter_hint"]
+                        ).chapter_hint(
+                            effective_scope.get("class_level"),
+                            effective_scope.get("subject") or extracted_intent.subject,
+                            effective_scope.get("chapter"),
+                        ),
+                        class_level=effective_scope.get("class_level"),
+                        subject=effective_scope.get("subject") or extracted_intent.subject,
+                    ),
                     timeout=35.0,
-                    max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
+                    max_tokens=_buddy_max_tokens(
+                        effective_content,
+                        effective_scope.get("subject") or extracted_intent.subject,
+                    ),
+                )
                 from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRFB
+
                 if _fb.content and _fb.content.strip() != _ERRFB:
                     fallback_text = _strip_jargon(_fb.content)
-                    if (effective_scope.get('class_level') or 0) < 11 and _knowledge_fallback_label(language) not in fallback_text:
+                    if (effective_scope.get("class_level") or 0) < 11 and _knowledge_fallback_label(
+                        language
+                    ) not in fallback_text:
                         fallback_text = _knowledge_fallback_label(language) + "\n\n" + fallback_text
-            except Exception:
-                pass
+            except Exception as _exc:
+                logging.getLogger(__name__).debug("suppressed: %s", _exc)
             _, asst_msg = await self.chat_service.save_turn(
                 session_id=session.id,
                 student_id=student_id,
@@ -2893,7 +3506,9 @@ class ChatOrchestrator:
                 retrieval_confidence=confidence,
                 language=language,
             )
-            await self._record_paid(student_id, getattr(_fb, "tokens_in", 0) or 0, getattr(_fb, "tokens_out", 0) or 0)
+            await self._record_paid(
+                student_id, getattr(_fb, "tokens_in", 0) or 0, getattr(_fb, "tokens_out", 0) or 0
+            )
             resp = ChatMessageResponse(
                 id=asst_msg.id,
                 session_id=session.id,
@@ -2936,18 +3551,36 @@ class ChatOrchestrator:
                 "role": "user",
                 "content": (
                     "Context (Textbook Data - Reference Only):\n<context>\n"
-                    + "\n---\n".join(f"[{c.book_title} | chapter {c.chapter_number} {c.chapter_title} | printed page {c.printed_page}]\n" + sanitize_chunk_text(c.text[:1400]) for c in chunks[:6])
+                    + "\n---\n".join(
+                        f"[{c.book_title} | chapter {c.chapter_number} {c.chapter_title} | printed page {c.printed_page}]\n"
+                        + sanitize_chunk_text(c.text[:1400])
+                        for c in chunks[:6]
+                    )
                     + f"\n</context>\n\nQuestion: {prompt_question}"
-                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}" + _chapter_only_prompt_note(effective_content)
+                    + f"\n\nReply language (mandatory, even for a brief chapter summary and even though the textbook context is in another language): {_language_instruction(language)}"
+                    + _chapter_only_prompt_note(effective_content)
                 ),
             },
         ]
-        gen_result = await gateway.generate_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
+        gen_result = await gateway.generate_chat(
+            prompt_messages,
+            timeout=35.0,
+            max_tokens=_buddy_max_tokens(
+                effective_content, effective_scope.get("subject") or extracted_intent.subject
+            ),
+        )
         from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERR0
+
         if gen_result.content == _ERR0:
             # Server unavailable: retry once before snippet fallback.
             await asyncio.sleep(1.0)
-            gen_result = await gateway.generate_chat(prompt_messages, timeout=35.0, max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
+            gen_result = await gateway.generate_chat(
+                prompt_messages,
+                timeout=35.0,
+                max_tokens=_buddy_max_tokens(
+                    effective_content, effective_scope.get("subject") or extracted_intent.subject
+                ),
+            )
         latency_ms = int((time.perf_counter() - start_time) * 1000)
 
         final_content = _strip_jargon(gen_result.content)
@@ -2970,7 +3603,13 @@ class ChatOrchestrator:
             student_id=student_id,
             user_content=payload.content,
             assistant_content=final_content,
-            citations=_dedupe_citations(chunks, confidence, answer=final_content, query=effective_content, expected_class=effective_scope.get("class_level")),
+            citations=_dedupe_citations(
+                chunks,
+                confidence,
+                answer=final_content,
+                query=effective_content,
+                expected_class=effective_scope.get("class_level"),
+            ),
             retrieval_confidence=confidence,
             tokens_in=toks_in,
             tokens_out=toks_out,
@@ -2978,15 +3617,23 @@ class ChatOrchestrator:
             model=gen_result.model,
             language=language,
         )
-        total_toks = toks_in + toks_out
+        toks_in + toks_out
         await self._record_paid(student_id, toks_in, toks_out)
         await self._answer_cache_store(
-            _cache_scope, effective_content, final_content,
-            _dedupe_citations(chunks, confidence, answer=final_content,
-                              query=effective_content,
-                              expected_class=effective_scope.get("class_level")),
-            confidence, max(toks_in, 900),
-            max(toks_out, len(final_content.split()) * 2))
+            _cache_scope,
+            effective_content,
+            final_content,
+            _dedupe_citations(
+                chunks,
+                confidence,
+                answer=final_content,
+                query=effective_content,
+                expected_class=effective_scope.get("class_level"),
+            ),
+            confidence,
+            max(toks_in, 900),
+            max(toks_out, len(final_content.split()) * 2),
+        )
 
         citation_items = [
             ChatCitationItem(
@@ -2997,7 +3644,13 @@ class ChatOrchestrator:
                 printed_page=c.printed_page,  # Rule 8: Authoritative printed page number
                 score=c.score,
             )
-            for c in _dedupe_citations(chunks, confidence, answer=final_content, query=effective_content, expected_class=effective_scope.get("class_level"))
+            for c in _dedupe_citations(
+                chunks,
+                confidence,
+                answer=final_content,
+                query=effective_content,
+                expected_class=effective_scope.get("class_level"),
+            )
         ]
 
         response_obj = ChatMessageResponse(

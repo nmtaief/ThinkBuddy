@@ -7,11 +7,14 @@ Authoritative page isolation: printed_page only (Rule 8).
 
 from __future__ import annotations
 
+import asyncio as _aio
+import copy as _copy
 import logging
+import time as _time
 import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,10 +30,6 @@ logger = logging.getLogger(__name__)
 # serialized concurrent chats on the GIL. Still bound CPU
 # concurrency with a fair queue, and cache identical scoped queries
 # (demo bursts repeat questions) with singleflight.
-import asyncio as _aio
-import copy as _copy
-import time as _time
-
 _RETRIEVAL_SEM = _aio.Semaphore(6)
 _RETRIEVAL_CACHE: dict[str, tuple[float, Any]] = {}
 _RETRIEVAL_INFLIGHT: dict[str, _aio.Future] = {}
@@ -117,17 +116,27 @@ class LexicalReranker(Reranker):
             "কি",
         }
         import re as _re
+
         try:
             from rag.query_normalizer import normalize_query as _nq
+
             _q = _nq(query)
         except Exception:
             _q = query
-        tokens = [t for t in _re.findall(r"[0-9a-z\u0980-\u09ff]+", _q.lower()) if t not in stopwords]
+        tokens = [
+            t for t in _re.findall(r"[0-9a-z\u0980-\u09ff]+", _q.lower()) if t not in stopwords
+        ]
         query_tokens = set(tokens) if tokens else set(_q.lower().split())
 
         for chunk in candidates:
             import re as _re2
-            chunk_tokens = set(_re2.findall(r"[0-9a-z\u0980-\u09ff]+", (chunk.text + " " + chunk.chapter_title + " " + chunk.subsection_title).lower()))
+
+            chunk_tokens = set(
+                _re2.findall(
+                    r"[0-9a-z\u0980-\u09ff]+",
+                    (chunk.text + " " + chunk.chapter_title + " " + chunk.subsection_title).lower(),
+                )
+            )
             overlap_ratio = (
                 len(query_tokens & chunk_tokens) / len(query_tokens) if query_tokens else 0.0
             )
@@ -187,16 +196,22 @@ class ChatRetriever:
         _cache_key = f"{query.strip().lower()}|{sorted((student_profile or {}).items())}|{document_context}|{limit}"
         _hit = _RETRIEVAL_CACHE.get(_cache_key)
         if _hit and _time.monotonic() - _hit[0] < _CACHE_TTL:
-            return _copy.deepcopy(_hit[1])
+            return cast(tuple[list[RetrievedChunk], float], _copy.deepcopy(_hit[1]))
         _inflight = _RETRIEVAL_INFLIGHT.get(_cache_key)
         if _inflight is not None:
-            return _copy.deepcopy(await _inflight)
+            return cast(tuple[list[RetrievedChunk], float], _copy.deepcopy(await _inflight))
         _future: _aio.Future = _aio.get_running_loop().create_future()
         _RETRIEVAL_INFLIGHT[_cache_key] = _future
         try:
             result = await self._retrieve_uncached(
-                query, student_profile, document_context, limit,
-                class_level, subject, chapter_number)
+                query,
+                student_profile,
+                document_context,
+                limit,
+                class_level,
+                subject,
+                chapter_number,
+            )
             if len(_RETRIEVAL_CACHE) >= _CACHE_MAX:
                 _RETRIEVAL_CACHE.pop(next(iter(_RETRIEVAL_CACHE)), None)
             _RETRIEVAL_CACHE[_cache_key] = (_time.monotonic(), _copy.deepcopy(result))
@@ -211,8 +226,14 @@ class ChatRetriever:
             _RETRIEVAL_INFLIGHT.pop(_cache_key, None)
 
     async def _retrieve_uncached(
-        self, query, student_profile, document_context, limit,
-        class_level, subject, chapter_number,
+        self,
+        query: Any,
+        student_profile: Any,
+        document_context: Any,
+        limit: Any,
+        class_level: Any,
+        subject: Any,
+        chapter_number: Any,
     ) -> tuple[list[RetrievedChunk], float]:
         intent = parse_structured_intent(query)
         if intent is not None:
@@ -264,7 +285,9 @@ class ChatRetriever:
                     chapter_title=h["citation"]["chapter_title"],
                     chapter_number=h["citation"]["chapter_number"],
                     printed_page=h["citation"]["printed_page"] or 0,
-                    printed_page_end=h["citation"].get("printed_page_end") or h["citation"]["printed_page"] or 0,
+                    printed_page_end=h["citation"].get("printed_page_end")
+                    or h["citation"]["printed_page"]
+                    or 0,
                     pdf_page_index=0,
                     text=h["text"],
                     score=h["score"],
@@ -301,7 +324,11 @@ class ChatRetriever:
                     and chunk.printed_page == document_context.printed_page
                 ):
                     chunk.score = min(1.0, chunk.score + 0.25)
-        reranked = working if parse_structured_intent(query) else await self.reranker.rerank(query, working)
+        reranked = (
+            working
+            if parse_structured_intent(query)
+            else await self.reranker.rerank(query, working)
+        )
         top = reranked[:limit]
         confidence = round(min(1.0, max(0.0, top[0].score)), 3) if top else 0.0
         return top, confidence

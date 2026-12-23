@@ -17,27 +17,43 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
-_COMMON = {"bangla", "bangla_grammar", "english", "english_grammar",
-           "math", "ict", "bgs", "islam", "hindu", "buddhist",
-           "christian", "physical_education", "career", "arts",
-           "agriculture", "home_science"}
+_COMMON = {
+    "bangla",
+    "bangla_grammar",
+    "english",
+    "english_grammar",
+    "math",
+    "ict",
+    "bgs",
+    "islam",
+    "hindu",
+    "buddhist",
+    "christian",
+    "physical_education",
+    "career",
+    "arts",
+    "agriculture",
+    "home_science",
+}
 _GENERAL_6_8 = _COMMON | {"science", "geography", "history"}
-_SCIENCE = _COMMON | {"higher_math", "physics", "chemistry", "biology",
-                      "science"}
-_COMMERCE = _COMMON | {"accounting", "finance", "business",
-                       "business_org", "economics", "aptitude"}
-_ARTS = _COMMON | {"economics", "civics", "history", "geography",
-                   "logic", "sociology"}
+_SCIENCE = _COMMON | {"higher_math", "physics", "chemistry", "biology", "science"}
+_COMMERCE = _COMMON | {"accounting", "finance", "business", "business_org", "economics", "aptitude"}
+_ARTS = _COMMON | {"economics", "civics", "history", "geography", "logic", "sociology"}
 # Admission: group subjects + GK/aptitude for every track.
 _ADMISSION_EXTRA = {"gk", "aptitude", "general_knowledge"}
 
-_GROUP_MAP = {"science": _SCIENCE, "commerce": _COMMERCE,
-              "business_studies": _COMMERCE, "arts": _ARTS,
-              "humanities": _ARTS}
+_GROUP_MAP = {
+    "science": _SCIENCE,
+    "commerce": _COMMERCE,
+    "business_studies": _COMMERCE,
+    "arts": _ARTS,
+    "humanities": _ARTS,
+}
 
 
 def norm_slug(subject: Any) -> str:
     from core.curriculum.nctb_subjects import normalize_subject_slug
+
     return normalize_subject_slug(str(subject or "")) or ""
 
 
@@ -59,22 +75,24 @@ def group_subjects(class_level: int | None, group: str | None) -> set[str] | Non
     return allowed
 
 
-def allowed_subjects(state: dict[str, Any] | None,
-                     class_level: int | None = None) -> set[str] | None:
+def allowed_subjects(
+    state: dict[str, Any] | None, class_level: int | None = None
+) -> set[str] | None:
     """Selected syllabus subjects win; else group map; else None."""
     if state:
-        selected = {norm_slug(t.get("subject_slug") or t.get("subject"))
-                    for t in state.get("topics") or []}
+        selected = {
+            norm_slug(t.get("subject_slug") or t.get("subject")) for t in state.get("topics") or []
+        }
         selected.discard("")
         # Only trust the selection when it covers the student's class;
         # browsing another class falls back to the group map.
-        if selected and (class_level is None
-                         or class_level == state.get("class_level")
-                         or (class_level in (9, 10)
-                             and state.get("class_level") in (9, 10))):
+        if selected and (
+            class_level is None
+            or class_level == state.get("class_level")
+            or (class_level in (9, 10) and state.get("class_level") in (9, 10))
+        ):
             return selected
-        return group_subjects(class_level or state.get("class_level"),
-                              state.get("group"))
+        return group_subjects(class_level or state.get("class_level"), state.get("group"))
     return group_subjects(class_level, None)
 
 
@@ -84,12 +102,10 @@ def subject_allowed(subject: Any, allowed: set[str] | None) -> bool:
     slug = norm_slug(subject)
     if not slug:
         return False
-    return any(slug == a or slug.startswith(a + "_")
-               or a.startswith(slug + "_") for a in allowed)
+    return any(slug == a or slug.startswith(a + "_") or a.startswith(slug + "_") for a in allowed)
 
 
-def routine_targets(state: dict[str, Any] | None,
-                    today: date) -> list[dict[str, Any]]:
+def routine_targets(state: dict[str, Any] | None, today: date) -> list[dict[str, Any]]:
     """Ordered match targets with basis + weight (strongest first)."""
     if not state:
         return []
@@ -137,34 +153,46 @@ def routine_targets(state: dict[str, Any] | None,
     return targets
 
 
-def match_score(item: dict[str, Any], targets: list[dict[str, Any]],
-                class_level: int | None) -> tuple[int, str | None]:
+def match_score(
+    item: dict[str, Any], targets: list[dict[str, Any]], class_level: int | None
+) -> tuple[int, str | None]:
     """Best (score, basis) of a card/note against routine targets.
 
     Subject must be compatible; chapter/topic title must actually
     match (exact/containment via the curriculum title bridge)."""
     from core.curriculum.nctb_subjects import (
-        chapter_number_score, parse_chapter_number, title_match_score,
-        topic_title_candidates)
+        chapter_number_score,
+        parse_chapter_number,
+        title_match_score,
+        topic_title_candidates,
+    )
 
     item_subject = norm_slug(item.get("subject"))
     best_score, best_basis = 0, None
     for t in targets:
         t_subject = norm_slug(t.get("subject_slug") or t.get("subject"))
-        if t_subject and item_subject and not (
+        if (
+            t_subject
+            and item_subject
+            and not (
                 t_subject == item_subject
                 or item_subject.startswith(t_subject + "_")
-                or t_subject.startswith(item_subject + "_")):
+                or t_subject.startswith(item_subject + "_")
+            )
+        ):
             continue
         candidates = topic_title_candidates(t, class_level)
         score = title_match_score(
-            candidates, item.get("chapter"),
-            [item.get("topic"), item.get("part"), item.get("title")])
+            candidates,
+            str(item.get("chapter") or ""),
+            [item.get("topic"), item.get("part"), item.get("title")],
+        )
         number = parse_chapter_number(
             t.get("topic_id") or t.get("id"),
-            t.get("chapter") or t.get("title"), t.get("chapter_number"))
-        score += chapter_number_score(number, item.get("chapter_number"),
-                                      item.get("chapter"))
+            t.get("chapter") or t.get("title"),
+            t.get("chapter_number"),
+        )
+        score += chapter_number_score(number, item.get("chapter_number"), item.get("chapter"))
         if score <= 0:
             continue
         total = int(t.get("_weight") or 0) + min(score, 30)
@@ -173,10 +201,9 @@ def match_score(item: dict[str, Any], targets: list[dict[str, Any]],
     return best_score, best_basis
 
 
-def order_personalized(items: list[dict[str, Any]],
-                       state: dict[str, Any] | None,
-                       class_level: int | None,
-                       today: date) -> list[dict[str, Any]]:
+def order_personalized(
+    items: list[dict[str, Any]], state: dict[str, Any] | None, class_level: int | None, today: date
+) -> list[dict[str, Any]]:
     """Attach _match_score/_basis and sort strongest basis first."""
     targets = routine_targets(state, today)
     if not targets:
@@ -184,14 +211,16 @@ def order_personalized(items: list[dict[str, Any]],
     # Bucket targets by subject so big note lists stay fast.
     by_subject: dict[str, list[dict[str, Any]]] = {}
     for t in targets:
-        by_subject.setdefault(
-            norm_slug(t.get("subject_slug") or t.get("subject")), []).append(t)
+        by_subject.setdefault(norm_slug(t.get("subject_slug") or t.get("subject")), []).append(t)
     scored = []
     for item in items:
         slug = norm_slug(item.get("subject"))
-        pool = [t for s, ts in by_subject.items()
-                if not s or s == slug or slug.startswith(s + "_")
-                or s.startswith(slug + "_") for t in ts]
+        pool = [
+            t
+            for s, ts in by_subject.items()
+            if not s or s == slug or slug.startswith(s + "_") or s.startswith(slug + "_")
+            for t in ts
+        ]
         score, basis = match_score(item, pool, class_level) if pool else (0, None)
         scored.append({**item, "_match_score": score, "_basis": basis})
     scored.sort(key=lambda x: -x["_match_score"])
@@ -204,10 +233,12 @@ async def load_state(db: Any, student_id: Any) -> dict[str, Any] | None:
         from sqlalchemy import select
 
         from core.planner.models import StudentStudySettings
-        row = (await db.execute(
-            select(StudentStudySettings).where(
-                StudentStudySettings.student_id == student_id)
-        )).scalar_one_or_none()
+
+        row = (
+            await db.execute(
+                select(StudentStudySettings).where(StudentStudySettings.student_id == student_id)
+            )
+        ).scalar_one_or_none()
         if row is None:
             return None
         return (row.ai_adjustments or {}).get("study_loop_v1")

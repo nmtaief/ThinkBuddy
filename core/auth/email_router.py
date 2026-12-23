@@ -133,7 +133,10 @@ async def register_with_email(
     if email.endswith(_DEMO_EMAIL_SUFFIX):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail={"code": "EMAIL_EXISTS", "message": "An account with this email already exists."},
+            detail={
+                "code": "EMAIL_EXISTS",
+                "message": "An account with this email already exists.",
+            },
         )
     if payload.role not in ("student", "parent"):
         raise HTTPException(
@@ -154,7 +157,10 @@ async def register_with_email(
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail={"code": "EMAIL_EXISTS", "message": "An account with this email already exists."},
+            detail={
+                "code": "EMAIL_EXISTS",
+                "message": "An account with this email already exists.",
+            },
         )
 
     pw_hash = await hash_password(payload.password)
@@ -176,7 +182,10 @@ async def register_with_email(
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail={"code": "EMAIL_EXISTS", "message": "An account with this email already exists."},
+            detail={
+                "code": "EMAIL_EXISTS",
+                "message": "An account with this email already exists.",
+            },
         ) from None
 
     tokens = await _issue_session_tokens(db, user)
@@ -318,9 +327,7 @@ async def request_password_reset(
         await db.commit()
         logger.info("password_reset_requested", extra={"user_id": str(user.id)})
 
-    return {
-        "message": "If an account with that verified email exists, a reset link has been sent."
-    }
+    return {"message": "If an account with that verified email exists, a reset link has been sent."}
 
 
 @router.post("/auth/password/reset-confirm")
@@ -363,9 +370,7 @@ async def confirm_password_reset(
             detail={"code": "INVALID_RESET_TOKEN", "message": "Invalid or expired reset token."},
         )
 
-    user = (
-        await db.execute(select(User).where(User.id == reset_row.user_id))
-    ).scalar_one_or_none()
+    user = (await db.execute(select(User).where(User.id == reset_row.user_id))).scalar_one_or_none()
     if user is None or user.is_demo:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

@@ -10,13 +10,13 @@ from core.chat.math_engine import parse_math_query, lookup_math_item
 async def test_pilot2_lookups():
     test_cases = [
         # (query, default_class, current_chapter, expected_status, exp_q, exp_has_figure)
-        ("chapter 9 er 4 no", 8, None, "single_match", 4, True),
+        ("math chapter 9 er 4 no", 8, None, "single_match", 4, True),
         ("অনুশীলনী ৯ এর ১১ নং", 8, None, "single_match", 11, True),
-        ("chapter 11 er 10 no", 8, None, "single_match", 10, True),
+        ("math chapter 11 er 10 no", 8, None, "single_match", 10, True),
         ("অনুশীলনী ১১ এর ১ নং", 8, None, "multiple_matches", 1, False), # 1(ক), 1(খ), 1(গ) chips
-        ("chapter 9 er 1 no", 9, None, "single_match", 1, False), # Higher Math Ch 9
-        ("chapter 3 er 7 no", 9, None, "single_match", 7, False), # General Math Ch 3.1
-        ("page 49 er 5 no", 9, None, "single_match", 5, False), # Page 49 Q5: x - 1/x = 4
+        ("math chapter 9 er 1 no", 9, None, "single_match", 1, False), # Higher Math Ch 9
+        ("math chapter 3 er 7 no", 9, None, "single_match", 7, False), # General Math Ch 3.1
+        ("math page 49 er 5 no", 9, None, "single_match", 5, False), # Page 49 Q5: x - 1/x = 4
     ]
 
     async with AsyncSessionLocal() as session:

@@ -156,7 +156,7 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
 T = TypeVar("T")
 
 
-async def with_db_retry(
+async def with_db_retry[T](
     fn: Callable[[], Awaitable[T]],
     *,
     attempts: int = 3,

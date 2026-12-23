@@ -53,8 +53,7 @@ def assert_buddy_allowed(current_user: User) -> None:
     if getattr(current_user, "is_demo", False):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "DEMO_BUDDY_LOGIN_REQUIRED",
-                    "message": DEMO_BUDDY_MESSAGE},
+            detail={"code": "DEMO_BUDDY_LOGIN_REQUIRED", "message": DEMO_BUDDY_MESSAGE},
         )
 
 
@@ -334,5 +333,4 @@ async def video_hints_search(
 ) -> dict[str, Any]:
     from core.chat.video_hints import search_video_hints
 
-    return {"query": q,
-            "matches": search_video_hints(q, class_level, subject, limit)}
+    return {"query": q, "matches": search_video_hints(q, class_level, subject, limit)}

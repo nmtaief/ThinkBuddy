@@ -20,6 +20,7 @@ import secrets
 import unicodedata
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -99,9 +100,12 @@ class QuizBuilderService:
         if mode == "practice":
             try:
                 from core.quiz.seed_bank import (
-                    ensure_class6_10_qbank, ensure_drive_qbank,
-                    ensure_hsc_qbank, ensure_open_qbanks,
+                    ensure_class6_10_qbank,
+                    ensure_drive_qbank,
+                    ensure_hsc_qbank,
+                    ensure_open_qbanks,
                 )
+
                 if class_level is not None and class_level >= 11:
                     # HSC/admission items live in shards; seed them into
                     # the practice pool or 11/12 serve 0 and 13 serves SSC.
@@ -121,8 +125,11 @@ class QuizBuilderService:
         # its last-resort tiers silently served other subjects.
         allowed_pools = [mode, "both"]
         from core.quiz.topic_bank import (
-            chapter_tokens, class_level_values, subject_slugs,
+            chapter_tokens,
+            class_level_values,
+            subject_slugs,
         )
+
         slugs = subject_slugs(subject)
         class_values = class_level_values(class_level)
         tokens = chapter_tokens(chapter)
@@ -137,16 +144,22 @@ class QuizBuilderService:
                     chapter_name = chapter_name.rsplit(sep, 1)[-1].strip()
                     break
             chapter_name = re.sub(
-                r"^(?:chapter|ch|অধ্যায়|অধ্যায়)\s*[0-9০-৯]+\s*[:.\-–]?\s*",
-                "", chapter_name, flags=re.I).strip()
+                r"^(?:chapter|ch|অধ্যায়|অধ্যায়)\s*[0-9০-৯]+\s*[:.\-–]?\s*", "", chapter_name, flags=re.I
+            ).strip()
             if len(chapter_name) < 3 or chapter_name.isdigit():
                 chapter_name = ""
         self.last_matched_scope = None
         self.last_scope_counts = {}
 
-        def _stmt(*, use_chapter: bool, use_class: bool, use_language: bool,
-                  use_level_board: bool, use_concept: bool = True,
-                  exact_chapter: bool = False):
+        def _stmt(
+            *,
+            use_chapter: bool,
+            use_class: bool,
+            use_language: bool,
+            use_level_board: bool,
+            use_concept: bool = True,
+            exact_chapter: bool = False,
+        ) -> Any:
             stmt = select(Question).where(
                 Question.review_status == "approved",
                 Question.type.in_(["mcq", "short"]),
@@ -165,17 +178,13 @@ class QuizBuilderService:
             if use_level_board and board:
                 stmt = stmt.where(Question.rubric["board"].astext == "true")
             if use_class and class_values:
-                stmt = stmt.where(
-                    Question.rubric["class_level"].astext.in_(class_values))
+                stmt = stmt.where(Question.rubric["class_level"].astext.in_(class_values))
             if exact_chapter and chapter_name:
-                stmt = stmt.where(
-                    Question.rubric["chapter"].astext.ilike(
-                        f"%{chapter_name}%"))
+                stmt = stmt.where(Question.rubric["chapter"].astext.ilike(f"%{chapter_name}%"))
             elif use_chapter and tokens:
-                stmt = stmt.where(or_(*[
-                    Question.rubric["chapter"].astext.ilike(f"%{tok}%")
-                    for tok in tokens
-                ]))
+                stmt = stmt.where(
+                    or_(*[Question.rubric["chapter"].astext.ilike(f"%{tok}%") for tok in tokens])
+                )
             return stmt
 
         candidates: list[Question] = []
@@ -191,49 +200,102 @@ class QuizBuilderService:
                 for use_level_board in (True, False):
                     lb = "" if use_level_board or not (level or board) else "+level_relaxed"
                     if chapter_name and class_values:
-                        tiers.append((f"exact-chapter+class{lb}{suffix}", dict(
-                            use_chapter=True, use_class=True,
-                            use_language=use_language,
-                            use_level_board=use_level_board,
-                            use_concept=False, exact_chapter=True)))
+                        tiers.append(
+                            (
+                                f"exact-chapter+class{lb}{suffix}",
+                                {
+                                    "use_chapter": True,
+                                    "use_class": True,
+                                    "use_language": use_language,
+                                    "use_level_board": use_level_board,
+                                    "use_concept": False,
+                                    "exact_chapter": True,
+                                },
+                            )
+                        )
                     elif chapter_name:
-                        tiers.append((f"exact-chapter{lb}{suffix}", dict(
-                            use_chapter=True, use_class=False,
-                            use_language=use_language,
-                            use_level_board=use_level_board,
-                            use_concept=False, exact_chapter=True)))
+                        tiers.append(
+                            (
+                                f"exact-chapter{lb}{suffix}",
+                                {
+                                    "use_chapter": True,
+                                    "use_class": False,
+                                    "use_language": use_language,
+                                    "use_level_board": use_level_board,
+                                    "use_concept": False,
+                                    "exact_chapter": True,
+                                },
+                            )
+                        )
                     if tokens and class_values:
-                        tiers.append((f"chapter+class{lb}{suffix}", dict(
-                            use_chapter=True, use_class=True,
-                            use_language=use_language,
-                            use_level_board=use_level_board,
-                            use_concept=False)))
+                        tiers.append(
+                            (
+                                f"chapter+class{lb}{suffix}",
+                                {
+                                    "use_chapter": True,
+                                    "use_class": True,
+                                    "use_language": use_language,
+                                    "use_level_board": use_level_board,
+                                    "use_concept": False,
+                                },
+                            )
+                        )
                     elif tokens:
-                        tiers.append((f"chapter{lb}{suffix}", dict(
-                            use_chapter=True, use_class=False,
-                            use_language=use_language,
-                            use_level_board=use_level_board,
-                            use_concept=False)))
+                        tiers.append(
+                            (
+                                f"chapter{lb}{suffix}",
+                                {
+                                    "use_chapter": True,
+                                    "use_class": False,
+                                    "use_language": use_language,
+                                    "use_level_board": use_level_board,
+                                    "use_concept": False,
+                                },
+                            )
+                        )
                     if class_values:
-                        tiers.append((f"subject+class{lb}{suffix}", dict(
-                            use_chapter=False, use_class=True,
-                            use_language=use_language,
-                            use_level_board=use_level_board,
-                            use_concept=False)))
+                        tiers.append(
+                            (
+                                f"subject+class{lb}{suffix}",
+                                {
+                                    "use_chapter": False,
+                                    "use_class": True,
+                                    "use_language": use_language,
+                                    "use_level_board": use_level_board,
+                                    "use_concept": False,
+                                },
+                            )
+                        )
                     elif slugs:
-                        tiers.append((f"subject{lb}{suffix}", dict(
-                            use_chapter=False, use_class=False,
-                            use_language=use_language,
-                            use_level_board=use_level_board,
-                            use_concept=False)))
+                        tiers.append(
+                            (
+                                f"subject{lb}{suffix}",
+                                {
+                                    "use_chapter": False,
+                                    "use_class": False,
+                                    "use_language": use_language,
+                                    "use_level_board": use_level_board,
+                                    "use_concept": False,
+                                },
+                            )
+                        )
                     if not (level or board):
                         break
                 if not language:
                     break
             if not tiers and (concept_ids or chapter_ids):
-                tiers.append(("exact", dict(
-                    use_chapter=False, use_class=False, use_language=True,
-                    use_level_board=False, use_concept=True)))
+                tiers.append(
+                    (
+                        "exact",
+                        {
+                            "use_chapter": False,
+                            "use_class": False,
+                            "use_language": True,
+                            "use_level_board": False,
+                            "use_concept": True,
+                        },
+                    )
+                )
             seen_ids: set[uuid.UUID] = set()
             seen_stems: set[str] = set()
             for scope, kw in tiers:
@@ -244,46 +306,61 @@ class QuizBuilderService:
                 for q in (await self.db.execute(stmt)).scalars().all():
                     stem = q.stem or {}
                     text = stem.get("text") or stem.get("question") or str(stem)
-                    key = re.sub(r"[^0-9a-z\u0980-\u09ff]+", " ",
-                                 unicodedata.normalize("NFC", str(text)).lower()).strip()
+                    key = re.sub(
+                        r"[^0-9a-z\u0980-\u09ff]+",
+                        " ",
+                        unicodedata.normalize("NFC", str(text)).lower(),
+                    ).strip()
                     if q.id not in seen_ids and key not in seen_stems:
                         seen_ids.add(q.id)
                         seen_stems.add(key)
                         candidates.append(q)
                 if len(candidates) > _before:
                     self.last_scope_counts[scope] = (
-                        self.last_scope_counts.get(scope, 0)
-                        + len(candidates) - _before)
+                        self.last_scope_counts.get(scope, 0) + len(candidates) - _before
+                    )
                 if candidates:
                     self.last_matched_scope = scope
             if not candidates:
                 self.last_matched_scope = "none"
         else:
-            stmt = _stmt(use_chapter=True, use_class=True, use_language=True,
-                         use_level_board=True)
+            stmt = _stmt(use_chapter=True, use_class=True, use_language=True, use_level_board=True)
             if mode == "practice":
                 stmt = stmt.order_by(func.random()).limit(300)
             candidates = list((await self.db.execute(stmt)).scalars().all())
             if candidates:
                 self.last_matched_scope = "exact" if (chapter_ids or concept_ids) else "any"
 
-        if not candidates and mode == "practice" and not (
-                subject or level or board or chapter or class_level
-                or concept_ids or chapter_ids):
+        if (
+            not candidates
+            and mode == "practice"
+            and not (
+                subject or level or board or chapter or class_level or concept_ids or chapter_ids
+            )
+        ):
             # Generic practice with no topic constraint at all: fill the
             # curated seed once, then re-query (language first, then any).
             from core.quiz.seed_bank import ensure_practice_seed
 
             await ensure_practice_seed(db=self.db)
             for use_language in (True, False):
-                stmt3 = _stmt(use_chapter=False, use_class=False,
-                              use_language=use_language, use_level_board=False)
-                candidates = list(
-                    (await self.db.execute(stmt3)).scalars().all())
+                stmt3 = _stmt(
+                    use_chapter=False,
+                    use_class=False,
+                    use_language=use_language,
+                    use_level_board=False,
+                )
+                candidates = list((await self.db.execute(stmt3)).scalars().all())
                 if candidates:
                     self.last_matched_scope = "generic"
                     break
-        if not candidates and mode != "practice" and not chapter_ids and not concept_ids and not language:
+        if (
+            not candidates
+            and mode != "practice"
+            and not chapter_ids
+            and not concept_ids
+            and not language
+        ):
             fallback_res = await self.db.execute(
                 select(Question)
                 .where(
@@ -315,6 +392,7 @@ class QuizBuilderService:
             norm = unicodedata.normalize("NFC", str(text)).lower()
             norm = re.sub(r"[^0-9a-z\u0980-\u09ff]+", " ", norm).strip()
             return norm or str(q.id)
+
         _seen_stems: set[str] = set()
         _deduped: list[Question] = []
         for q in candidates:
@@ -414,8 +492,7 @@ class QuizBuilderService:
                 else:
                     standalones_list.append(q)
 
-            if mode == "practice" and self.last_matched_scope not in (
-                    None, "any", "generic"):
+            if mode == "practice" and self.last_matched_scope not in (None, "any", "generic"):
                 # Tier order is priority order (chapter before subject
                 # top-up, already random within tier): take the first
                 # question_count so chapter questions are not diluted

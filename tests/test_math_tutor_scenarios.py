@@ -27,7 +27,7 @@ async def test_scenario_a_student_disagrees_with_stored_answer():
     """Verify tutor defends verified answer and dynamically diagnoses student's own working."""
     async with AsyncSessionLocal() as session:
         # SSC General Math Ch 3.1 Q5: x - 1/x = 4 => x^4 + 1/x^4 = 322
-        intent = parse_math_query("chapter 3 er 5 no", default_class=9)
+        intent = parse_math_query("math chapter 3 er 5 no", default_class=9)
         res = await lookup_math_item(session, intent)
         assert res.status == "single_match"
         assert res.item is not None
@@ -67,7 +67,7 @@ async def test_scenario_b_student_gives_wrong_answer():
     """Verify tutor corrects misconception with pedagogical constructive feedback."""
     async with AsyncSessionLocal() as session:
         # Class 8 Ch 1 Q2: ১ থেকে ১০০ এর মধ্যে মৌলিক সংখ্যা কয়টি? (Ans: ২৫)
-        intent = parse_math_query("chapter 1 er 2 no", default_class=8)
+        intent = parse_math_query("math chapter 1 er 2 no", default_class=8)
         res = await lookup_math_item(session, intent)
         assert res.status == "single_match"
         item = res.item

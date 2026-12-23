@@ -31,13 +31,13 @@ import logging
 import os
 import threading
 import uuid
-from datetime import date, datetime
+from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -53,11 +53,9 @@ router = APIRouter(tags=["Study Notes"])
 
 _DATA_DIR = Path(__file__).resolve().parent / "data"
 _MANIFEST_CACHE: dict[str, Any] = {}
-_SHARD_CACHE: "collections.OrderedDict[int, dict[str, dict[str, Any]]]" = (
-    collections.OrderedDict())
+_SHARD_CACHE: collections.OrderedDict[int, dict[str, dict[str, Any]]] = collections.OrderedDict()
 _SHARD_LOCK = threading.Lock()
-_POLISH_MEM_CACHE: "collections.OrderedDict[str, dict[str, Any]]" = (
-    collections.OrderedDict())
+_POLISH_MEM_CACHE: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
 _POLISH_MEM_MAX = 128
 POLISH_KEY = "notes_polish_v1"
 POLISH_DAILY_LIMIT = 5
@@ -81,22 +79,27 @@ def shard_class(class_level: int | None) -> int | None:
 
 def load_manifest() -> dict[str, Any]:
     """Load and cache the manifest; empty structure if it is missing."""
-    path = Path(os.getenv("STUDY_NOTES_MANIFEST_PATH")
-                or _data_dir() / "study_notes_manifest.json")
+    path = Path(os.getenv("STUDY_NOTES_MANIFEST_PATH") or _data_dir() / "study_notes_manifest.json")
     if _MANIFEST_CACHE.get("path") == str(path) and "manifest" in _MANIFEST_CACHE:
         _schedule_notes_unload()
-        return _MANIFEST_CACHE["manifest"]
-    manifest: dict[str, Any] = {"version": 1, "note_count": 0,
-                                "summaries": [], "structure": {},
-                                "by_class": {}, "shards": {}}
+        return cast(dict[str, Any], _MANIFEST_CACHE["manifest"])
+    manifest: dict[str, Any] = {
+        "version": 1,
+        "note_count": 0,
+        "summaries": [],
+        "structure": {},
+        "by_class": {},
+        "shards": {},
+    }
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(payload, dict) and isinstance(payload.get("summaries"), list):
             manifest = payload
     except Exception:
         logger.exception("study notes manifest failed to load from %s", path)
-    manifest["_by_id"] = {s["id"]: s for s in manifest.get("summaries") or []
-                          if isinstance(s, dict) and s.get("id")}
+    manifest["_by_id"] = {
+        s["id"]: s for s in manifest.get("summaries") or [] if isinstance(s, dict) and s.get("id")
+    }
     _MANIFEST_CACHE["path"] = str(path)
     _MANIFEST_CACHE["manifest"] = manifest
     _schedule_notes_unload()
@@ -112,10 +115,9 @@ def _schedule_notes_unload() -> None:
                 _SHARD_CACHE.clear()
             _MANIFEST_CACHE.pop("manifest", None)
 
-        schedule_idle_unload(
-            "study-notes", idle_ttl("STUDY_NOTES_IDLE_SECONDS", 900), _unload)
-    except Exception:
-        pass
+        schedule_idle_unload("study-notes", idle_ttl("STUDY_NOTES_IDLE_SECONDS", 900), _unload)
+    except Exception as _exc:
+        logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
 
 def summaries() -> list[dict[str, Any]]:
@@ -132,7 +134,8 @@ def _shard_capacity() -> int:
 def load_shard(class_level: int) -> dict[str, dict[str, Any]]:
     """Decode one class shard (id -> full note), LRU-capped for RAM."""
     cls = shard_class(class_level)
-    assert cls is not None
+    if cls is None:
+        return {}
     with _SHARD_LOCK:
         cached = _SHARD_CACHE.get(cls)
         if cached is not None:
@@ -183,15 +186,16 @@ def _subject_compat(note_subject: Any, raw_subject: Any) -> bool:
         return True
     if not note_slug:
         return False
-    return (slug == note_slug or note_slug.startswith(slug + "_")
-            or slug.startswith(note_slug + "_"))
+    return slug == note_slug or note_slug.startswith(slug + "_") or slug.startswith(note_slug + "_")
 
 
-def filter_summaries(class_level: int | None = None,
-                     subject: str | None = None,
-                     chapter: str | None = None,
-                     part: str | None = None,
-                     q: str | None = None) -> list[dict[str, Any]]:
+def filter_summaries(
+    class_level: int | None = None,
+    subject: str | None = None,
+    chapter: str | None = None,
+    part: str | None = None,
+    q: str | None = None,
+) -> list[dict[str, Any]]:
     """Filter the summaries index only; no shard is decoded for a list."""
     cls = shard_class(class_level)
     slug = _norm_subject(subject)
@@ -213,9 +217,9 @@ def filter_summaries(class_level: int | None = None,
         if part_norm and part_norm not in _norm(s.get("part")):
             continue
         if tokens:
-            haystack = " ".join(_norm(s.get(k)) for k in
-                                ("title", "chapter", "part", "subject",
-                                 "book_name"))
+            haystack = " ".join(
+                _norm(s.get(k)) for k in ("title", "chapter", "part", "subject", "book_name")
+            )
             if not all(t in haystack for t in tokens):
                 continue
         out.append(s)
@@ -226,8 +230,7 @@ def meta_payload(class_level: int | None) -> dict[str, Any]:
     manifest = load_manifest()
     structure = manifest.get("structure") or {}
     cls = shard_class(class_level)
-    subjects_by_class = {
-        c: sorted(subs) for c, subs in structure.items()}
+    subjects_by_class = {c: sorted(subs) for c, subs in structure.items()}
     return {
         "dataset": manifest.get("dataset", "thinkbuddy-study-notes"),
         "version": manifest.get("version", 1),
@@ -260,19 +263,22 @@ def excerpt_from_markdown(markdown: str, max_chars: int = 600) -> str:
         if len(bullets) >= 4:
             break
     if not bullets:
-        bullets = [ln.strip()[2:].strip()
-                   for ln in (markdown or "").splitlines()
-                   if ln.strip().startswith("- ")][:3]
+        bullets = [
+            ln.strip()[2:].strip()
+            for ln in (markdown or "").splitlines()
+            if ln.strip().startswith("- ")
+        ][:3]
     text = " • ".join(b for b in bullets if b)
     if len(text) > max_chars:
         text = text[:max_chars].rsplit(" ", 1)[0].rstrip(" ,;") + "…"
     return text
 
 
-def match_note_for_topic(topic: dict[str, Any],
-                         class_level: int | None,
-                         exclude_ids: set[str] | None = None,
-                         ) -> dict[str, Any] | None:
+def match_note_for_topic(
+    topic: dict[str, Any],
+    class_level: int | None,
+    exclude_ids: set[str] | None = None,
+) -> dict[str, Any] | None:
     """Best summary for one study-loop topic / quiz mistake, else None.
 
     Subject must be compatible; the topic/chapter title must match a
@@ -284,13 +290,17 @@ def match_note_for_topic(topic: dict[str, Any],
     if not title and not subject:
         return None
     from core.curriculum.nctb_subjects import (
-        parse_chapter_number, title_match_score, topic_title_candidates)
+        parse_chapter_number,
+        title_match_score,
+        topic_title_candidates,
+    )
 
     candidates = topic_title_candidates(topic, class_level)
     number = parse_chapter_number(
         topic.get("topic_id") or topic.get("id"),
         topic.get("chapter") or topic.get("title"),
-        topic.get("chapter_number"))
+        topic.get("chapter_number"),
+    )
     cls = shard_class(class_level)
     best: tuple[int, int, dict[str, Any]] | None = None
     for idx, s in enumerate(summaries()):
@@ -300,11 +310,10 @@ def match_note_for_topic(topic: dict[str, Any],
             continue
         if subject and not _subject_compat(s.get("subject"), subject):
             continue
-        score = title_match_score(candidates, s.get("chapter"),
-                                  [s.get("part")])
+        score = title_match_score(candidates, str(s.get("chapter") or ""), [s.get("part")])
         from core.curriculum.nctb_subjects import chapter_number_score
-        score += chapter_number_score(number, s.get("chapter_number"),
-                                      s.get("chapter"))
+
+        score += chapter_number_score(number, s.get("chapter_number"), s.get("chapter"))
         if candidates and score == 0:
             continue
         if not s.get("thin"):
@@ -315,10 +324,9 @@ def match_note_for_topic(topic: dict[str, Any],
     return best[2] if best and best[0] > 0 else None
 
 
-def matched_note_excerpts(topics: list[dict[str, Any]],
-                          class_level: int | None,
-                          limit: int = 3,
-                          max_chars: int = 600) -> list[dict[str, Any]]:
+def matched_note_excerpts(
+    topics: list[dict[str, Any]], class_level: int | None, limit: int = 3, max_chars: int = 600
+) -> list[dict[str, Any]]:
     """Up to `limit` matched notes with excerpts (daily-note embedding)."""
     out: list[dict[str, Any]] = []
     used: set[str] = set()
@@ -330,25 +338,26 @@ def matched_note_excerpts(topics: list[dict[str, Any]],
             continue
         used.add(summary["id"])
         note = get_note(summary["id"]) or {}
-        out.append({
-            "note_id": summary["id"],
-            "title": summary.get("title"),
-            "subject": summary.get("subject"),
-            "chapter": summary.get("chapter"),
-            "part": summary.get("part"),
-            "class": summary.get("class"),
-            "class_label": summary.get("class_label"),
-            "thin": bool(summary.get("thin")),
-            "source_pages": summary.get("source_pages") or [],
-            "excerpt": excerpt_from_markdown(note.get("markdown", ""),
-                                             max_chars),
-        })
+        out.append(
+            {
+                "note_id": summary["id"],
+                "title": summary.get("title"),
+                "subject": summary.get("subject"),
+                "chapter": summary.get("chapter"),
+                "part": summary.get("part"),
+                "class": summary.get("class"),
+                "class_label": summary.get("class_label"),
+                "thin": bool(summary.get("thin")),
+                "source_pages": summary.get("source_pages") or [],
+                "excerpt": excerpt_from_markdown(note.get("markdown", ""), max_chars),
+            }
+        )
     return out
 
 
-def matched_full_notes(topics: list[dict[str, Any]],
-                       class_level: int | None,
-                       limit: int = 3) -> list[dict[str, Any]]:
+def matched_full_notes(
+    topics: list[dict[str, Any]], class_level: int | None, limit: int = 3
+) -> list[dict[str, Any]]:
     """Matched notes with FULL markdown (daily-note topic sections)."""
     out: list[dict[str, Any]] = []
     used: set[str] = set()
@@ -360,31 +369,35 @@ def matched_full_notes(topics: list[dict[str, Any]],
             continue
         used.add(summary["id"])
         note = get_note(summary["id"]) or {}
-        out.append({
-            "note_id": summary["id"], "title": summary.get("title"),
-            "subject": summary.get("subject"),
-            "chapter": summary.get("chapter"), "part": summary.get("part"),
-            "class": summary.get("class"),
-            "class_label": summary.get("class_label"),
-            "thin": bool(summary.get("thin")),
-            "source_pages": summary.get("source_pages") or [],
-            "markdown": note.get("markdown", ""),
-            "excerpt": excerpt_from_markdown(note.get("markdown", ""), 600),
-            "task_title": topic.get("title"), "task_reason": topic.get("reason"),
-            "task_kind": topic.get("kind"), "task_minutes": topic.get("minutes"),
-        })
+        out.append(
+            {
+                "note_id": summary["id"],
+                "title": summary.get("title"),
+                "subject": summary.get("subject"),
+                "chapter": summary.get("chapter"),
+                "part": summary.get("part"),
+                "class": summary.get("class"),
+                "class_label": summary.get("class_label"),
+                "thin": bool(summary.get("thin")),
+                "source_pages": summary.get("source_pages") or [],
+                "markdown": note.get("markdown", ""),
+                "excerpt": excerpt_from_markdown(note.get("markdown", ""), 600),
+                "task_title": topic.get("title"),
+                "task_reason": topic.get("reason"),
+                "task_kind": topic.get("kind"),
+                "task_minutes": topic.get("minutes"),
+            }
+        )
     return out
 
 
-def sample_note_excerpts(class_level: int = 9,
-                         limit: int = 3) -> list[dict[str, Any]]:
+def sample_note_excerpts(class_level: int = 9, limit: int = 3) -> list[dict[str, Any]]:
     """Deterministic demo sample: first non-thin notes of a few subjects."""
     topics = [{"subject": s, "title": ""} for s in ("physics", "math", "bangla")]
     picked = matched_note_excerpts(topics, class_level, limit)
     if picked:
         return picked
-    return matched_note_excerpts([{"subject": "science", "title": ""}],
-                                 class_level, limit)
+    return matched_note_excerpts([{"subject": "science", "title": ""}], class_level, limit)
 
 
 # ---------------------------------------------------------------------------
@@ -401,17 +414,20 @@ async def study_notes_meta(
     effective = class_level or current_user.class_level or (9 if is_demo else None)
     payload = meta_payload(effective)
     if not is_demo:
-        from core.revision.personalization import (
-            allowed_subjects, load_state, subject_allowed)
+        from core.revision.personalization import allowed_subjects, load_state, subject_allowed
+
         state = await load_state(db, current_user.id)
         allowed = allowed_subjects(state, effective)
         if allowed is not None:
             payload["structure"] = {
-                k: v for k, v in (payload.get("structure") or {}).items()
-                if subject_allowed(k, allowed)}
+                k: v
+                for k, v in (payload.get("structure") or {}).items()
+                if subject_allowed(k, allowed)
+            }
             payload["subjects_by_class"] = {
                 c: [x for x in subs if subject_allowed(x, allowed)]
-                for c, subs in (payload.get("subjects_by_class") or {}).items()}
+                for c, subs in (payload.get("subjects_by_class") or {}).items()
+            }
             payload["group"] = (state or {}).get("group")
             payload["personalized"] = bool(state)
     payload["default_class"] = effective
@@ -440,47 +456,63 @@ async def list_study_notes(
     allowed = None
     if not getattr(current_user, "is_demo", False):
         from core.revision.personalization import (
-            allowed_subjects, load_state, order_personalized,
-            subject_allowed)
+            allowed_subjects,
+            load_state,
+            order_personalized,
+            subject_allowed,
+        )
+
         state = await load_state(db, current_user.id)
         if effective is None:
             effective = (state or {}).get("class_level") or current_user.class_level
         allowed = allowed_subjects(state, effective)
     else:
-        from core.revision.personalization import (
-            order_personalized, subject_allowed)
+        from core.revision.personalization import order_personalized, subject_allowed
     if effective is not None and effective >= 11:
         from core.hsc.router import hsc_notes
+
         rows = hsc_notes(effective, subject, q)
         if allowed is not None:
             rows = [n for n in rows if subject_allowed(n.get("subject"), allowed)]
         if state and offset == 0 and not subject and not q:
             rows = order_personalized(
-                rows, state, effective,
-                datetime.now(ZoneInfo("Asia/Dhaka")).date())
-        items = [{**{k: v for k, v in n.items() if k != "markdown"},
-                  "basis": n.get("_basis")}
-                 for n in rows[offset:offset + limit]]
-        return {"total": len(rows), "items": items, "limit": limit,
-                "offset": offset, "class_level": effective,
-                "group": (state or {}).get("group"),
-                "personalized": bool(state),
-                "shard_class": effective}
+                rows, state, effective, datetime.now(ZoneInfo("Asia/Dhaka")).date()
+            )
+        items = [
+            {**{k: v for k, v in n.items() if k != "markdown"}, "basis": n.get("_basis")}
+            for n in rows[offset : offset + limit]
+        ]
+        return {
+            "total": len(rows),
+            "items": items,
+            "limit": limit,
+            "offset": offset,
+            "class_level": effective,
+            "group": (state or {}).get("group"),
+            "personalized": bool(state),
+            "shard_class": effective,
+        }
     rows = filter_summaries(effective, subject, chapter, part, q)
     if allowed is not None:
         rows = [r for r in rows if subject_allowed(r.get("subject"), allowed)]
     if state and offset == 0 and not subject and not chapter and not q:
         rows = order_personalized(
-            rows, state, effective,
-            datetime.now(ZoneInfo("Asia/Dhaka")).date())
-    items = [{**{k: v for k, v in s.items() if k != "markdown"},
-              "basis": s.get("_basis")}
-             for s in rows[offset:offset + limit]]
-    return {"total": len(rows), "items": items, "limit": limit,
-            "offset": offset, "class_level": effective,
-            "group": (state or {}).get("group"),
-            "personalized": bool(state),
-            "shard_class": shard_class(effective)}
+            rows, state, effective, datetime.now(ZoneInfo("Asia/Dhaka")).date()
+        )
+    items = [
+        {**{k: v for k, v in s.items() if k != "markdown"}, "basis": s.get("_basis")}
+        for s in rows[offset : offset + limit]
+    ]
+    return {
+        "total": len(rows),
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+        "class_level": effective,
+        "group": (state or {}).get("group"),
+        "personalized": bool(state),
+        "shard_class": shard_class(effective),
+    }
 
 
 @router.get("/study-notes/{note_id}", response_model=dict[str, Any])
@@ -491,6 +523,7 @@ async def get_study_note(
     """One full note (markdown + source pages); shard decoded lazily."""
     if note_id.startswith("hsc-note-"):
         from core.hsc.router import hsc_note_by_id
+
         _n = hsc_note_by_id(note_id)
         if _n:
             return {**_n, "version": 2}
@@ -498,8 +531,8 @@ async def get_study_note(
     if note is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "STUDY_NOTE_NOT_FOUND",
-                    "message": "Study note not found."})
+            detail={"code": "STUDY_NOTE_NOT_FOUND", "message": "Study note not found."},
+        )
     return {**note, "version": load_manifest().get("version", 1)}
 
 
@@ -520,8 +553,9 @@ def polish_max_tokens() -> int:
 
 
 def estimate_polish_cost(tokens_in: int, tokens_out: int) -> dict[str, float]:
-    usd = (max(0, tokens_in) * COST_IN_PER_1M_USD
-           + max(0, tokens_out) * COST_OUT_PER_1M_USD) / 1_000_000
+    usd = (
+        max(0, tokens_in) * COST_IN_PER_1M_USD + max(0, tokens_out) * COST_OUT_PER_1M_USD
+    ) / 1_000_000
     return {"cost_usd": round(usd, 6), "cost_bdt": round(usd * BDT_PER_USD, 4)}
 
 
@@ -561,7 +595,8 @@ async def _cache_put(key: str, value: dict[str, Any]) -> None:
         from core.common.redis import get_redis_client
 
         await get_redis_client().set(
-            key, json.dumps(value, ensure_ascii=False), ex=POLISH_CACHE_TTL)
+            key, json.dumps(value, ensure_ascii=False), ex=POLISH_CACHE_TTL
+        )
     except Exception:
         logger.debug("notes polish redis set failed", exc_info=True)
 
@@ -576,20 +611,33 @@ def _polish_messages(note: dict[str, Any], lang: str) -> list[dict[str, str]]:
         "markdown headings (Key concepts / Definitions, formulas & rules "
         "/ Worked example / Common mistakes / Quick revision), keep any "
         "thin-source warning, and keep the Source pages line unchanged. "
-        "Be concise: this is a revision note, not an essay.")
-    return [{"role": "system", "content": system},
-            {"role": "user", "content": str(note.get("markdown") or "")}]
+        "Be concise: this is a revision note, not an essay."
+    )
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": str(note.get("markdown") or "")},
+    ]
 
 
-def _fallback(note: dict[str, Any], lang: str, reason: str,
-              quota: dict[str, Any], is_demo: bool) -> dict[str, Any]:
+def _fallback(
+    note: dict[str, Any], lang: str, reason: str, quota: dict[str, Any], is_demo: bool
+) -> dict[str, Any]:
     """Deterministic fallback: the original note, honestly labelled."""
-    return {"id": note["id"], "polished": False, "cached": False,
-            "markdown": note.get("markdown", ""), "model": None,
-            "lang": lang, "tokens_in": 0, "tokens_out": 0,
-            "cost_usd": 0.0, "cost_bdt": 0.0, "quota": quota,
-            "is_demo_sample": is_demo, "fallback_reason": reason}
-
+    return {
+        "id": note["id"],
+        "polished": False,
+        "cached": False,
+        "markdown": note.get("markdown", ""),
+        "model": None,
+        "lang": lang,
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "cost_bdt": 0.0,
+        "quota": quota,
+        "is_demo_sample": is_demo,
+        "fallback_reason": reason,
+    }
 
 
 async def _resolve_gateway(db: AsyncSession) -> Any | None:
@@ -601,6 +649,7 @@ async def _resolve_gateway(db: AsyncSession) -> Any | None:
     except Exception:
         logger.exception("notes polish: gateway lookup failed")
         return None
+
 
 @router.post("/study-notes/{note_id}/polish", response_model=dict[str, Any])
 async def polish_study_note(
@@ -619,117 +668,159 @@ async def polish_study_note(
     if note is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "STUDY_NOTE_NOT_FOUND",
-                    "message": "Study note not found."})
+            detail={"code": "STUDY_NOTE_NOT_FOUND", "message": "Study note not found."},
+        )
     is_demo = bool(getattr(current_user, "is_demo", False))
-    lang = payload.lang or ("en" if (current_user.locale or "") == "en"
-                            else note.get("language") or "bn")
+    lang = payload.lang or (
+        "en" if (current_user.locale or "") == "en" else note.get("language") or "bn"
+    )
     if lang not in ("bn", "en"):
         lang = "bn"
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
-    quota = {"limit": POLISH_DAILY_LIMIT, "used_today": 0,
-             "remaining": POLISH_DAILY_LIMIT}
+    quota = {"limit": POLISH_DAILY_LIMIT, "used_today": 0, "remaining": POLISH_DAILY_LIMIT}
 
     if current_user.role == "student" or is_demo:
         target_id = current_user.id
     elif payload.student_id:
-        target_id = await resolve_student_id(
-            current_user, db, payload.student_id)
+        target_id = await resolve_student_id(current_user, db, payload.student_id)
     else:
         target_id = current_user.id
 
     gateway = await _resolve_gateway(db)
-    model = (getattr(gateway, "primary_model", None)
-             or os.getenv("DEEPSEEK_MODEL", "deepseek-chat"))
+    model = getattr(gateway, "primary_model", None) or os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
     version = load_manifest().get("version", 1)
     key = _polish_cache_key(note_id, version, lang, model)
 
     cached = await _cache_get(key)
     if cached is not None:
-        return {"id": note_id, "polished": True, "cached": True,
-                "markdown": cached["markdown"],
-                "model": cached.get("model") or model, "lang": lang,
-                "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0,
-                "cost_bdt": 0.0, "quota": quota,
-                "is_demo_sample": is_demo, "fallback_reason": None}
+        return {
+            "id": note_id,
+            "polished": True,
+            "cached": True,
+            "markdown": cached["markdown"],
+            "model": cached.get("model") or model,
+            "lang": lang,
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost_usd": 0.0,
+            "cost_bdt": 0.0,
+            "quota": quota,
+            "is_demo_sample": is_demo,
+            "fallback_reason": None,
+        }
     if is_demo:
         return _fallback(note, lang, "demo_cached_only", quota, True)
     if gateway is None:
         return _fallback(note, lang, "no_llm_configured", quota, False)
-    if not (str(model).lower().startswith("deepseek")
-            or "deepseek.com" in str(getattr(gateway, "api_base", ""))):
+    if not (
+        str(model).lower().startswith("deepseek")
+        or "deepseek.com" in str(getattr(gateway, "api_base", ""))
+    ):
         return _fallback(note, lang, "provider_not_deepseek", quota, False)
 
     # Per-student daily cap on uncached polishes (ai_adjustments, no
     # migration; same store as revision-card marks / daily notes).
     from core.planner.models import StudentStudySettings
 
-    row = (await db.execute(
-        select(StudentStudySettings).where(
-            StudentStudySettings.student_id == target_id)
-    )).scalar_one_or_none()
+    row = (
+        await db.execute(
+            select(StudentStudySettings).where(StudentStudySettings.student_id == target_id)
+        )
+    ).scalar_one_or_none()
     adjustments = dict(row.ai_adjustments or {}) if row is not None else {}
     polish_state = dict(adjustments.get(POLISH_KEY) or {})
-    used = (int(polish_state.get("count") or 0)
-            if polish_state.get("date") == today.isoformat() else 0)
-    quota = {"limit": POLISH_DAILY_LIMIT, "used_today": used,
-             "remaining": max(0, POLISH_DAILY_LIMIT - used)}
+    used = (
+        int(polish_state.get("count") or 0) if polish_state.get("date") == today.isoformat() else 0
+    )
+    quota = {
+        "limit": POLISH_DAILY_LIMIT,
+        "used_today": used,
+        "remaining": max(0, POLISH_DAILY_LIMIT - used),
+    }
     if used >= POLISH_DAILY_LIMIT:
         return _fallback(note, lang, "daily_limit_reached", quota, False)
     from core.chat.cost_limit import check_cost_limit
+
     if not (await check_cost_limit(db, target_id))["allowed"]:
         return _fallback(note, lang, "monthly_cost_limit_reached", quota, False)
     await db.rollback()  # do not hold a DB transaction across the AI call
 
     try:
         result = await gateway.generate_chat(
-            _polish_messages(note, lang), timeout=35.0,
-            max_tokens=polish_max_tokens())
+            _polish_messages(note, lang), timeout=35.0, max_tokens=polish_max_tokens()
+        )
     except Exception:
         logger.exception("notes polish: DeepSeek call failed")
         return _fallback(note, lang, "llm_call_failed", quota, False)
     content = (getattr(result, "content", "") or "").strip()
     result_model = getattr(result, "model", None) or model
-    if (not content or result_model == "upstream-error"
-            or len(content) < 0.4 * len(str(note.get("markdown") or ""))):
+    if (
+        not content
+        or result_model == "upstream-error"
+        or len(content) < 0.4 * len(str(note.get("markdown") or ""))
+    ):
         return _fallback(note, lang, "llm_output_unusable", quota, False)
 
     tokens_in = int(getattr(result, "tokens_in", 0) or 0)
     tokens_out = int(getattr(result, "tokens_out", 0) or 0)
     cost = estimate_polish_cost(tokens_in, tokens_out)
-    await _cache_put(key, {"markdown": content, "model": result_model,
-                           "lang": lang, "tokens_in": tokens_in,
-                           "tokens_out": tokens_out, **cost,
-                           "created_date": today.isoformat()})
+    await _cache_put(
+        key,
+        {
+            "markdown": content,
+            "model": result_model,
+            "lang": lang,
+            "tokens_in": tokens_in,
+            "tokens_out": tokens_out,
+            **cost,
+            "created_date": today.isoformat(),
+        },
+    )
 
     # Record quota + history for the admin notes_polish aggregate, and
     # token usage on the student's daily counter (not a chat message).
     try:
-        row = (await db.execute(
-            select(StudentStudySettings).where(
-                StudentStudySettings.student_id == target_id)
-        )).scalar_one_or_none()
+        row = (
+            await db.execute(
+                select(StudentStudySettings).where(StudentStudySettings.student_id == target_id)
+            )
+        ).scalar_one_or_none()
         if row is None:
             row = StudentStudySettings(student_id=target_id)
             db.add(row)
             await db.flush()
         adjustments = dict(row.ai_adjustments or {})
         polish_state = dict(adjustments.get(POLISH_KEY) or {})
-        used_now = (int(polish_state.get("count") or 0)
-                    if polish_state.get("date") == today.isoformat() else 0)
+        used_now = (
+            int(polish_state.get("count") or 0)
+            if polish_state.get("date") == today.isoformat()
+            else 0
+        )
         history = list(polish_state.get("history") or [])
-        history.append({
-            "note_id": note_id, "date": today.isoformat(), "lang": lang,
-            "model": result_model, "tokens_in": tokens_in,
-            "tokens_out": tokens_out,
-            "total_tokens": tokens_in + tokens_out, **cost})
+        history.append(
+            {
+                "note_id": note_id,
+                "date": today.isoformat(),
+                "lang": lang,
+                "model": result_model,
+                "tokens_in": tokens_in,
+                "tokens_out": tokens_out,
+                "total_tokens": tokens_in + tokens_out,
+                **cost,
+            }
+        )
         adjustments[POLISH_KEY] = {
-            "date": today.isoformat(), "count": used_now + 1,
-            "history": history[-200:]}
+            "date": today.isoformat(),
+            "count": used_now + 1,
+            "history": history[-200:],
+        }
         row.ai_adjustments = adjustments  # reassign: JSONB change tracked
         await db.commit()
-        quota = {"limit": POLISH_DAILY_LIMIT, "used_today": used_now + 1,
-                 "remaining": max(0, POLISH_DAILY_LIMIT - used_now - 1)}
+        quota = {
+            "limit": POLISH_DAILY_LIMIT,
+            "used_today": used_now + 1,
+            "remaining": max(0, POLISH_DAILY_LIMIT - used_now - 1),
+        }
     except Exception:
         logger.exception("notes polish: quota/history record failed")
         await db.rollback()
@@ -737,13 +828,27 @@ async def polish_study_note(
         from core.chat.service import ChatService
 
         await ChatService(db).record_usage(
-            target_id, tokens=tokens_in + tokens_out, count_message=False,
-            tokens_in=tokens_in, tokens_out=tokens_out, paid=True)
+            target_id,
+            tokens=tokens_in + tokens_out,
+            count_message=False,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            paid=True,
+        )
     except Exception:
         logger.exception("notes polish: record_usage failed")
 
-    return {"id": note_id, "polished": True, "cached": False,
-            "markdown": content, "model": result_model, "lang": lang,
-            "tokens_in": tokens_in, "tokens_out": tokens_out, **cost,
-            "quota": quota, "is_demo_sample": False,
-            "fallback_reason": None}
+    return {
+        "id": note_id,
+        "polished": True,
+        "cached": False,
+        "markdown": content,
+        "model": result_model,
+        "lang": lang,
+        "tokens_in": tokens_in,
+        "tokens_out": tokens_out,
+        **cost,
+        "quota": quota,
+        "is_demo_sample": False,
+        "fallback_reason": None,
+    }

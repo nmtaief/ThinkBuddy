@@ -7,6 +7,7 @@ and syncs role custom claims. No mock or fake auth providers are permitted.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
@@ -47,8 +48,8 @@ def _get_firebase_app() -> Any:
 
     try:
         return firebase_admin.get_app()
-    except ValueError:
-        pass
+    except ValueError as _exc:
+        logging.getLogger(__name__).debug("suppressed: %s", _exc)
 
     cred: Any = None
     raw_creds = (settings.FIREBASE_CREDENTIALS_JSON or "").strip()

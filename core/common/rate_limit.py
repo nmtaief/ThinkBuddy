@@ -51,8 +51,8 @@ def is_peer_trusted_proxy(peer_ip: str, trusted_list: list[str] | None = None) -
                     continue
         if ip.is_loopback:
             return True
-    except ValueError:
-        pass
+    except ValueError as _exc:
+        logging.getLogger(__name__).debug("suppressed: %s", _exc)
     return False
 
 

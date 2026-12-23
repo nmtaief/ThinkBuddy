@@ -255,13 +255,15 @@ async def generate_practice_quiz_endpoint(
     gen = QuizGenerator(pool or catalog, tracker)
     quiz = gen.generate_practice_quiz(req.user_id, active_filters, req.limit)
     from core.quiz.topic_bank import generic_explanation
+
     for item in quiz if isinstance(quiz, list) else []:
         if isinstance(item, dict):
             item["explanation"] = generic_explanation(
                 item.get("explanation") or item.get("explanation_text"),
                 correct_answer=item.get("correct_answer"),
                 chapter=item.get("book_topic_name") or item.get("chapter"),
-                subject=item.get("subject") or req.subject)
+                subject=item.get("subject") or req.subject,
+            )
     return {
         "user_id": req.user_id,
         "total_items": len(quiz),

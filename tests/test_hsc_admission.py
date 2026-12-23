@@ -35,7 +35,9 @@ def test_shard_lookup_and_heading():
     assert hsc_note_by_id(note["id"])["id"] == note["id"]
     card = hsc_cards(11, "physics")[0]
     assert hsc_card_by_id(card["id"])["id"] == card["id"]
-    assert "HSC" in hsc_heading_hint("explain dot and cross product")
+    assert "HSC" in hsc_heading_hint("explain dot and cross product", class_level=11)
+    # HSC context never leaks into a Class 6-10 answer.
+    assert hsc_heading_hint("explain dot and cross product", class_level=8) == ""
 
 
 def test_hsc_context_for_buddy():

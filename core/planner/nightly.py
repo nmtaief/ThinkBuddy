@@ -35,7 +35,7 @@ import os
 import re
 from collections import Counter
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Any
+from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 from core.planner import study_loop as loop
@@ -68,13 +68,64 @@ WEAK_TOPIC_IMPORTANCE_FLOOR = 1.5
 WEAK_TOPIC_IMPORTANCE_CAP = 2.5
 
 _STOPWORDS = {
-    "the", "a", "an", "of", "in", "on", "is", "are", "was", "were", "what",
-    "why", "how", "when", "where", "which", "who", "explain", "please",
-    "tell", "me", "about", "this", "that", "with", "for", "and", "or",
-    "to", "from", "chapter", "page", "book", "class", "ki", "keno",
-    "kivabe", "kibhabe", "bujhiye", "bujhao", "dao", "den", "bolen",
-    "bolo", "mane", "example", "udahoron", "short", "note", "details",
-    "কী", "কেন", "কীভাবে", "বুঝিয়ে", "দাও", "মানে", "অধ্যায়", "পৃষ্ঠা",
+    "the",
+    "a",
+    "an",
+    "of",
+    "in",
+    "on",
+    "is",
+    "are",
+    "was",
+    "were",
+    "what",
+    "why",
+    "how",
+    "when",
+    "where",
+    "which",
+    "who",
+    "explain",
+    "please",
+    "tell",
+    "me",
+    "about",
+    "this",
+    "that",
+    "with",
+    "for",
+    "and",
+    "or",
+    "to",
+    "from",
+    "chapter",
+    "page",
+    "book",
+    "class",
+    "ki",
+    "keno",
+    "kivabe",
+    "kibhabe",
+    "bujhiye",
+    "bujhao",
+    "dao",
+    "den",
+    "bolen",
+    "bolo",
+    "mane",
+    "example",
+    "udahoron",
+    "short",
+    "note",
+    "details",
+    "কী",
+    "কেন",
+    "কীভাবে",
+    "বুঝিয়ে",
+    "দাও",
+    "মানে",
+    "অধ্যায়",
+    "পৃষ্ঠা",
 }
 _TOKEN_RE = re.compile(r"[0-9a-zA-Z\u0980-\u09FF]+")
 
@@ -83,9 +134,14 @@ _TOKEN_RE = re.compile(r"[0-9a-zA-Z\u0980-\u09FF]+")
 # Env / schedule helpers (pure)
 # --------------------------------------------------------------------------
 
+
 def nightly_enabled() -> bool:
     return os.getenv("NIGHTLY_AI_ENABLED", "true").strip().lower() not in {
-        "0", "false", "no", "off", "",
+        "0",
+        "false",
+        "no",
+        "off",
+        "",
     }
 
 
@@ -110,12 +166,12 @@ def seconds_until_next_run(now: datetime | None = None) -> float:
     return max(1.0, (target - local).total_seconds())
 
 
-def estimate_cost(tokens_in: int, tokens_out: int,
-                  max_tokens: int | None = None) -> dict[str, float]:
+def estimate_cost(
+    tokens_in: int, tokens_out: int, max_tokens: int | None = None
+) -> dict[str, float]:
     """Recorded cost estimate; output tokens capped at the request cap."""
     capped_out = min(max(0, tokens_out), max_tokens or MAX_TOKENS_CAP)
-    usd = (max(0, tokens_in) * COST_IN_PER_1M_USD
-           + capped_out * COST_OUT_PER_1M_USD) / 1_000_000
+    usd = (max(0, tokens_in) * COST_IN_PER_1M_USD + capped_out * COST_OUT_PER_1M_USD) / 1_000_000
     return {"cost_usd": round(usd, 6), "cost_bdt": round(usd * BDT_PER_USD, 4)}
 
 
@@ -123,13 +179,17 @@ def estimate_cost(tokens_in: int, tokens_out: int,
 # Pure text / mark helpers
 # --------------------------------------------------------------------------
 
+
 def slugify(text: str) -> str:
     return "-".join(_TOKEN_RE.findall((text or "").lower()))
 
 
 def tokens(text: str) -> set[str]:
-    return {t for t in _TOKEN_RE.findall((text or "").lower())
-            if t not in _STOPWORDS and (len(t) >= 3 or t.isdigit())}
+    return {
+        t
+        for t in _TOKEN_RE.findall((text or "").lower())
+        if t not in _STOPWORDS and (len(t) >= 3 or t.isdigit())
+    }
 
 
 def normalize_question(text: str) -> str:
@@ -165,7 +225,8 @@ def repetitive_questions(questions: list[str]) -> list[dict[str, Any]]:
         if len(key) < 3:
             continue
         entry = groups.setdefault(
-            key, {"question": (q or "").strip()[:REPETITIVE_TRUNC], "count": 0})
+            key, {"question": (q or "").strip()[:REPETITIVE_TRUNC], "count": 0}
+        )
         entry["count"] += 1
     repeated = [e for e in groups.values() if e["count"] >= 2]
     repeated.sort(key=lambda e: (-e["count"], e["question"]))
@@ -189,8 +250,9 @@ def _subject_registry(topics: list[dict[str, Any]]) -> dict[str, Any]:
     return {"subjects": subjects, "lookup": lookup}
 
 
-def match_question(question: str, topics: list[dict[str, Any]],
-                   session_subject: str | None = None) -> dict[str, Any]:
+def match_question(
+    question: str, topics: list[dict[str, Any]], session_subject: str | None = None
+) -> dict[str, Any]:
     """Match a chat question to a topic/subject by token overlap.
 
     The chat session's subject, when it is a setup subject, restricts the
@@ -200,12 +262,13 @@ def match_question(question: str, topics: list[dict[str, Any]],
     registry = _subject_registry(topics)
     session_canonical = None
     if session_subject:
-        session_canonical = registry["lookup"].get(
-            slugify(str(session_subject))) or registry["lookup"].get(
-            str(session_subject).strip().lower())
+        session_canonical = registry["lookup"].get(slugify(str(session_subject))) or registry[
+            "lookup"
+        ].get(str(session_subject).strip().lower())
     q_tokens = tokens(question)
-    candidates = [t for t in topics
-                  if not session_canonical or t.get("subject") == session_canonical]
+    candidates = [
+        t for t in topics if not session_canonical or t.get("subject") == session_canonical
+    ]
     best: tuple[float, dict[str, Any]] | None = None
     for t in candidates:
         title_tokens = tokens(str(t.get("title") or ""))
@@ -227,34 +290,58 @@ def match_question(question: str, topics: list[dict[str, Any]],
 # Signal aggregation (pure: plain dicts in, snapshot dict out)
 # --------------------------------------------------------------------------
 
+
 def _empty_subject_agg(subject: str, in_setup: bool) -> dict[str, Any]:
     return {
-        "subject": subject, "in_setup": in_setup,
-        "topic_count": 0, "topics_done": 0, "topics_shaky": 0,
-        "topics_not_started": 0, "topic_answered": 0, "topic_correct": 0,
-        "_topic_score_weighted": 0.0, "last_studied": None,
-        "quiz_attempts": 0, "_quiz_attempt_ids": set(),
-        "quiz_answered": 0, "quiz_correct": 0, "quiz_time_spent_s": 0.0,
-        "homework_submissions": 0, "homework_scored": 0, "_hw_score_sum": 0.0,
-        "tasks_total": 0, "tasks_done": 0, "tasks_skipped": 0,
-        "homework_tasks_total": 0, "homework_tasks_done": 0,
-        "chat_questions": 0, "repetitive_asks": 0, "repetitive_extra": 0,
-        "learning_signals": 0, "learning_signal_sources": {},
+        "subject": subject,
+        "in_setup": in_setup,
+        "topic_count": 0,
+        "topics_done": 0,
+        "topics_shaky": 0,
+        "topics_not_started": 0,
+        "topic_answered": 0,
+        "topic_correct": 0,
+        "_topic_score_weighted": 0.0,
+        "last_studied": None,
+        "quiz_attempts": 0,
+        "_quiz_attempt_ids": set(),
+        "quiz_answered": 0,
+        "quiz_correct": 0,
+        "quiz_time_spent_s": 0.0,
+        "homework_submissions": 0,
+        "homework_scored": 0,
+        "_hw_score_sum": 0.0,
+        "tasks_total": 0,
+        "tasks_done": 0,
+        "tasks_skipped": 0,
+        "homework_tasks_total": 0,
+        "homework_tasks_done": 0,
+        "chat_questions": 0,
+        "repetitive_asks": 0,
+        "repetitive_extra": 0,
+        "learning_signals": 0,
+        "learning_signal_sources": {},
     }
 
 
 def _empty_topic_agg(topic: dict[str, Any]) -> dict[str, Any]:
     return {
-        "topic_id": topic.get("id"), "subject": topic.get("subject"),
-        "title": topic.get("title"), "mark": topic.get("mark"),
+        "topic_id": topic.get("id"),
+        "subject": topic.get("subject"),
+        "title": topic.get("title"),
+        "mark": topic.get("mark"),
         "score": topic.get("score"),
         "answered": int(topic.get("answered") or 0),
         "correct": int(topic.get("correct") or 0),
         "last_studied": topic.get("last_studied"),
         "last_attempt_date": topic.get("last_attempt_date"),
-        "quiz_answered": 0, "quiz_correct": 0, "quiz_time_spent_s": 0.0,
-        "homework_scored": 0, "_hw_score_sum": 0.0,
-        "chat_questions": 0, "repetitive_asks": 0,
+        "quiz_answered": 0,
+        "quiz_correct": 0,
+        "quiz_time_spent_s": 0.0,
+        "homework_scored": 0,
+        "_hw_score_sum": 0.0,
+        "chat_questions": 0,
+        "repetitive_asks": 0,
         "learning_signals": 0,
     }
 
@@ -289,9 +376,11 @@ def aggregate_signals(
     chapter_subjects = chapter_subjects or {}
 
     subjects: dict[str, dict[str, Any]] = {
-        s: _empty_subject_agg(s, True) for s in registry["subjects"]}
+        s: _empty_subject_agg(s, True) for s in registry["subjects"]
+    }
     topic_aggs: dict[str, dict[str, Any]] = {
-        str(t.get("id")): _empty_topic_agg(t) for t in topics if t.get("id")}
+        str(t.get("id")): _empty_topic_agg(t) for t in topics if t.get("id")
+    }
 
     by_chapter: dict[str, list[dict[str, Any]]] = {}
     by_concept: dict[str, list[dict[str, Any]]] = {}
@@ -301,8 +390,9 @@ def aggregate_signals(
         if t.get("concept_id"):
             by_concept.setdefault(str(t["concept_id"]), []).append(t)
 
-    def resolve(chapter_id: Any, concept_id: Any,
-                subject_hint: Any = None) -> tuple[str | None, dict | None]:
+    def resolve(
+        chapter_id: Any, concept_id: Any, subject_hint: Any = None
+    ) -> tuple[str | None, dict | None]:
         """(subject bucket name, topic-or-None) for a signal row."""
         matched: list[dict[str, Any]] = []
         if concept_id and str(concept_id) in by_concept:
@@ -312,11 +402,9 @@ def aggregate_signals(
         if matched:
             topic = matched[0] if len(matched) == 1 else None
             return str(matched[0].get("subject")), topic
-        raw = subject_hint or (chapter_subjects.get(str(chapter_id))
-                               if chapter_id else None)
+        raw = subject_hint or (chapter_subjects.get(str(chapter_id)) if chapter_id else None)
         if raw:
-            canonical = lookup.get(slugify(str(raw))) or lookup.get(
-                str(raw).strip().lower())
+            canonical = lookup.get(slugify(str(raw))) or lookup.get(str(raw).strip().lower())
             return canonical or str(raw), None
         return None, None
 
@@ -348,13 +436,14 @@ def aggregate_signals(
                 topic_recent += 1
                 break
         if t.get("last_studied") and (
-                not agg["last_studied"]
-                or str(t["last_studied"]) > str(agg["last_studied"])):
+            not agg["last_studied"] or str(t["last_studied"]) > str(agg["last_studied"])
+        ):
             agg["last_studied"] = t["last_studied"]
 
     # Quiz attempts (overall) + items (per subject/topic).
-    attempt_scores = [s for s in (normalize_mark(a.get("score"))
-                                  for a in quiz_attempts or []) if s is not None]
+    attempt_scores = [
+        s for s in (normalize_mark(a.get("score")) for a in quiz_attempts or []) if s is not None
+    ]
     for item in quiz_items or []:
         subject, topic = resolve(item.get("chapter_id"), item.get("concept_id"))
         agg = subject_agg(subject)
@@ -367,8 +456,7 @@ def aggregate_signals(
                 continue
             target["quiz_answered"] += 1
             target["quiz_correct"] += 1 if item["is_correct"] else 0
-            target["quiz_time_spent_s"] = round(
-                target["quiz_time_spent_s"] + seconds, 1)
+            target["quiz_time_spent_s"] = round(target["quiz_time_spent_s"] + seconds, 1)
         if agg is not None and item.get("attempt_id"):
             agg["_quiz_attempt_ids"].add(str(item["attempt_id"]))
 
@@ -392,8 +480,9 @@ def aggregate_signals(
     # auto-created todo tasks are system-generated, not a student signal).
     task_activity = 0
     for task in tasks or []:
-        subject, _topic = resolve(task.get("chapter_id"), task.get("concept_id"),
-                                  task.get("subject_hint"))
+        subject, _topic = resolve(
+            task.get("chapter_id"), task.get("concept_id"), task.get("subject_hint")
+        )
         agg = subject_agg(subject)
         status = str(task.get("status") or "todo")
         is_homework = str(task.get("type") or "") in ("homework", "broad")
@@ -415,8 +504,7 @@ def aggregate_signals(
     chat_rows = chat_questions or []
     repetitive = repetitive_questions([str(r.get("content") or "") for r in chat_rows])
     for row in chat_rows:
-        matched = match_question(str(row.get("content") or ""), topics,
-                                 row.get("session_subject"))
+        matched = match_question(str(row.get("content") or ""), topics, row.get("session_subject"))
         agg = subject_agg(matched["subject"])
         if agg is not None:
             agg["chat_questions"] += 1
@@ -451,42 +539,48 @@ def aggregate_signals(
     for agg in subjects.values():
         agg["quiz_attempts"] = len(agg.pop("_quiz_attempt_ids"))
         weighted = agg.pop("_topic_score_weighted")
-        agg["topic_score"] = (round(weighted / agg["topic_answered"], 1)
-                              if agg["topic_answered"] else None)
+        agg["topic_score"] = (
+            round(weighted / agg["topic_answered"], 1) if agg["topic_answered"] else None
+        )
         agg["quiz_score_avg"] = (
             round(100.0 * agg["quiz_correct"] / agg["quiz_answered"], 1)
-            if agg["quiz_answered"] else None)
+            if agg["quiz_answered"]
+            else None
+        )
         agg["quiz_avg_seconds_per_question"] = (
             round(agg["quiz_time_spent_s"] / agg["quiz_answered"], 1)
-            if agg["quiz_answered"] else None)
+            if agg["quiz_answered"]
+            else None
+        )
         hw_sum = agg.pop("_hw_score_sum")
         agg["homework_ai_score_avg"] = (
-            round(hw_sum / agg["homework_scored"], 1)
-            if agg["homework_scored"] else None)
+            round(hw_sum / agg["homework_scored"], 1) if agg["homework_scored"] else None
+        )
         agg["task_completion_rate"] = (
-            round(agg["tasks_done"] / agg["tasks_total"], 2)
-            if agg["tasks_total"] else None)
+            round(agg["tasks_done"] / agg["tasks_total"], 2) if agg["tasks_total"] else None
+        )
     for tagg in topic_aggs.values():
         hw_sum = tagg.pop("_hw_score_sum")
         tagg["homework_ai_score_avg"] = (
-            round(hw_sum / tagg["homework_scored"], 1)
-            if tagg["homework_scored"] else None)
+            round(hw_sum / tagg["homework_scored"], 1) if tagg["homework_scored"] else None
+        )
         tagg["quiz_score_avg"] = (
             round(100.0 * tagg["quiz_correct"] / tagg["quiz_answered"], 1)
-            if tagg["quiz_answered"] else None)
+            if tagg["quiz_answered"]
+            else None
+        )
 
     totals = {
         "quiz_attempts": len(quiz_attempts or []),
-        "quiz_score_avg": (round(sum(attempt_scores) / len(attempt_scores), 1)
-                           if attempt_scores else None),
+        "quiz_score_avg": (
+            round(sum(attempt_scores) / len(attempt_scores), 1) if attempt_scores else None
+        ),
         "quiz_answered": sum(a["quiz_answered"] for a in subjects.values()),
         "quiz_correct": sum(a["quiz_correct"] for a in subjects.values()),
-        "quiz_time_spent_s": round(
-            sum(a["quiz_time_spent_s"] for a in subjects.values()), 1),
+        "quiz_time_spent_s": round(sum(a["quiz_time_spent_s"] for a in subjects.values()), 1),
         "homework_submissions": len(broad_submissions or []),
         "homework_scored": len(hw_scores),
-        "homework_ai_score_avg": (round(sum(hw_scores) / len(hw_scores), 1)
-                                  if hw_scores else None),
+        "homework_ai_score_avg": (round(sum(hw_scores) / len(hw_scores), 1) if hw_scores else None),
         "chat_questions_asked": chat_total if chat_total is not None else len(chat_rows),
         "repetitive_questions": len(repetitive),
         "learning_signals": sum(signal_sources.values()),
@@ -495,17 +589,22 @@ def aggregate_signals(
         "topics_recently_active": topic_recent,
     }
     has_recent = bool(
-        totals["quiz_attempts"] or totals["homework_submissions"]
-        or totals["chat_questions_asked"] or totals["learning_signals"]
-        or task_activity or topic_recent)
+        totals["quiz_attempts"]
+        or totals["homework_submissions"]
+        or totals["chat_questions_asked"]
+        or totals["learning_signals"]
+        or task_activity
+        or topic_recent
+    )
     return {
         "window_days": WINDOW_DAYS,
         "subjects": subjects,
         "topics": topic_aggs,
-        "chat": {"questions_asked": totals["chat_questions_asked"],
-                 "repetitive": repetitive},
-        "learning_signals": {"total": totals["learning_signals"],
-                             "by_source": dict(signal_sources)},
+        "chat": {"questions_asked": totals["chat_questions_asked"], "repetitive": repetitive},
+        "learning_signals": {
+            "total": totals["learning_signals"],
+            "by_source": dict(signal_sources),
+        },
         "totals": totals,
         "has_recent_signals": has_recent,
     }
@@ -514,6 +613,7 @@ def aggregate_signals(
 # --------------------------------------------------------------------------
 # Formula decision (pure; AI can never override this)
 # --------------------------------------------------------------------------
+
 
 def subject_weakness(agg: dict[str, Any]) -> dict[str, Any]:
     """Weakness 0-100 from marks, plus small capped repetitive/slow bonuses.
@@ -524,9 +624,10 @@ def subject_weakness(agg: dict[str, Any]) -> dict[str, Any]:
     components: dict[str, float] = {}
     weighted = weight_sum = 0.0
     for name, score, weight in (
-            ("topic", agg.get("topic_score"), 0.45),
-            ("quiz", agg.get("quiz_score_avg"), 0.30),
-            ("homework", agg.get("homework_ai_score_avg"), 0.20)):
+        ("topic", agg.get("topic_score"), 0.45),
+        ("quiz", agg.get("quiz_score_avg"), 0.30),
+        ("homework", agg.get("homework_ai_score_avg"), 0.20),
+    ):
         if score is not None:
             components[name] = round(100.0 - float(score), 1)
             weighted += components[name] * weight
@@ -537,8 +638,7 @@ def subject_weakness(agg: dict[str, Any]) -> dict[str, Any]:
         base = 50.0  # repeated asking alone: neutral base, bonus decides
     else:
         base = 0.0
-    repetitive_bonus = min(REPETITIVE_BONUS_CAP,
-                           2.0 * int(agg.get("repetitive_extra") or 0))
+    repetitive_bonus = min(REPETITIVE_BONUS_CAP, 2.0 * int(agg.get("repetitive_extra") or 0))
     avg_seconds = agg.get("quiz_avg_seconds_per_question")
     slow_bonus = 0.0
     if avg_seconds is not None:
@@ -546,19 +646,25 @@ def subject_weakness(agg: dict[str, Any]) -> dict[str, Any]:
             slow_bonus = 3.0
         elif avg_seconds > 90:
             slow_bonus = 1.5
-    slow_bonus = min(SLOW_BONUS_CAP, slow_bonus
-                     + min(2.0, float(
-                         (agg.get("learning_signal_sources") or {}).get(
-                             "quiz_slow", 0))))
+    slow_bonus = min(
+        SLOW_BONUS_CAP,
+        slow_bonus
+        + min(2.0, float((agg.get("learning_signal_sources") or {}).get("quiz_slow", 0))),
+    )
     weakness = round(max(0.0, min(100.0, base + repetitive_bonus + slow_bonus)), 1)
     sufficient = bool(
         int(agg.get("topic_answered") or 0) >= 5
         or int(agg.get("quiz_answered") or 0) >= 3
         or int(agg.get("homework_scored") or 0) >= 1
-        or int(agg.get("repetitive_extra") or 0) >= 2)
-    return {"weakness": weakness, "sufficient": sufficient,
-            "components": components,
-            "repetitive_bonus": repetitive_bonus, "slow_bonus": slow_bonus}
+        or int(agg.get("repetitive_extra") or 0) >= 2
+    )
+    return {
+        "weakness": weakness,
+        "sufficient": sufficient,
+        "components": components,
+        "repetitive_bonus": repetitive_bonus,
+        "slow_bonus": slow_bonus,
+    }
 
 
 def decide(state: dict[str, Any], signals: dict[str, Any]) -> dict[str, Any]:
@@ -566,8 +672,7 @@ def decide(state: dict[str, Any], signals: dict[str, Any]) -> dict[str, Any]:
     topics = list(state.get("topics") or [])
     registry = _subject_registry(topics)
     setup_subjects = registry["subjects"]
-    previous_focus = [s for s in (state.get("focus_subjects") or [])
-                      if s in setup_subjects][:2]
+    previous_focus = [s for s in (state.get("focus_subjects") or []) if s in setup_subjects][:2]
 
     weakness: dict[str, dict[str, Any]] = {}
     for subject in setup_subjects:
@@ -576,12 +681,11 @@ def decide(state: dict[str, Any], signals: dict[str, Any]) -> dict[str, Any]:
 
     def rank_key(subject: str) -> float:
         bonus = EXISTING_FOCUS_BONUS if subject in previous_focus else 0.0
-        return weakness[subject]["weakness"] + bonus
+        return cast(float, weakness[subject]["weakness"] + bonus)
 
     sufficient = [s for s in setup_subjects if weakness[s]["sufficient"]]
     ranked = sorted(sufficient, key=lambda s: -rank_key(s))
-    weak_subjects = [s for s in ranked
-                     if weakness[s]["weakness"] >= WEAK_SUBJECT_MIN]
+    weak_subjects = [s for s in ranked if weakness[s]["weakness"] >= WEAK_SUBJECT_MIN]
 
     if weak_subjects:
         focus = weak_subjects[:2]
@@ -602,8 +706,7 @@ def decide(state: dict[str, Any], signals: dict[str, Any]) -> dict[str, Any]:
     for topic in topics:
         tagg = topic_aggs.get(str(topic.get("id"))) or {}
         score = topic.get("score")
-        by_marks = (score is not None and float(score) < 50
-                    and int(topic.get("answered") or 0) >= 5)
+        by_marks = score is not None and float(score) < 50 and int(topic.get("answered") or 0) >= 5
         by_repeats = int(tagg.get("repetitive_asks") or 0) >= 3
         if by_marks or by_repeats:
             weak_topic_ids.append(str(topic.get("id")))
@@ -638,8 +741,9 @@ def decide(state: dict[str, Any], signals: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def apply_decision(state: dict[str, Any], decision: dict[str, Any],
-                   snapshot: dict[str, Any]) -> dict[str, Any]:
+def apply_decision(
+    state: dict[str, Any], decision: dict[str, Any], snapshot: dict[str, Any]
+) -> dict[str, Any]:
     """Apply formula decision + snapshot to a copy of the study-loop state.
 
     Weak topics become "shaky" unless already "done" (done is never
@@ -658,11 +762,12 @@ def apply_decision(state: dict[str, Any], decision: dict[str, Any],
             # above the cap, never accumulates across nights.
             importance = float(topic.get("exam_importance") or 1.0)
             topic["exam_importance"] = round(
-                max(importance, min(WEAK_TOPIC_IMPORTANCE_FLOOR,
-                                    WEAK_TOPIC_IMPORTANCE_CAP)), 2)
+                max(importance, min(WEAK_TOPIC_IMPORTANCE_FLOOR, WEAK_TOPIC_IMPORTANCE_CAP)), 2
+            )
     new_state["nightly"] = snapshot
-    history = [h for h in (new_state.get("nightly_history") or [])
-               if h.get("date") != snapshot.get("date")]
+    history = [
+        h for h in (new_state.get("nightly_history") or []) if h.get("date") != snapshot.get("date")
+    ]
     history.append(_history_entry(snapshot))
     history.sort(key=lambda h: str(h.get("date") or ""))
     new_state["nightly_history"] = history[-HISTORY_CAP:]
@@ -687,8 +792,8 @@ def _history_entry(snapshot: dict[str, Any]) -> dict[str, Any]:
         "focus_subjects": decision.get("focus_subjects") or [],
         "weak_subjects": decision.get("weak_subjects") or [],
         "subject_weakness": {
-            s: w.get("weakness")
-            for s, w in (decision.get("subject_weakness") or {}).items()},
+            s: w.get("weakness") for s, w in (decision.get("subject_weakness") or {}).items()
+        },
         "subjects": subjects,
         "totals": (snapshot.get("signals") or {}).get("totals") or {},
         "recommendation": snapshot.get("recommendation"),
@@ -702,41 +807,50 @@ def _history_entry(snapshot: dict[str, Any]) -> dict[str, Any]:
 # AI wording (formula decision is final; AI only phrases it)
 # --------------------------------------------------------------------------
 
+
 def formula_recommendation(decision: dict[str, Any]) -> tuple[str, str]:
     focus = decision.get("focus_subjects") or []
     weak = decision.get("weak_subjects") or []
     if weak:
         recommendation = (
             f"Tomorrow focus on {', '.join(focus[:2])}. "
-            "Start with the weak topics, then revision and a short quiz.")
+            "Start with the weak topics, then revision and a short quiz."
+        )
     elif focus:
         recommendation = (
             f"Keep focusing on {', '.join(focus[:2])} tomorrow: "
-            "revise first, then a short quiz to check progress.")
+            "revise first, then a short quiz to check progress."
+        )
     else:
         recommendation = (
             "Keep the current routine tomorrow: revise due topics and "
-            "take a short quiz so we can measure progress.")
-    reason = " ".join(decision.get("reasons") or []) or \
-        "Based on the last 7 days of quiz, homework and chat signals."
+            "take a short quiz so we can measure progress."
+        )
+    reason = (
+        " ".join(decision.get("reasons") or [])
+        or "Based on the last 7 days of quiz, homework and chat signals."
+    )
     return recommendation, reason
 
 
-def build_ai_messages(state: dict[str, Any], signals: dict[str, Any],
-                      decision: dict[str, Any], run_date: date) -> list[dict[str, str]]:
+def build_ai_messages(
+    state: dict[str, Any], signals: dict[str, Any], decision: dict[str, Any], run_date: date
+) -> list[dict[str, str]]:
     """Compact aggregates only; no raw chat beyond top repetitive (truncated)."""
     subjects = []
     for subject in decision.get("sufficient_subjects") or []:
         agg = (signals.get("subjects") or {}).get(subject) or {}
-        subjects.append({
-            "subject": subject,
-            "weakness": (decision["subject_weakness"].get(subject) or {}).get("weakness"),
-            "topic_score": agg.get("topic_score"),
-            "answered": agg.get("topic_answered"),
-            "quiz_avg": agg.get("quiz_score_avg"),
-            "homework_avg": agg.get("homework_ai_score_avg"),
-            "repetitive_asks": agg.get("repetitive_asks"),
-        })
+        subjects.append(
+            {
+                "subject": subject,
+                "weakness": (decision["subject_weakness"].get(subject) or {}).get("weakness"),
+                "topic_score": agg.get("topic_score"),
+                "answered": agg.get("topic_answered"),
+                "quiz_avg": agg.get("quiz_score_avg"),
+                "homework_avg": agg.get("homework_ai_score_avg"),
+                "repetitive_asks": agg.get("repetitive_asks"),
+            }
+        )
     subjects.sort(key=lambda s: -(s["weakness"] or 0))
     payload = {
         "date": run_date.isoformat(),
@@ -747,19 +861,22 @@ def build_ai_messages(state: dict[str, Any], signals: dict[str, Any],
         "subjects": subjects[:12],
         "repetitive_questions": [
             {"question": r["question"], "count": r["count"]}
-            for r in (signals.get("chat") or {}).get("repetitive") or []],
+            for r in (signals.get("chat") or {}).get("repetitive") or []
+        ],
         "totals": signals.get("totals"),
     }
     system = (
         "You write a short nightly study recommendation for a Bangladeshi "
         "school student. The formula focus/weak subjects are FINAL; do not "
-        "change them. Reply with ONLY JSON: {\"recommendation\": str, "
-        "\"focus_subjects\": [..], \"weak_subjects\": [..], \"reason\": str}. "
+        'change them. Reply with ONLY JSON: {"recommendation": str, '
+        '"focus_subjects": [..], "weak_subjects": [..], "reason": str}. '
         "recommendation <= 280 chars, reason <= 200 chars, simple English, "
         "encouraging, concrete next steps. Echo the formula subjects exactly."
     )
-    return [{"role": "system", "content": system},
-            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+    ]
 
 
 def parse_ai_response(content: str, valid_subjects: list[str]) -> dict[str, Any] | None:
@@ -773,7 +890,7 @@ def parse_ai_response(content: str, valid_subjects: list[str]) -> dict[str, Any]
     if start < 0 or end <= start:
         return None
     try:
-        data = json.loads(text[start:end + 1])
+        data = json.loads(text[start : end + 1])
     except (ValueError, TypeError):
         return None
     if not isinstance(data, dict):
@@ -785,10 +902,8 @@ def parse_ai_response(content: str, valid_subjects: list[str]) -> dict[str, Any]
     return {
         "recommendation": recommendation,
         "reason": str(data.get("reason") or "").strip()[:300],
-        "ai_focus_subjects": [s for s in data.get("focus_subjects") or []
-                              if s in valid][:2],
-        "ai_weak_subjects": [s for s in data.get("weak_subjects") or []
-                             if s in valid][:5],
+        "ai_focus_subjects": [s for s in data.get("focus_subjects") or [] if s in valid][:2],
+        "ai_weak_subjects": [s for s in data.get("weak_subjects") or [] if s in valid][:5],
     }
 
 
@@ -808,10 +923,11 @@ async def _load_state(db: Any, student_id: Any) -> tuple[Any, dict | None]:
 
     from core.planner.models import StudentStudySettings
 
-    row = (await db.execute(
-        select(StudentStudySettings).where(
-            StudentStudySettings.student_id == student_id)
-    )).scalar_one_or_none()
+    row = (
+        await db.execute(
+            select(StudentStudySettings).where(StudentStudySettings.student_id == student_id)
+        )
+    ).scalar_one_or_none()
     if row is None:
         return None, None
     state = (row.ai_adjustments or {}).get(STATE_KEY)
@@ -824,9 +940,14 @@ async def _collect_rows(db: Any, student_id: Any, since: datetime) -> dict[str, 
     from sqlalchemy.orm import selectinload
 
     rows: dict[str, Any] = {
-        "quiz_attempts": [], "quiz_items": [], "broad_submissions": [],
-        "chat_questions": [], "chat_total": 0, "learning_signals": [],
-        "tasks": [], "chapter_subjects": {},
+        "quiz_attempts": [],
+        "quiz_items": [],
+        "broad_submissions": [],
+        "chat_questions": [],
+        "chat_total": 0,
+        "learning_signals": [],
+        "tasks": [],
+        "chapter_subjects": {},
     }
     chapter_ids: set[Any] = set()
 
@@ -840,140 +961,205 @@ async def _collect_rows(db: Any, student_id: Any, since: datetime) -> dict[str, 
     async def quiz() -> None:
         from core.quiz.models import AttemptItem, Question, QuizAttempt
 
-        attempts = (await db.execute(
-            select(QuizAttempt).where(
-                QuizAttempt.student_id == student_id,
-                QuizAttempt.state == "submitted",
-                func.coalesce(QuizAttempt.submitted_at, QuizAttempt.created_at) >= since)
-            .limit(200))).scalars().all()
+        attempts = (
+            (
+                await db.execute(
+                    select(QuizAttempt)
+                    .where(
+                        QuizAttempt.student_id == student_id,
+                        QuizAttempt.state == "submitted",
+                        func.coalesce(QuizAttempt.submitted_at, QuizAttempt.created_at) >= since,
+                    )
+                    .limit(200)
+                )
+            )
+            .scalars()
+            .all()
+        )
         rows["quiz_attempts"] = [{"id": str(a.id), "score": a.score} for a in attempts]
         if not attempts:
             return
-        items = (await db.execute(
-            select(AttemptItem, Question)
-            .join(QuizAttempt, AttemptItem.attempt_id == QuizAttempt.id)
-            .join(Question, AttemptItem.question_id == Question.id)
-            .where(QuizAttempt.student_id == student_id,
-                   QuizAttempt.state == "submitted",
-                   func.coalesce(QuizAttempt.submitted_at,
-                                 QuizAttempt.created_at) >= since)
-            .limit(2000))).all()
+        items = (
+            await db.execute(
+                select(AttemptItem, Question)
+                .join(QuizAttempt, AttemptItem.attempt_id == QuizAttempt.id)
+                .join(Question, AttemptItem.question_id == Question.id)
+                .where(
+                    QuizAttempt.student_id == student_id,
+                    QuizAttempt.state == "submitted",
+                    func.coalesce(QuizAttempt.submitted_at, QuizAttempt.created_at) >= since,
+                )
+                .limit(2000)
+            )
+        ).all()
         for item, question in items:
             if question.chapter_id:
                 chapter_ids.add(question.chapter_id)
-            rows["quiz_items"].append({
-                "attempt_id": str(item.attempt_id),
-                "is_correct": item.is_correct,
-                "time_spent_ms": item.time_spent_ms,
-                "chapter_id": str(question.chapter_id) if question.chapter_id else None,
-                "concept_id": question.concept_id,
-            })
+            rows["quiz_items"].append(
+                {
+                    "attempt_id": str(item.attempt_id),
+                    "is_correct": item.is_correct,
+                    "time_spent_ms": item.time_spent_ms,
+                    "chapter_id": str(question.chapter_id) if question.chapter_id else None,
+                    "concept_id": question.concept_id,
+                }
+            )
 
     async def broad() -> None:
         from core.quiz.models import AttemptItem, BroadSubmission, Question, QuizAttempt
 
-        subs = (await db.execute(
-            select(BroadSubmission, Question)
-            .join(AttemptItem, BroadSubmission.attempt_item_id == AttemptItem.id)
-            .join(QuizAttempt, AttemptItem.attempt_id == QuizAttempt.id)
-            .join(Question, AttemptItem.question_id == Question.id)
-            .where(QuizAttempt.student_id == student_id,
-                   BroadSubmission.created_at >= since)
-            .limit(200))).all()
+        subs = (
+            await db.execute(
+                select(BroadSubmission, Question)
+                .join(AttemptItem, BroadSubmission.attempt_item_id == AttemptItem.id)
+                .join(QuizAttempt, AttemptItem.attempt_id == QuizAttempt.id)
+                .join(Question, AttemptItem.question_id == Question.id)
+                .where(QuizAttempt.student_id == student_id, BroadSubmission.created_at >= since)
+                .limit(200)
+            )
+        ).all()
         for sub, question in subs:
             if question.chapter_id:
                 chapter_ids.add(question.chapter_id)
-            rows["broad_submissions"].append({
-                "ai_score": sub.ai_score,
-                "chapter_id": str(question.chapter_id) if question.chapter_id else None,
-                "concept_id": question.concept_id,
-            })
+            rows["broad_submissions"].append(
+                {
+                    "ai_score": sub.ai_score,
+                    "chapter_id": str(question.chapter_id) if question.chapter_id else None,
+                    "concept_id": question.concept_id,
+                }
+            )
 
     async def chat() -> None:
         from core.chat.models import ChatMessage, ChatSession
 
-        rows["chat_total"] = (await db.execute(
-            select(func.count(ChatMessage.id))
-            .join(ChatSession, ChatMessage.session_id == ChatSession.id)
-            .where(ChatSession.student_id == student_id,
-                   ChatMessage.role == "user",
-                   ChatMessage.created_at >= since))).scalar() or 0
-        messages = (await db.execute(
-            select(ChatMessage.content, ChatSession.subject)
-            .join(ChatSession, ChatMessage.session_id == ChatSession.id)
-            .where(ChatSession.student_id == student_id,
-                   ChatMessage.role == "user",
-                   ChatMessage.created_at >= since)
-            .order_by(ChatMessage.created_at.desc())
-            .limit(500))).all()
+        rows["chat_total"] = (
+            await db.execute(
+                select(func.count(ChatMessage.id))
+                .join(ChatSession, ChatMessage.session_id == ChatSession.id)
+                .where(
+                    ChatSession.student_id == student_id,
+                    ChatMessage.role == "user",
+                    ChatMessage.created_at >= since,
+                )
+            )
+        ).scalar() or 0
+        messages = (
+            await db.execute(
+                select(ChatMessage.content, ChatSession.subject)
+                .join(ChatSession, ChatMessage.session_id == ChatSession.id)
+                .where(
+                    ChatSession.student_id == student_id,
+                    ChatMessage.role == "user",
+                    ChatMessage.created_at >= since,
+                )
+                .order_by(ChatMessage.created_at.desc())
+                .limit(500)
+            )
+        ).all()
         rows["chat_questions"] = [
-            {"content": content, "session_subject": subject}
-            for content, subject in messages]
+            {"content": content, "session_subject": subject} for content, subject in messages
+        ]
 
     async def learning() -> None:
         from core.quiz.models import LearningSignal
 
-        signals = (await db.execute(
-            select(LearningSignal).where(
-                LearningSignal.student_id == student_id,
-                LearningSignal.at >= since)
-            .limit(1000))).scalars().all()
+        signals = (
+            (
+                await db.execute(
+                    select(LearningSignal)
+                    .where(LearningSignal.student_id == student_id, LearningSignal.at >= since)
+                    .limit(1000)
+                )
+            )
+            .scalars()
+            .all()
+        )
         for signal in signals:
             if signal.chapter_id:
                 chapter_ids.add(signal.chapter_id)
-            rows["learning_signals"].append({
-                "source": signal.source,
-                "chapter_id": str(signal.chapter_id) if signal.chapter_id else None,
-                "concept_id": signal.concept_id,
-            })
+            rows["learning_signals"].append(
+                {
+                    "source": signal.source,
+                    "chapter_id": str(signal.chapter_id) if signal.chapter_id else None,
+                    "concept_id": signal.concept_id,
+                }
+            )
 
     async def tasks() -> None:
         from sqlalchemy import or_
 
         from core.planner.models import Task
 
-        task_rows = (await db.execute(
-            select(Task).where(
-                Task.student_id == student_id,
-                or_(Task.created_at >= since, Task.completed_at >= since))
-            .limit(500))).scalars().all()
+        task_rows = (
+            (
+                await db.execute(
+                    select(Task)
+                    .where(
+                        Task.student_id == student_id,
+                        or_(Task.created_at >= since, Task.completed_at >= since),
+                    )
+                    .limit(500)
+                )
+            )
+            .scalars()
+            .all()
+        )
         for task in task_rows:
             if task.chapter_id:
                 chapter_ids.add(task.chapter_id)
             refs = task.refs or {}
-            rows["tasks"].append({
-                "type": task.type, "status": task.status,
-                "chapter_id": str(task.chapter_id) if task.chapter_id else None,
-                "concept_id": refs.get("concept_id"),
-                "subject_hint": refs.get("subject") or refs.get("subject_slug"),
-                "completed_recent": bool(
-                    task.completed_at and task.completed_at >= since),
-            })
+            rows["tasks"].append(
+                {
+                    "type": task.type,
+                    "status": task.status,
+                    "chapter_id": str(task.chapter_id) if task.chapter_id else None,
+                    "concept_id": refs.get("concept_id"),
+                    "subject_hint": refs.get("subject") or refs.get("subject_slug"),
+                    "completed_recent": bool(task.completed_at and task.completed_at >= since),
+                }
+            )
 
     async def chapters() -> None:
         if not chapter_ids:
             return
         from core.curriculum.models import Chapter
 
-        chapter_rows = (await db.execute(
-            select(Chapter).where(Chapter.id.in_(chapter_ids))
-            .options(selectinload(Chapter.book)))).scalars().all()
+        chapter_rows = (
+            (
+                await db.execute(
+                    select(Chapter)
+                    .where(Chapter.id.in_(chapter_ids))
+                    .options(selectinload(Chapter.book))
+                )
+            )
+            .scalars()
+            .all()
+        )
         for chapter in chapter_rows:
             book = getattr(chapter, "book", None)
             subject = getattr(book, "subject", None) if book else None
             if subject:
                 rows["chapter_subjects"][str(chapter.id)] = subject
 
-    for name, fn in (("quiz", quiz), ("broad", broad), ("chat", chat),
-                     ("learning_signals", learning), ("tasks", tasks),
-                     ("chapters", chapters)):
+    for name, fn in (
+        ("quiz", quiz),
+        ("broad", broad),
+        ("chat", chat),
+        ("learning_signals", learning),
+        ("tasks", tasks),
+        ("chapters", chapters),
+    ):
         await guard(name, fn())
     return rows
 
 
 async def run_nightly_for_student(
-    db: Any, student_id: Any, *, force: bool = False,
-    source: str = "manual", now: datetime | None = None,
+    db: Any,
+    student_id: Any,
+    *,
+    force: bool = False,
+    source: str = "manual",
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     """One student's nightly run. Idempotent per Dhaka date unless forced.
 
@@ -981,49 +1167,60 @@ async def run_nightly_for_student(
     date, nightly, focus_subjects, weak_subjects, recommendation, ai_used}.
     """
     async with _student_lock(student_id):
-        return await _run_nightly_locked(
-            db, student_id, force=force, source=source, now=now)
+        return await _run_nightly_locked(db, student_id, force=force, source=source, now=now)
 
 
-async def _run_nightly_locked(db: Any, student_id: Any, *, force: bool,
-                              source: str, now: datetime | None) -> dict[str, Any]:
+async def _run_nightly_locked(
+    db: Any, student_id: Any, *, force: bool, source: str, now: datetime | None
+) -> dict[str, Any]:
     local = dhaka_now(now)
     run_date = local.date()
     _row, state = await _load_state(db, student_id)
     if not state:
-        return {"status": "skipped_no_setup", "date": run_date.isoformat(),
-                "nightly": None}
+        return {"status": "skipped_no_setup", "date": run_date.isoformat(), "nightly": None}
     existing = state.get("nightly") or {}
     if not force and existing.get("date") == run_date.isoformat():
         # Idempotency check BEFORE collecting signals or calling AI.
-        return {"status": "already_done", "date": run_date.isoformat(),
-                "nightly": existing,
-                "focus_subjects": state.get("focus_subjects") or [],
-                "weak_subjects": (existing.get("decision") or {}).get("weak_subjects") or [],
-                "recommendation": existing.get("recommendation"),
-                "ai_used": bool((existing.get("ai") or {}).get("used"))}
+        return {
+            "status": "already_done",
+            "date": run_date.isoformat(),
+            "nightly": existing,
+            "focus_subjects": state.get("focus_subjects") or [],
+            "weak_subjects": (existing.get("decision") or {}).get("weak_subjects") or [],
+            "recommendation": existing.get("recommendation"),
+            "ai_used": bool((existing.get("ai") or {}).get("used")),
+        }
 
     since = datetime.now(UTC) - timedelta(days=WINDOW_DAYS)
     rows = await _collect_rows(db, student_id, since)
-    signals = aggregate_signals(
-        state, window_start=run_date - timedelta(days=WINDOW_DAYS), **rows)
+    signals = aggregate_signals(state, window_start=run_date - timedelta(days=WINDOW_DAYS), **rows)
     if not signals["has_recent_signals"]:
         await db.rollback()  # release read transaction; nothing to save
-        return {"status": "skipped_no_signals", "date": run_date.isoformat(),
-                "nightly": existing or None,
-                "focus_subjects": state.get("focus_subjects") or []}
+        return {
+            "status": "skipped_no_signals",
+            "date": run_date.isoformat(),
+            "nightly": existing or None,
+            "focus_subjects": state.get("focus_subjects") or [],
+        }
 
     decision = decide(state, signals)
     recommendation, reason = formula_recommendation(decision)
     max_tokens = nightly_max_tokens()
     ai_info: dict[str, Any] = {
-        "used": False, "model": None, "tokens_in": 0, "tokens_out": 0,
-        "max_tokens": max_tokens, "cost_usd": 0.0, "cost_bdt": 0.0,
-        "ai_focus_subjects": [], "ai_weak_subjects": [],
+        "used": False,
+        "model": None,
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "max_tokens": max_tokens,
+        "cost_usd": 0.0,
+        "cost_bdt": 0.0,
+        "ai_focus_subjects": [],
+        "ai_weak_subjects": [],
     }
 
     gateway = None
     from core.chat.cost_limit import check_cost_limit
+
     _cost_ok = (await check_cost_limit(db, student_id))["allowed"]
     if nightly_enabled() and _cost_ok:
         try:
@@ -1038,7 +1235,9 @@ async def _run_nightly_locked(db: Any, student_id: Any, *, force: bool,
         try:
             result = await gateway.generate_chat(
                 build_ai_messages(state, signals, decision, run_date),
-                timeout=35.0, max_tokens=max_tokens)
+                timeout=35.0,
+                max_tokens=max_tokens,
+            )
             valid_subjects = _subject_registry(state.get("topics") or [])["subjects"]
             parsed = None
             if result is not None and getattr(result, "model", None) != "upstream-error":
@@ -1047,21 +1246,23 @@ async def _run_nightly_locked(db: Any, student_id: Any, *, force: bool,
                 # Formula decision overrides AI subjects; AI = wording only.
                 recommendation = parsed["recommendation"]
                 reason = parsed["reason"] or reason
-                ai_info.update({
-                    "used": True, "model": result.model,
-                    "tokens_in": int(result.tokens_in or 0),
-                    "tokens_out": int(result.tokens_out or 0),
-                    "ai_focus_subjects": parsed["ai_focus_subjects"],
-                    "ai_weak_subjects": parsed["ai_weak_subjects"],
-                    **estimate_cost(int(result.tokens_in or 0),
-                                    int(result.tokens_out or 0), max_tokens),
-                })
+                ai_info.update(
+                    {
+                        "used": True,
+                        "model": result.model,
+                        "tokens_in": int(result.tokens_in or 0),
+                        "tokens_out": int(result.tokens_out or 0),
+                        "ai_focus_subjects": parsed["ai_focus_subjects"],
+                        "ai_weak_subjects": parsed["ai_weak_subjects"],
+                        **estimate_cost(
+                            int(result.tokens_in or 0), int(result.tokens_out or 0), max_tokens
+                        ),
+                    }
+                )
             else:
-                logger.warning("Nightly AI wording unusable for %s; formula text used",
-                               student_id)
+                logger.warning("Nightly AI wording unusable for %s; formula text used", student_id)
         except Exception:
-            logger.exception("Nightly AI call failed for %s; formula text used",
-                             student_id)
+            logger.exception("Nightly AI call failed for %s; formula text used", student_id)
 
     snapshot: dict[str, Any] = {
         "date": run_date.isoformat(),
@@ -1082,17 +1283,19 @@ async def _run_nightly_locked(db: Any, student_id: Any, *, force: bool,
     row, fresh_state = await _load_state(db, student_id)
     if row is None or not fresh_state:
         await db.rollback()
-        return {"status": "skipped_no_setup", "date": run_date.isoformat(),
-                "nightly": None}
+        return {"status": "skipped_no_setup", "date": run_date.isoformat(), "nightly": None}
     fresh_existing = fresh_state.get("nightly") or {}
     if not force and fresh_existing.get("date") == run_date.isoformat():
         await db.rollback()
-        return {"status": "already_done", "date": run_date.isoformat(),
-                "nightly": fresh_existing,
-                "focus_subjects": fresh_state.get("focus_subjects") or [],
-                "weak_subjects": (fresh_existing.get("decision") or {}).get("weak_subjects") or [],
-                "recommendation": fresh_existing.get("recommendation"),
-                "ai_used": bool((fresh_existing.get("ai") or {}).get("used"))}
+        return {
+            "status": "already_done",
+            "date": run_date.isoformat(),
+            "nightly": fresh_existing,
+            "focus_subjects": fresh_state.get("focus_subjects") or [],
+            "weak_subjects": (fresh_existing.get("decision") or {}).get("weak_subjects") or [],
+            "recommendation": fresh_existing.get("recommendation"),
+            "ai_used": bool((fresh_existing.get("ai") or {}).get("used")),
+        }
 
     new_state = apply_decision(fresh_state, decision, snapshot)
     # Adjust routine via the existing builder (payload also rebuilds it);
@@ -1100,12 +1303,22 @@ async def _run_nightly_locked(db: Any, student_id: Any, *, force: bool,
     try:
         routine = loop.build_routine(new_state, run_date, days=7)
         snapshot["routine_preview"] = [
-            {"date": day["date"], "planned_minutes": day["planned_minutes"],
-             "split_minutes": day["split_minutes"],
-             "tasks": [{"subject": t.get("subject"), "title": t.get("title"),
-                        "kind": t.get("kind"), "minutes": t.get("minutes")}
-                       for t in day["tasks"][:6]]}
-            for day in routine[:2]]
+            {
+                "date": day["date"],
+                "planned_minutes": day["planned_minutes"],
+                "split_minutes": day["split_minutes"],
+                "tasks": [
+                    {
+                        "subject": t.get("subject"),
+                        "title": t.get("title"),
+                        "kind": t.get("kind"),
+                        "minutes": t.get("minutes"),
+                    }
+                    for t in day["tasks"][:6]
+                ],
+            }
+            for day in routine[:2]
+        ]
     except Exception:
         logger.exception("Nightly routine rebuild failed for %s", student_id)
         snapshot["routine_preview"] = []
@@ -1117,20 +1330,34 @@ async def _run_nightly_locked(db: Any, student_id: Any, *, force: bool,
     if ai_info.get("used"):
         try:
             from core.chat.service import ChatService
+
             await ChatService(db).record_usage(
-                student_id, count_message=False,
+                student_id,
+                count_message=False,
                 tokens_in=int(ai_info.get("tokens_in") or 0),
-                tokens_out=int(ai_info.get("tokens_out") or 0), paid=True)
+                tokens_out=int(ai_info.get("tokens_out") or 0),
+                paid=True,
+            )
         except Exception:
             logger.exception("Nightly cost ledger record failed")
     logger.info(
         "Nightly done student=%s date=%s focus=%s weak=%s ai=%s cost_bdt=%s",
-        student_id, run_date, decision["focus_subjects"],
-        decision["weak_subjects"], ai_info["used"], ai_info["cost_bdt"])
-    return {"status": "done", "date": run_date.isoformat(), "nightly": snapshot,
-            "focus_subjects": decision["focus_subjects"],
-            "weak_subjects": decision["weak_subjects"],
-            "recommendation": recommendation, "ai_used": ai_info["used"]}
+        student_id,
+        run_date,
+        decision["focus_subjects"],
+        decision["weak_subjects"],
+        ai_info["used"],
+        ai_info["cost_bdt"],
+    )
+    return {
+        "status": "done",
+        "date": run_date.isoformat(),
+        "nightly": snapshot,
+        "focus_subjects": decision["focus_subjects"],
+        "weak_subjects": decision["weak_subjects"],
+        "recommendation": recommendation,
+        "ai_used": ai_info["used"],
+    }
 
 
 async def run_nightly_all(now: datetime | None = None) -> dict[str, Any]:
@@ -1141,9 +1368,16 @@ async def run_nightly_all(now: datetime | None = None) -> dict[str, Any]:
     from core.planner.models import StudentStudySettings
 
     summary: dict[str, Any] = {
-        "date": dhaka_now(now).date().isoformat(), "students": 0, "done": 0,
-        "already_done": 0, "skipped_no_signals": 0, "skipped_no_setup": 0,
-        "errors": 0, "ai_used": 0, "cost_usd": 0.0, "cost_bdt": 0.0,
+        "date": dhaka_now(now).date().isoformat(),
+        "students": 0,
+        "done": 0,
+        "already_done": 0,
+        "skipped_no_signals": 0,
+        "skipped_no_setup": 0,
+        "errors": 0,
+        "ai_used": 0,
+        "cost_usd": 0.0,
+        "cost_bdt": 0.0,
     }
     if not nightly_enabled():
         summary["status"] = "disabled"
@@ -1155,45 +1389,55 @@ async def run_nightly_all(now: datetime | None = None) -> dict[str, Any]:
     lock_conn = None
     try:
         lock_conn = await engine.connect()
-        acquired = (await lock_conn.execute(
-            text("SELECT pg_try_advisory_lock(:key)"),
-            {"key": ADVISORY_LOCK_KEY})).scalar()
+        acquired = (
+            await lock_conn.execute(
+                text("SELECT pg_try_advisory_lock(:key)"), {"key": ADVISORY_LOCK_KEY}
+            )
+        ).scalar()
         if not acquired:
             await lock_conn.close()
             summary["status"] = "locked_by_other_replica"
             logger.info("Nightly skipped: another replica holds the lock")
             return summary
     except Exception:
-        logger.warning("Nightly advisory lock unavailable; relying on "
-                       "per-date idempotency", exc_info=True)
+        logger.warning(
+            "Nightly advisory lock unavailable; relying on per-date idempotency", exc_info=True
+        )
         if lock_conn is not None:
             try:
                 await lock_conn.rollback()
                 await lock_conn.close()
-            except Exception:
-                pass
+            except Exception as _exc:
+                logging.getLogger(__name__).debug("suppressed: %s", _exc)
             lock_conn = None
 
     try:
         async with async_session_factory() as db:
             try:
-                student_ids = (await db.execute(
-                    select(StudentStudySettings.student_id).where(
-                        StudentStudySettings.ai_adjustments.has_key(STATE_KEY))
-                )).scalars().all()
+                student_ids = (
+                    (
+                        await db.execute(
+                            select(StudentStudySettings.student_id).where(
+                                StudentStudySettings.ai_adjustments.has_key(STATE_KEY)
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
             except Exception:
                 await db.rollback()
-                rows = (await db.execute(
-                    select(StudentStudySettings.student_id,
-                           StudentStudySettings.ai_adjustments))).all()
-                student_ids = [sid for sid, adj in rows
-                               if (adj or {}).get(STATE_KEY)]
+                rows = (
+                    await db.execute(
+                        select(StudentStudySettings.student_id, StudentStudySettings.ai_adjustments)
+                    )
+                ).all()
+                student_ids = [sid for sid, adj in rows if (adj or {}).get(STATE_KEY)]
         summary["students"] = len(student_ids)
         for student_id in student_ids:  # sequential: bounded AI cost/rate
             try:
                 async with async_session_factory() as db:
-                    result = await run_nightly_for_student(
-                        db, student_id, source="cron", now=now)
+                    result = await run_nightly_for_student(db, student_id, source="cron", now=now)
                 status = result.get("status") or "errors"
                 if status in summary:
                     summary[status] += 1
@@ -1202,9 +1446,11 @@ async def run_nightly_all(now: datetime | None = None) -> dict[str, Any]:
                 ai = (result.get("nightly") or {}).get("ai") or {}
                 if status == "done":
                     summary["cost_usd"] = round(
-                        summary["cost_usd"] + float(ai.get("cost_usd") or 0), 6)
+                        summary["cost_usd"] + float(ai.get("cost_usd") or 0), 6
+                    )
                     summary["cost_bdt"] = round(
-                        summary["cost_bdt"] + float(ai.get("cost_bdt") or 0), 4)
+                        summary["cost_bdt"] + float(ai.get("cost_bdt") or 0), 4
+                    )
             except Exception:
                 summary["errors"] += 1
                 logger.exception("Nightly failed for student %s", student_id)
@@ -1217,8 +1463,8 @@ async def run_nightly_all(now: datetime | None = None) -> dict[str, Any]:
                 from sqlalchemy import text as _text
 
                 await lock_conn.execute(
-                    _text("SELECT pg_advisory_unlock(:key)"),
-                    {"key": ADVISORY_LOCK_KEY})
+                    _text("SELECT pg_advisory_unlock(:key)"), {"key": ADVISORY_LOCK_KEY}
+                )
                 await lock_conn.commit()
             except Exception:
                 logger.warning("Nightly advisory unlock failed", exc_info=True)
