@@ -37,6 +37,26 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
+DEMO_BUDDY_MESSAGE = (
+    "Login to use Buddy. / বাডি ব্যবহার করতে লগইন করো। "
+    "Demo mode can explore routine, practice, revision and notes."
+)
+
+
+def assert_buddy_allowed(current_user: User) -> None:
+    """AI Buddy is for real accounts only; demo login cannot spend AI.
+
+    Enforced server-side on session creation and message send (stream
+    and JSON, before cache/idempotency), so no demo path reaches a
+    paid DeepSeek call. Other demo features are unaffected.
+    """
+    if getattr(current_user, "is_demo", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "DEMO_BUDDY_LOGIN_REQUIRED",
+                    "message": DEMO_BUDDY_MESSAGE},
+        )
+
 
 @router.post(
     "/sessions",
@@ -50,6 +70,7 @@ async def create_chat_session(
     payload: ChatSessionCreateRequest | None = None,
 ) -> ChatSessionResponse:
     """Create a new chat session (locked during active assessed quiz or pending deletion)."""
+    assert_buddy_allowed(current_user)
     if current_user.status == "pending_deletion":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -149,6 +170,7 @@ async def send_chat_message(
         - SSE StreamingResponse when Accept: text/event-stream or payload.stream == True
         - ChatMessageResponse JSON when payload.stream == False and Accept != text/event-stream
     """
+    assert_buddy_allowed(current_user)
     if current_user.status == "pending_deletion":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
