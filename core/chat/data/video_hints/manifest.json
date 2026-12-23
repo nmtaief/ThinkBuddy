@@ -1,28 +1,19 @@
 {
- "version": "video-hints-v1",
+ "version": "2026-12-23-phase2",
  "collected": "2026-12-23",
- "method": "public YouTube/Facebook titles/descriptions/timestamps/social summaries; transcripts obtained 0/32 opened; own-words pedagogy only, no verbatim transcript",
- "videos_checked": 140,
- "descriptions_opened": 32,
+ "method": "Public YouTube/Facebook titles descriptions timestamps own-words synthesis; caption routes tested, usable transcripts 0, 1 raw garbled excluded; no verbatim transcript",
+ "videos_checked": 367,
+ "descriptions_opened": 55,
  "transcripts_obtained": 0,
+ "transcripts_raw_excluded": 1,
  "shards": {
-  "junior": {
-   "entries": 13,
-   "sources": 25
-  },
-  "ssc": {
-   "entries": 11,
-   "sources": 24
-  },
-  "language": {
-   "entries": 6,
-   "sources": 18
-  },
-  "hsc": {
-   "entries": 10,
-   "sources": 33
-  }
+  "junior": 43,
+  "ssc": 45,
+  "language": 34,
+  "hsc": 47
  },
- "entries": 40,
- "sources": 100
+ "entries": 169,
+ "sources": 229,
+ "coverage": "Class6-Admission; junior algebra geometry data, SSC commerce arts, language ICT BGS religion, HSC admission tracks",
+ "gaps": "Caption presence unverified live player; minority religion, home science agriculture thin; chapter-number drift tag topic keywords"
 }

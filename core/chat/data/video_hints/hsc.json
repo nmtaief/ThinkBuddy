@@ -526,6 +526,1146 @@
      "date": null
     }
    ]
+  },
+  {
+   "id": "vh-133",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "physics",
+   "chapter": "Vector dot cross components",
+   "keywords": [
+    "vector",
+    "dot",
+    "cross",
+    "component"
+   ],
+   "approach": "Axes resolve, dot projection cross perpendicular area",
+   "mistakes": "Magnitude product every product",
+   "shortcut": "Dot along cross across",
+   "example_type": "Component 60 degree",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=4HDREMkrYEw",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-134",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "physics",
+   "chapter": "Geometrical optics lens refraction",
+   "keywords": [
+    "optics",
+    "refraction",
+    "lens",
+    "refractive"
+   ],
+   "approach": "Medium sign convention ray sketch before formula",
+   "mistakes": "Real virtual sign mix",
+   "shortcut": "Sketch ray direction first",
+   "example_type": "Denser medium bending",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=ySH_2UsGv3U",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-135",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "physics",
+   "chapter": "Modern physics photoelectric",
+   "keywords": [
+    "modern",
+    "photoelectric",
+    "planck",
+    "xray"
+   ],
+   "approach": "Photon energy work function kinetic separate",
+   "mistakes": "Brighter raises electron energy",
+   "shortcut": "Frequency energy intensity count",
+   "example_type": "Red violet compare",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=OilAODA3Ylo",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-136",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "physics",
+   "chapter": "Physical optics interference diffraction",
+   "keywords": [
+    "interference",
+    "diffraction",
+    "polarization",
+    "huygens"
+   ],
+   "approach": "Coherence path difference fringe formula",
+   "mistakes": "Diffraction interference swap",
+   "shortcut": "Two sources interference one edge diffraction",
+   "example_type": "Slit distance fringe",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=q60AAjOg36Q",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-137",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "chemistry",
+   "chapter": "Qualitative chemistry ion tests",
+   "keywords": [
+    "qualitative",
+    "ion",
+    "test",
+    "reagent"
+   ],
+   "approach": "Reagent result group confirm second test",
+   "mistakes": "Colour no reagent condition",
+   "shortcut": "Observation inference confirmation",
+   "example_type": "White precipitates solubility",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "http://www.youtube.com/playlist?list=PLQpLo71JzxJM",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-138",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "chemistry",
+   "chapter": "Periodic properties bonding trends",
+   "keywords": [
+    "periodic",
+    "bonding",
+    "trend",
+    "ionic"
+   ],
+   "approach": "Trend exception reason atomic size charge",
+   "mistakes": "Trend no reason",
+   "shortcut": "Size down pull up verify",
+   "example_type": "Isoelectronic radius",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "http://www.youtube.com/playlist?list=PLTATpQ1ARLEU",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-139",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "chemistry",
+   "chapter": "pH pOH acidity log",
+   "keywords": [
+    "ph",
+    "poh",
+    "acidity",
+    "concentration"
+   ],
+   "approach": "Log scale concentration temperature relation",
+   "mistakes": "pH linear difference",
+   "shortcut": "One unit tenfold hydrogen",
+   "example_type": "pH3 pH5 ratio",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=jylBqLvmby0",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-140",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "biology",
+   "chapter": "Virus prion virion",
+   "keywords": [
+    "virus",
+    "capsid",
+    "prion",
+    "virion"
+   ],
+   "approach": "Living cell vs particle compare",
+   "mistakes": "Prion virus",
+   "shortcut": "Virion complete prion protein",
+   "example_type": "RNA capsid classify",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=mEcfgfNB0n0",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-141",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "biology",
+   "chapter": "Transcription RNA polymerase",
+   "keywords": [
+    "transcription",
+    "rna",
+    "polymerase",
+    "promoter"
+   ],
+   "approach": "Template 3 to5 RNA5 to3 promoter terminator",
+   "mistakes": "Coding strand template",
+   "shortcut": "RNA coding except U T",
+   "example_type": "mRNA template",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=e_kCFGmeLi8",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-142",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "biology",
+   "chapter": "Heart diseases classification",
+   "keywords": [
+    "heart",
+    "coronary",
+    "valvular",
+    "pericarditis"
+   ],
+   "approach": "Structure vessel valve muscle sac birth classify",
+   "mistakes": "Pericarditis myocardium mix",
+   "shortcut": "Name tells location",
+   "example_type": "Valve coronary compare",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=1EJiDLNHm-Q",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-143",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "higher_math",
+   "chapter": "Matrix determinant inverse",
+   "keywords": [
+    "matrix",
+    "determinant",
+    "inverse",
+    "dimension"
+   ],
+   "approach": "Dimensions before multiply inverse",
+   "mistakes": "Elementwise multiplication",
+   "shortcut": "Rows columns meet middle",
+   "example_type": "2x3 3x2 valid",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=xWJ7_2YvChA",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-144",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "higher_math",
+   "chapter": "Parabola focus directrix",
+   "keywords": [
+    "parabola",
+    "vertex",
+    "focus",
+    "directrix"
+   ],
+   "approach": "Standard form vertex direction first",
+   "mistakes": "Focus vertex swap",
+   "shortcut": "Focus inside opening",
+   "example_type": "Squared variable opening",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=zw1M2TsoFIY",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-145",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "higher_math",
+   "chapter": "Straight line slope perpendicular",
+   "keywords": [
+    "straight",
+    "line",
+    "slope",
+    "perpendicular"
+   ],
+   "approach": "Slope intercept standard deliberate",
+   "mistakes": "Reciprocal no sign perpendicular",
+   "shortcut": "Parallel same perpendicular product -1",
+   "example_type": "Line two points",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=fP68okl5WXk",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-146",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "ict",
+   "chapter": "ICT perspective e-governance",
+   "keywords": [
+    "ict",
+    "e-governance",
+    "ecommerce",
+    "digital"
+   ],
+   "approach": "Term example benefit risk",
+   "mistakes": "Policy years no application",
+   "shortcut": "Who serves whom online",
+   "example_type": "Online tax classify",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=vkbXjesSGOY",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-147",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "ict",
+   "chapter": "Array C reverse index",
+   "keywords": [
+    "array",
+    "index",
+    "reverse",
+    "loop"
+   ],
+   "approach": "Trace index table coding",
+   "mistakes": "Index1 last cross",
+   "shortcut": "Last index size-1",
+   "example_type": "Reverse marks",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=Nj5RKJf34NQ",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-148",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "bangla",
+   "chapter": "Aparichita character theme",
+   "keywords": [
+    "aparichita",
+    "rabindranath",
+    "অপরিচিতা",
+    "চরিত্র"
+   ],
+   "approach": "Narrator self-image events motive contrast",
+   "mistakes": "Plot no motive",
+   "shortcut": "Who changes refuses",
+   "example_type": "Character contrast",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=3QQGqcP36QQ",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-149",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "bangla",
+   "chapter": "Necklace irony theme",
+   "keywords": [
+    "necklace",
+    "maupassant",
+    "irony",
+    "নেকলেস"
+   ],
+   "approach": "Desire decision consequence revelation",
+   "mistakes": "Moral no evidence",
+   "shortcut": "Revelation rereads choices",
+   "example_type": "Object theme map",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=qvc3zTX5LRM",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-150",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "english",
+   "chapter": "Gerund participle verb types",
+   "keywords": [
+    "gerund",
+    "participle",
+    "finite",
+    "verbal"
+   ],
+   "approach": "Function sentence before form name",
+   "mistakes": "Every ing gerund",
+   "shortcut": "Gerund noun participle adjective verb",
+   "example_type": "Swimming fun boy",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=y_HDZubfQt4",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-151",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "english",
+   "chapter": "Articles a an the zero",
+   "keywords": [
+    "article",
+    "zero",
+    "specific",
+    "general"
+   ],
+   "approach": "First mention known specific general",
+   "mistakes": "The general plural",
+   "shortcut": "New a known the general zero",
+   "example_type": "Honest man article",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=jDg8SCVZ2b4",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-152",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "accounting",
+   "chapter": "Journal entry debit credit",
+   "keywords": [
+    "journal",
+    "debit",
+    "credit",
+    "transaction"
+   ],
+   "approach": "Accounts classify increase decrease",
+   "mistakes": "Cash receipt one account",
+   "shortcut": "Giver receiver story",
+   "example_type": "Owner cash journal",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=ZtZ2o27Srr8",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-153",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "accounting",
+   "chapter": "Non-profit receipts income expenditure",
+   "keywords": [
+    "nonprofit",
+    "receipts",
+    "income",
+    "fund"
+   ],
+   "approach": "Cash movement earned income separate",
+   "mistakes": "Capital receipt income",
+   "shortcut": "Cash book income statement differ",
+   "example_type": "Subscription arrears",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=SHNZQhlwawI",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-154",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "accounting",
+   "chapter": "Bill exchange maturity grace",
+   "keywords": [
+    "bill",
+    "exchange",
+    "maturity",
+    "drawer",
+    "drawee"
+   ],
+   "approach": "Timeline issue tenor due grace",
+   "mistakes": "Grace holiday forgotten",
+   "shortcut": "Date line before calculation",
+   "example_type": "Three month bill",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=7MgVsPRLCJY",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-155",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "finance",
+   "chapter": "Central bank functions",
+   "keywords": [
+    "central",
+    "bank",
+    "bangladesh",
+    "bank",
+    "credit"
+   ],
+   "approach": "Issue banker regulator reserve groups",
+   "mistakes": "Central commercial services mix",
+   "shortcut": "Controls system not retail",
+   "example_type": "Open market classify",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=2WmhMJprbh4",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-156",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "finance",
+   "chapter": "Cost capital WACC",
+   "keywords": [
+    "cost",
+    "capital",
+    "wacc",
+    "debt",
+    "equity"
+   ],
+   "approach": "After-tax debt weights sum one",
+   "mistakes": "Pre-tax debt WACC",
+   "shortcut": "Weights sum1",
+   "example_type": "Two source mix",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=gbOq8L13DLs",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-157",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "economics",
+   "chapter": "Demand law schedule curve",
+   "keywords": [
+    "demand",
+    "schedule",
+    "curve",
+    "price"
+   ],
+   "approach": "Other factors constant plot price quantity",
+   "mistakes": "Shift movement swap",
+   "shortcut": "Price along income shift",
+   "example_type": "Price fall demand",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=_--crlFJgBI",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-158",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "civics",
+   "chapter": "Local government tiers autonomy",
+   "keywords": [
+    "local",
+    "government",
+    "union",
+    "upazila",
+    "zila"
+   ],
+   "approach": "Tier composition function elected administration",
+   "mistakes": "Local government administration only",
+   "shortcut": "Elected plus admin support",
+   "example_type": "Service tier match",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=nsJF5vFNDrc",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-159",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "logic",
+   "chapter": "Proposition conversion obversion",
+   "keywords": [
+    "logic",
+    "proposition",
+    "conversion",
+    "obversion",
+    "যুক্তিবিদ্যা"
+   ],
+   "approach": "Standard A E I O distribution operation",
+   "mistakes": "Swap subject predicate unchecked",
+   "shortcut": "Form first operation second",
+   "example_type": "Some students honest",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=k6KjtX_YWi4",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-160",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "sociology",
+   "chapter": "Marriage family kinship",
+   "keywords": [
+    "marriage",
+    "family",
+    "kinship",
+    "সমাজবিজ্ঞান",
+    "বিবাহ"
+   ],
+   "approach": "Definition traits functions recognition",
+   "mistakes": "Religious ritual only",
+   "shortcut": "Social legal recognition kinship",
+   "example_type": "Marriage cohabitation",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=36yczWKEpEg",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-161",
+   "classes": [
+    13
+   ],
+   "subject": "biology",
+   "chapter": "Medical excretion nephron chart",
+   "keywords": [
+    "medical",
+    "nephron",
+    "excretion",
+    "filtration"
+   ],
+   "approach": "Filtrate path filter reclaim secrete excrete",
+   "mistakes": "Urine percent no process",
+   "shortcut": "Filter reclaim secrete excrete",
+   "example_type": "Glucose reabsorption",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=I0KZEGbOW0k",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-162",
+   "classes": [
+    13
+   ],
+   "subject": "english",
+   "chapter": "Admission noun determiner countable",
+   "keywords": [
+    "noun",
+    "determiner",
+    "countable",
+    "uncountable"
+   ],
+   "approach": "Noun type before determiner",
+   "mistakes": "Many uncountables",
+   "shortcut": "Countability determiner family",
+   "example_type": "Much many information",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=ud6bzHVg4Ps",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-163",
+   "classes": [
+    13
+   ],
+   "subject": "gk",
+   "chapter": "DU GST GK baskets mock",
+   "keywords": [
+    "gk",
+    "bangladesh",
+    "international",
+    "current",
+    "affairs"
+   ],
+   "approach": "Bangladesh international recent baskets Bangla English rotate mock",
+   "mistakes": "Recent only textbook neglect",
+   "shortcut": "Three baskets weekly mock",
+   "example_type": "Mixed day set",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=2x5uKrxpDnY",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-164",
+   "classes": [
+    13
+   ],
+   "subject": "higher_math",
+   "chapter": "Permutation combination BUET",
+   "keywords": [
+    "permutation",
+    "combination",
+    "selection",
+    "restriction"
+   ],
+   "approach": "Order matters restriction include exclude",
+   "mistakes": "Permutation committee",
+   "shortcut": "Committee choose rank permute",
+   "example_type": "Team captain fixed",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=BuoA0RlAeSg",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-165",
+   "classes": [
+    13
+   ],
+   "subject": "physics",
+   "chapter": "Dynamics graph projectile admission",
+   "keywords": [
+    "dynamics",
+    "momentum",
+    "projectile",
+    "graph",
+    "slope"
+   ],
+   "approach": "Variable formula map graph slope area meaning",
+   "mistakes": "Constant acceleration varying",
+   "shortcut": "Slope area story equation",
+   "example_type": "Velocity time displacement",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=94Joo-Kp2go",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-166",
+   "classes": [
+    13
+   ],
+   "subject": "higher_math",
+   "chapter": "Inverse trigonometric domain proof",
+   "keywords": [
+    "inverse",
+    "trigonometry",
+    "domain",
+    "proof"
+   ],
+   "approach": "Domain sign principal range formula",
+   "mistakes": "Formula outside range",
+   "shortcut": "Answer principal range",
+   "example_type": "Tan inverse sum correction",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=wTi3QK2SFek",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-167",
+   "classes": [
+    13
+   ],
+   "subject": "aptitude",
+   "chapter": "IBA math two-pass strategy",
+   "keywords": [
+    "iba",
+    "math",
+    "shortcut",
+    "time",
+    "skip"
+   ],
+   "approach": "Type classify time estimate easy first hard second",
+   "mistakes": "Equal time every question",
+   "shortcut": "Easy first hard second",
+   "example_type": "Two-pass mock",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=b6YI0vVjl0Q",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-168",
+   "classes": [
+    13
+   ],
+   "subject": "english",
+   "chapter": "NSU BRAC parts speech function",
+   "keywords": [
+    "nsu",
+    "brac",
+    "parts",
+    "speech",
+    "function"
+   ],
+   "approach": "Function sentence not ending list",
+   "mistakes": "Memorised label list",
+   "shortcut": "What job here",
+   "example_type": "Fast adjective adverb",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=02dU2Z_SiMk",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-169",
+   "classes": [
+    13
+   ],
+   "subject": "physics",
+   "chapter": "BRACU physics higher math PYQ",
+   "keywords": [
+    "bracu",
+    "physics",
+    "higher",
+    "math",
+    "previous"
+   ],
+   "approach": "Concept tag PYQ time-box science readiness",
+   "mistakes": "Private only English math assumption",
+   "shortcut": "Tag chapter solve timed",
+   "example_type": "Ten PYQ tags",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=F3rwMRgub_U",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
   }
  ]
 }
