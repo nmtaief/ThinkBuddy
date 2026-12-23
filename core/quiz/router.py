@@ -516,7 +516,8 @@ async def written_questions(
     if class_level is not None and class_level >= 11:
         from core.hsc.router import hsc_questions
         _items = hsc_questions(class_level, subject, chapter,
-                               max(1, min(limit, 50)))
+                               max(1, min(limit, 50)),
+                               format=format or "short")
         return {"total": len(_items), "items": _items,
                 "matched_scope": "hsc-original",
                 "scope_counts": {"hsc-original": len(_items)}}
@@ -665,7 +666,7 @@ async def topic_questions(
     if class_level is not None and class_level >= 11:
         from core.hsc.router import hsc_questions
         _items = hsc_questions(class_level, subject, chapter,
-                               max(1, min(limit, 50)))
+                               max(1, min(limit, 50)), format="mcq")
         return {"total": len(_items), "items": _items,
                 "matched_scope": "hsc-original",
                 "scope_counts": {"hsc-original": len(_items)}}
