@@ -38,6 +38,18 @@ async function proxyFetch<T>(path: string, init?: RequestInit, retried = false):
     if (res.status === 401 && !retried && (await reloginDemoIfStale())) {
       return proxyFetch<T>(path, init, true);
     }
+    if (res.status === 401 && typeof window !== "undefined") {
+      // Real session expired while UI still looks logged in: reload once
+      // (guarded) so the login screen appears instead of broken panels
+      // showing raw auth errors.
+      try {
+        const last = Number(sessionStorage.getItem("tb_auth_reload") || 0);
+        if (Date.now() - last > 30000) {
+          sessionStorage.setItem("tb_auth_reload", String(Date.now()));
+          window.location.reload();
+        }
+      } catch { /* ignore */ }
+    }
     const err = await res.json().catch(() => ({}));
     const message =
       (typeof err.error === "string" && err.error) ||

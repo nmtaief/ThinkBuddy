@@ -540,8 +540,22 @@ async def refresh_session(
             },
         )
 
-    # 2. Check if token was already revoked/rotated -> REUSE ATTACK DETECTED!
-    if old_session.revoked_at is not None:
+    # 2. Concurrent-rotation grace: the web BFF runs on many serverless
+    # instances; when the 15-min access token expires, parallel page calls
+    # (Revision fires cards+notes+topper at once) each refresh with the
+    # same rotating token. The losers presented a just-revoked token and
+    # the reuse detector revoked ALL the student's sessions, leaving the
+    # UI logged in but every panel failing "Valid Bearer token required".
+    # A token revoked seconds ago is that race, not an attack: fall
+    # through and issue a fresh pair. Old reuse still triggers below.
+    _revoked_at = old_session.revoked_at
+    if _revoked_at is not None and _revoked_at.tzinfo is None:
+        _revoked_at = _revoked_at.replace(tzinfo=UTC)
+    _concurrent_rotation = (
+        _revoked_at is not None
+        and (utcnow() - _revoked_at).total_seconds() <= 120
+    )
+    if old_session.revoked_at is not None and not _concurrent_rotation:
         # Compromised refresh token reuse detected!
         # Revoke ALL active sessions for this user immediately
         revoke_all_stmt = (
