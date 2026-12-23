@@ -306,13 +306,17 @@ class QuizGradingService:
                 scores.append(float(attempt.score) / 100.0)
             minutes = int(sum((it.time_spent_ms or 0) for it in items) / 60000)
             existing = (
-                await self.db.execute(
-                    select(ProgressDaily).where(
-                        ProgressDaily.student_id == attempt.student_id,
-                        ProgressDaily.date == day,
+                (
+                    await self.db.execute(
+                        select(ProgressDaily).where(
+                            ProgressDaily.student_id == attempt.student_id,
+                            ProgressDaily.date == day,
+                        )
                     )
                 )
-            ).scalar_one_or_none()
+                .scalars()
+                .first()
+            )
             quiz_avg = round(sum(scores) / len(scores), 4) if scores else None
             now = datetime.now(UTC)
             if existing is None:
