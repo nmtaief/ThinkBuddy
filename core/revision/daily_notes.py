@@ -949,7 +949,8 @@ async def _personal_layer(db, *, current_user, target_id, row, state,
 
 async def _note_for(db: AsyncSession, current_user: User,
                     student_id: uuid.UUID, today: date,
-                    persist: bool) -> dict[str, Any]:
+                    persist: bool,
+                    style_override: str | None = None) -> dict[str, Any]:
     is_demo_sample = bool(getattr(current_user, "is_demo", False)) \
         and student_id == current_user.id
     row = None if is_demo_sample else await _settings(db, student_id)
@@ -974,6 +975,8 @@ async def _note_for(db: AsyncSession, current_user: User,
         if row is not None else "bullet"
     if style not in PERSONAL_STYLES:
         style = "bullet"
+    if style_override in PERSONAL_STYLES:
+        style = style_override
     note = build_note(style=style,
         mistakes=[m for m in mistakes if isinstance(m, dict)],
         student_id=student_id,
@@ -1017,10 +1020,12 @@ async def daily_note_today(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
     student_id: uuid.UUID | None = Query(None),
+    style: str | None = Query(None),
 ) -> dict[str, Any]:
     """Today's deterministic note for this student (own data only)."""
     target_id = await resolve_student_id(current_user, db, student_id)
-    return await _note_for(db, current_user, target_id, _today(), persist=True)
+    return await _note_for(db, current_user, target_id, _today(),
+                           persist=True, style_override=style)
 
 
 @router.put("/daily-notes/settings", response_model=dict[str, Any])

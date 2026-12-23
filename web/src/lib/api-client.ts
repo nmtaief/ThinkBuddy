@@ -305,7 +305,7 @@ export const apiClient = {
       method: "POST",
       body: JSON.stringify(lang ? { lang } : {}),
     }),
-  getDailyNotes: () => proxyFetch<any>("/v1/daily-notes/today"),
+  getDailyNotes: (style?: string) => proxyFetch<any>(`/v1/daily-notes/today${style ? `?style=${encodeURIComponent(style)}` : ""}`),
   setDailyNotesEnabled: (enabled: boolean) =>
     proxyFetch<any>("/v1/daily-notes/settings", {
       method: "PUT",
