@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { validateOrigin } from "@/lib/request-security";
 import {
   getSession,
   saveSession,
@@ -9,18 +10,6 @@ import {
 import { SessionUser } from "@/lib/types";
 import { GATEWAY_WAKEUP_MESSAGE_BN, isJsonResponse } from "@/lib/upstream";
 
-function validateOrigin(req: NextRequest): boolean {
-  const origin = req.headers.get("origin");
-  const forwardedHost = req.headers.get("x-forwarded-host");
-  const host = req.headers.get("host");
-  if (!origin || (!host && !forwardedHost)) return true;
-  try {
-    const originHost = new URL(origin).host;
-    return originHost === host || (forwardedHost !== null && originHost === forwardedHost);
-  } catch {
-    return false;
-  }
-}
 
 export async function POST(req: NextRequest) {
   if (!validateOrigin(req)) {

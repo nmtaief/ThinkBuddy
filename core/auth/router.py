@@ -426,11 +426,14 @@ async def google_auth_exchange(
             },
         )
 
-    # Find existing user by auth_uid or email
-    stmt = select(User).where(
-        (User.auth_uid == verified_user.uid)
-        | ((User.email == verified_user.email) & (User.email.isnot(None)))
+    # Find existing user by stable uid; match/merge on email ONLY when the
+    # provider verified it (nOAuth-style account takeover guard).
+    email_match = (
+        (User.email == verified_user.email) & (User.email.isnot(None))
+        if verified_user.email and verified_user.email_verified
+        else False
     )
+    stmt = select(User).where((User.auth_uid == verified_user.uid) | email_match)
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
 
@@ -472,6 +475,7 @@ async def google_auth_exchange(
         if (
             user.auth_provider != "google"
             and verified_user.email
+            and verified_user.email_verified
             and user.email == verified_user.email
         ):
             user.auth_provider = "google"

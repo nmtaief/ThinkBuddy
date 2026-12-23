@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import unicodedata
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -44,7 +45,9 @@ def utcnow() -> datetime:
 
 
 def _normalize_email(email: str) -> str:
-    return email.strip().lower()
+    # Unicode-normalize once (NFKC + casefold) so homoglyph/fullwidth
+    # variants cannot create duplicate-looking accounts.
+    return unicodedata.normalize("NFKC", email.strip()).casefold()
 
 
 def _email_provider_configured() -> bool:
