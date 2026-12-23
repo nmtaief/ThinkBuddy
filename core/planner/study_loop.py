@@ -138,13 +138,21 @@ def _pick(topics: list[dict[str, Any]], minutes: int, kind: str, today: date,
     ranked = sorted(topics, key=lambda t: -(
         priority(t, today, focus)
         - 35 * (scheduled or {}).get(str(t.get("id")), 0)))
-    for t in ranked:
-        if left <= 0:
-            break
+    picked_subjects: dict[str, int] = {}
+    while ranked and left > 0:
+        # Subject diversity inside one kind: a second Math node is demoted
+        # so the day's cycle mixes subjects instead of stacking one.
+        ranked.sort(key=lambda t: -(
+            priority(t, today, focus)
+            - 35 * (scheduled or {}).get(str(t.get("id")), 0)
+            - 30 * picked_subjects.get(str(t.get("subject")), 0)))
+        t = ranked.pop(0)
         key = f"{kind}:{t.get('id')}"
         if key in used:
             continue
         used.add(key)
+        picked_subjects[str(t.get("subject"))] = (
+            picked_subjects.get(str(t.get("subject")), 0) + 1)
         want = int(t.get('part_minutes') or per_task) if kind == 'study' else per_task
         mins = min(max(per_task, want), left) if kind == 'study' else min(per_task, left)
         left -= mins
