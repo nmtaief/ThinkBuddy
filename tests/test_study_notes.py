@@ -361,3 +361,41 @@ def test_daily_note_is_beautiful_topic_note_not_report():
         "- ⚠️ Generic study warning (not from the textbook): junk junk.\n"
         "## Common mistakes\n- Forgetting the middle term in expansions.\n")
     assert len(sections["core"]) == 1 and len(sections["mistakes"]) == 1
+
+
+def test_daily_note_teacher_depth_definitions_never_empty():
+    import uuid as _uuid
+    from core.revision.daily_notes import _teacher_enrich, build_note
+    demo = build_note(student_id=_uuid.uuid4(), display_name="Tahmid",
+                      class_level=8, locale="en", today=date(2026, 12, 23),
+                      state=None, progress=[], is_demo_sample=True)
+    md = demo["markdown"]
+    # Proper definition, symbols, intuition, memory trick, step example.
+    assert "force acting on each unit area" in md
+    assert "Symbol: P = pressure (Pa)" in md
+    assert "Teacher's intuition" in md and "Memory trick" in md
+    assert "Step 1" in md and len(md) > 3800
+    bn = build_note(student_id=_uuid.uuid4(), display_name="",
+                    class_level=8, locale="bn", today=date(2026, 12, 23),
+                    state=None, progress=[], is_demo_sample=True)
+    assert "প্রতি একক ক্ষেত্রফলের উপর" in bn["markdown"]
+    assert "মনে রাখার কৌশল" in bn["markdown"]
+    # Short style still keeps complete definitions for both topics.
+    short = build_note(student_id=_uuid.uuid4(), display_name="",
+                       class_level=8, locale="en", today=date(2026, 12, 23),
+                       state=None, progress=[], is_demo_sample=True,
+                       style="short")
+    assert "force acting on each unit area" in short["markdown"]
+    assert "Algebraic formulas" in short["markdown"]
+    # Enrichment: definition section is never empty.
+    sec = _teacher_enrich(
+        {"core": [], "defs": ["P = F / A is the formula to use here."],
+         "example": [], "mistakes": [], "revision": []},
+        "Force and pressure", "Science", True)
+    assert any("each unit area" in d for d in sec["defs"])
+    assert sec["intuition"] and sec["memory"]
+    sec2 = _teacher_enrich(
+        {"core": ["A long enough core concept bullet for students."],
+         "defs": [], "example": [], "mistakes": [], "revision": []},
+        "Unknown topic", "Math", True)
+    assert sec2["defs"]
