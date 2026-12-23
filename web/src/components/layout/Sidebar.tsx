@@ -17,6 +17,7 @@ import {
   CheckCircle,
   FileText,
   Bell,
+  User,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
@@ -48,6 +49,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
     { id: "broad-answer", label: t.student.broadAnswerTitle || "রচনামূলক", icon: FileText },
     { id: "chat", label: t.nav.chat, icon: MessageSquare },
     { id: "progress", label: t.nav.progress, icon: BarChart2 },
+    { id: "profile", label: lang === "bn" ? "প্রোফাইল" : "Profile", icon: User },
+    { id: "parent", label: lang === "bn" ? "অভিভাবক ভিউ" : "Parent view", icon: Users },
   ];
 
   const parentLinks = [

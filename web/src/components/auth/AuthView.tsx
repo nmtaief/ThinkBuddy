@@ -274,7 +274,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 {lang === "bn" ? "ThinkBuddy-তে স্বাগতম" : "Welcome to ThinkBuddy"}
               </h2>
               <p style={{ fontSize: 14.5, color: "var(--tb-muted)", marginBottom: 22 }}>
-                {lang === "bn" ? "ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করো" : "Log in with email and password"}
+                {lang === "bn" ? "ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করো — অভিভাবকও একই অ্যাকাউন্টে লগইন করে প্রোফাইল থেকে অভিভাবক ভিউ দেখতে পারবেন" : "Log in with email and password — parents use the same account, then open Parent view from Profile"}
               </p>
               <EmailPasswordAuthForm
                 lang={lang}

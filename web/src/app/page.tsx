@@ -12,12 +12,13 @@ import { ProgressView } from "@/components/student/ProgressView";
 import RevisionQueueView from "@/components/student/RevisionQueueView";
 import PlanTimelineView from "@/components/student/PlanTimelineView";
 import { StudentChangeRequestView } from "@/components/student/StudentChangeRequestView";
-import { ParentDashboardView } from "@/components/parent/ParentDashboardView";
 import { StudySetupEditorView } from "@/components/parent/StudySetupEditorView";
 import { ParentSuggestionsView } from "@/components/parent/ParentSuggestionsView";
 import { ParentOnboardingView } from "@/components/parent/ParentOnboardingView";
 import { NotificationPreferencesView } from "@/components/parent/NotificationPreferencesView";
 import { BroadAnswerView } from "@/components/student/BroadAnswerView";
+import { ProfileView } from "@/components/student/ProfileView";
+import { ParentView } from "@/components/parent/ParentView";
 import { StudentOnboardingWizard } from "@/components/student/StudentOnboardingWizard";
 import { FirebaseSignInModal } from "@/components/auth/FirebaseSignInModal";
 import { AuthView } from "@/components/auth/AuthView";
@@ -168,7 +169,7 @@ function HomeSkeleton({ lang }: { lang: string }) {
 }
 
 const STUDENT_TABS = ["today", "onboarding", "plan", "revision", "quiz",
-  "broad-answer", "chat", "progress", "change-request"];
+  "broad-answer", "chat", "progress", "profile", "parent", "change-request"];
 const PARENT_TABS = ["children", "dashboard", "study-setup", "suggestions",
   "auto-adjustments", "change-requests", "notifications"];
 
@@ -724,6 +725,16 @@ export default function Home() {
                   onNavigateToToday={() => setCurrentTab("today")}
                 />
               )}
+              {currentTab === "profile" && (
+                <ProfileView lang={lang} user={user} theme={theme}
+                  onToggleLang={toggleLang} onToggleTheme={() => toggleTheme()}
+                  onNavigateTab={setCurrentTab} />
+              )}
+              {currentTab === "parent" && (
+                <ParentView lang={lang} studentId={user.student_id || user.id}
+                  studentName={user.name} isDemo={!!user.is_demo}
+                  onBackToStudent={() => setCurrentTab("today")} />
+              )}
               {currentTab === "change-request" && (
                 <StudentChangeRequestView
                   studentId={user.student_id || user.id}
@@ -739,12 +750,20 @@ export default function Home() {
               {currentTab === "children" && <ParentOnboardingView lang={lang} />}
               {currentTab === "dashboard" && (
                 childrenList.length > 0 ? (
-                  <ParentDashboardView
-                    childrenList={childrenList}
-                    activeChildId={activeChildId}
-                    onSelectChild={setActiveChildId}
-                    lang={lang}
-                  />
+                  <>
+                    {childrenList.length > 1 && (
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+                        {childrenList.map((c: any) => (
+                          <button key={c.student_id} onClick={() => setActiveChildId(c.student_id)}
+                            className={c.student_id === activeChildId ? "btn-primary touch-target" : "btn-secondary touch-target"}>
+                            {c.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <ParentView lang={lang} studentId={activeChildId}
+                      studentName={childrenList.find((c: any) => c.student_id === activeChildId)?.name} />
+                  </>
                 ) : (
                   <div className="card" style={{ textAlign: "center", padding: "var(--space-8)" }}>
                     <p style={{ color: "var(--color-text-muted)", marginBottom: "var(--space-4)" }}>

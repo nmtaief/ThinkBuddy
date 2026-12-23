@@ -5,7 +5,7 @@ import { Language, translations } from "@/lib/i18n";
 import { UserRole } from "@/lib/types";
 import {
   Calendar, RotateCcw, HelpCircle, MessageSquare, BarChart2, Users,
-  Sliders, MoreHorizontal, Sparkles, Clock, FileText, Bell, CheckCircle, X,
+  Sliders, MoreHorizontal, User, Sparkles, Clock, FileText, Bell, CheckCircle, X,
 } from "lucide-react";
 
 interface BottomNavProps {
@@ -33,6 +33,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({ role, currentTab, onSelect
     { id: "plan", label: t.nav.plan, icon: Clock },
     { id: "broad-answer", label: t.nav.broadAnswer, icon: FileText },
     { id: "progress", label: t.nav.progress, icon: BarChart2 },
+    { id: "profile", label: bn ? "প্রোফাইল" : "Profile", icon: User },
+    { id: "parent", label: bn ? "অভিভাবক" : "Parent", icon: Users },
   ];
 
   const parentLinks = [

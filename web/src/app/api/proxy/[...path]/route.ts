@@ -63,6 +63,8 @@ export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "topper_part_detail", pattern: /^topper-parts\/[^/]+$/, methods: ["GET"] },
   { name: "video_hints_meta", pattern: /^chat\/video-hints\/meta$/, methods: ["GET"] },
   { name: "video_hints_search", pattern: /^chat\/video-hints\/search$/, methods: ["GET"] },
+  { name: "progress_history", pattern: /^progress\/history$/, methods: ["GET"] },
+  { name: "progress_summary", pattern: /^progress\/summary$/, methods: ["GET"] },
 ];
 
 export function matchEndpointRule(endpoint: string): EndpointRule | undefined {

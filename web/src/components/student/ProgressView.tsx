@@ -21,6 +21,7 @@ import {
 import RevisionSessionView from "./RevisionSessionView";
 import { getActiveRevisionQueue } from "@/lib/revision-queue-engine";
 import { loadStoredRoutine, storeLoopPayload, isSelectedTopic } from "@/lib/routine-sync";
+import { ProgressCharts } from "./ProgressCharts";
 
 interface ProgressViewProps {
   lang: Language;
@@ -398,6 +399,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
           </p>
         </div>
       </div>
+
+      <ProgressCharts lang={lang} studentId={studentId} />
 
       {/* Weak Points Alert Banner */}
       {weakTopics.length > 0 && (
