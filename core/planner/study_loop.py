@@ -338,8 +338,7 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             revision = [
                 t
                 for t in topics
-                if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
-                != "strong"
+                if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)) != "strong"
                 and (
                     t.get("mark") in ("done", "shaky")
                     or topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
@@ -348,8 +347,7 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             ] or [
                 t
                 for t in topics
-                if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
-                != "strong"
+                if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)) != "strong"
             ]
         quiz_pool = [
             t
