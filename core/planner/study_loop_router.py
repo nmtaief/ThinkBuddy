@@ -151,7 +151,22 @@ def collect_mistakes(existing: list[dict[str, Any]] | None,
     return mistakes[-MAX_MISTAKES:]
 
 
-def _payload(state: dict[str, Any]) -> dict[str, Any]:
+def _part_progress(row) -> dict[str, Any]:
+    try:
+        from core.revision.topper_parts import part_progress
+        return part_progress(row)
+    except Exception:
+        return {}
+
+
+def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> dict[str, Any]:
+    # Routine <-> topper notes match: each topic carries its next
+    # unfinished part (part_id/note_ids/part_minutes) for its routine.
+    try:
+        from core.revision.topper_parts import attach_parts_to_state
+        state = attach_parts_to_state(state, progress)
+    except Exception:
+        pass
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
     topics = []
     for t in state.get("topics") or []:
@@ -240,7 +255,7 @@ async def put_setup(student_id: uuid.UUID, payload: SetupIn,
         "pending_checks": sorted({t.subject for t in payload.topics if t.mark == "shaky"}),
     }
     await _save(db, row, state)
-    return _payload(state)
+    return _payload(state, _part_progress(row))
 
 
 @router.get("/students/{student_id}/study-loop")
@@ -254,7 +269,7 @@ async def get_loop(student_id: uuid.UUID,
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "STUDY_LOOP_NOT_SETUP",
                     "message": "Study loop setup not done yet."})
-    return _payload(state)
+    return _payload(state, _part_progress(row))
 
 
 @router.post("/students/{student_id}/study-loop/attempts")
@@ -271,9 +286,9 @@ async def post_attempt(student_id: uuid.UUID, payload: AttemptIn,
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
     if getattr(current_user, "is_demo", False):
         # Demo sample: show the loop, never write scores or mistakes.
-        return {**_payload(state), "is_demo_sample": True, "stored": False}
+        return {**_payload(state, _part_progress(row)), "is_demo_sample": True, "stored": False}
     if payload.attempt_id and payload.attempt_id in (state.get("processed_quiz_attempts") or []):
-        return _payload(state)  # already counted (backend grading or retry)
+        return _payload(state, _part_progress(row))  # already counted (backend grading or retry)
     found = False
     questions = []
     for q in payload.questions:
@@ -304,7 +319,7 @@ async def post_attempt(student_id: uuid.UUID, payload: AttemptIn,
     mistakes = collect_mistakes(
         (row.ai_adjustments or {}).get(MISTAKES_KEY), payload, topic, today)
     await _save(db, row, state, mistakes=mistakes)
-    return _payload(state)
+    return _payload(state, _part_progress(row))
 
 
 @router.post("/students/{student_id}/study-loop/studied")
@@ -330,4 +345,4 @@ async def post_studied(student_id: uuid.UUID, payload: StudiedIn,
             "code": "TOPIC_NOT_FOUND", "message": "Topic not in syllabus setup."})
     state = {**state, "topics": topics}
     await _save(db, row, state)
-    return _payload(state)
+    return _payload(state, _part_progress(row))

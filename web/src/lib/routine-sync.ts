@@ -3,7 +3,7 @@ import type { DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
 // ONE routine source: backend study-loop routine (scored topics, fixed
 // formulas). Today (routine[0]), Plan (7 days) and wizard Step 5 all render
 // this same routine — never a separately computed allocation schedule.
-export interface LoopTask { topic_id: string; subject: string; title: string; kind: string; minutes: number; score?: number; status?: string; reason?: string }
+export interface LoopTask { topic_id: string; subject: string; title: string; kind: string; minutes: number; score?: number; status?: string; reason?: string; part_id?: string | null; part_title?: string | null; part_index?: number | null; part_count?: number | null; note_ids?: string[]; part_minutes?: number | null; broad_points?: string[] }
 export interface LoopDay { date: string; planned_minutes: number; exam_fortnight?: boolean; split_minutes?: Record<string, number>; tasks: LoopTask[] }
 // Nightly AI review from the same study-loop payload (backend `nightly`).
 export interface LoopNightly { last_run_date?: string | null; recommendation?: string | null; weak_subjects?: string[]; focus_subjects?: string[]; cost_bdt?: number | null }

@@ -145,7 +145,8 @@ def _pick(topics: list[dict[str, Any]], minutes: int, kind: str, today: date,
         if key in used:
             continue
         used.add(key)
-        mins = min(per_task, left)
+        want = int(t.get('part_minutes') or per_task) if kind == 'study' else per_task
+        mins = min(max(per_task, want), left) if kind == 'study' else min(per_task, left)
         left -= mins
         tasks.append({
             "topic_id": t.get("id"), "subject": t.get("subject"),
@@ -154,6 +155,13 @@ def _pick(topics: list[dict[str, Any]], minutes: int, kind: str, today: date,
             "score": t.get("score"),
             "status": topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)),
             "reason": reason_line(t, kind, today),
+            # Topper part match: routine task = one part note.
+            "part_id": t.get("part_id"), "part_title": t.get("part_title"),
+            "part_index": t.get("part_index"),
+            "part_count": t.get("part_count"),
+            "note_ids": t.get("note_ids") or [],
+            "part_minutes": t.get("part_minutes"),
+            "broad_points": t.get("broad_points") or [],
         })
     return tasks
 
