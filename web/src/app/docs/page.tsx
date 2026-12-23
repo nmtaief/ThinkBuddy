@@ -229,7 +229,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
               style={{ padding: "10px 14px", borderRadius: 8, border: "1px solid var(--tb-line-strong)", backgroundColor: "var(--tb-wash)", color: "var(--tb-ink)", fontSize: 13 }}
             />
             {authError && <span style={{ color: "var(--tb-wrong)", fontSize: 12 }}>{authError}</span>}
-            <button type="submit" style={{ padding: "10px 16px", borderRadius: 8, backgroundColor: "var(--tb-accent)", color: "#fff", border: "none", fontWeight: 700, cursor: "pointer" }}>
+            <button type="submit" style={{ padding: "10px 16px", borderRadius: 8, backgroundColor: "var(--tb-accent)", color: "var(--color-text-inverse)", border: "none", fontWeight: 700, cursor: "pointer" }}>
               Unlock Evaluator / Admin View
             </button>
           </form>
@@ -248,7 +248,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
           position: "sticky",
           top: 0,
           zIndex: 50,
-          backgroundColor: "rgba(11, 15, 25, 0.92)",
+          backgroundColor: "color-mix(in srgb, var(--tb-bg) 88%, transparent)",
           backdropFilter: "blur(12px)",
           borderBottom: "1px solid var(--tb-line)",
           padding: "12px 24px",
@@ -258,7 +258,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
           {/* Logo & Status Badge */}
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <Link href="/" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 8 }}>
-              <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "var(--tb-accent)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 900, fontSize: 16 }}>
+              <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "var(--tb-accent)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-text-inverse)", fontWeight: 900, fontSize: 16 }}>
                 TB
               </div>
               <span style={{ fontSize: 18, fontWeight: 800, color: "var(--tb-ink)" }}>ThinkBuddy</span>
@@ -368,7 +368,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
             <button
               onClick={() => setIsAdminOpen(true)}
               title="Admin access & schedule controls"
-              style={{ padding: "8px 14px", borderRadius: 8, border: "none", backgroundColor: "var(--tb-accent)", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700 }}
+              style={{ padding: "8px 14px", borderRadius: 8, border: "none", backgroundColor: "var(--tb-accent)", color: "var(--color-text-inverse)", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700 }}
             >
               <Settings size={14} />
               <span>Admin Panel</span>
@@ -397,7 +397,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                 100% textbook-grounded, bilingual (Bangla & English) AI personal tutor bridging the $4B private tutoring divide with camera-based handwritten homework evaluation and adaptive spaced repetition.
               </p>
               <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
-                <Link href="/" style={{ padding: "12px 28px", borderRadius: 10, backgroundColor: "var(--tb-accent)", color: "#fff", fontWeight: 700, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <Link href="/" style={{ padding: "12px 28px", borderRadius: 10, backgroundColor: "var(--tb-accent)", color: "var(--color-text-inverse)", fontWeight: 700, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
                   <span>Launch Live App</span>
                   <ExternalLink size={16} />
                 </Link>
@@ -416,7 +416,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                 </div>
                 <h2 style={{ fontSize: 24, fontWeight: 800, margin: 0, color: "var(--tb-ink)" }}>The Problem: The Tutoring Crisis in the Global South</h2>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 20, marginTop: 20 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 20, marginTop: 20 }}>
                 <div style={{ backgroundColor: "var(--tb-wash)", padding: 20, borderRadius: 12, border: "1px solid var(--tb-wash)" }}>
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--tb-wrong)", margin: "0 0 8px" }}>$4B+ Private Coaching Drain</h3>
                   <p style={{ fontSize: 14, color: "var(--tb-muted)", lineHeight: 1.6, margin: 0 }}>
@@ -446,7 +446,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                 </div>
                 <h2 style={{ fontSize: 24, fontWeight: 800, margin: 0, color: "var(--tb-ink)" }}>The Solution: ThinkBuddy AI Teacher</h2>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 20, marginTop: 20 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 20, marginTop: 20 }}>
                 <div style={{ backgroundColor: "var(--tb-wash)", padding: 20, borderRadius: 12, border: "1px solid var(--tb-wash)" }}>
                   <div style={{ fontSize: 20, marginBottom: 8 }}></div>
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--tb-highlight)", margin: "0 0 8px" }}>Textbook-Grounded RAG</h3>
@@ -472,7 +472,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
             </section>
 
             {/* 3. Market Opportunity & Business Model */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 24 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", gap: 24 }}>
               <section style={{ backgroundColor: "var(--tb-surface)", borderRadius: 16, border: "1px solid var(--tb-line)", padding: "28px 32px" }}>
                 <h3 style={{ fontSize: 20, fontWeight: 800, color: "var(--tb-ink)", margin: "0 0 16px" }}>Market Opportunity ($6B+ TAM)</h3>
                 <ul style={{ paddingLeft: 20, color: "var(--tb-muted)", fontSize: 14, lineHeight: 1.8, margin: 0 }}>
@@ -547,7 +547,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                 </button>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 20 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 20 }}>
                 {teamMembers.map((member) => (
                   <div key={member.id} style={{ backgroundColor: "var(--tb-wash)", borderRadius: 12, border: "1px solid var(--tb-wash)", padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
@@ -557,7 +557,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                           height: 52,
                           borderRadius: "50%",
                           backgroundColor: "var(--tb-accent)",
-                          color: "#fff",
+                          color: "var(--color-text-inverse)",
                           fontWeight: 800,
                           fontSize: 18,
                           display: "flex",
@@ -713,7 +713,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
             {/* Security & Standing Rules */}
             <section style={{ backgroundColor: "var(--tb-surface)", borderRadius: 16, border: "1px solid var(--tb-line)", padding: "28px 32px" }}>
               <h3 style={{ fontSize: 18, fontWeight: 800, color: "var(--tb-ink)", margin: "0 0 16px" }}>Security Architecture & Anti-Cheat Rules</h3>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 16 }}>
                 <div style={{ backgroundColor: "var(--tb-wash)", padding: 16, borderRadius: 8 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
                     <Shield size={16} color="var(--tb-accent)" />

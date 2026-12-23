@@ -1,11 +1,11 @@
 {
-  "name": "ThinkBuddy – স্মার্ট শিখন সঙ্গী",
+  "name": "ThinkBuddy \u2013 \u09b8\u09cd\u09ae\u09be\u09b0\u09cd\u099f \u09b6\u09bf\u0996\u09a8 \u09b8\u0999\u09cd\u0997\u09c0",
   "short_name": "ThinkBuddy",
   "description": "Smart Learning and Spaced Revision Companion for Class 6-12",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F8FAFC",
-  "theme_color": "#2563EB",
+  "background_color": "#f4f7f2",
+  "theme_color": "#175c36",
   "icons": [
     {
       "src": "/icon-192.png",

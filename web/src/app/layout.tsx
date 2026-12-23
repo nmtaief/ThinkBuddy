@@ -18,7 +18,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#111613" }],
+  themeColor: "#f4f7f2",
 };
 
 export default function RootLayout({
@@ -29,6 +29,7 @@ export default function RootLayout({
   return (
     <html lang="bn" data-theme="light" suppressHydrationWarning>
       <head>
+        <style dangerouslySetInnerHTML={{ __html: "html{background:#f4f7f2}html[data-theme='dark']{background:#111613;color-scheme:dark}" }} />
         <link rel="manifest" href="/manifest.json" />
         {/* Light is the default; only an explicit saved choice enables dark. */}
         <script dangerouslySetInnerHTML={{ __html: "try{if(!localStorage.getItem('tb_theme_v2')){localStorage.setItem('tb_theme_v2','1');localStorage.setItem('tb_theme','light');}var t=localStorage.getItem('tb_theme');t=t==='dark'?'dark':'light';document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.style.colorScheme=t;var l=localStorage.getItem('tb_lang');document.documentElement.lang=(l==='en'||l==='bn')?l:'bn';}catch(e){document.documentElement.setAttribute('data-theme','light');}" }} />

@@ -88,7 +88,7 @@ export const NotificationPreferencesView: React.FC<NotificationPreferencesViewPr
           </div>
 
           {quietHoursEnabled && (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--space-4)", marginTop: "var(--space-2)" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "var(--space-4)", marginTop: "var(--space-2)" }}>
               <div>
                 <label style={{ fontSize: "var(--text-xs)", fontWeight: 600, display: "block", marginBottom: 4 }}>
                   {L(lang, "শুরু (রাত)", "Start (night)")}

@@ -415,7 +415,7 @@ export const ParentDashboardView: React.FC<ParentDashboardViewProps> = ({
                         className="badge"
                         style={{
                           backgroundColor: "var(--color-success)",
-                          color: "#ffffff",
+                          color: "var(--color-text-inverse)",
                           fontSize: "var(--text-xs)",
                           fontWeight: 700,
                           padding: "2px 8px",

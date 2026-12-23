@@ -613,7 +613,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                       top: 8,
                       left: 8,
                       backgroundColor: "rgba(22, 101, 52, 0.9)",
-                      color: "#fff",
+                      color: "var(--color-text-inverse)",
                       fontSize: "var(--text-sm)",
                       fontWeight: 700,
                       padding: "2px 8px",
@@ -646,7 +646,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                       top: 8,
                       right: 8,
                       backgroundColor: "rgba(0,0,0,0.6)",
-                      color: "#fff",
+                      color: "var(--color-text-inverse)",
                       borderRadius: "50%",
                       width: 28,
                       height: 28,
@@ -723,7 +723,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                     <div
                       style={{
                         backgroundColor: "var(--color-success)",
-                        color: "#fff",
+                        color: "var(--color-text-inverse)",
                         fontWeight: 800,
                         fontSize: "var(--text-lg)",
                         padding: "4px 12px",
@@ -1021,7 +1021,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                         top: 8,
                         right: 8,
                         backgroundColor: "rgba(0,0,0,0.6)",
-                        color: "#fff",
+                        color: "var(--color-text-inverse)",
                         borderRadius: "50%",
                         width: 28,
                         height: 28,
@@ -1096,7 +1096,7 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
                     <div
                       style={{
                         backgroundColor: "var(--color-primary)",
-                        color: "#fff",
+                        color: "var(--color-text-inverse)",
                         fontWeight: 800,
                         fontSize: "var(--text-md)",
                         padding: "3px 10px",
