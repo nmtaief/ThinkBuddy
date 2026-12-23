@@ -31,8 +31,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({ role, currentTab, onSelect
   const studentMore = [
     { id: "plan", label: t.nav.plan, icon: Clock },
     { id: "progress", label: t.nav.progress, icon: BarChart2 },
-    { id: "profile", label: bn ? "প্রোফাইল" : "Profile", icon: User },
-    { id: "parent", label: bn ? "অভিভাবক" : "Parent", icon: Users },
   ];
 
   const parentLinks = [

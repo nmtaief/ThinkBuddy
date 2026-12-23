@@ -45,6 +45,7 @@ export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "planner_allocation", pattern: /^planner\/calculate-allocation$/, methods: ["POST"] },
   { name: "planner_ai_review", pattern: /^planner\/ai-review-and-plan$/, methods: ["POST"] },
   { name: "study_loop", pattern: /^students\/[^/]+\/study-loop$/, methods: ["GET"] },
+  { name: "student_profile", pattern: /^students\/[^/]+\/profile$/, methods: ["PATCH"] },
   { name: "study_loop_setup", pattern: /^students\/[^/]+\/study-loop\/setup$/, methods: ["PUT"] },
   { name: "study_loop_attempts", pattern: /^students\/[^/]+\/study-loop\/attempts$/, methods: ["POST"] },
   { name: "study_loop_studied", pattern: /^students\/[^/]+\/study-loop\/studied$/, methods: ["POST"] },

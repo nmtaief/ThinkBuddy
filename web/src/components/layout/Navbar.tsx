@@ -16,8 +16,7 @@ interface NavbarProps {
   theme: "light" | "dark";
   onToggleTheme: (event?: { clientX?: number; clientY?: number }) => void;
   onLogout: () => void;
-  /** URL of the parent portal site */
-  parentSiteUrl?: string;
+  onOpenProfile?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -27,7 +26,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   theme,
   onToggleTheme,
   onLogout,
-  parentSiteUrl = "https://thinkbuddy-parents.pages.dev",
+  onOpenProfile,
 }) => {
   const t = translations[lang];
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -65,7 +64,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             id="btn-toggle-lang"
             data-testid="btn-toggle-lang"
             onClick={onToggleLang}
-            className="btn-secondary touch-target navbar-desktop-only"
+            className="btn-secondary touch-target"
             style={{ fontSize: "var(--text-xs)", gap: 4, padding: "0 10px" }}
             aria-label={t.app.switchLanguage}
           >
@@ -78,7 +77,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             id="btn-toggle-theme"
             data-testid="btn-toggle-theme"
             onClick={onToggleTheme}
-            className="btn-secondary touch-target navbar-desktop-only"
+            className="btn-secondary touch-target"
             style={{ width: 40, height: 40, padding: 0 }}
             aria-label={theme === "light" ? t.app.themeDark : t.app.themeLight}
           >
@@ -98,50 +97,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             </a>
           )}
 
-          {/* User avatar — desktop only */}
           {user && (
-            <span
-              className="navbar-desktop-only"
-              style={{
-                fontSize: "var(--text-xs)", fontWeight: 600,
-                color: "var(--color-text-secondary)", maxWidth: 120,
-                whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-                marginLeft: 4,
-              }}
-            >
-              {user.name}
-            </span>
-          )}
-
-          {/* Logout — desktop only */}
-          {user && (
-            <button
-              id="btn-logout"
-              data-testid="btn-logout"
-              onClick={onLogout}
-              className="btn-secondary touch-target navbar-desktop-only"
-              style={{ width: 40, height: 40, padding: 0 }}
-              aria-label={t.nav.logout}
-              title={t.nav.logout}
-            >
-              <LogOut size={16} />
+            <button type="button" onClick={onOpenProfile} className="touch-target"
+              aria-label={lang === "bn" ? "প্রোফাইল" : "Profile"} title={lang === "bn" ? "প্রোফাইল" : "Profile"}
+              style={{ width: 40, height: 40, borderRadius: "50%", border: "2px solid var(--tb-accent)", background: "var(--tb-wash)", color: "var(--tb-ink)", fontWeight: 800, fontSize: 15, display: "grid", placeItems: "center", padding: 0 }}>
+              {(user.name || "?").trim().charAt(0).toUpperCase()}
             </button>
           )}
-
-          {/* Hamburger / Profile — mobile only */}
-          <button
-            onClick={() => setDrawerOpen(true)}
-            className="touch-target navbar-mobile-only"
-            style={{
-              width: 40, height: 40, padding: 0,
-              borderRadius: "var(--radius-md)",
-              border: "1px solid var(--color-border)",
-              backgroundColor: "var(--color-surface-hover)",
-            }}
-            aria-label="মেনু খুলুন"
-          >
-            <Menu size={20} />
-          </button>
         </div>
       </header>
 
@@ -331,7 +293,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </span>
                   </div>
                   <a
-                    href={parentSiteUrl}
+                    href="/parent"
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{

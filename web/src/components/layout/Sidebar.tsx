@@ -49,8 +49,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
     { id: "practice", label: lang === "bn" ? "অনুশীলন" : "Practice", icon: HelpCircle },
     { id: "chat", label: t.nav.chat, icon: MessageSquare },
     { id: "progress", label: t.nav.progress, icon: BarChart2 },
-    { id: "profile", label: lang === "bn" ? "প্রোফাইল" : "Profile", icon: User },
-    { id: "parent", label: lang === "bn" ? "অভিভাবক ভিউ" : "Parent view", icon: Users },
   ];
 
   const parentLinks = [
