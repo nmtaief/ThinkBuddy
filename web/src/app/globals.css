@@ -1884,3 +1884,42 @@ html{scrollbar-width:thin;scrollbar-color:var(--tb-line) transparent}
   .content-area:has(.tb-chat-shell){max-width:none;margin:0;width:auto;flex:1 1 auto;min-width:0;padding:20px clamp(16px,2vw,40px) 28px}
   .tb-chat-shell{width:100%;max-height:none!important;height:calc(100dvh - 190px)!important}
 }
+
+/* --- 2026-12-23 mobile Revision page shaking/jitter fix ---
+   Causes on phones: infinite blob/doodle transforms repainting a
+   fixed full-screen layer, async carousel/notes sections popping
+   in without reserved height (scroll-anchor jumps), card inner
+   scroll fighting page scroll, decode-fade transforms reflowing
+   Bangla graphemes, and tap scale feedback. Mobile gets a stable
+   layout; desktop motion unchanged. */
+.tb-revision-page{overflow-anchor:none}
+.tb-revpage-carousel{min-height:446px}
+.tb-revstage{contain:layout paint}
+@media(max-width:820px){
+  /* Pause heavy background motion + blur on phones */
+  .tb-bglayer .tb-blob,.tb-bglayer .tb-doodle{animation:none!important;will-change:auto}
+  .tb-header{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  /* Reserve exact carousel height: head+stage+actions+dots */
+  .tb-revpage-carousel{min-height:432px}
+  .tb-revrail{min-height:432px}
+  /* No 3D perspective repaint, no will-change layer churn */
+  .tb-revstage{perspective:none}
+  .tb-revcard--top{will-change:auto;transition:transform .22s ease-out}
+  .tb-revflip{transition:transform .35s ease-out}
+  /* Card face must not inner-scroll against the page */
+  .tb-revface{overflow:hidden;overscroll-behavior:contain}
+  .tb-revcard-points{overflow:hidden}
+  /* Skeleton shimmer repaint paused; static placeholder */
+  .tb-skeleton-line::after,.tb-skeleton-circle::after{animation:none}
+  /* Decode heading: opacity only, no grapheme transform reflow */
+  .tb-decode-fade{animation:tb-decode-fade-mobile .6s ease both}
+  /* Tap feedback without scale jitter on touch */
+  button:not(:disabled):active{transform:none}
+  .bottom-nav-mobile{transform:none;contain:layout paint}
+}
+@keyframes tb-decode-fade-mobile{from{opacity:0}to{opacity:1}}
+@media(max-width:820px){
+  /* Notes/topper browsers load async: reserve space so content
+     below does not jump while they populate */
+  .tb-revision-page>section{min-height:240px}
+}
