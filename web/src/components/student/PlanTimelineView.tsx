@@ -21,6 +21,7 @@ import { Language, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { TodayPayload } from "@/lib/types";
 import { DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
 import { loadStoredNightly, loadStoredRoutine, routineToSchedule, type LoopNightly } from "@/lib/routine-sync";
+import { examTimetableEntry } from "@/lib/exam-target";
 import {
   ExamTimetableEntry,
   ExamSeriesType,
@@ -277,13 +278,8 @@ export default function PlanTimelineView({
         const fromRoutine = routineToSchedule(loadStoredRoutine());
         setNightly(loadStoredNightly());
         if (fromRoutine.length > 0) { setSchedule(fromRoutine); }
-        const examDate = localStorage.getItem("tb_exam_date");
-        if (examDate) setTimetable([{
-          id: "tt_wizard_exam", series: "school_exam" as const, subject_slug: "exam",
-          subject_name_bn: localStorage.getItem("tb_exam_name") || "টার্গেট পরীক্ষা",
-          subject_name_en: "Target Exam", date: examDate,
-          start_time: "10:00", end_time: "13:00", marks_weight: 100,
-        }]);
+        const entry = examTimetableEntry();
+        if (entry) setTimetable([entry]);
         const stored = localStorage.getItem("tb_active_schedule");
         if (stored) {
           const parsed = JSON.parse(stored);

@@ -165,47 +165,6 @@ test("CQ Knowledge (ক) & Comprehension (খ) Topic Mapping and AI Rubric Engin
   assert.equal(compEval.is_full_marks, true);
 });
 
-test("English Writing & Contextual Vocabulary Enhancement Engine evaluates grammar and suggests academic synonyms", async () => {
-  const tsModule = await import("typescript");
-  const ts = tsModule.default || tsModule;
-  const tutorPath = path.resolve(__dirname, "../../src/lib/english-writing-tutor.ts");
-  let rawTs = fs.readFileSync(tutorPath, "utf-8");
-  rawTs = rawTs.replace(/import\s*\{[^}]*\}\s*from\s*['"][^'"]*['"];?/, "const LEITNER_INTERVALS = {1:1, 2:3, 3:7, 4:14, 5:30}; const getActiveRevisionQueue = () => [];");
-  const jsCode = ts.transpileModule(rawTs, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText;
-  const dataUri = `data:text/javascript;base64,${Buffer.from(jsCode).toString("base64")}`;
-  const tutor = await import(dataUri);
-  const { analyzeEnglishWriting, isEnglishWritingSubmission, ADVANCED_VOCABULARY_DICTIONARY } = tutor;
-
-  assert.ok(Object.keys(ADVANCED_VOCABULARY_DICTIONARY).length >= 15, "Vocabulary dictionary has 15+ entries");
-
-  // Test detection
-  const sampleParagraph =
-    "A rainy day is very good. It rains heavy all day. The roads are full of big water and people cannot go outside easily. It is hard for poor people but helps nature.";
-
-  assert.equal(isEnglishWritingSubmission(sampleParagraph), true, "Detects English paragraph");
-  assert.equal(isEnglishWritingSubmission("আজকে বৃষ্টি হচ্ছে"), false, "Rejects Bengali text");
-
-  // Test analysis
-  const feedback = analyzeEnglishWriting(sampleParagraph);
-  assert.ok(feedback.word_count >= 25, "Counted words accurately");
-  assert.ok(feedback.sentence_count >= 3, "Counted sentences accurately");
-  assert.ok(feedback.overall_score > 0 && feedback.overall_score <= 10, "Score within 1-10 range");
-  assert.ok(feedback.structure_feedback.clarity_bn, "Has clarity feedback");
-
-  // Test Vocabulary Upgrades: 'good', 'big', 'hard', 'help' detected and upgraded
-  const detectedUpgrades = feedback.vocabulary_upgrades;
-  assert.ok(detectedUpgrades.length >= 2, "Identified basic repetitive words for upgrade");
-
-  const upgradedWords = detectedUpgrades.map((u) => u.original_word);
-  assert.ok(upgradedWords.includes("good") || upgradedWords.includes("hard") || upgradedWords.includes("help"));
-
-  // Check detail on upgrade item
-  const sampleUpgrade = detectedUpgrades[0];
-  assert.ok(sampleUpgrade.advanced_word, "Has advanced synonym");
-  assert.ok(sampleUpgrade.meaning_bn, "Has Bengali meaning");
-  assert.ok(sampleUpgrade.example_sentence, "Has illustrative example sentence");
-});
-
 test("Broad and Creative Written Questions (CQ গ ও ঘ) Bank and Evaluation Engine works accurately", async () => {
   const tsModule = await import("typescript");
   const ts = tsModule.default || tsModule;

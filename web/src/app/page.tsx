@@ -27,16 +27,9 @@ import { apiClient, csrfHeaders } from "@/lib/api-client";
 import { storeLoopPayload } from "@/lib/routine-sync";
 import { enrichStudyTaskWithCurriculumData } from "@/lib/curriculum-study-engine";
 import { SessionUser, ClientConfig, TodayPayload, ChildSummary, StudyTask } from "@/lib/types";
+import { applyTheme, initialTheme, readStoredTheme, Theme } from "@/lib/theme";
+import { examCountdown as syncedExamCountdown, storedExamCountdown } from "@/lib/exam-target";
 
-
-function syncedExamCountdown(fallbackDays=60){
-  if(typeof window!=="undefined"){
-    const examDate=localStorage.getItem("tb_exam_date")||"";
-    if(examDate) return {exam_name:localStorage.getItem("tb_exam_name")||"টার্গেট পরীক্ষা",days_left:Math.max(0,Math.round((new Date(`${examDate}T00:00:00`).getTime()-new Date().setHours(0,0,0,0))/86400000)),exam_date:examDate};
-  }
-  const d=new Date(); d.setDate(d.getDate()+fallbackDays);
-  return {exam_name:"টার্গেট পরীক্ষা",days_left:fallbackDays,exam_date:d.toISOString().split("T")[0]};
-}
 
 /** Local starter plan so Today is never blank (judge/demo first-run). */
 function buildFallbackToday(studentId: string): TodayPayload {
@@ -175,7 +168,7 @@ function HomeSkeleton({ lang }: { lang: string }) {
 
 export default function Home() {
   const [lang, setLang] = useState<Language>(() => (typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "bn"));
-  const [theme, setTheme] = useState<"light" | "dark">(() => (typeof document !== "undefined" && document.documentElement.dataset.theme === "dark" ? "dark" : "light"));
+  const [theme, setTheme] = useState<Theme>(initialTheme);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [isBooting, setIsBooting] = useState(true);
   const [isFirebaseModalOpen, setFirebaseModalOpen] = useState(false);
@@ -357,15 +350,9 @@ export default function Home() {
     // Restore user preferences
   useEffect(() => {
     try {
-      const savedTheme = localStorage.getItem("tb_theme") as "light" | "dark" | null;
-      const initialTheme = savedTheme === "dark" ? "dark" : "light"; // light default
-      setTheme(initialTheme);
-      document.documentElement.setAttribute("data-theme", initialTheme); document.documentElement.style.colorScheme = initialTheme;
-      if (initialTheme === "dark") {
-        document.documentElement.classList.add("dark");
-      } else {
-        document.documentElement.classList.remove("dark");
-      }
+      const restoredTheme = readStoredTheme(); // light default
+      setTheme(restoredTheme);
+      applyTheme(restoredTheme);
 
       const savedLang = localStorage.getItem("tb_lang") as Language | null;
       if (savedLang) {
@@ -395,15 +382,7 @@ export default function Home() {
     const next = theme === "light" ? "dark" : "light";
     const apply = () => {
       setTheme(next);
-      if (typeof document !== "undefined") {
-        document.documentElement.setAttribute("data-theme", next);
-        document.documentElement.style.colorScheme = next;
-        document.documentElement.classList.toggle("dark", next === "dark");
-        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "dark" ? "#111613" : "#f4f7f2");
-      }
-      try {
-        localStorage.setItem("tb_theme", next);
-      } catch {}
+      applyTheme(next, { persist: true, updateMeta: true });
     };
     if (typeof document === "undefined") {
       apply();
@@ -650,17 +629,7 @@ export default function Home() {
                             tasks_completed_count: 0,
                             tasks_total_count: customTasks.length,
                             remaining_minutes: customTasks.reduce((acc: number, t: any) => acc + (t.estimated_minutes || 0), 0),
-                            exam_countdown: (() => {
-                              const examDate = localStorage.getItem("tb_exam_date") || "";
-                              const daysLeft = examDate
-                                ? Math.max(0, Math.round((new Date(`${examDate}T00:00:00`).getTime() - new Date().setHours(0,0,0,0)) / 86400000))
-                                : 0;
-                              return {
-                                exam_name: localStorage.getItem("tb_exam_name") || "টার্গেট পরীক্ষা",
-                                days_left: daysLeft,
-                                exam_date: examDate,
-                              };
-                            })(),
+                            exam_countdown: storedExamCountdown(),
                             tasks: customTasks,
                           });
                         }
