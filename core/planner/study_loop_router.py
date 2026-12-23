@@ -288,9 +288,10 @@ async def put_setup(
         _rank = {"not_started": 0, "shaky": 1, "done": 2}
         prev_mark = str(prev.get("mark") or "")
         effective_mark = prev_mark if _rank.get(prev_mark, 0) > _rank[t.mark] else t.mark
-        if int(prev.get("answered") or 0) >= loop.MIN_QUESTIONS_FOR_SCORE and float(
-            prev.get("score") or 0
-        ) > 75:
+        if (
+            int(prev.get("answered") or 0) >= loop.MIN_QUESTIONS_FOR_SCORE
+            and float(prev.get("score") or 0) > 75
+        ):
             effective_mark = "done"
         topics.append(
             {
