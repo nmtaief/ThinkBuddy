@@ -491,6 +491,924 @@
      "date": null
     }
    ]
+  },
+  {
+   "id": "vh-041",
+   "classes": [
+    6
+   ],
+   "subject": "math",
+   "chapter": "Integers number line",
+   "keywords": [
+    "integer",
+    "negative",
+    "পূর্ণসংখ্যা",
+    "ঋণাত্মক"
+   ],
+   "approach": "Real-life zero, place on line, move for add/subtract",
+   "mistakes": "-5 bigger than -2; subtract negative left",
+   "shortcut": "Right increase left decrease",
+   "example_type": "Temperature debt",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=AJEDpyylaLs",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-042",
+   "classes": [
+    6,
+    7
+   ],
+   "subject": "math",
+   "chapter": "Algebraic expression like terms",
+   "keywords": [
+    "variable",
+    "coefficient",
+    "like",
+    "চলক",
+    "সহগ",
+    "সদৃশ"
+   ],
+   "approach": "Name term parts, group identical letter-parts, flip bracket signs",
+   "mistakes": "Adding unlike; first sign only",
+   "shortcut": "Same letters powers combine numbers",
+   "example_type": "Simplify expressions",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=L5DMvM4MakM",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-043",
+   "classes": [
+    6
+   ],
+   "subject": "math",
+   "chapter": "Simple equation balance",
+   "keywords": [
+    "equation",
+    "unknown",
+    "সমীকরণ",
+    "অজানা"
+   ],
+   "approach": "Balanced scale, undo reverse, substitute back",
+   "mistakes": "Move term no sign change",
+   "shortcut": "Crossing equals flips operation",
+   "example_type": "Consecutive numbers",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=nsylRlwR6A4",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-044",
+   "classes": [
+    6
+   ],
+   "subject": "math",
+   "chapter": "Geometry basics angles triangles",
+   "keywords": [
+    "angle",
+    "triangle",
+    "কোণ",
+    "ত্রিভুজ"
+   ],
+   "approach": "Classify lines angles triangles, angle sum 180",
+   "mistakes": "Segment called line; complement supplement swap",
+   "shortcut": "Segment2 ray1 line0 ends",
+   "example_type": "Third angle type",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=K1H-P54YqFw",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-045",
+   "classes": [
+    6
+   ],
+   "subject": "math",
+   "chapter": "Practical geometry constructions",
+   "keywords": [
+    "compass",
+    "bisector",
+    "perpendicular",
+    "কম্পাস",
+    "লম্ব",
+    "সম্পাদ্য"
+   ],
+   "approach": "Tool steps arcs intersection join verify",
+   "mistakes": "Compass opening changes; freehand",
+   "shortcut": "Equal arcs equal distances",
+   "example_type": "Bisect segment angle",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=J5Osx_rMZVA",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-046",
+   "classes": [
+    6
+   ],
+   "subject": "math",
+   "chapter": "Data mean median mode graph",
+   "keywords": [
+    "mean",
+    "median",
+    "mode",
+    "গড়",
+    "মধ্যক",
+    "প্রচুরক"
+   ],
+   "approach": "Sort, fair-share mean, labelled graph",
+   "mistakes": "Median unsorted; mode highest value",
+   "shortcut": "Odd middle even average middles",
+   "example_type": "Marks data graph",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=iaYMaLlaquU",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-047",
+   "classes": [
+    7
+   ],
+   "subject": "math",
+   "chapter": "Algebra multiply divide",
+   "keywords": [
+    "monomial",
+    "polynomial",
+    "index",
+    "একপদী",
+    "সূচক"
+   ],
+   "approach": "Coefficients multiply, same-base powers add/subtract",
+   "mistakes": "Powers add when adding terms",
+   "shortcut": "Multiply powers add divide subtract",
+   "example_type": "Polynomial division",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=gGnoPwXck7k",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-048",
+   "classes": [
+    7,
+    8
+   ],
+   "subject": "math",
+   "chapter": "Algebraic fractions",
+   "keywords": [
+    "algebraic",
+    "fraction",
+    "lcm",
+    "factorise",
+    "ভগ্নাংশ",
+    "উৎপাদক"
+   ],
+   "approach": "Factor denominators, LCM, adjust numerators, cancel factors",
+   "mistakes": "Cancel added terms; add denominators",
+   "shortcut": "Factor LCM adjust cancel factors",
+   "example_type": "Fraction add subtract",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=SwA2Qz4MIZU",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-049",
+   "classes": [
+    8
+   ],
+   "subject": "math",
+   "chapter": "Factorisation middle term",
+   "keywords": [
+    "factorise",
+    "middle",
+    "grouping",
+    "উৎপাদক",
+    "মধ্যপদ"
+   ],
+   "approach": "Pair product c/ac sum b, split group common bracket",
+   "mistakes": "Pair sum right product wrong",
+   "shortcut": "Product first sum second expand check",
+   "example_type": "Quadratic factorise",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.facebook.com/reel/1404039951554753/",
+     "platform": "facebook",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-050",
+   "classes": [
+    8
+   ],
+   "subject": "math",
+   "chapter": "Simultaneous equations",
+   "keywords": [
+    "simultaneous",
+    "substitution",
+    "elimination",
+    "সহসমীকরণ",
+    "প্রতিস্থাপন"
+   ],
+   "approach": "Substitution if alone, elimination if coefficients align, back-substitute",
+   "mistakes": "Multiply one term; stop one variable",
+   "shortcut": "Written method calculator only check",
+   "example_type": "Two prices ages",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=TQQGXEFJZCs",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-051",
+   "classes": [
+    8
+   ],
+   "subject": "math",
+   "chapter": "Sets Venn diagram",
+   "keywords": [
+    "set",
+    "subset",
+    "union",
+    "intersection",
+    "সেট",
+    "উপসেট",
+    "ভেনচিত্র"
+   ],
+   "approach": "Membership rule, roster/set-builder, shade Venn",
+   "mistakes": "Empty set {0}; equal equivalent swap",
+   "shortcut": "Intersection common union either",
+   "example_type": "Classify sets subsets",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=YLYXNuCFLPY",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-052",
+   "classes": [
+    7,
+    8
+   ],
+   "subject": "math",
+   "chapter": "Data frequency histogram pie",
+   "keywords": [
+    "frequency",
+    "histogram",
+    "pie",
+    "গণসংখ্যা",
+    "আয়তলেখ",
+    "বৃত্তলেখ"
+   ],
+   "approach": "Tally table centre measures chart by data type",
+   "mistakes": "Histogram gaps; pie percent no 360",
+   "shortcut": "Pie angle share/total×360",
+   "example_type": "Scores table chart",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=xsZY3meNp-Q",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-053",
+   "classes": [
+    7
+   ],
+   "subject": "math",
+   "chapter": "Parallel lines transversal angles",
+   "keywords": [
+    "parallel",
+    "transversal",
+    "alternate",
+    "সমান্তরাল",
+    "ছেদক",
+    "একান্তর"
+   ],
+   "approach": "Mark parallels, name pair position, equality/supplement",
+   "mistakes": "Equal without parallel marks",
+   "shortcut": "Z alternate F corresponding C sum180",
+   "example_type": "Unknown angles",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=3nc6jqPBJQw",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-054",
+   "classes": [
+    7
+   ],
+   "subject": "math",
+   "chapter": "Triangle properties exterior angle",
+   "keywords": [
+    "triangle",
+    "exterior",
+    "isosceles",
+    "ত্রিভুজ",
+    "বহিঃস্থ",
+    "সমদ্বিবাহু"
+   ],
+   "approach": "Angle sum, exterior far interiors, equal sides base angles",
+   "mistakes": "Exterior equals adjacent",
+   "shortcut": "Exterior far two added",
+   "example_type": "Isosceles missing angle",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=DxyRe_fr9L0",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-055",
+   "classes": [
+    8
+   ],
+   "subject": "math",
+   "chapter": "Quadrilaterals properties",
+   "keywords": [
+    "parallelogram",
+    "rhombus",
+    "trapezium",
+    "চতুর্ভুজ",
+    "সামান্তরিক",
+    "রম্বস"
+   ],
+   "approach": "Family tree sides angles diagonals, prove properties",
+   "mistakes": "Rhombus equal sides implies right angles",
+   "shortcut": "Square rectangle plus rhombus",
+   "example_type": "Parallelogram diagonal",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=skjCGv0F2DE",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-056",
+   "classes": [
+    8
+   ],
+   "subject": "math",
+   "chapter": "Pythagoras theorem",
+   "keywords": [
+    "pythagoras",
+    "hypotenuse",
+    "পিথাগোরাস",
+    "অতিভুজ"
+   ],
+   "approach": "Hypotenuse opposite right angle, add/subtract squares root",
+   "mistakes": "Non-right triangle; forget root",
+   "shortcut": "3-4-5 5-12-13 triples",
+   "example_type": "Ladder diagonal",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=IcoPR-qM2-0",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-057",
+   "classes": [
+    6,
+    7
+   ],
+   "subject": "science",
+   "chapter": "Cell organisation plant animal",
+   "keywords": [
+    "cell",
+    "mitochondria",
+    "plastid",
+    "কোষ",
+    "মাইটোকন্ড্রিয়া"
+   ],
+   "approach": "Compare plant animal table, part to job",
+   "mistakes": "Wall membrane swap; plastid animal",
+   "shortcut": "Wall plant only mitochondria energy",
+   "example_type": "Label cell diagram",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=gUW-EupXcdM",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-058",
+   "classes": [
+    6
+   ],
+   "subject": "science",
+   "chapter": "Photosynthesis",
+   "keywords": [
+    "photosynthesis",
+    "chlorophyll",
+    "সালোকসংশ্লেষণ",
+    "ক্লোরোফিল"
+   ],
+   "approach": "Inputs roots stomata light, outputs glucose oxygen, test",
+   "mistakes": "Oxygen from CO2 simple answer",
+   "shortcut": "CO2 water light glucose oxygen",
+   "example_type": "Hydrilla experiment",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=MUte320IXMc",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-059",
+   "classes": [
+    6
+   ],
+   "subject": "science",
+   "chapter": "Sensory organs pathways",
+   "keywords": [
+    "sensory",
+    "eye",
+    "ear",
+    "সংবেদী",
+    "চোখ",
+    "কান"
+   ],
+   "approach": "Stimulus receptor nerve brain response per organ",
+   "mistakes": "Parts list no pathway",
+   "shortcut": "One chain per organ",
+   "example_type": "Damage effect diagram",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=B5IOiXVuehM",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-060",
+   "classes": [
+    6
+   ],
+   "subject": "science",
+   "chapter": "Force simple machines lever",
+   "keywords": [
+    "force",
+    "lever",
+    "fulcrum",
+    "বল",
+    "লিভার",
+    "অবলম্বন"
+   ],
+   "approach": "Fulcrum effort load classify, force distance trade-off",
+   "mistakes": "Machine reduces work no trade-off",
+   "shortcut": "Find fulcrum first",
+   "example_type": "Seesaw scissors",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=a8Q_Hy1QAis",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-061",
+   "classes": [
+    7
+   ],
+   "subject": "science",
+   "chapter": "Lower organisms microbes",
+   "keywords": [
+    "microorganism",
+    "bacteria",
+    "virus",
+    "অণুজীব",
+    "ব্যাকটেরিয়া",
+    "ভাইরাস"
+   ],
+   "approach": "Group structure usefulness harm, virus separate",
+   "mistakes": "All microbes harmful",
+   "shortcut": "Helpful harmful examples per group",
+   "example_type": "Disease fermentation",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=oQxvr4BLpH4",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-062",
+   "classes": [
+    7
+   ],
+   "subject": "science",
+   "chapter": "Digestion circulation systems",
+   "keywords": [
+    "digestion",
+    "circulation",
+    "পরিপাক",
+    "হৃদপিণ্ড",
+    "ধমনি"
+   ],
+   "approach": "Food pathway then blood pathway, link absorption",
+   "mistakes": "Artery vein by oxygen only",
+   "shortcut": "Artery away from heart",
+   "example_type": "Diagram pathways",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=GwG62unoqpA",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-063",
+   "classes": [
+    7
+   ],
+   "subject": "science",
+   "chapter": "Sound vibration medium",
+   "keywords": [
+    "sound",
+    "vibration",
+    "শব্দ",
+    "কম্পন",
+    "মাধ্যম"
+   ],
+   "approach": "Vibration medium ear, compare states, noise control",
+   "mistakes": "Sound vacuum; loudness pitch swap",
+   "shortcut": "No medium no sound",
+   "example_type": "Wall underwater sound",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=LpXKc21K7O0",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-064",
+   "classes": [
+    7
+   ],
+   "subject": "science",
+   "chapter": "Heat temperature transfer",
+   "keywords": [
+    "heat",
+    "conduction",
+    "convection",
+    "তাপ",
+    "পরিবহন",
+    "পরিচলন"
+   ],
+   "approach": "Heat energy vs temperature, mode by medium movement",
+   "mistakes": "Heat temperature synonyms",
+   "shortcut": "Contact conduction fluid convection radiation none",
+   "example_type": "Expansion insulator",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=0a9Cs2p5u1k",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-065",
+   "classes": [
+    7
+   ],
+   "subject": "science",
+   "chapter": "Electricity magnet circuit",
+   "keywords": [
+    "electricity",
+    "magnet",
+    "circuit",
+    "বিদ্যুৎ",
+    "চুম্বক",
+    "বর্তনী"
+   ],
+   "approach": "Electron transfer, closed loop current, poles repel attract",
+   "mistakes": "Charge created friction; open circuit lights",
+   "shortcut": "Closed loop current flows",
+   "example_type": "Circuit electromagnet",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=9_F27F8RhVU",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-066",
+   "classes": [
+    8
+   ],
+   "subject": "science",
+   "chapter": "Cell division heredity",
+   "keywords": [
+    "mitosis",
+    "meiosis",
+    "heredity",
+    "মাইটোসিস",
+    "মিয়োসিস",
+    "বংশগতি"
+   ],
+   "approach": "Stage order, mitosis growth same number meiosis gamete half",
+   "mistakes": "Purpose swapped",
+   "shortcut": "Mitosis body meiosis gamete half",
+   "example_type": "Stage diagram",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=fWZpFUyTGNo",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-067",
+   "classes": [
+    8
+   ],
+   "subject": "science",
+   "chapter": "Diffusion osmosis transpiration",
+   "keywords": [
+    "diffusion",
+    "osmosis",
+    "ব্যাপন",
+    "অভিস্রবণ",
+    "প্রস্বেদন"
+   ],
+   "approach": "High to low, osmosis membrane solvent, transpiration pull",
+   "mistakes": "Diffusion osmosis synonyms",
+   "shortcut": "Osmosis needs membrane",
+   "example_type": "Perfume root uptake",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=BzWbMnkOPGA",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-068",
+   "classes": [
+    8
+   ],
+   "subject": "science",
+   "chapter": "Coordination excretion hormone",
+   "keywords": [
+    "coordination",
+    "hormone",
+    "excretion",
+    "সমন্বয়",
+    "হরমোন",
+    "নিঃসরণ"
+   ],
+   "approach": "Nerve fast hormone slow, metabolic waste removal",
+   "mistakes": "Excretion defecation",
+   "shortcut": "Nerve fast short hormone slow long",
+   "example_type": "Reflex kidney",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=Kgj7JmRVOu4",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-069",
+   "classes": [
+    8
+   ],
+   "subject": "science",
+   "chapter": "Earth gravitation mass weight",
+   "keywords": [
+    "gravitation",
+    "mass",
+    "weight",
+    "মহাকর্ষ",
+    "ভর",
+    "ওজন"
+   ],
+   "approach": "Mass constant weight mg place changes",
+   "mistakes": "Mass weight same unit",
+   "shortcut": "W=mg newton kg",
+   "example_type": "Pole equator weight",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=oBpTPcKN0Ks",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-070",
+   "classes": [
+    8
+   ],
+   "subject": "science",
+   "chapter": "Chemical reactions balancing",
+   "keywords": [
+    "reaction",
+    "balancing",
+    "valency",
+    "বিক্রিয়া",
+    "সমতাকরণ",
+    "যোজনী"
+   ],
+   "approach": "Pattern classify, balance atoms coefficients only",
+   "mistakes": "Change subscripts balancing",
+   "shortcut": "Count atoms coefficients only",
+   "example_type": "Displacement neutralisation",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=mxGETMI2oHA",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
   }
  ]
 }

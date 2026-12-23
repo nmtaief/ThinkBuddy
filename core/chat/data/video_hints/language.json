@@ -303,6 +303,966 @@
      "date": null
     }
    ]
+  },
+  {
+   "id": "vh-105",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "subject": "bangla",
+   "chapter": "Karak bibhakti",
+   "keywords": [
+    "karak",
+    "bibhakti",
+    "কারক",
+    "বিভক্তি",
+    "করণ",
+    "অধিকরণ"
+   ],
+   "approach": "Verb first who what means whom where, then ending",
+   "mistakes": "Ending alone; karan adhikaran e/te",
+   "shortcut": "Verb question ending last",
+   "example_type": "Pen notebook sentence",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/playlist?list=PLEnvNvpjnLbH58VN6Cn4kAtdZQDtl0pPR",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-106",
+   "classes": [
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "bangla",
+   "chapter": "Samas compound identification",
+   "keywords": [
+    "samas",
+    "byasbakya",
+    "সমাস",
+    "ব্যাসবাক্য",
+    "বহুব্রীহি"
+   ],
+   "approach": "Expand compound, meaning dominance both later earlier outside",
+   "mistakes": "Memorised lists; dwigu karmadharay",
+   "shortcut": "Both dwandwa outside bahubrihi number collective dwigu",
+   "example_type": "Chourasta",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=OJAq_YD8bCc",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-107",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "subject": "bangla",
+   "chapter": "Sandhi joining splitting",
+   "keywords": [
+    "sandhi",
+    "সন্ধি",
+    "স্বরসন্ধি",
+    "বিসর্গ"
+   ],
+   "approach": "Sound boundary restore parts state change rejoin verify",
+   "mistakes": "Spelling chunks; every conjunct sandhi",
+   "shortcut": "Changed middle restore neighbours",
+   "example_type": "Bidyalay",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/playlist?list=PLEnvNvpjnLbH58VN6Cn4kAtdZQDtl0pPR",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-108",
+   "classes": [
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "bangla",
+   "chapter": "Upasarga word formation",
+   "keywords": [
+    "upasarga",
+    "উপসর্গ",
+    "শব্দ",
+    "গঠন"
+   ],
+   "approach": "Remove prefix base survives, meaning narrow reverse intensify, origin groups",
+   "mistakes": "Fixed independent meaning; root letters cut",
+   "shortcut": "Base must survive removal",
+   "example_type": "Upakul bibad sangbad",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=OJAq_YD8bCc",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-109",
+   "classes": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "bangla",
+   "chapter": "Bakya sentence transformation",
+   "keywords": [
+    "bakya",
+    "বাক্য",
+    "সরল",
+    "জটিল",
+    "যৌগিক"
+   ],
+   "approach": "Finite verbs independent clauses, preserve meaning tense negation",
+   "mistakes": "Long complex; ebong compound assumption",
+   "shortcut": "One finite simple dependent complex independent compound",
+   "example_type": "Rain sentence",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=OJAq_YD8bCc",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-110",
+   "classes": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "bangla",
+   "chapter": "Sadhu cholito bakya shuddhi",
+   "keywords": [
+    "sadhu",
+    "cholito",
+    "সাধু",
+    "চলিত",
+    "বাক্য",
+    "শুদ্ধি"
+   ],
+   "approach": "Pronoun verb postposition indeclinable system, error type first",
+   "mistakes": "Mix forms; overcorrect proverb",
+   "shortcut": "Pronoun verb onusorgo obboy scan",
+   "example_type": "Tahara dhariya",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=OJAq_YD8bCc",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-111",
+   "classes": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "bangla",
+   "chapter": "Literature prose poetry analysis",
+   "keywords": [
+    "literature",
+    "oparichita",
+    "সাহিত্য",
+    "অপরিচিতা",
+    "মূলভাব",
+    "চরিত্র"
+   ],
+   "approach": "Author context conflict image character symbol theme CQ angles",
+   "mistakes": "Plot no theme; author character mix",
+   "shortcut": "Who wants blocked changes meaning",
+   "example_type": "Oparichita dowry",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/playlist?list=PLuaHF6yUT-72Gs9osfB8gtZDiyNN44TJ2",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-112",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "bangla",
+   "chapter": "Paragraph essay letter report writing",
+   "keywords": [
+    "paragraph",
+    "essay",
+    "letter",
+    "অনুচ্ছেদ",
+    "রচনা",
+    "চিঠি",
+    "প্রতিবেদন"
+   ],
+   "approach": "Format marks, topic points evidence conclusion, purpose tone",
+   "mistakes": "Memorised essay; summary opinion quote",
+   "shortcut": "Format three-point body closing",
+   "example_type": "Application request",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/playlist?list=PLEnvNvpjnLbH58VN6Cn4kAtdZQDtl0pPR",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-113",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "english",
+   "chapter": "Right form verbs agreement",
+   "keywords": [
+    "right",
+    "form",
+    "verb",
+    "agreement",
+    "modal",
+    "conditional"
+   ],
+   "approach": "Subject time finite nonfinite governor structure",
+   "mistakes": "Modal s; each boys; passive missed",
+   "shortcut": "Subject time governor blank",
+   "example_type": "Each boys is",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=UjLvUhai0lQ",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-114",
+   "classes": [
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "english",
+   "chapter": "Narration direct indirect",
+   "keywords": [
+    "narration",
+    "indirect",
+    "reporting",
+    "backshift"
+   ],
+   "approach": "Reporting verb connector pronoun tense time layers, special patterns",
+   "mistakes": "Universal backshift; that question",
+   "shortcut": "Verb connector pronoun time",
+   "example_type": "Busy today",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=2gMxryzs2xk",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-115",
+   "classes": [
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "english",
+   "chapter": "Voice sentence transformation",
+   "keywords": [
+    "voice",
+    "passive",
+    "transformation",
+    "degree"
+   ],
+   "approach": "Meaning tense preserve, object subject be V3, relation first",
+   "mistakes": "Verb-ing passive; by agent unnecessary",
+   "shortcut": "Receiver be V3",
+   "example_type": "Meeting postponed",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=orGb3t6Qyzc",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-116",
+   "classes": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "english",
+   "chapter": "Connectors modifiers punctuation",
+   "keywords": [
+    "connector",
+    "modifier",
+    "punctuation",
+    "tag"
+   ],
+   "approach": "Whole sentence logic cause contrast condition, modifier beside noun",
+   "mistakes": "Translation connector; dangling modifier",
+   "shortcut": "Name logic Bangla choose English",
+   "example_type": "Although rain",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/channel/UC60dKHYBl6EZvPvPqgy4Mgg",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-117",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "english",
+   "chapter": "Reading comprehension inference summary",
+   "keywords": [
+    "reading",
+    "passage",
+    "inference",
+    "summary",
+    "vocabulary"
+   ],
+   "approach": "Skim locate evidence fact inference own sentence summary",
+   "mistakes": "Copy line; prior knowledge; familiar wrong option",
+   "shortcut": "Keyword evidence paraphrase",
+   "example_type": "Character motive",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=wq3OxxKD5sk",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-118",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "english",
+   "chapter": "Vocabulary synonym antonym use",
+   "keywords": [
+    "vocabulary",
+    "synonym",
+    "antonym",
+    "word"
+   ],
+   "approach": "Textbook board word POS meaning synonym antonym sentence recycle",
+   "mistakes": "Isolated list wrong POS",
+   "shortcut": "Word POS opposite sentence",
+   "example_type": "Scarce plentiful",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.facebook.com/groups/3521251794835105/permalink/4036446499982296/",
+     "platform": "facebook",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-119",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "english",
+   "chapter": "Paragraph letter CV dialogue writing",
+   "keywords": [
+    "paragraph",
+    "letter",
+    "cv",
+    "dialogue",
+    "composition"
+   ],
+   "approach": "Skeleton topic points, formal blocks reason request close",
+   "mistakes": "Subject full sentence; slang formal; memorised off-topic",
+   "shortcut": "Purpose details request closing",
+   "example_type": "Road repair application",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=-Vb00vWlLJo",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-120",
+   "classes": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "ict",
+   "chapter": "Number system conversion complement",
+   "keywords": [
+    "binary",
+    "octal",
+    "hexadecimal",
+    "conversion",
+    "complement"
+   ],
+   "approach": "Decimal bridge, binary groups 3 octal 4 hex, fraction separate",
+   "mistakes": "Hex letters decimal; group left",
+   "shortcut": "Octal3 hex4 groups",
+   "example_type": "101111 convert",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=Ew9RFDbt_3E",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-121",
+   "classes": [
+    11,
+    12
+   ],
+   "subject": "ict",
+   "chapter": "Logic gates Boolean adder",
+   "keywords": [
+    "logic",
+    "gate",
+    "boolean",
+    "adder",
+    "nand",
+    "nor"
+   ],
+   "approach": "Truth table expression simplify circuit, universal proof",
+   "mistakes": "Circuit before simplify; XOR OR",
+   "shortcut": "Table expression simplify circuit",
+   "example_type": "XOR OR compare",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=Ew9RFDbt_3E",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-122",
+   "classes": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "ict",
+   "chapter": "HTML web design tags table",
+   "keywords": [
+    "html",
+    "tag",
+    "attribute",
+    "hyperlink",
+    "table"
+   ],
+   "approach": "Skeleton purpose elements predict output close reverse",
+   "mistakes": "Unclosed tag path row cell order",
+   "shortcut": "Open content close attribute opening",
+   "example_type": "Ordered list",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=Ew9RFDbt_3E",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-123",
+   "classes": [
+    11,
+    12
+   ],
+   "subject": "ict",
+   "chapter": "C programming loops conditions",
+   "keywords": [
+    "c",
+    "programming",
+    "loop",
+    "condition",
+    "series"
+   ],
+   "approach": "Input process output algorithm flowchart trace loop table",
+   "mistakes": "Sum product init; off by one; = ==",
+   "shortcut": "Init condition accumulator counter",
+   "example_type": "Even squares sum",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/playlist?list=PLm3Y12TjZ6KPSb-rvUdkpjmhOSHNz0uf-",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-124",
+   "classes": [
+    11,
+    12
+   ],
+   "subject": "ict",
+   "chapter": "Array flowchart algorithm",
+   "keywords": [
+    "array",
+    "index",
+    "flowchart",
+    "search",
+    "maximum"
+   ],
+   "approach": "Index boxes invariant loop, flowchart symbols code lines",
+   "mistakes": "Index1 product0 maximum overwrite",
+   "shortcut": "Sum0 product1 identity",
+   "example_type": "Nonzero product",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/playlist?list=PLm3Y12TjZ6KPSb-rvUdkpjmhOSHNz0uf-",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-125",
+   "classes": [
+    11,
+    12
+   ],
+   "subject": "ict",
+   "chapter": "Database SQL keys relationship",
+   "keywords": [
+    "database",
+    "sql",
+    "primary",
+    "foreign",
+    "key"
+   ],
+   "approach": "Entity fields keys relation query order, types by value",
+   "mistakes": "Phone integer leading zero; update no where",
+   "shortcut": "Entity fields key relation query",
+   "example_type": "Student class tables",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=Ew9RFDbt_3E",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-126",
+   "classes": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "ict",
+   "chapter": "Emerging tech networking topology",
+   "keywords": [
+    "virtual",
+    "reality",
+    "biometrics",
+    "topology",
+    "bandwidth"
+   ],
+   "approach": "Definition principle use advantage limit, network compare tables",
+   "mistakes": "Names no application; duplex LAN WAN mix",
+   "shortcut": "What how where limit",
+   "example_type": "Fingerprint attendance",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=Ew9RFDbt_3E",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-127",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "subject": "bgs",
+   "chapter": "Independence liberation history",
+   "keywords": [
+    "independence",
+    "liberation",
+    "স্বাধীনতা",
+    "মুক্তিযুদ্ধ",
+    "৭ই",
+    "মার্চ"
+   ],
+   "approach": "Timeline cause event consequence, stimulus CQ analysis",
+   "mistakes": "Dates no sequence; narrative analysis swap",
+   "shortcut": "Date actor action result",
+   "example_type": "Historic speech stimulus",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=AT30xng_KYM",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-128",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "subject": "bgs",
+   "chapter": "Solar system earth seasons tides",
+   "keywords": [
+    "solar",
+    "earth",
+    "season",
+    "tide",
+    "সৌরজগৎ",
+    "ঋতু",
+    "জোয়ার"
+   ],
+   "approach": "Diagram rotation revolution layers, daily yearly separate",
+   "mistakes": "Seasons distance; layer order",
+   "shortcut": "Rotation day revolution tilt seasons",
+   "example_type": "Summer day length",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=AT30xng_KYM",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-129",
+   "classes": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "civics",
+   "chapter": "State citizenship law government election",
+   "keywords": [
+    "state",
+    "citizenship",
+    "constitution",
+    "রাষ্ট্র",
+    "নাগরিকতা",
+    "সংবিধান",
+    "নির্বাচন"
+   ],
+   "approach": "Institution composition function accountability table, rights duties",
+   "mistakes": "Organs no functions; rights unlimited",
+   "shortcut": "Who forms does checks",
+   "example_type": "Parliament executive judiciary",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=AT30xng_KYM",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-130",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "geography",
+   "chapter": "Rivers climate population disasters",
+   "keywords": [
+    "geography",
+    "river",
+    "climate",
+    "ভূগোল",
+    "নদী",
+    "জলবায়ু",
+    "দুর্যোগ"
+   ],
+   "approach": "Location cause human effect management map data",
+   "mistakes": "Names no location; disaster no preparedness",
+   "shortcut": "Where why effect solution",
+   "example_type": "Flood management",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/playlist?list=PLIXniTLoW8m_VC4aXl6S5Br77M2hsimgu",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-131",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "subject": "bgs",
+   "chapter": "Economy family socialization indicators",
+   "keywords": [
+    "economy",
+    "family",
+    "socialization",
+    "অর্থনীতি",
+    "পরিবার",
+    "সামাজিকীকরণ"
+   ],
+   "approach": "Indicator measure trend meaning, agents examples",
+   "mistakes": "GDP development only; family type function",
+   "shortcut": "Measure trend meaning limitation",
+   "example_type": "Income inequality",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=AT30xng_KYM",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-132",
+   "classes": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "subject": "islam",
+   "chapter": "Aqaid Shariah moral conduct",
+   "keywords": [
+    "aqaid",
+    "shariah",
+    "আকাইদ",
+    "তাওহিদ",
+    "কিয়াস"
+   ],
+   "approach": "Belief evidence conduct, primary derived sources separate",
+   "mistakes": "Terms no meaning; ijma qiyas swap",
+   "shortcut": "Belief evidence conduct",
+   "example_type": "Honest trade accountability",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.facebook.com/reel/1776735273417200/",
+     "platform": "facebook",
+     "date": null
+    }
+   ]
   }
  ]
 }

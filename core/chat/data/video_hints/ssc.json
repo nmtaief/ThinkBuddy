@@ -468,6 +468,1089 @@
      "date": null
     }
    ]
+  },
+  {
+   "id": "vh-071",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "accounting",
+   "chapter": "Journal ledger trial balance",
+   "keywords": [
+    "journal",
+    "ledger",
+    "trial",
+    "জাবেদা",
+    "খতিয়ান",
+    "রেওয়ামিল"
+   ],
+   "approach": "Pipeline journal posting ledger trial, classify account first",
+   "mistakes": "Opening cash closing stock trial; balanced proves no error",
+   "shortcut": "Assets expenses debit capital income credit",
+   "example_type": "Trial balance CQ",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=7GDNO3zHGIs",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-072",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "accounting",
+   "chapter": "Capital revenue financial statements",
+   "keywords": [
+    "capital",
+    "revenue",
+    "statement",
+    "মূলধন",
+    "মুনাফা",
+    "বিবরণী"
+   ],
+   "approach": "Benefit beyond year capital else revenue, statements order adjustments twice",
+   "mistakes": "Installation revenue; adjustment once",
+   "shortcut": "Long life capital consumed revenue",
+   "example_type": "Machine installation",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=vxXYF7v8pU8",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-073",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "finance",
+   "chapter": "Time value money FV PV",
+   "keywords": [
+    "present",
+    "future",
+    "value",
+    "compounding",
+    "অর্থের",
+    "সময়মূল্য",
+    "চক্রবৃদ্ধি"
+   ],
+   "approach": "FV forward PV backward, m rate divide exponent multiply, EAR compare",
+   "mistakes": "Rate 10 not .10; m one place",
+   "shortcut": "Rule72 doubling years",
+   "example_type": "Bank deposit compare",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=GIV2H_FNu3I",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-074",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "finance",
+   "chapter": "Risk uncertainty expected return",
+   "keywords": [
+    "risk",
+    "uncertainty",
+    "ঝুঁকি",
+    "অনিশ্চয়তা",
+    "প্রত্যাশিত"
+   ],
+   "approach": "Measurable risk vs uncertainty, expected variance SD CV",
+   "mistakes": "SD compare different sizes",
+   "shortcut": "Same return lower SD different lower CV",
+   "example_type": "Project compare",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=Squ3w1V_kzA",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-075",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "finance",
+   "chapter": "Capital budgeting NPV payback",
+   "keywords": [
+    "capital",
+    "budgeting",
+    "npv",
+    "মূলধনি",
+    "প্রাক্কলন"
+   ],
+   "approach": "Cash timeline discount, NPV accept payback liquidity only",
+   "mistakes": "Simple interest discount; profit cash swap",
+   "shortcut": "Timeline before calculator",
+   "example_type": "Investment NPV",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=rqlL6VVMt7U",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-076",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "business",
+   "chapter": "Entrepreneur ownership forms",
+   "keywords": [
+    "entrepreneur",
+    "partnership",
+    "উদ্যোক্তা",
+    "অংশীদারি",
+    "সমবায়"
+   ],
+   "approach": "Person vs process, ownership owners liability capital legal",
+   "mistakes": "Any businessman entrepreneur; cooperative profit",
+   "shortcut": "Liability decides form",
+   "example_type": "Partnership deed stem",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=37JJRyrugmI",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-077",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "business",
+   "chapter": "Business plan break-even",
+   "keywords": [
+    "business",
+    "plan",
+    "break-even",
+    "পরিকল্পনা",
+    "সম-আয়-ব্যয়"
+   ],
+   "approach": "What whom money risk, macro micro screening, BEP",
+   "mistakes": "Plan list no stem link",
+   "shortcut": "BEP fixed/(price-variable)",
+   "example_type": "Break-even units",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=RLKiOURlXEU",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-078",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "business",
+   "chapter": "Marketing support services BSCIC",
+   "keywords": [
+    "marketing",
+    "distribution",
+    "বিপণন",
+    "বণ্টন",
+    "সহায়ক"
+   ],
+   "approach": "Marketing whole chain, support motivational supportive sustaining institutions function",
+   "mistakes": "Marketing selling only",
+   "shortcut": "Institution training loan information which",
+   "example_type": "Cottage industry support",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=AJUwY9T8kIg",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-079",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "economics",
+   "chapter": "Utility demand supply equilibrium",
+   "keywords": [
+    "utility",
+    "demand",
+    "supply",
+    "উপযোগ",
+    "চাহিদা",
+    "জোগান"
+   ],
+   "approach": "Demand desire ability willingness, schedule curve equilibrium elasticity",
+   "mistakes": "Curve shift price change; wish demand",
+   "shortcut": "Price move along other shift",
+   "example_type": "Demand schedule graph",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=6ad5vL5Va08",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-080",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "economics",
+   "chapter": "Market national income GDP GNP",
+   "keywords": [
+    "market",
+    "gdp",
+    "gnp",
+    "বাজার",
+    "জাতীয়",
+    "আয়"
+   ],
+   "approach": "Market sellers product, GDP place GNP people depreciation",
+   "mistakes": "GDP GNP swap double counting",
+   "shortcut": "GDP place GNP people",
+   "example_type": "Worker abroad",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=6ad5vL5Va08",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-081",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "civics",
+   "chapter": "Constitution framing types",
+   "keywords": [
+    "constitution",
+    "সংবিধান",
+    "লিখিত",
+    "সংশোধনী"
+   ],
+   "approach": "Framing route, written axis amendment axis, Bangladesh 1972",
+   "mistakes": "British made assembly; axes merged",
+   "shortcut": "Written? amend easy? separate",
+   "example_type": "Revolution constitution",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=ipXZBWg6BVU",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-082",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "civics",
+   "chapter": "State government local election",
+   "keywords": [
+    "state",
+    "sovereignty",
+    "local",
+    "রাষ্ট্র",
+    "সার্বভৌমত্ব",
+    "স্থানীয়"
+   ],
+   "approach": "State elements government one element, local closest people",
+   "mistakes": "State government swap",
+   "shortcut": "Sovereignty separates state",
+   "example_type": "Union parishad",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=RNbxdDJSWKc",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-083",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "history",
+   "chapter": "World civilisation ancient Bengal",
+   "keywords": [
+    "civilisation",
+    "sultanate",
+    "বিশ্বসভ্যতা",
+    "সুলতানি",
+    "মুঘল"
+   ],
+   "approach": "River writing law contribution, medieval society economy architecture literature",
+   "mistakes": "Dates no cause; Sultanate Mughal mix",
+   "shortcut": "River surplus city writing law",
+   "example_type": "Indus Mesopotamia",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=4nALtj3P-2M",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-084",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "history",
+   "chapter": "Resistance language liberation chain",
+   "keywords": [
+    "language",
+    "six",
+    "points",
+    "ভাষা",
+    "ছয়",
+    "দফা",
+    "মুক্তিযুদ্ধ"
+   ],
+   "approach": "Causal chain exploitation resistance nationalism 1952 autonomy election refusal war",
+   "mistakes": "Isolated dates; Apr10 17 swap",
+   "shortcut": "Language autonomy election refusal resistance",
+   "example_type": "1970 verdict CQ",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=ppD1x1r_4FQ",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-085",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "geography",
+   "chapter": "Atmosphere climate population",
+   "keywords": [
+    "atmosphere",
+    "climate",
+    "population",
+    "বায়ুমণ্ডল",
+    "জলবায়ু",
+    "জনঘনত্ব"
+   ],
+   "approach": "Climate factors, population birth death migration density",
+   "mistakes": "Weather climate swap; density no unit",
+   "shortcut": "Temperature falls 6.5C per km",
+   "example_type": "Density pressure",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=cvYqqAZEIiw",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-086",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "geography",
+   "chapter": "Bangladesh rivers disasters resources",
+   "keywords": [
+    "rivers",
+    "flood",
+    "cyclone",
+    "নদী",
+    "বন্যা",
+    "ঘূর্ণিঝড়",
+    "সম্পদ"
+   ],
+   "approach": "Location land river climate resource disaster chain",
+   "mistakes": "Rivers no use; disaster no mitigation",
+   "shortcut": "Cause impact mitigation",
+   "example_type": "Flood answer",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=MbOK8l6mWTk",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-087",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "agriculture",
+   "chapter": "Crop soil climate adaptation",
+   "keywords": [
+    "crop",
+    "soil",
+    "erosion",
+    "ফসল",
+    "ভূমিক্ষয়",
+    "অভিযোজন"
+   ],
+   "approach": "Crop soil water season, steps, erosion cause harm control",
+   "mistakes": "Generic fertiliser; jute retting forgotten",
+   "shortcut": "Right crop season soil",
+   "example_type": "Slope erosion",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=Y7PinG-8T4A",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-088",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "agriculture",
+   "chapter": "Cooperative fisheries livestock",
+   "keywords": [
+    "cooperative",
+    "pond",
+    "কৃষি",
+    "সমবায়",
+    "পুকুর",
+    "পশুপালন"
+   ],
+   "approach": "Pooling inputs scale, pond prepare stock feed disease harvest",
+   "mistakes": "Cooperative definition no benefit",
+   "shortcut": "Small farmer alone cooperative",
+   "example_type": "Joint fertiliser irrigation",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=3VBBrctA3Yw",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-089",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "home_science",
+   "chapter": "Food nutrition meal planning",
+   "keywords": [
+    "balanced",
+    "diet",
+    "nutrition",
+    "সুষম",
+    "খাদ্য",
+    "পুষ্টি",
+    "তালিকা"
+   ],
+   "approach": "Nutrient function source deficiency table, menu age activity",
+   "mistakes": "Menu staple protein only; vitamin swaps",
+   "shortcut": "Colour plate check",
+   "example_type": "Adolescent menu",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=ouRtj5HbiNs",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-090",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "home_science",
+   "chapter": "Home management child textile",
+   "keywords": [
+    "home",
+    "management",
+    "budget",
+    "গৃহ",
+    "ব্যবস্থাপনা",
+    "বাজেট",
+    "শিশু"
+   ],
+   "approach": "Plan organise implement evaluate resources, milestones, fibre care",
+   "mistakes": "Budget no savings; milestones no stage",
+   "shortcut": "Limited resources unlimited wants",
+   "example_type": "Family budget",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.facebook.com/farukhossainoviofficial/posts/pfbid0VnjNhnc94A1nbsojSeoKi2xXc3ymwFwiLJb5QZ8FPBHS59obZ5511Hx53wVJ26dQl",
+     "platform": "facebook",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-091",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "islam",
+   "chapter": "Aqaid Shariah sources",
+   "keywords": [
+    "aqaid",
+    "tawhid",
+    "shariah",
+    "আকাইদ",
+    "তাওহিদ",
+    "শরিয়ত"
+   ],
+   "approach": "Belief practice opposite pairs, sources Quran Sunnah ijma qiyas order",
+   "mistakes": "Islam peace only; ijma qiyas swap",
+   "shortcut": "Belief surrender practice peace",
+   "example_type": "Amanat nifaq stem",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=fCeu1urCS-Y",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-092",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "islam",
+   "chapter": "Ibadat akhlaq ideal life",
+   "keywords": [
+    "ibadat",
+    "akhlaq",
+    "ইবাদত",
+    "আখলাক",
+    "যাকাত"
+   ],
+   "approach": "Meaning obligation conditions benefit, definition teaching application result",
+   "mistakes": "Ritual steps no moral effect",
+   "shortcut": "Individual society effect last",
+   "example_type": "Zakat stem",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=-rDcGbtMMyY",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-093",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "physics",
+   "chapter": "Work energy power efficiency",
+   "keywords": [
+    "work",
+    "energy",
+    "power",
+    "কাজ",
+    "শক্তি",
+    "ক্ষমতা",
+    "কর্মদক্ষতা"
+   ],
+   "approach": "Force displacement direction, energy capacity power rate, mgh half mv2",
+   "mistakes": "Watt kWh swap; efficiency over100",
+   "shortcut": "100W 100J each second",
+   "example_type": "Lifting power",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=fAdxaImIuWE",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-094",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "physics",
+   "chapter": "Waves sound echo resonance",
+   "keywords": [
+    "wave",
+    "sound",
+    "echo",
+    "তরঙ্গ",
+    "শব্দ",
+    "প্রতিধ্বনি"
+   ],
+   "approach": "v=fλ T=1/f echo double distance",
+   "mistakes": "Echo factor2 forgotten",
+   "shortcut": "Echo distance vt/2",
+   "example_type": "Echo obstacle",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=0G1n9CKCRFM",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-095",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "physics",
+   "chapter": "Light reflection refraction lens",
+   "keywords": [
+    "reflection",
+    "refraction",
+    "lens",
+    "প্রতিফলন",
+    "প্রতিসরণ",
+    "লেন্স"
+   ],
+   "approach": "Ray rules sign formula, speed change bending critical angle",
+   "mistakes": "Sign errors; cm power; image nature swap",
+   "shortcut": "Draw rays before calculation",
+   "example_type": "Lens power dioptre",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=TyrAg0x5CiM",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-096",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "chemistry",
+   "chapter": "Organic hydrocarbons homologous",
+   "keywords": [
+    "hydrocarbon",
+    "alkane",
+    "জৈব",
+    "হাইড্রোকার্বন",
+    "অ্যালকেন"
+   ],
+   "approach": "Bond type family formula reaction substitution addition",
+   "mistakes": "Name carbon count wrong; preparation combustion swap",
+   "shortcut": "Count C family reaction",
+   "example_type": "Ethene bromine",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=JhDSsvpry_o",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-097",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "chemistry",
+   "chapter": "Unsaturation alcohol acid polymer",
+   "keywords": [
+    "bromine",
+    "ethanol",
+    "polymer",
+    "ব্রোমিন",
+    "ইথানল",
+    "পলিমার"
+   ],
+   "approach": "Bromine Baeyer test, conversion chain, monomer polymer",
+   "mistakes": "Bromine alkene only; vinegar formalin swap",
+   "shortcut": "Colour disappears multiple bond",
+   "example_type": "Unknown liquid test",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=obIQnOce7Ic",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-098",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "biology",
+   "chapter": "Genetics DNA Mendel",
+   "keywords": [
+    "genetics",
+    "dna",
+    "mendel",
+    "বংশগতি",
+    "ডিএনএ",
+    "জিন"
+   ],
+   "approach": "Nucleus chromosome DNA gene ladder, Punnett genotypes ratio",
+   "mistakes": "Gene chromosome swap; dominant common",
+   "shortcut": "Tt×Tt phenotype 3:1",
+   "example_type": "Tall parents short child",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=pE7a6G1N8nc",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-099",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "biology",
+   "chapter": "Sex determination disorders evolution",
+   "keywords": [
+    "sex",
+    "determination",
+    "thalassemia",
+    "লিঙ্গ",
+    "বর্ণান্ধতা",
+    "থ্যালাসেমিয়া"
+   ],
+   "approach": "Father XY cross, carrier logic, DNA test steps, selection",
+   "mistakes": "Mother blamed sex; carrier affected",
+   "shortcut": "Draw cross carrier sons",
+   "example_type": "Colour blindness",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=e_786Bzumd4",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-100",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "biology",
+   "chapter": "Heart circulation kidney nephron",
+   "keywords": [
+    "heart",
+    "circulation",
+    "nephron",
+    "হৃদপিণ্ড",
+    "সঞ্চালন",
+    "নেফ্রন"
+   ],
+   "approach": "Trace blood circuits, artery away, nephron filtration reabsorption",
+   "mistakes": "Arteries oxygenated always",
+   "shortcut": "Follow drop chamber valve",
+   "example_type": "Pulmonary circuit",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=R6dmYHu2npE",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-101",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "math",
+   "chapter": "Geometry circle construction",
+   "keywords": [
+    "geometry",
+    "circle",
+    "tangent",
+    "জ্যামিতি",
+    "বৃত্ত",
+    "স্পর্শক",
+    "সম্পাদ্য"
+   ],
+   "approach": "Diagram given prove theorem steps, radius tangent perpendicular",
+   "mistakes": "Prove using conclusion; unlabelled",
+   "shortcut": "Mark equal lengths angles first",
+   "example_type": "Tangent Pythagoras",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=9Tk5qq06OWE",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-102",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "math",
+   "chapter": "Trigonometry height distance",
+   "keywords": [
+    "trigonometry",
+    "elevation",
+    "ত্রিকোণমিতি",
+    "উন্নতি",
+    "দূরত্ব"
+   ],
+   "approach": "Ratios right triangle, draw height tan equations eliminate distance",
+   "mistakes": "Angle from vertical",
+   "shortcut": "One height two triangles equal",
+   "example_type": "Tower two points",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=EwnzYuEnJlI",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-103",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "math",
+   "chapter": "Mensuration area volume",
+   "keywords": [
+    "mensuration",
+    "area",
+    "volume",
+    "পরিমিতি",
+    "ক্ষেত্রফল",
+    "আয়তন"
+   ],
+   "approach": "Shape formula symbols units magnitude, composite split subtract",
+   "mistakes": "Diameter radius; area volume units",
+   "shortcut": "Halve diameter write r",
+   "example_type": "Rectangle reverse side",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=3raubZwJMM8",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-104",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "math",
+   "chapter": "Statistics frequency mean median mode",
+   "keywords": [
+    "statistics",
+    "frequency",
+    "পরিসংখ্যান",
+    "গণসংখ্যা",
+    "মধ্যক"
+   ],
+   "approach": "Table class midpoint f fx cumulative, graphs histogram ogive",
+   "mistakes": "Median mode class width wrong; histogram gaps",
+   "shortcut": "Full table once answer parts",
+   "example_type": "Median cumulative class",
+   "emphasis": "Phase 2 video-checked",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Video lesson",
+     "channel": "YouTube",
+     "url": "https://www.youtube.com/watch?v=l4DHoE3Di8I",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
   }
  ]
 }

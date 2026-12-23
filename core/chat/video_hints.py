@@ -1,8 +1,9 @@
 """Video-derived teaching hints (own words, provenance kept).
 
 Collected 2026-12-23 from public YouTube/Facebook educational
-videos, Class 6-Admission: 140 videos/posts checked, 32
-descriptions opened, 0 transcripts obtainable via text fetch.
+videos, Class 6-Admission: phase 1+2, 367 videos/posts checked,
+55 descriptions opened, caption routes tested, 0 usable transcripts
+(1 raw garbled ASR excluded).
 Dataset stores only pedagogy synthesis (approach, common mistakes,
 shortcut, example type, emphasis, part-size hint) plus source
 title/channel/URL provenance. No verbatim transcript, no teacher
