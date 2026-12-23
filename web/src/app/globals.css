@@ -1746,3 +1746,59 @@ html:not(.tb-theme-wipe)::view-transition-old(root),html:not(.tb-theme-wipe)::vi
   .tb-quiz-modes button{font-size:12.5px!important;padding-inline:8px!important}
   .tb-quiz-filters .tb-pill-tabs button{font-size:11.5px}
 }
+
+/* ============================================================
+   Design polish pass (2026-12-23, reel: 17 polish tips).
+   Rebuilt ideas only: meta/preview (layout), tinted shadows,
+   eased fades, slashed-zero numbers, active highlights that
+   stick out, no thin small text, tap feedback, themed
+   scrollbar, balanced headings, hanging punctuation.
+   ============================================================ */
+/* Tinted shadows: green-tinted, never flat gray on colour */
+:root{--tb-shadow-tint:23 48 31}
+[data-theme="dark"]{--tb-shadow-tint:0 0 0}
+.card,.tb-home-mini,.tb-quizsheet,.tb-revcard{
+  box-shadow:0 1px 2px rgb(var(--tb-shadow-tint)/.05),0 8px 24px rgb(var(--tb-shadow-tint)/.07)}
+/* Balanced headings, pretty body, hanging punctuation */
+h1,h2,h3{text-wrap:balance}
+p,li{text-wrap:pretty}
+blockquote,.tb-quote{hanging-punctuation:first last}
+/* Numbers: tabular + slashed zero in mono/stats/labels */
+code,pre,.font-mono,.tb-stat b,.tb-step-kind,.tb-home-mini{
+  font-variant-numeric:tabular-nums slashed-zero}
+/* No thin small text: floor micro-labels, keep weight readable */
+.tb-step-kind{font-size:10.5px;font-weight:600}
+small,.text-xs{font-weight:500}
+/* Buttons on one line where they are pills/nav/actions */
+.tb-home-mini,.tb-pill-tabs button,.tb-note-style,.bottom-nav-mobile a{
+  white-space:nowrap}
+/* Tap feedback + hover only where hover exists; transform/opacity
+   only, short ease-out so motion stays smooth (24fps+) */
+button,a{-webkit-tap-highlight-color:transparent}
+@media(hover:hover){
+  button:not(:disabled),a{transition:transform .16s ease-out,opacity .16s ease-out,background-color .16s ease-out}
+  button:not(:disabled):hover{transform:translateY(-1px)}
+}
+button:not(:disabled):active{transform:scale(.98)}
+@media(prefers-reduced-motion:reduce){
+  button,a{transition:none!important}
+  button:not(:disabled):hover,button:not(:disabled):active{transform:none!important}
+}
+/* Active highlight sticks out: weight + accent dot/underline */
+.bottom-nav-mobile a[aria-current="page"],.sidebar-container a[aria-current="page"]{
+  font-weight:700;color:var(--tb-accent)}
+.tb-pill-tabs button[aria-selected="true"],.tb-note-style.is-active{
+  font-weight:700;box-shadow:inset 0 0 0 1.5px var(--tb-accent)}
+/* Eased gradient fade (multi-stop, no hard band) on skeleton */
+.tb-skeleton-line::after,.tb-skeleton-circle::after{
+  background:linear-gradient(90deg,transparent,
+    rgb(255 255 255/.04) 30%,rgb(255 255 255/.10) 50%,
+    rgb(255 255 255/.04) 70%,transparent)}
+/* Fade overlapping group: cards behind recede as one group */
+.tb-revcard:not(.tb-revcard--top){opacity:.55;filter:saturate(.8)}
+/* Themed thin scrollbar, both themes */
+html{scrollbar-width:thin;scrollbar-color:var(--tb-line) transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--tb-line);border-radius:8px;
+  border:2px solid var(--tb-bg)}
+::-webkit-scrollbar-track{background:transparent}
