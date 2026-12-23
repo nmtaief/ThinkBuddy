@@ -43,6 +43,13 @@ export const ProfileView: React.FC<{
       .then(j => { if (j?.style) setNoteStyle(j.style); }).catch(() => {});
   }, [sid]);
   const setup = loop?.setup || {};
+  const storedClass = typeof window !== "undefined"
+    ? parseInt(localStorage.getItem("tb_class_level") || "", 10) : NaN;
+  const profileClass = setup.class_level || user.class_level
+    || (Number.isFinite(storedClass) ? storedClass : null);
+  const profileGroup = setup.group || (user as any).group || group;
+  const profileHours = setup.daily_hours
+    || (typeof window !== "undefined" ? parseFloat(localStorage.getItem("tb_daily_hours") || "") || null : null);
   const streak = typeof window !== "undefined" ? Number(localStorage.getItem("tb_streak_days") || 0) : 0;
   const saveStyle = async (style: string) => {
     setNoteStyle(style);
@@ -70,15 +77,15 @@ export const ProfileView: React.FC<{
             <button className="btn-secondary touch-target" style={{ justifySelf: "start" }} onClick={() => saveProfile({ name })}>{bn ? "নাম সংরক্ষণ" : "Save name"}</button>
           </div>
         </div>
-        <div style={row}><span>{bn ? "শ্রেণি" : "Class"}</span><strong>{setup.class_level || user.class_level ? fmtNum(lang, setup.class_level || user.class_level) : "—"}</strong></div>
+        <div style={row}><span>{bn ? "শ্রেণি" : "Class"}</span><strong>{profileClass ? fmtNum(lang, profileClass) : "—"}</strong></div>
         <div style={row}><span>{bn ? "গ্রুপ" : "Group"}</span>
-          <select value={group} onChange={e => { setGroup(e.target.value); saveProfile({ group: e.target.value }); }} className="touch-target" style={{ padding: "8px 10px", borderRadius: 10, border: "1px solid var(--color-border)", background: "var(--color-surface)", fontSize: 15 }}>
+          <select value={profileGroup} onChange={e => { setGroup(e.target.value); saveProfile({ group: e.target.value }); }} className="touch-target" style={{ padding: "8px 10px", borderRadius: 10, border: "1px solid var(--color-border)", background: "var(--color-surface)", fontSize: 15 }}>
             <option value="science">{bn ? "বিজ্ঞান" : "Science"}</option>
             <option value="commerce">{bn ? "ব্যবসায় শিক্ষা" : "Commerce"}</option>
             <option value="arts">{bn ? "মানবিক" : "Arts"}</option>
             <option value="not_applicable">{bn ? "প্রযোজ্য নয়" : "Not applicable"}</option>
           </select></div>
-        <div style={row}><span>{bn ? "প্রতিদিন পড়া" : "Daily study"}</span><strong>{setup.daily_hours ? `${fmtNum(lang, setup.daily_hours)} ${bn ? "ঘণ্টা" : "hours"}` : "—"}</strong></div>
+        <div style={row}><span>{bn ? "প্রতিদিন পড়া" : "Daily study"}</span><strong>{profileHours ? `${fmtNum(lang, profileHours)} ${bn ? "ঘণ্টা" : "hours"}` : "—"}</strong></div>
         <div style={{ ...row, borderBottom: "none" }}><span style={{ display: "flex", gap: 6, alignItems: "center" }}><Flame size={15} />{bn ? "স্ট্রিক" : "Streak"}</span><strong>{fmtNum(lang, streak)} {bn ? "দিন" : "days"}</strong></div>
         <button className="btn-secondary touch-target" style={{ marginTop: 12 }} onClick={() => onNavigateTab("onboarding")}>
           <GraduationCap size={16} /> {bn ? "শ্রেণি/বিষয়/রুটিন বদলাও" : "Edit class / subjects / routine"}

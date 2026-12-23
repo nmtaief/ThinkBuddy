@@ -36,17 +36,14 @@ export function readExamTarget(): { examDate: string; examName: string } {
  * Countdown for the stored exam. When no exam is stored, falls back to a
  * synthetic target `fallbackDays` out (home/Today behaviour).
  */
-export function examCountdown(fallbackDays = 60): ExamCountdown {
+export function examCountdown(_fallbackDays?: number): ExamCountdown {
+  // No synthetic exam: an unset target must read as unset everywhere
+  // (Today showed a stored/backend countdown while Plan invented 99).
   const { examDate, examName } = readExamTarget();
-  if (examDate) {
-    return { exam_name: examName, days_left: daysUntilExam(examDate), exam_date: examDate };
-  }
-  const d = new Date();
-  d.setDate(d.getDate() + fallbackDays);
   return {
-    exam_name: DEFAULT_EXAM_NAME,
-    days_left: fallbackDays,
-    exam_date: d.toISOString().split("T")[0],
+    exam_name: examName,
+    days_left: examDate ? daysUntilExam(examDate) : 0,
+    exam_date: examDate,
   };
 }
 

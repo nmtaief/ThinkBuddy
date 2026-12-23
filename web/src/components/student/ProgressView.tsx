@@ -113,7 +113,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
       try {
         const done = JSON.parse(localStorage.getItem(`tb_completed_task_ids_${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`) || "[]");
         const routineToday = loadStoredRoutine()[0];
-        if (Array.isArray(done)) { setTasksCompleted(done.length); setTotalTasks(Math.max(done.length, routineToday?.tasks?.length || 1)); }
+        if (Array.isArray(done)) { const total = routineToday?.tasks?.length || 0; setTotalTasks(total); setTasksCompleted(total ? Math.min(done.length, total) : 0); }
       } catch {}
       try {
         const rawQuiz = localStorage.getItem("tb_last_quiz_result");

@@ -49,7 +49,11 @@ export const ProgressCharts: React.FC<{ lang: Language; studentId?: string; acce
   })).sort((x, y) => y.answered - x.answered);
   const quizDays = history.filter(h => h.quiz_avg != null);
   const routine: any[] = loop?.routine || [];
-  if (!loaded) return <div style={card}>{bn ? "গ্রাফ লোড হচ্ছে…" : "Loading graphs…"}</div>;
+  if (!loaded) return (
+    <div className="tb-skeleton-home" role="status" aria-busy="true" aria-label={bn ? "লোড হচ্ছে" : "Loading"}>
+      <div className="tb-skeleton-box"><div className="tb-skeleton-line w40" /><div className="tb-skeleton-line tall w80" /><div className="tb-skeleton-line w60" /></div>
+      <div className="tb-skeleton-box"><div className="tb-skeleton-line w40" /><div className="tb-skeleton-line" /><div className="tb-skeleton-line w80" /></div>
+    </div>);
   if (!topics.length && !history.length) return <div style={card}>{bn ? "এখনো কোনো মাপা ডেটা নেই — কুইজ দিলে এখানে আসল অগ্রগতি দেখা যাবে।" : "No measured data yet — real progress appears here after quizzes."}</div>;
 
   const W = 720, H = 230, P = 36;

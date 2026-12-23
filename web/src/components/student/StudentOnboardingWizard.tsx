@@ -127,14 +127,30 @@ interface AIReviewData {
 interface StudentOnboardingWizardProps {
   lang: Language;
   studentId?: string;
+  initialClass?: number;
+  initialGroup?: string;
+  initialMedium?: string;
   onComplete: () => void;
 }
 
 export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = ({
   lang,
   studentId,
+  initialClass,
+  initialGroup,
+  initialMedium,
   onComplete,
 }) => {
+  // Registration/profile class wins; stored mirror next; 8 only as last
+  // resort (tour bug: a Class 9 science signup opened on Class 8).
+  const startClass = (() => {
+    const stored = typeof window !== "undefined"
+      ? parseInt(localStorage.getItem("tb_class_level") || "", 10) : NaN;
+    const c = initialClass || (Number.isFinite(stored) ? stored : 8);
+    return Math.min(13, Math.max(6, c));
+  })();
+  const startGroup = initialGroup && ["science", "commerce", "arts"].includes(initialGroup)
+    ? initialGroup : "general";
   const t = translations[lang];
 
   // Wizard Steps: 1: Class, 2: Syllabus & Chapters, 3: Exam, 4: Hours, 5: Preview
@@ -148,9 +164,9 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   };
 
   // Step 1: Class & Medium
-  const [selectedClass, setSelectedClass] = useState<number>(8);
-  const [selectedMedium, setSelectedMedium] = useState<string>("bn");
-  const [selectedGroup, setSelectedGroup] = useState<string>("general");
+  const [selectedClass, setSelectedClass] = useState<number>(startClass);
+  const [selectedMedium, setSelectedMedium] = useState<string>(initialMedium === "en" ? "en" : "bn");
+  const [selectedGroup, setSelectedGroup] = useState<string>(startGroup);
   const [admissionCandidate, setAdmissionCandidate] = useState<boolean>(() => typeof window !== "undefined" && localStorage.getItem("tb_admission_candidate") === "true");
   const [targetTrack, setTargetTrack] = useState<string>(() => typeof window !== "undefined" ? localStorage.getItem("tb_target_track") || "" : "");
   const [targetUniversity, setTargetUniversity] = useState<string>(() => typeof window !== "undefined" ? localStorage.getItem("tb_target_university") || "" : "");
@@ -162,13 +178,15 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   }, [selectedClass, selectedGroup]);
 
   const [catalogSubjects, setCatalogSubjects] = useState<SubjectItem[]>(() => {
-    return getSubjectsForClassAndGroup(8, "general");
+    return getSubjectsForClassAndGroup(startClass, startClass >= 9 ? startGroup : "general");
   });
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>(() => {
-    return getSubjectsForClassAndGroup(8, "general").map((s) => s.slug);
+    return getSubjectsForClassAndGroup(startClass, startClass >= 9 ? startGroup : "general").map((s) => s.slug);
   });
-  const [weakSubjects, setWeakSubjects] = useState<string[]>(["c8_math"]);
-  const [focusSubjects, setFocusSubjects] = useState<string[]>(["c8_math"]);
+  const startMath = getSubjectsForClassAndGroup(startClass, startClass >= 9 ? startGroup : "general")
+    .find((s) => s.slug.includes("math"))?.slug;
+  const [weakSubjects, setWeakSubjects] = useState<string[]>(startMath ? [startMath] : []);
+  const [focusSubjects, setFocusSubjects] = useState<string[]>(startMath ? [startMath] : []);
   const [subjectPriorities, setSubjectPriorities] = useState<Record<string, string>>({});
   const [chapterStatuses, setChapterStatuses] = useState<Record<string, Record<number, string>>>({});
   const [expandedSubject, setExpandedSubject] = useState<string | null>(null);

@@ -2071,3 +2071,8 @@ img,video,canvas,svg{max-width:100%}
 :root{--tb-text:var(--tb-ink);--tb-on-wrong:#ffffff;--tb-pop:#c2410c}
 [data-theme="dark"],.dark,:root[data-theme="dark"]{--tb-on-wrong:#3a0d16;--tb-pop:#ffb37a}
 .text-slate-400,.text-gray-400,.text-slate-500,.text-gray-500{color:var(--tb-muted)!important}
+
+/* Tour fixes: solid sticky chrome + anchor offset under header */
+.tb-header{background:var(--tb-bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html{scroll-padding-top:76px}
+.tb-skeleton-home[aria-busy="true"]{min-height:320px}

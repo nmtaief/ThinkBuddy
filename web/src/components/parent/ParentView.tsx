@@ -27,9 +27,12 @@ export const ParentView: React.FC<{
   const measuredPct = (t: any) => (t.answered || 0) > 0 ? Math.round(100 * (t.correct || 0) / t.answered) : null;
   const weak = topics.filter(t => (t.answered || 0) >= 5 && (measuredPct(t) ?? 100) < 50);
   const strong = topics.filter(t => (t.answered || 0) >= 5 && (measuredPct(t) ?? 0) >= 75);
-  const today = loop?.routine?.[0];
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const today = (loop?.routine || []).find((d: any) => d.date === todayKey)
+    || (loop?.routine || []).find((d: any) => !d.date || d.date >= todayKey)
+    || loop?.routine?.[0];
   const due = topics.filter(t => t.revision_due && t.revision_due <= new Date().toISOString().slice(0, 10));
-  const lastQuiz = (() => { try { return JSON.parse(localStorage.getItem("tb_last_quiz_result") || "null"); } catch { return null; } })();
+  const lastQuiz: any = null; // backend topics only; local quiz of whoever used this browser must not leak to parent
 
   return (
     <div style={{ display: "grid", gap: 16, maxWidth: 980, margin: "0 auto" }}>
