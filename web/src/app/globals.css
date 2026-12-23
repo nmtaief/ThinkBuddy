@@ -1878,3 +1878,9 @@ html{scrollbar-width:thin;scrollbar-color:var(--tb-line) transparent}
 .tb-note-answers{margin:10px 0;padding:10px 14px;border:1px dashed var(--tb-line);border-radius:12px}
 .tb-note-answers summary{cursor:pointer;font-weight:600;color:var(--tb-highlight);min-height:36px}
 .tb-dailynotes-body{white-space:normal;font-family:inherit}
+
+/* Buddy page full width desktop: no extra side gaps (like home fix) */
+@media(min-width:1024px){
+  .content-area:has(.tb-chat-shell){max-width:none;margin:0;width:auto;flex:1 1 auto;min-width:0;padding:20px clamp(16px,2vw,40px) 28px}
+  .tb-chat-shell{width:100%;max-height:none!important;height:calc(100dvh - 190px)!important}
+}

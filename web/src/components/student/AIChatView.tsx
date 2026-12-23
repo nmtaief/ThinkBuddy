@@ -24,19 +24,20 @@ interface AIChatViewProps {
   lang: Language;
   /** Signed-in student's class (SessionUser.class_level), if known. */
   initialClass?: number;
+  /** Demo/judge account only: show class selector. Real students use profile class. */
+  isDemo?: boolean;
 }
 
 type AnswerLength = "brief" | "detailed";
 
-// Student's own length words always win over the selector: "briefly /
-// সংক্ষেপে / short kore" -> brief, "in detail / বিস্তারিত / boro kore"
-// -> detailed. Selector default is Short (brief).
+// No length selector: default Short (brief); student's own length words
+// win: "briefly / সংক্ষেপে / short kore" -> brief,
+// "in detail / বিস্তারিত / boro kore" -> detailed.
 const BRIEF_WORDS = /\b(brief|briefly|in short|concise|concisely)\b|সংক্ষেপে|সংক্ষিপ্তভাবে|ছোট করে|ছোট্ট করে|অল্প কথায়|\bshort\s+(e|kore|answer|ans)\b/i;
 const DETAIL_WORDS = /\b(detail|detailed|in detail|elaborate|long answer|full answer)\b|বিস্তারিত|বিস্তারিতভাবে|বড় করে|\bbistarito\b|\bboro kore\b/i;
-function effectiveAnswerLength(query: string, selected: AnswerLength): AnswerLength {
-  if (DETAIL_WORDS.test(query)) return "detailed";
-  if (BRIEF_WORDS.test(query)) return "brief";
-  return selected;
+function effectiveAnswerLength(query: string): AnswerLength {
+  if (DETAIL_WORDS.test(query) && !BRIEF_WORDS.test(query)) return "detailed";
+  return "brief";
 }
 
 // Citation chip chapter label: never a bare "অধ্যায়"/"Chapter".
@@ -63,31 +64,7 @@ function citationChapterLabel(cite: ChatCitation, lang: Language = "bn"): string
 }
 
 
-// Subject selector values are bilingual on purpose: the chat backend detects
-// the subject from the message text (there is no verified subject_override
-// field in the /api/chat/stream payload -- unknown fields are dropped by the
-// Next.js stream route), so the selected subject is sent as an explicit
-// context prefix on the message content. "" = Auto (send nothing, current
-// behaviour). The prefix is not shown in the student's own chat bubble.
-const BUDDY_SUBJECTS: Array<{ value: string; bn: string; en: string }> = [
-  { value: "", bn: "বিষয়: স্বয়ংক্রিয়", en: "Subject: Auto" },
-  { value: "বাংলা (Bangla)", bn: "বাংলা", en: "Bangla" },
-  { value: "ইংরেজি (English)", bn: "ইংরেজি", en: "English" },
-  { value: "সাধারণ গণিত (General Math)", bn: "সাধারণ গণিত", en: "General Math" },
-  { value: "উচ্চতর গণিত (Higher Math)", bn: "উচ্চতর গণিত", en: "Higher Math" },
-  { value: "সাধারণ বিজ্ঞান (General Science)", bn: "সাধারণ বিজ্ঞান", en: "General Science" },
-  { value: "পদার্থবিজ্ঞান (Physics)", bn: "পদার্থবিজ্ঞান", en: "Physics" },
-  { value: "রসায়ন (Chemistry)", bn: "রসায়ন", en: "Chemistry" },
-  { value: "জীববিজ্ঞান (Biology)", bn: "জীববিজ্ঞান", en: "Biology" },
-  { value: "তথ্য ও যোগাযোগ প্রযুক্তি (ICT)", bn: "তথ্য ও যোগাযোগ প্রযুক্তি", en: "ICT" },
-  { value: "বাংলাদেশ ও বিশ্বপরিচয় (Bangladesh and Global Studies)", bn: "বাংলাদেশ ও বিশ্বপরিচয়", en: "BGS" },
-  { value: "হিসাববিজ্ঞান (Accounting)", bn: "হিসাববিজ্ঞান", en: "Accounting" },
-  { value: "ফিন্যান্স ও ব্যাংকিং (Finance and Banking)", bn: "ফিন্যান্স ও ব্যাংকিং", en: "Finance & Banking" },
-  { value: "ব্যবসায় উদ্যোগ (Business Entrepreneurship)", bn: "ব্যবসায় উদ্যোগ", en: "Business Entrepreneurship" },
-  { value: "ভূগোল ও পরিবেশ (Geography and Environment)", bn: "ভূগোল ও পরিবেশ", en: "Geography" },
-  { value: "বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা (History)", bn: "ইতিহাস", en: "History" },
-  { value: "ধর্ম ও নৈতিক শিক্ষা (Religion and Moral Education)", bn: "ধর্ম ও নৈতিক শিক্ষা", en: "Religion" },
-];
+// No subject selector: backend auto-detects subject from the question.
 
 const STARTER_CHIPS = [
   { label: "অনুশীলনী ১ এর ৩ নং সমাধান", query: "Class 8 math boi er chapter 1 er 3 no kore deo" },
@@ -96,7 +73,7 @@ const STARTER_CHIPS = [
   { label: "গণিতে কীভাবে ভালো করব?", query: "How can I improve my maths?" },
 ];
 
-export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) => {
+export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass, isDemo }) => {
   const t = translations[lang];
 
   // Class follows the student profile automatically; a manual pick
@@ -105,8 +82,6 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
   const [selectedClass, setSelectedClass] = useState<number>(
     initialClass && initialClass >= 6 && initialClass <= 13 ? initialClass : 8
   );
-  const [selectedSubject, setSelectedSubject] = useState<string>("");
-  const [answerLength, setAnswerLength] = useState<AnswerLength>("brief");
   const [selectedProvider, setSelectedProvider] = useState<"gemini" | "deepseek" | "claude">("deepseek");
   const [toolStatus, setToolStatus] = useState<string | null>(null);
   const [buddyVoiceEnabled, setBuddyVoiceEnabled] = useState<boolean>(true);
@@ -175,33 +150,6 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
     }
   }, [initialClass]);
 
-  // Restore subject / answer-length preferences.
-  useEffect(() => {
-    try {
-      const savedSubject = localStorage.getItem("tb_buddy_subject_v2");
-      if (savedSubject && BUDDY_SUBJECTS.some((sub) => sub.value === savedSubject)) {
-        setSelectedSubject(savedSubject);
-      }
-      const savedLength = localStorage.getItem("tb_buddy_answer_length_v2");
-      if (savedLength === "brief" || savedLength === "detailed") {
-        setAnswerLength(savedLength);
-      }
-    } catch {}
-  }, []);
-
-  const handleSubjectChange = (value: string) => {
-    setSelectedSubject(value);
-    try {
-      localStorage.setItem("tb_buddy_subject_v2", value);
-    } catch {}
-  };
-
-  const handleAnswerLengthChange = (value: AnswerLength) => {
-    setAnswerLength(value);
-    try {
-      localStorage.setItem("tb_buddy_answer_length_v2", value);
-    } catch {}
-  };
 
   // Auto-scroll: the old effect only ran when messages.length changed, so a
   // long streaming answer grew below the fold and never scrolled. Run on
@@ -348,15 +296,9 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
     abortControllerRef.current = controller;
 
     try {
-      // Subject / answer-length have no verified backend fields, and the
-      // Next.js stream route forwards only whitelisted fields, so both are
-      // expressed in the message content itself (subject detection and the
-      // tutor prompt read the content). Default Short sends a brief suffix;
-      // explicit brief/detail words in the query override the selector. The student's bubble still shows the raw query.
-      const subjectPrefix = selectedSubject
-        ? `[বিষয় / Subject: ${selectedSubject}] `
-        : "";
-      const length = effectiveAnswerLength(queryToSend, answerLength);
+      // Subject auto-detected by backend; length default Short, brief/detail
+      // words in the query override. Bubble still shows the raw query.
+      const length = effectiveAnswerLength(queryToSend);
       const lengthSuffix =
         length === "brief"
           ? lang === "bn"
@@ -372,7 +314,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
         headers: { "Content-Type": "application/json", "Accept-Language": lang },
         body: JSON.stringify({
           session_id: chatSessionId || undefined,
-          message: `${subjectPrefix}${queryToSend}${lengthSuffix}`,
+          message: `${queryToSend}${lengthSuffix}`,
           class_override: selectedClass,
           image_data: currentImg || undefined,
           retry_message_id: retryIdToSend || undefined,
@@ -637,8 +579,9 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
           </div>
         </div>
 
-        {/* Compact controls: class from profile, subject Auto, answer Short */}
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", width: "100%" }}>
+        {/* Controls: class selector demo-only; subject/length auto. New chat kept. */}
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          {isDemo && (
           <select
             value={selectedClass}
             onChange={(e) => { classTouchedRef.current = true; setSelectedClass(parseInt(e.target.value, 10)); }}
@@ -654,25 +597,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
             <option value={12}>{lang === "bn" ? "দ্বাদশ (HSC)" : "Class 12 (HSC)"}</option>
             <option value={13}>{lang === "bn" ? "ভর্তি (Admission)" : "Admission"}</option>
           </select>
-          <select
-            value={selectedSubject}
-            onChange={(e) => handleSubjectChange(e.target.value)}
-            aria-label={lang === "bn" ? "বিষয় নির্বাচন" : "Select subject"}
-            style={{ flex: "1 1 92px", minWidth: 0, minHeight: 40, fontSize: 13, padding: "6px 8px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", color: "var(--color-text-primary)", cursor: "pointer", fontWeight: 600 }}
-          >
-            {BUDDY_SUBJECTS.map((sub) => (
-              <option key={sub.value || "auto"} value={sub.value}>{lang === "bn" ? sub.bn : sub.en}</option>
-            ))}
-          </select>
-          <select
-            value={answerLength}
-            onChange={(e) => handleAnswerLengthChange(e.target.value as AnswerLength)}
-            aria-label={lang === "bn" ? "উত্তরের দৈর্ঘ্য" : "Answer length"}
-            style={{ flex: "1 1 92px", minWidth: 0, minHeight: 40, fontSize: 13, padding: "6px 8px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", color: "var(--color-text-primary)", cursor: "pointer", fontWeight: 600 }}
-          >
-            <option value="brief">{lang === "bn" ? "সংক্ষিপ্ত" : "Short"}</option>
-            <option value="detailed">{lang === "bn" ? "বিস্তারিত" : "Detailed"}</option>
-          </select>
+          )}
           <button
             type="button"
             onClick={handleNewChat}

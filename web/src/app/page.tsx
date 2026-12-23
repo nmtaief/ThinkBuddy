@@ -690,7 +690,7 @@ export default function Home() {
               {currentTab === "quiz" && <PracticeQuizRunner lang={lang} config={config} studentId={user.student_id || user.id} />}
               {currentTab === "broad-answer" && <BroadAnswerView lang={lang} />}
               {currentTab === "chat" && (
-                <AIChatView lang={lang} initialClass={user.class_level} />
+                <AIChatView lang={lang} initialClass={user.class_level} isDemo={!!user.is_demo} />
               )}
               {currentTab === "progress" && <ProgressView lang={lang} studentId={user.student_id || user.id} onNavigateToRevision={() => setCurrentTab("revision")} />}
               {currentTab === "revision" && (
