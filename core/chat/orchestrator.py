@@ -605,6 +605,39 @@ _FOLLOWUP_PATTERNS = (
 )
 
 
+# "Didn't understand" follow-ups: NEVER reuse the old answer (user
+# 2026-12-23: "bujhlam na bolle old use na kore new banate hobe").
+# Bypass answer-cache read AND write; generate a brand-new, simpler
+# explanation with a different example/approach each time.
+_CONFUSION_RE = re.compile(
+    r"bujhlam\s+na|bujhi\s+(?:nai|ni)|bujhte\s+(?:parlam|pari|parchi)\s+na"
+    r"|mathay\s+dhuk(?:lo|che)\s+na|clear\s+(?:na|holo\s+na|hoyni)"
+    r"|aro\s+sohoj|sohoj\s+kore\s+(?:bolo|dao|bujhiye|explain)"
+    r"|বুঝলাম\s+না|বুঝি\s+(?:নাই|নি)|বুঝতে\s+(?:পারলাম|পারি)\s+না"
+    r"|আরো\s+সহজ|সহজ\s+করে\s+(?:বলো|বলুন|দাও|বুঝিয়ে)"
+    r"|did\s*n'?t\s+understand|do\s*n'?t\s+understand|not\s+clear"
+    r"|explain\s+(?:it\s+)?(?:simpler|more\s+simply|easier)"
+    r"|too\s+(?:hard|complicated|difficult)|simpler\s+please",
+    re.I)
+
+
+def _is_confusion_followup(content: str) -> bool:
+    text = _strip_length_clause(content or "").strip()
+    return bool(text) and len(text) <= 140 and bool(_CONFUSION_RE.search(text))
+
+
+def _confusion_level(content: str, history_messages) -> int:
+    """1 = first 'bujhlam na', higher = repeated, go simpler still."""
+    if not _is_confusion_followup(content):
+        return 0
+    prior = sum(
+        1 for msg in (history_messages or [])
+        if msg.get("role") == "user"
+        and _is_confusion_followup(str(msg.get("content", ""))))
+    return min(1 + prior, 4)
+
+
+
 def _is_context_followup(content: str) -> bool:
     """Short same-chat follow-up with no new topic of its own.
 
@@ -616,7 +649,11 @@ def _is_context_followup(content: str) -> bool:
     """
     text = _strip_length_clause(content or "").strip(" \t\r\n।.!?,:;()[]-–—")
     text = re.sub(r"\s+", " ", text).lower()
-    if not text or len(text) > 80:
+    if not text or len(text) > 140:
+        return False
+    if _is_confusion_followup(text):
+        return True
+    if len(text) > 80:
         return False
     return any(re.fullmatch(pat, text) for pat in _FOLLOWUP_PATTERNS)
 
@@ -640,7 +677,8 @@ def _followup_prev(history_messages) -> tuple[str, str]:
 
 
 def _prompt_question(content: str, history_messages, is_followup: bool,
-                     prev_user: str, prev_assistant: str) -> str:
+                     prev_user: str, prev_assistant: str,
+                     confusion_level: int = 0) -> str:
     """Question text for the LLM, carrying same-chat context.
 
     A follow-up redoes/continues the SAME previous answer (language
@@ -648,6 +686,31 @@ def _prompt_question(content: str, history_messages, is_followup: bool,
     Other turns get the last exchange as context only when the new
     message refers back to it; an explicit new topic always wins.
     """
+    if is_followup and confusion_level:
+        _how = {
+            1: ("Explain it a NEW way: shorter sentences, one idea at a "
+                "time, step by step, with a NEW everyday example or "
+                "analogy the previous answer did not use."),
+            2: ("The student still did not understand. Go MUCH simpler: "
+                "tiny numbers or a tiny story, at most 4 short steps, "
+                "no formula first — idea first, formula last if needed. "
+                "Use a completely different example from before."),
+        }.get(confusion_level,
+              ("The student has said this several times. Explain like "
+               "to a 10-year-old: ONE simple analogy only, at most 3 "
+               "short steps, almost no technical words, then ask which "
+               "step is still unclear. Completely different example."))
+        return (
+            f"Previous question in this chat: {sanitize_chunk_text(prev_user)}\n"
+            f"Previous answer the student did NOT understand: "
+            f"{sanitize_chunk_text(prev_assistant[:1800])}\n"
+            f"Student follow-up: {sanitize_chunk_text(_strip_length_clause(content).strip())}\n"
+            "The student did not understand the previous answer. Do NOT "
+            "repeat, reuse or lightly reword it — same wording, same "
+            "example or same structure will fail again. Make a BRAND-NEW "
+            f"explanation of the SAME topic. {_how} Keep every fact and "
+            "formula correct. Start with one short friendly line, then "
+            "the new explanation. Do not change the topic.")
     if is_followup:
         return (
             f"Previous question in this chat: {sanitize_chunk_text(prev_user)}\n"
@@ -907,7 +970,14 @@ class ChatOrchestrator:
             return None
 
     def _answer_cache_scope(self, payload, effective_content, language,
-                            extracted_intent, effective_scope):
+                            extracted_intent, effective_scope,
+                            is_followup: bool = False):
+        # Follow-ups (incl. "bujhlam na") never read or write the
+        # answer cache: a fresh explanation must be generated, and
+        # it must not overwrite the cached standard answer.
+        if is_followup or _is_confusion_followup(
+                getattr(payload, "content", "") or ""):
+            return None
         from core.chat.answer_cache import is_cacheable_question, make_scope
         from core.chat.concept_index import classify_buddy_query
 
@@ -938,7 +1008,7 @@ class ChatOrchestrator:
 
     async def _answer_cache_store(self, scope, effective_content, answer,
                                   citations, confidence, tokens_in, tokens_out):
-        if scope is None:
+        if scope is None or _is_confusion_followup(effective_content):
             return
         try:
             from core.chat.answer_cache import store
@@ -1392,12 +1462,14 @@ class ChatOrchestrator:
         # "abar bolo") redoes the previous turn, it is not a new
         # topic. History needs the persisted session id (the web
         # BFF now returns it in the first meta event).
-        recent_history = await self.chat_service.get_recent_messages(session.id, limit=6)
+        recent_history = await self.chat_service.get_recent_messages(session.id, limit=12)
         _prev_user, _prev_assistant = _followup_prev(recent_history)
         _is_followup = _is_context_followup(payload.content) and bool(_prev_user or _prev_assistant)
+        _confusion = _confusion_level(payload.content, recent_history) if _is_followup else 0
         effective_content = _prev_user if (_is_followup and _prev_user) else payload.content
         prompt_question = _prompt_question(
-            payload.content, recent_history, _is_followup, _prev_user, _prev_assistant)
+            payload.content, recent_history, _is_followup, _prev_user,
+            _prev_assistant, confusion_level=_confusion)
         language = _mirror_language(payload.content, payload.language or (student_profile.get("medium") if student_profile else "bn") or "bn")
 
         # 3.5. Demo AI call cap (judges cannot burn API quota): fixed 2h window per demo user,
@@ -1887,7 +1959,8 @@ class ChatOrchestrator:
         # personal/homework/document questions never reach here
         # (scope is None / lookup refuses follow-ups).
         _cache_scope = self._answer_cache_scope(
-            payload, effective_content, language, extracted_intent, effective_scope)
+            payload, effective_content, language, extracted_intent,
+            effective_scope, is_followup=_is_followup)
         _hit = await self._answer_cache_lookup(
             _cache_scope, effective_content, _is_followup)
         if _hit:
@@ -2186,12 +2259,14 @@ class ChatOrchestrator:
         # "abar bolo") redoes the previous turn, it is not a new
         # topic. History needs the persisted session id (the web
         # BFF now returns it in the first meta event).
-        recent_history = await self.chat_service.get_recent_messages(session.id, limit=6)
+        recent_history = await self.chat_service.get_recent_messages(session.id, limit=12)
         _prev_user, _prev_assistant = _followup_prev(recent_history)
         _is_followup = _is_context_followup(payload.content) and bool(_prev_user or _prev_assistant)
+        _confusion = _confusion_level(payload.content, recent_history) if _is_followup else 0
         effective_content = _prev_user if (_is_followup and _prev_user) else payload.content
         prompt_question = _prompt_question(
-            payload.content, recent_history, _is_followup, _prev_user, _prev_assistant)
+            payload.content, recent_history, _is_followup, _prev_user,
+            _prev_assistant, confusion_level=_confusion)
         language = _mirror_language(payload.content, payload.language or (student_profile.get("medium") if student_profile else "bn") or "bn")
 
         # 2. Classification
@@ -2511,7 +2586,8 @@ class ChatOrchestrator:
 
         # 3a. Buddy answer cache (same safe rules as streaming path).
         _cache_scope = self._answer_cache_scope(
-            payload, effective_content, language, extracted_intent, effective_scope)
+            payload, effective_content, language, extracted_intent,
+            effective_scope, is_followup=_is_followup)
         _hit = await self._answer_cache_lookup(
             _cache_scope, effective_content, _is_followup)
         if _hit:

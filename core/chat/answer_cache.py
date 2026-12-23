@@ -59,7 +59,10 @@ _PERSONAL_RE = re.compile(
 _CONTEXT_RE = re.compile(
     r"^\s*(?:eta|ita|this|that|it|er|এর|এটা|এটার|ওটা)\b"
     r"|\bprevious (?:answer|question)\b|আগের (?:উত্তর|প্রশ্ন)"
-    r"|\bbujhlam na\b|\bbujhi nai\b|বুঝলাম না|বুঝতে পারলাম না"
+    r"|\bbujhlam na\b|\bbujhi (?:nai|ni)\b|বুঝলাম না|বুঝতে পারলাম না"
+    r"|\baro sohoj\b|\bsohoj kore\b|আরো সহজ|সহজ করে"
+    r"|did ?n'?t understand|do ?n'?t understand|\bnot clear\b"
+    r"|explain (?:it )?(?:simpler|more simply|easier)"
     r"|^\s*(?:in\s+)?(?:bangla|english|banglish)\s*$",
     re.I,
 )
