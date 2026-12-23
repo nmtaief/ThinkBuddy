@@ -3,8 +3,8 @@ B2A=str.maketrans('০১২৩৪৫৬৭৮৯','0123456789')
 def asc(s): return str(s).translate(B2A)
 d=json.load(open('/home/hatch/workspace/graph-export-core-v6.json'))
 chunks=[n['properties'] for n in d['nodes'] if n['type']=='Chunk']
-MATH={'class6_math':(6,'math',13),'class7_math':(7,'math',11),'class8_math':(8,'math',11),'class9_math':(9,'math',17),'class9_higher_math':(9,'higher_math',14)}
-EX_RE=re.compile(r'অনুশীলনী\s*([০-৯0-9]+(?:\.[০-৯0-9]+)?)')
+MATH={'class6_math':(6,'math',8)  # current NCTB book: 8 chapters, no 9-12,'class7_math':(7,'math',11),'class8_math':(8,'math',11),'class9_math':(9,'math',17),'class9_higher_math':(9,'higher_math',14)}
+EX_RE=re.compile(r'অনুশীলনী\s*[-–—]?\s*([০-৯0-9]+(?:\.[০-৯0-9]+)?)')  # hyphen heading e.g. অনুশীলনী-১
 STOP_RE=re.compile(r'নমুনা প্রশ্ন|উত্তরমালা')
 Q_RE=re.compile(r'(?m)(?:^|\s)([০-৯0-9]{1,2})\s*[|।\.\)]\s+|(?:^|\s)(©|QF|>|S\.)\s*[|।\.]?\s+')
 entries={}

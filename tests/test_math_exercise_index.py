@@ -25,3 +25,10 @@ def test_exercise_label_and_higher_math():
 
 def test_non_math_no_hit():
     assert lookup_exercise("class 8 bangla chapter 1 er 3 no", class_level=8) is None
+
+def test_class9_chapter1_and_hsc():
+    hit = lookup_exercise("class 9 math chapter 1 er 3 no kore deo", class_level=9)
+    assert hit and hit["ch"] == 1 and "মৌলিক" in hit["t"]
+    hit = lookup_exercise("HSC higher math chapter 9 question 1", class_level=11)
+    assert hit and hit["b"] == "hsc_higher_math_1st"
+    assert index_meta()["by_book"]["hsc_higher_math_2nd"] == 50

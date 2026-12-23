@@ -96,7 +96,7 @@ def lookup_exercise(
         cls = int(cm.group(1))
     if cls in (9, 10):
         cls = 9  # 9-10 shared SSC books
-    subj = "higher_math" if re.search(r"higher|উচ্চতর", text) or subject == "higher_math" else "math"
+    subj = "higher_math" if re.search(r"higher|উচ্চতর|hsc", text) or subject == "higher_math" or (cls or 0) >= 11 else "math"
     entries = load_index().get("entries", [])
     cands = [
         e for e in entries
@@ -126,7 +126,7 @@ def exercise_chunk(entry: dict[str, Any]) -> Any:
 
     cls = entry.get("c")
     book = (
-        f"উচ্চতর গণিত ({cls}ম শ্রেণি)" if entry.get("s") == "higher_math"
+        f"উচ্চতর গণিত (HSC {cls}ম শ্রেণি, original practice)" if (cls or 0) >= 11 else f"উচ্চতর গণিত ({cls}ম শ্রেণি)" if entry.get("s") == "higher_math"
         else f"গণিত ({cls}ম শ্রেণি)"
     )
     text = (
