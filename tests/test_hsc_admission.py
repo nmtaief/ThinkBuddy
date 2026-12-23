@@ -36,3 +36,12 @@ def test_shard_lookup_and_heading():
     card = hsc_cards(11, "physics")[0]
     assert hsc_card_by_id(card["id"])["id"] == card["id"]
     assert "HSC" in hsc_heading_hint("explain dot and cross product")
+
+
+def test_hsc_context_for_buddy():
+    from core.hsc.router import hsc_context
+    ctx = hsc_context("HSC physics dot and cross product", class_level=11, subject="physics")
+    assert "Matched HSC syllabus topics" in ctx
+    assert "syllabus chapters" in ctx
+    adm = hsc_context("medical admission biology cell", class_level=13, subject="biology")
+    assert "Admission pattern" in adm and "Medical" in adm

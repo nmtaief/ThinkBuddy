@@ -131,6 +131,73 @@ def hsc_heading_hint(query, class_level=None):
     return (f"{level} {best.get('s')} chapter '{best.get('ct')}', "
             f"topic '{best.get('h')}' (original ThinkBuddy note available)")
 
+_STOP = {"what","is","the","explain","hsc","admission","class","please","formula","define","types","of","and","in","to","a","an","ki","er","ta","bolo","dao","bujhiye","chapter","book","page","boi","pristha"}
+
+def _qtokens(query):
+    import re as _re
+    return [t for t in _re.findall(r"[0-9a-z\u0980-\u09ff]+", (query or "").lower())
+            if t not in _STOP and len(t) >= 3]
+
+def hsc_context(query, class_level=None, subject=None, limit=3):
+    """Public-source context for Buddy HSC/admission answers.
+
+    User direction 2026-12-23: HSC private-author books cannot be
+    quoted directly, so Buddy explains from its own knowledge fed
+    with our original syllabus/topic/note context: matched headings
+    (manifest), note excerpts (only the matched subject shard is
+    decoded), syllabus chapter names, and admission track marks
+    from official circulars. Returns "" when nothing matches.
+    """
+    man = load_manifest(); toks = _qtokens(query)
+    if not toks and not subject: return ""
+    scored = []
+    for h in man.get("headings", []):
+        head = h.get("h", "").lower(); chap = h.get("ct", "").lower()
+        score = sum(6 for t in toks if t in head) + sum(3 for t in toks if t in chap)
+        if subject and h.get("s") == _norm_subject(subject): score += 2
+        if class_level and h.get("c") == class_level: score += 1
+        if score > 2: scored.append((score, h))
+    scored.sort(key=lambda x: -x[0])
+    top = [h for _, h in scored[:limit]]
+    parts = []
+    if top:
+        parts.append("Matched HSC syllabus topics: " + "; ".join(
+            f"{'Admission' if h.get('c')==13 else 'HSC '+str(h.get('c'))} {h.get('s')} "
+            f"chapter '{h.get('ct')}' topic '{h.get('h')}'" for h in top))
+        # Note excerpts from the single best subject shard only.
+        slug = top[0].get("s")
+        titles = {h.get("h", "").lower() for h in top if h.get("s") == slug}
+        excerpts = []
+        for n in load_shard(slug).get("notes", []):
+            if n.get("title", "").lower() in titles:
+                md = n.get("markdown", "")
+                excerpts.append(md[:900])
+            if len(excerpts) >= 2: break
+        if excerpts:
+            parts.append("Original ThinkBuddy note excerpts (public facts/formulas, "
+                         "our wording; use as grounding, do not quote as a book):\n"
+                         + "\n---\n".join(excerpts))
+    # Syllabus chapter names for the subject (topic map, not book text).
+    slug = _norm_subject(subject) or (top[0].get("s") if top else None)
+    if slug:
+        chapters = []
+        for group in man.get("papers", {}).values():
+            for paper, chs in group.items():
+                if paper.startswith(slug): chapters.extend(chs)
+        if chapters:
+            parts.append(f"HSC syllabus chapters for {slug}: " + ", ".join(chapters[:24]))
+    books = [b["name"] for b in man.get("nctb_books", []) if b.get("subject") == slug]
+    if books:
+        parts.append("Official NCTB HSC compulsory book(s) for this subject: " + "; ".join(books)
+                     + " (chapter/topic data only; explain in own words, do not quote book text)")
+    if class_level == 13 or "admission" in (query or "").lower():
+        tracks = "; ".join(
+            f"{t.get('name')}: {t.get('marks')} total {t.get('total','')} "
+            f"negative {t.get('negative','')} ({t.get('source','')})"
+            for t in man.get("tracks", []))
+        if tracks: parts.append("Admission pattern (official circulars, verify yearly): " + tracks)
+    return "\n".join(parts)[:4000]
+
 @router.get("/hsc/meta", response_model=dict[str, Any])
 async def hsc_meta(current_user: Annotated[User, Depends(get_current_user)]):
     man = load_manifest()
@@ -139,7 +206,7 @@ async def hsc_meta(current_user: Annotated[User, Depends(get_current_user)]):
     return {"classes": [11, 12, 13],
             "class_labels": {"11": "Class 11 (HSC)", "12": "Class 12 (HSC)", "13": "Admission"},
             "papers": man.get("papers", {}), "tracks": man.get("tracks", []),
-            "counts": counts, "shards": man.get("shards", {}),
+            "counts": counts, "shards": man.get("shards", {}), "nctb_books": man.get("nctb_books", []), "rights_note": man.get("rights_note"),
             "provenance": man.get("provenance"), "sources": man.get("sources", [])}
 
 @router.get("/hsc/notes", response_model=dict[str, Any])

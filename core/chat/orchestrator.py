@@ -784,7 +784,7 @@ def _knowledge_fallback_label(language: str) -> str:
     }.get(language, "Note: I could not find this clearly in your textbook, so the explanation below is from general knowledge — not a textbook citation.")
 
 
-def _knowledge_fallback_messages(content: str, language: str, chunks, chapter_hint_text: str = "") -> list[dict]:
+def _knowledge_fallback_messages(content: str, language: str, chunks, chapter_hint_text: str = "", class_level=None, subject=None) -> list[dict]:
     """DeepSeek knowledge fallback when retrieval is weak/topic-only.
 
     Answer helpfully from general knowledge, clearly labelled as not
@@ -798,6 +798,38 @@ def _knowledge_fallback_messages(content: str, language: str, chunks, chapter_hi
         hints = "\nPossible topic hints only (may be incomplete/irrelevant, do not cite): " + "; ".join(
             f"{getattr(c,'book_title','')} {getattr(c,'chapter_title','')} {getattr(c,'subsection_title','')}".strip()
             for c in chunks[:3])
+    # HSC/admission: private-author books cannot be quoted directly.
+    # User direction: Buddy explains from its own knowledge + public
+    # syllabus/note context; for an exact page/exercise it warmly asks
+    # the student to tell the book topic, then explains beautifully.
+    _hsc_ctx = ""
+    try:
+        from core.hsc.router import hsc_context
+        _hsc_ctx = hsc_context(content, class_level=class_level, subject=subject)
+    except Exception:
+        _hsc_ctx = ""
+    if (class_level or 0) >= 11 or _hsc_ctx:
+        return [
+            {"role": "system", "content": (
+                "You are ThinkBuddy, a tutor for Bangladeshi HSC (Class 11-12) and "
+                "university admission students. HSC subject books are private-author "
+                "books, so you cannot quote a book page directly; explain from your "
+                "own knowledge grounded in the syllabus/topic context given. Never "
+                "refuse, never apologise, never say not found, never invent a "
+                "book/page/exercise citation or exact exercise data. If the student "
+                "asked for an exact page/exercise/book item you cannot see, warmly "
+                "ask them in one line to tell you the book topic or chapter name "
+                "(e.g. 'boier topic ta bolo, ami sundor kore bujhiye dicchi' in their "
+                "language), AND still explain the likely topic now if it can be "
+                "inferred. When a topic is given, explain beautifully and structured: "
+                "definition/formula first, symbols/terms, intuition, one worked "
+                "example, one common mistake, and one short admission tip (which "
+                "admission track asks it / negative-marking caution) when relevant. "
+                f"{_language_instruction(language)} {_register_instruction(content, language)} "
+                f"{_length_instruction(content)} Use only the student language script. "
+                "Never mention retrieval, chunks, context, metadata or confidence.")},
+            {"role": "user", "content": f"Question: {sanitize_chunk_text(content)}\n{_hsc_ctx}{hints}"},
+        ]
     return [
         {"role": "system", "content": (
             "You are ThinkBuddy, a tutor for Bangladeshi NCTB students. Textbook search did not "
@@ -819,7 +851,7 @@ def _knowledge_fallback_messages(content: str, language: str, chunks, chapter_hi
 
 
 
-def _concept_messages(content: str, language: str, matches) -> list[dict]:
+def _concept_messages(content: str, language: str, matches, class_level=None, subject=None) -> list[dict]:
     """Direct concept explanation (no book reference in question).
 
     User correction 2026-12-23: do not search the book first, do not
@@ -836,6 +868,19 @@ def _concept_messages(content: str, language: str, matches) -> list[dict]:
             hint = hsc_heading_hint(content)
         except Exception:
             hint = ""
+    _hsc_ctx = ""
+    try:
+        from core.hsc.router import hsc_context
+        _hsc_ctx = hsc_context(content, class_level=class_level, subject=subject)
+    except Exception:
+        _hsc_ctx = ""
+    _hsc_line = (
+        "This is an HSC/admission topic: explain from your own knowledge grounded in "
+        "the syllabus context in the user message, add one short admission tip at the "
+        "end, and never claim to quote a private-author book. If the topic is vague, "
+        "end by warmly asking the student to tell the book topic/chapter name so you "
+        "can explain it beautifully. "
+        if ((class_level or 0) >= 11 or _hsc_ctx) else "")
     hint_line = (
         f"Textbook location found in the heading index: {hint}. You may end with ONE short "
         "line naming that book/chapter/page exactly as given, nothing more. "
@@ -853,11 +898,11 @@ def _concept_messages(content: str, language: str, matches) -> list[dict]:
             "when concise; never refuse, never say not found, never describe irrelevant book "
             "pages, never ask which class/chapter before answering. A short optional "
             "follow-up question at the very end is allowed only if genuinely useful. "
-            + hint_line
+            + _hsc_line + hint_line
             + f"{_language_instruction(language)} {_register_instruction(content, language)} "
             f"{_length_instruction(content)} Use only the student language script. "
             "Never mention retrieval, chunks, context, metadata or confidence.")},
-        {"role": "user", "content": f"Question: {sanitize_chunk_text(content)}"},
+        {"role": "user", "content": f"Question: {sanitize_chunk_text(content)}\n{_hsc_ctx}"},
     ]
 
 
@@ -2000,7 +2045,7 @@ class ChatOrchestrator:
             _conf = 0.9 if _cits else 0.0
             try:
                 _res = await gateway.generate_chat(
-                    _concept_messages(prompt_question, language, _matches),
+                    _concept_messages(prompt_question, language, _matches, class_level=effective_scope.get('class_level'), subject=effective_scope.get('subject') or extracted_intent.subject),
                     timeout=35.0,
                     max_tokens=max(800, _buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject)))
                 from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRC
@@ -2039,13 +2084,13 @@ class ChatOrchestrator:
             fallback_text = _not_found_text(language)
             try:
                 _fb = await gateway.generate_chat(
-                    _knowledge_fallback_messages(prompt_question, language, chunks, chapter_hint_text=__import__('core.chat.concept_index', fromlist=['chapter_hint']).chapter_hint(effective_scope.get('class_level'), effective_scope.get('subject') or extracted_intent.subject, effective_scope.get('chapter'))),
+                    _knowledge_fallback_messages(prompt_question, language, chunks, chapter_hint_text=__import__('core.chat.concept_index', fromlist=['chapter_hint']).chapter_hint(effective_scope.get('class_level'), effective_scope.get('subject') or extracted_intent.subject, effective_scope.get('chapter')), class_level=effective_scope.get('class_level'), subject=effective_scope.get('subject') or extracted_intent.subject),
                     timeout=35.0,
                     max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
                 from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRFB
                 if _fb.content and _fb.content.strip() != _ERRFB:
                     fallback_text = _strip_jargon(_fb.content)
-                    if _knowledge_fallback_label(language) not in fallback_text:
+                    if (effective_scope.get('class_level') or 0) < 11 and _knowledge_fallback_label(language) not in fallback_text:
                         fallback_text = _knowledge_fallback_label(language) + "\n\n" + fallback_text
             except Exception:
                 pass
@@ -2632,7 +2677,7 @@ class ChatOrchestrator:
             _conf = 0.9 if _cits else 0.0
             try:
                 _res = await gateway.generate_chat(
-                    _concept_messages(prompt_question, language, _matches),
+                    _concept_messages(prompt_question, language, _matches, class_level=effective_scope.get('class_level'), subject=effective_scope.get('subject') or extracted_intent.subject),
                     timeout=35.0,
                     max_tokens=max(800, _buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject)))
                 from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRC2
@@ -2677,13 +2722,13 @@ class ChatOrchestrator:
             fallback_text = _not_found_text(language)
             try:
                 _fb = await gateway.generate_chat(
-                    _knowledge_fallback_messages(prompt_question, language, chunks, chapter_hint_text=__import__('core.chat.concept_index', fromlist=['chapter_hint']).chapter_hint(effective_scope.get('class_level'), effective_scope.get('subject') or extracted_intent.subject, effective_scope.get('chapter'))),
+                    _knowledge_fallback_messages(prompt_question, language, chunks, chapter_hint_text=__import__('core.chat.concept_index', fromlist=['chapter_hint']).chapter_hint(effective_scope.get('class_level'), effective_scope.get('subject') or extracted_intent.subject, effective_scope.get('chapter')), class_level=effective_scope.get('class_level'), subject=effective_scope.get('subject') or extracted_intent.subject),
                     timeout=35.0,
                     max_tokens=_buddy_max_tokens(effective_content, effective_scope.get("subject") or extracted_intent.subject))
                 from core.chat.llm import ERROR_MESSAGE_BANGLA as _ERRFB
                 if _fb.content and _fb.content.strip() != _ERRFB:
                     fallback_text = _strip_jargon(_fb.content)
-                    if _knowledge_fallback_label(language) not in fallback_text:
+                    if (effective_scope.get('class_level') or 0) < 11 and _knowledge_fallback_label(language) not in fallback_text:
                         fallback_text = _knowledge_fallback_label(language) + "\n\n" + fallback_text
             except Exception:
                 pass
