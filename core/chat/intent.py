@@ -115,10 +115,16 @@ def parse_student_intent(text: str) -> ExtractedIntent:
 
     # 3. Class detection
     # Check explicit SSC / HSC
-    if re.search(r"\b(ssc|এসএসসি|class\s*(?:9|10)|৯ম|১০ম|নবম|দশম)\b", clean_lower):
+    if re.search(r"\b(admission|medical admission|gst|buet|du admission|ভর্তি)\b", clean_lower):
+        intent.class_level = 13  # Admission
+    elif re.search(r"\b(hsc|এইচএসসি|class\s*11|একাদশ)\b", clean_lower):
+        intent.class_level = 11
+    elif re.search(r"\b(class\s*12|দ্বাদশ)\b", clean_lower):
+        intent.class_level = 12
+    elif re.search(r"\b(ssc|এসএসসি|class\s*(?:9|10)|৯ম|১০ম|নবম|দশম)\b", clean_lower):
         intent.class_level = 9  # SSC maps to Class 9-10
     else:
-        m_cls = re.search(r"\b(?:class|শ্রেণি|ক্লাস)\s*([6-9]|10)\b", clean_lower)
+        m_cls = re.search(r"\b(?:class|শ্রেণি|ক্লাস)\s*(1[0-3]|[6-9])\b", clean_lower)
         if m_cls:
             intent.class_level = int(m_cls.group(1))
         elif re.search(r"\b(?:৬ষ্ঠ|ষষ্ঠ)\b", clean_lower):

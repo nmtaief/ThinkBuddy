@@ -57,6 +57,11 @@ def load_cards() -> list[dict[str, Any]]:
                 cards.append(row)
     except Exception:
         logger.exception("revision cards dataset failed to load from %s", path)
+    try:
+        from core.hsc.router import hsc_cards
+        cards = cards + hsc_cards()
+    except Exception:
+        pass
     _CACHE["path"] = str(path)
     _CACHE["cards"] = cards
     try:
@@ -156,7 +161,7 @@ async def revision_cards_daily(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
     student_id: uuid.UUID | None = Query(None),
-    class_level: int | None = Query(None, ge=6, le=10),
+    class_level: int | None = Query(None, ge=6, le=13),
     subject: str | None = None,
     limit: int = Query(10, ge=1, le=50),
 ) -> dict[str, Any]:
@@ -186,7 +191,7 @@ async def revision_cards_daily(
 @router.get("/revision-cards", response_model=dict[str, Any])
 async def list_revision_cards(
     current_user: Annotated[User, Depends(get_current_user)],
-    class_level: int | None = Query(None, ge=6, le=10),
+    class_level: int | None = Query(None, ge=6, le=13),
     subject: str | None = None,
     chapter: str | None = None,
     q: str | None = None,

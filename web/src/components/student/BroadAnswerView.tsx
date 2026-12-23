@@ -181,8 +181,8 @@ export const BroadAnswerView: React.FC<BroadAnswerViewProps> = ({ lang }) => {
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <select value={wClass} onChange={(e) => setWClass(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
             <option value="">{lang === "bn" ? "সব শ্রেণি" : "All classes"}</option>
-            {[6, 7, 8, 9, 10].map((c) => (
-              <option key={c} value={c}>{lang === "bn" ? `${fmtNum(lang, c)}ম শ্রেণি` : `Class ${c}`}</option>
+            {[6, 7, 8, 9, 10, 11, 12, 13].map((c) => (
+              <option key={c} value={c}>{c === 13 ? (lang === "bn" ? "ভর্তি (Admission)" : "Admission") : lang === "bn" ? `${fmtNum(lang, c)}ম শ্রেণি` : `Class ${c}`}</option>
             ))}
           </select>
           <select value={wSubject} onChange={(e) => setWSubject(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>

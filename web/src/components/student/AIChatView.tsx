@@ -103,7 +103,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
   // overrides until the profile class itself changes.
   const classTouchedRef = useRef(false);
   const [selectedClass, setSelectedClass] = useState<number>(
-    initialClass && initialClass >= 6 && initialClass <= 10 ? initialClass : 8
+    initialClass && initialClass >= 6 && initialClass <= 13 ? initialClass : 8
   );
   const [selectedSubject, setSelectedSubject] = useState<string>("");
   const [answerLength, setAnswerLength] = useState<AnswerLength>("brief");
@@ -170,7 +170,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
   }, []);
 
   useEffect(() => {
-    if (initialClass && initialClass >= 6 && initialClass <= 10 && !classTouchedRef.current) {
+    if (initialClass && initialClass >= 6 && initialClass <= 13 && !classTouchedRef.current) {
       setSelectedClass(initialClass);
     }
   }, [initialClass]);
@@ -650,6 +650,9 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
             <option value={8}>{lang === "bn" ? "৮ম শ্রেণি" : "Class 8"}</option>
             <option value={9}>{lang === "bn" ? "৯ম শ্রেণি" : "Class 9"}</option>
             <option value={10}>{lang === "bn" ? "১০ম শ্রেণি" : "Class 10"}</option>
+            <option value={11}>{lang === "bn" ? "একাদশ (HSC)" : "Class 11 (HSC)"}</option>
+            <option value={12}>{lang === "bn" ? "দ্বাদশ (HSC)" : "Class 12 (HSC)"}</option>
+            <option value={13}>{lang === "bn" ? "ভর্তি (Admission)" : "Admission"}</option>
           </select>
           <select
             value={selectedSubject}

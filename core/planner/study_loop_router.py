@@ -43,7 +43,7 @@ class TopicIn(BaseModel):
 
 
 class SetupIn(BaseModel):
-    class_level: int = Field(ge=1, le=12)
+    class_level: int = Field(ge=1, le=13)
     exam_date: date
     daily_hours: float = Field(ge=0.5, le=8)
     focus_subjects: list[str] = Field(default_factory=list, max_length=2)

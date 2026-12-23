@@ -109,7 +109,7 @@ class DemoAuthRequest(BaseModel):
 
 
 class OnboardingRequest(BaseModel):
-    class_level: int = Field(..., ge=6, le=12, description="Class level (6-12)")
+    class_level: int = Field(..., ge=6, le=13, description="Class level (6-12)")
     medium: str = Field(..., description="Medium: bn or en")
     exam_type: str = Field(..., description="Exam type: school, jsc, ssc, hsc, admission")
     consent_chat_analysis: bool = Field(
