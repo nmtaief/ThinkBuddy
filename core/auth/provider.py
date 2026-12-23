@@ -22,6 +22,7 @@ class AuthProviderUser:
     provider: str  # "google.com", "phone_otp", "firebase"
     phone: str | None = None
     email: str | None = None
+    email_verified: bool = False
     display_name: str | None = None
     auth_time: int | None = None
     custom_role: str | None = None
@@ -111,7 +112,8 @@ class FirebaseAuthProvider:
                 uid=decoded["uid"],
                 provider=provider,
                 phone=decoded.get("phone_number"),
-                email=decoded.get("email"),
+                email=(decoded.get("email") or "").strip().lower() or None,
+                email_verified=bool(decoded.get("email_verified")),
                 display_name=decoded.get("name"),
                 auth_time=decoded.get("auth_time"),
                 custom_role=decoded.get("role"),

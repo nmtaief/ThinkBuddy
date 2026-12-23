@@ -8,6 +8,8 @@ Enforces docs/01_ARCHITECTURE.md §5 and docs/04_API_CONTRACT.md §1:
 
 from __future__ import annotations
 
+import hmac
+
 from fastapi import status
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
@@ -41,7 +43,7 @@ class ClientHeadersMiddleware(BaseHTTPMiddleware):
 
         # Allow bypass if internal service token matches
         internal_token = request.headers.get("x-internal-service-token")
-        if internal_token and internal_token == settings.INTERNAL_SERVICE_TOKEN:
+        if internal_token and settings.INTERNAL_SERVICE_TOKEN and hmac.compare_digest(internal_token, settings.INTERNAL_SERVICE_TOKEN):
             return await call_next(request)
 
         # Extract client headers

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientIp, validateOrigin } from "@/lib/request-security";
 import { cookies } from "next/headers";
 import { ADMIN_COOKIE_NAME, ADMIN_COOKIE_OPTIONS, isAdminCookieValid, makeAdminCookie, pinConfigured, verifyPin } from "@/lib/admin-auth";
 import { BACKEND_GATEWAY_URL, getSession } from "@/lib/session";
@@ -8,15 +9,6 @@ const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 const MAX_FAILURES = 5;
 const WINDOW_SECONDS = 15 * 60;
 
-function clientIp(req: NextRequest): string {
-  return (req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "unknown").split(",")[0].trim();
-}
-function validateOrigin(req: NextRequest): boolean {
-  const origin = req.headers.get("origin");
-  const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
-  if (!origin || !host) return true;
-  try { return new URL(origin).host === host; } catch { return false; }
-}
 
 
 // Serverless instances do not share memory and Vercel has no REDIS_URL, so

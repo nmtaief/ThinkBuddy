@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientIp, validateOrigin } from "@/lib/request-security";
 import {
   getSession,
   saveSession,
@@ -11,18 +12,6 @@ import { GATEWAY_WAKEUP_MESSAGE_BN, isJsonResponse } from "@/lib/upstream";
 
 export const maxDuration = 10;
 
-function validateOrigin(req: NextRequest): boolean {
-  const origin = req.headers.get("origin");
-  const forwardedHost = req.headers.get("x-forwarded-host");
-  const host = req.headers.get("host");
-  if (!origin || (!host && !forwardedHost)) return true;
-  try {
-    const originHost = new URL(origin).host;
-    return originHost === host || (forwardedHost !== null && originHost === forwardedHost);
-  } catch {
-    return false;
-  }
-}
 
 export async function POST(req: NextRequest) {
   if (!validateOrigin(req)) {
@@ -43,7 +32,7 @@ export async function POST(req: NextRequest) {
     const existingSession = await getSession();
     const deviceId = existingSession?.deviceId || generateRandomId("dev_web");
     const csrfToken = generateRandomId("csrf");
-    const clientIp = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "";
+    const ip = clientIp(req);
 
     const backendRes = await fetch(`${BACKEND_GATEWAY_URL}/v1/auth/register`, {
       method: "POST",
@@ -54,7 +43,7 @@ export async function POST(req: NextRequest) {
         "X-App-Version": "1.0.0",
         "X-Device-Id": deviceId,
         "Accept-Language": "bn",
-        ...(clientIp ? { "X-Forwarded-For": clientIp } : {}),
+        ...(ip && ip !== "unknown" ? { "X-Forwarded-For": ip } : {}),
         "ngrok-skip-browser-warning": "1",
       },
       body: JSON.stringify({ email, password, role, name }),
