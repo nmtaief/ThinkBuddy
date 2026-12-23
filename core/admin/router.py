@@ -80,28 +80,14 @@ async def admin_disable_loadtest(
     return {"disabled": len(ids)}
 
 
-@router.post("/users/purge-loadtest", tags=["Admin"])
-async def admin_purge_loadtest(
-    _admin: Annotated[User | None, Depends(require_admin)],
-    db: Annotated[AsyncSession, Depends(get_db_session)],
-) -> Any:
-    """Hard-delete load-test accounts only (loadtest-*@example.com, never demo/real)."""
+async def _hard_delete_users(db: AsyncSession, ids: list[Any]) -> int:
+    """Hard-delete users by id, clearing non-cascading FK references first.
+
+    Returns the remaining user count. Callers must exclude demo accounts.
+    """
     from sqlalchemy import delete as _delete
     from sqlalchemy import text as _text
 
-    ids = [
-        r[0]
-        for r in (
-            await db.execute(
-                select(User.id).where(
-                    User.email.like("loadtest-%@example.com"),
-                    User.is_demo.is_(False),
-                )
-            )
-        ).all()
-    ]
-    if not ids:
-        return {"purged": 0}
     # Clear RESTRICT/NO ACTION references first; CASCADE tables clean themselves.
     refs = (
         await db.execute(
@@ -137,8 +123,49 @@ async def admin_purge_loadtest(
             await db.execute(delete(tbl).where(col.in_(ids)))
     await db.execute(_delete(User).where(User.id.in_(ids)))
     await db.commit()
-    remaining = (await db.execute(select(func.count(User.id)))).scalar() or 0
+    return (await db.execute(select(func.count(User.id)))).scalar() or 0
+
+
+@router.post("/users/purge-loadtest", tags=["Admin"])
+async def admin_purge_loadtest(
+    _admin: Annotated[User | None, Depends(require_admin)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> Any:
+    """Hard-delete load-test accounts only (loadtest-*@example.com, never demo/real)."""
+    ids = [
+        r[0]
+        for r in (
+            await db.execute(
+                select(User.id).where(
+                    User.email.like("loadtest-%@example.com"),
+                    User.is_demo.is_(False),
+                )
+            )
+        ).all()
+    ]
+    if not ids:
+        return {"purged": 0}
+    remaining = await _hard_delete_users(db, ids)
     return {"purged": len(ids), "remaining_users": remaining}
+
+
+@router.delete("/users/{user_id}", tags=["Admin"])
+async def admin_delete_user(
+    user_id: uuid.UUID,
+    _admin: Annotated[User | None, Depends(require_admin)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> Any:
+    """Hard-delete one real account by id. Demo accounts can never be deleted."""
+    user = (await db.execute(select(User).where(User.id == user_id))).scalars().first()
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    if user.is_demo:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo account cannot be deleted.",
+        )
+    remaining = await _hard_delete_users(db, [user.id])
+    return {"deleted": 1, "remaining_users": remaining}
 
 
 @router.get("/dashboard", tags=["Admin"])
