@@ -243,7 +243,8 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
     same state + same date -> same routine (auditable, no AI)."""
     topics: list[dict[str, Any]] = list(state.get("topics") or [])
     focus: list[str] = list(state.get("focus_subjects") or [])[:2]
-    daily_minutes = int(round(min(8.0, max(0.5, float(state.get("daily_hours") or 2))) * 60))
+    from core.planner.calendar_bd import day_info, study_minutes_for_day
+    daily_minutes = study_minutes_for_day(state, today)
     exam = state.get("exam_date")
     exam_date = date.fromisoformat(str(exam)) if exam else None
 
@@ -268,6 +269,10 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
         day = today + timedelta(days=offset)
         if exam_date and day >= exam_date and offset > 0:
             break  # exam day itself is not a study day (days_remaining = exam - today)
+        # BD calendar: Fri/Sat weekend + public holidays free the
+        # school (6-10) / college (11-12) day, so study budget grows;
+        # admission has no institution day and a larger flexible cap.
+        daily_minutes = study_minutes_for_day(state, day)
         fortnight = bool(exam_date and 1 <= (exam_date - day).days <= 14)
         split = EXAM_FORTNIGHT_SPLIT if fortnight else DAILY_SPLIT
         budget = {k: int(round(daily_minutes * v)) for k, v in split.items()}
@@ -362,12 +367,22 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             scheduled_count[topic_id] = scheduled_count.get(topic_id, 0) + 1
         actual_split = {k: sum(t["minutes"] for t in tasks if t["kind"] == k)
                         for k in ("study", "revision", "quiz")}
+        info = day_info(day, state.get("class_level"),
+                        bool(state.get("admission_candidate")))
         routine.append({
             "date": day.isoformat(),
             "exam_fortnight": fortnight,
             "planned_minutes": sum(t["minutes"] for t in tasks),
             "split_minutes": actual_split,
             "tasks": tasks,
+            "is_weekend": info["is_weekend"],
+            "is_holiday": info["is_holiday"],
+            "holiday_name_en": info["holiday_name_en"],
+            "holiday_name_bn": info["holiday_name_bn"],
+            "institution": info["institution"],
+            "institution_open": info["institution_open"],
+            "day_status_en": info["day_status_en"],
+            "day_status_bn": info["day_status_bn"],
         })
     return routine
 

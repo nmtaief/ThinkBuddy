@@ -507,7 +507,13 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         day_name_en: d.name_en,
         is_weekend: isWk,
         is_school_day: !isWk,
-        school_status_label_bn: isWk ? "স্কুল বন্ধ (ছুটির দিন)" : "স্কুল ডে",
+        // 6-10 school, 11-12 college, admission no institution.
+        school_status_label_bn:
+          selectedClass >= 13 || admissionCandidate
+            ? "স্কুল/কলেজ নেই (ভর্তি)"
+            : selectedClass >= 11
+              ? isWk ? "কলেজ বন্ধ (ছুটির দিন)" : "কলেজ ডে"
+              : isWk ? "স্কুল বন্ধ (ছুটির দিন)" : "স্কুল ডে",
         special_revision_block_minutes: specRev,
         daily_total_minutes: dayStudyTotal + dayRevTotal,
         daily_study_minutes: dayStudyTotal,
@@ -1206,7 +1212,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                 <input
                   type="range"
                   min="0.5"
-                  max="8.0"
+                  max={selectedClass >= 13 || admissionCandidate ? "12.0" : "8.0"}
                   step="0.5"
                   value={dailyHours}
                   onChange={(e) => setDailyHours(Math.max(0.5, parseFloat(e.target.value) || 0.5))}
@@ -1215,7 +1221,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                 <div className="flex justify-between text-xs text-slate-400 font-medium">
                   <span>{L(lang, "০.৫ ঘণ্টা", "0.5 hours")}</span>
                   <span>{L(lang, "৪.৫ ঘণ্টা (প্রস্তাবিত)", "4.5 hours (recommended)")}</span>
-                  <span>{L(lang, "৮ ঘণ্টা", "8 hours")}</span>
+                  <span>{selectedClass >= 13 || admissionCandidate ? L(lang, "১২ ঘণ্টা", "12 hours") : L(lang, "৮ ঘণ্টা", "8 hours")}</span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   {lang === "bn"
@@ -1530,7 +1536,11 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                     </span>
                                   </div>
                                   <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed">
-                                    {L(lang, "যেহেতু আজ স্কুল বন্ধ, তাই সারা সপ্তাহের পড়া ঝালিয়ে নিতে এবং লাইটনার বক্সের রিভিশন ও প্র্যাকটিস কুইজ দিতে দৈনিক বাজেটের ৩০% ডেডিকেটেড রিভিশন বরাদ্দ রাখা হয়েছে।", "School is closed today, so 30% of the daily budget is dedicated revision for the week's study, Leitner box and practice quiz.")}
+                                    {selectedClass >= 13 || admissionCandidate
+                                      ? L(lang, "ভর্তি পরীক্ষার্থীর স্কুল/কলেজ নেই, তাই সাপ্তাহিক ছুটিতে বেশি সময় ধরে মক ও রিভিশন ব্লক রাখা হয়েছে।", "Admission candidates have no school/college, so the weekend carries a longer mock + revision block.")
+                                      : selectedClass >= 11
+                                        ? L(lang, "যেহেতু আজ কলেজ বন্ধ, তাই সারা সপ্তাহের পড়া ঝালিয়ে নিতে দৈনিক বাজেটের ৩০% ডেডিকেটেড রিভিশন বরাদ্দ রাখা হয়েছে।", "College is closed today, so 30% of the daily budget is dedicated revision for the week's study.")
+                                        : L(lang, "যেহেতু আজ স্কুল বন্ধ, তাই সারা সপ্তাহের পড়া ঝালিয়ে নিতে দৈনিক বাজেটের ৩০% ডেডিকেটেড রিভিশন বরাদ্দ রাখা হয়েছে।", "School is closed today, so 30% of the daily budget is dedicated revision for the week's study.")}
                                   </p>
                                 </div>
                               </div>
@@ -1613,7 +1623,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                             <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                               <tr>
                                 <th className="py-2.5 px-3">{L(lang, "বার", "Day")}</th>
-                                <th className="py-2.5 px-3">{L(lang, "স্কুল স্ট্যাটাস", "School status")}</th>
+                                <th className="py-2.5 px-3">{selectedClass >= 13 || admissionCandidate ? L(lang, "অবস্থা", "Status") : selectedClass >= 11 ? L(lang, "কলেজ স্ট্যাটাস", "College status") : L(lang, "স্কুল স্ট্যাটাস", "School status")}</th>
                                 <th className="py-2.5 px-3">{L(lang, "নির্ধারিত বিষয়সমূহ (কমপক্ষে ৩০মি/সেশন)", "Subjects (min 30 min/session)")}</th>
                                 <th className="py-2.5 px-3">{L(lang, "রিভিশন সময়", "Revision time")}</th>
                                 <th className="py-2.5 px-3">{L(lang, "মোট সময়", "Total time")}</th>

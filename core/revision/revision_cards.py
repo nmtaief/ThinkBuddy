@@ -108,7 +108,8 @@ def _filter(cards: list[dict[str, Any]], class_level: int | None,
 
 def daily_cards(student_id: uuid.UUID, class_level: int | None,
                 subject: str | None, limit: int,
-                on: date | None = None) -> list[dict[str, Any]]:
+                on: date | None = None,
+                allowed: set[str] | None = None) -> list[dict[str, Any]]:
     """Deterministic per-student daily set: same student+date, same cards.
 
     Rotation is a stable hash order seeded by student id + Asia/Dhaka date,
@@ -124,7 +125,10 @@ def daily_cards(student_id: uuid.UUID, class_level: int | None,
         except Exception:
             pass
     pool = _filter(base, class_level, subject, None, None)
-    if not pool and class_level is not None and class_level < 11:
+    if allowed is not None:
+        from core.revision.personalization import subject_allowed
+        pool = [c for c in pool if subject_allowed(c.get("subject"), allowed)]
+    if not pool and class_level is not None and class_level < 11 and allowed is None:
         pool = _filter(load_cards(), None, subject, None, None)
 
     def key(card: dict[str, Any]) -> str:
@@ -189,15 +193,40 @@ async def revision_cards_daily(
     """
     target_id = await resolve_student_id(current_user, db, student_id)
     is_demo_sample = bool(getattr(current_user, "is_demo", False))
-    effective_class = class_level or current_user.class_level
+    from core.revision.personalization import (
+        allowed_subjects, load_state, order_personalized, subject_allowed)
+    state = None if is_demo_sample else await load_state(db, target_id)
+    effective_class = class_level or (state or {}).get("class_level") \
+        or current_user.class_level
     if effective_class is None and is_demo_sample:
-        effective_class = 9
+        effective_class = 8  # demo sample is Class 8 general, no group split
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
-    items = daily_cards(target_id, effective_class, subject, limit, today)
+    allowed = allowed_subjects(state, effective_class)
+    if subject and not subject_allowed(subject, allowed):
+        items = []  # e.g. Science student asking Accounting: honest empty
+    elif state:
+        # Personalized: due > studied today/yesterday > today/yesterday
+        # routine > upcoming > shaky, filler only from own subjects.
+        pool = daily_cards(target_id, effective_class, subject,
+                           max(limit * 6, 60), today, allowed=allowed)
+        ordered = order_personalized(pool, state, effective_class, today)
+        items = [{**c, "basis": c.get("_basis"),
+                  "match_score": c.get("_match_score", 0)}
+                 for c in ordered[:limit]]
+        for c in items:
+            c.pop("_basis", None); c.pop("_match_score", None)
+    else:
+        items = daily_cards(target_id, effective_class, subject, limit,
+                            today, allowed=allowed)
+    from core.planner.calendar_bd import day_info
     return {
         "date": today.isoformat(),
         "student_id": str(target_id),
         "class_level": effective_class,
+        "group": (state or {}).get("group"),
+        "personalized": bool(state),
+        "calendar": day_info(today, effective_class,
+                             bool((state or {}).get("admission_candidate"))),
         "is_demo_sample": is_demo_sample,
         "total": len(items),
         "items": items,
@@ -207,6 +236,7 @@ async def revision_cards_daily(
 @router.get("/revision-cards", response_model=dict[str, Any])
 async def list_revision_cards(
     current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
     class_level: int | None = Query(None, ge=6, le=13),
     subject: str | None = None,
     chapter: str | None = None,
@@ -223,6 +253,14 @@ async def list_revision_cards(
         except Exception:
             pass
     cards = _filter(base, class_level, subject, chapter, q)
+    if not getattr(current_user, "is_demo", False):
+        from core.revision.personalization import (
+            allowed_subjects, load_state, subject_allowed)
+        state = await load_state(db, current_user.id)
+        allowed = allowed_subjects(state, class_level
+                                   or (state or {}).get("class_level")
+                                   or current_user.class_level)
+        cards = [c for c in cards if subject_allowed(c.get("subject"), allowed)]
     return {"total": len(cards), "items": cards[offset:offset + limit],
             "limit": limit, "offset": offset}
 

@@ -393,12 +393,27 @@ def sample_note_excerpts(class_level: int = 9,
 @router.get("/study-notes/meta", response_model=dict[str, Any])
 async def study_notes_meta(
     current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
     class_level: int | None = Query(None, ge=6, le=13),
 ) -> dict[str, Any]:
     """Coverage + filter structure; defaults to the student's own class."""
     is_demo = bool(getattr(current_user, "is_demo", False))
     effective = class_level or current_user.class_level or (9 if is_demo else None)
     payload = meta_payload(effective)
+    if not is_demo:
+        from core.revision.personalization import (
+            allowed_subjects, load_state, subject_allowed)
+        state = await load_state(db, current_user.id)
+        allowed = allowed_subjects(state, effective)
+        if allowed is not None:
+            payload["structure"] = {
+                k: v for k, v in (payload.get("structure") or {}).items()
+                if subject_allowed(k, allowed)}
+            payload["subjects_by_class"] = {
+                c: [x for x in subs if subject_allowed(x, allowed)]
+                for c, subs in (payload.get("subjects_by_class") or {}).items()}
+            payload["group"] = (state or {}).get("group")
+            payload["personalized"] = bool(state)
     payload["default_class"] = effective
     payload["is_demo_sample"] = is_demo
     return payload
@@ -407,6 +422,7 @@ async def study_notes_meta(
 @router.get("/study-notes", response_model=dict[str, Any])
 async def list_study_notes(
     current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
     class_level: int | None = Query(None, ge=6, le=13),
     class_alias: int | None = Query(None, ge=6, le=10, alias="class"),
     subject: str | None = None,
@@ -418,19 +434,52 @@ async def list_study_notes(
 ) -> dict[str, Any]:
     """Browse/filter note summaries only (never full markdown)."""
     effective = class_level or class_alias
+    # Personalized: own group subjects only (Science never Accounting,
+    # Commerce never Physics), ordered due/today/yesterday/upcoming.
+    state = None
+    allowed = None
+    if not getattr(current_user, "is_demo", False):
+        from core.revision.personalization import (
+            allowed_subjects, load_state, order_personalized,
+            subject_allowed)
+        state = await load_state(db, current_user.id)
+        if effective is None:
+            effective = (state or {}).get("class_level") or current_user.class_level
+        allowed = allowed_subjects(state, effective)
+    else:
+        from core.revision.personalization import (
+            order_personalized, subject_allowed)
     if effective is not None and effective >= 11:
         from core.hsc.router import hsc_notes
         rows = hsc_notes(effective, subject, q)
-        items = [{k: v for k, v in n.items() if k != "markdown"}
+        if allowed is not None:
+            rows = [n for n in rows if subject_allowed(n.get("subject"), allowed)]
+        if state and offset == 0 and not subject and not q:
+            rows = order_personalized(
+                rows, state, effective,
+                datetime.now(ZoneInfo("Asia/Dhaka")).date())
+        items = [{**{k: v for k, v in n.items() if k != "markdown"},
+                  "basis": n.get("_basis")}
                  for n in rows[offset:offset + limit]]
         return {"total": len(rows), "items": items, "limit": limit,
                 "offset": offset, "class_level": effective,
+                "group": (state or {}).get("group"),
+                "personalized": bool(state),
                 "shard_class": effective}
     rows = filter_summaries(effective, subject, chapter, part, q)
-    items = [{k: v for k, v in s.items() if k != "markdown"}
+    if allowed is not None:
+        rows = [r for r in rows if subject_allowed(r.get("subject"), allowed)]
+    if state and offset == 0 and not subject and not chapter and not q:
+        rows = order_personalized(
+            rows, state, effective,
+            datetime.now(ZoneInfo("Asia/Dhaka")).date())
+    items = [{**{k: v for k, v in s.items() if k != "markdown"},
+              "basis": s.get("_basis")}
              for s in rows[offset:offset + limit]]
     return {"total": len(rows), "items": items, "limit": limit,
             "offset": offset, "class_level": effective,
+            "group": (state or {}).get("group"),
+            "personalized": bool(state),
             "shard_class": shard_class(effective)}
 
 
