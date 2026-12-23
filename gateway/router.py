@@ -216,30 +216,10 @@ async def voice_capabilities_gateway(request: Request) -> Response:
     return await forward_to_core(request)
 
 
-def _voice_headers(request: Request) -> dict[str, str]:
-    """Forward headers, but only trust X-User-Id from the web BFF.
-
-    The BFF proves itself with the internal service token; a direct public
-    caller could otherwise rotate X-User-Id to evade voice rate limits or
-    burn another user's quota, so untrusted callers are keyed by IP.
-    """
-    import hmac as _hmac
-    import os as _os
-
-    headers = {k: v for k, v in request.headers.items() if k.lower() not in {"host", "content-length", "x-internal-service-token"}}
-    expected = _os.getenv("INTERNAL_SERVICE_TOKEN") or ""
-    provided = request.headers.get("x-internal-service-token", "")
-    trusted_bff = bool(expected) and _hmac.compare_digest(provided, expected)
-    if not trusted_bff:
-        headers = {k: v for k, v in headers.items() if k.lower() != "x-user-id"}
-        headers["X-User-Id"] = f"ip:{get_trusted_client_ip(request)}"
-    return headers
-
-
 @router.post("/voice/speak", tags=["Voice"])
 async def voice_speak_gateway(request: Request) -> Response:
     # Piper first-load + synthesis can take a few seconds; allow 30s.
-    headers = _voice_headers(request)
+    headers = {k: v for k, v in request.headers.items() if k.lower() not in {"host", "content-length", "x-internal-service-token"}}
     body = await request.body()
     core_res = await core_client.request(
         method="POST", path=request.url.path, content=body, headers=headers, timeout=30.0
@@ -254,7 +234,7 @@ async def voice_speak_gateway(request: Request) -> Response:
 
 @router.post("/voice/transcribe", tags=["Voice"])
 async def voice_transcribe_gateway(request: Request) -> Response:
-    headers = _voice_headers(request)
+    headers = {k: v for k, v in request.headers.items() if k.lower() not in {"host", "content-length", "x-internal-service-token"}}
     body = await request.body()
     core_res = await core_client.request(
         method="POST", path=request.url.path, content=body, headers=headers, timeout=60.0
@@ -1508,6 +1488,26 @@ async def study_note_gateway(note_id: str, request: Request) -> Response:
     return await forward_to_core(request)
 
 
+@router.get("/topper-parts/meta", tags=["Topper Parts"])
+async def topper_parts_meta_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/topper-parts", tags=["Topper Parts"])
+async def topper_parts_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.post("/topper-parts/{part_id}/progress", tags=["Topper Parts"])
+async def topper_part_progress_gateway(part_id: str, request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/topper-parts/{part_id}", tags=["Topper Parts"])
+async def topper_part_gateway(part_id: str, request: Request) -> Response:
+    return await forward_to_core(request)
+
+
 @router.get("/daily-notes/today", tags=["Daily Notes"])
 async def daily_note_today_gateway(request: Request) -> Response:
     return await forward_to_core(request)
@@ -1552,7 +1552,7 @@ async def _forward_admin(request: Request) -> Response:
         )
     res = await forward_to_core(request)
     if res.status_code in (401, 403):
-        await RateLimiter.record_failure(fail_key, max_consecutive_failures=10, failure_window_seconds=900)
+        await RateLimiter.record_failure(fail_key)
     elif res.status_code < 400:
         await RateLimiter.record_success(fail_key)
     return res
