@@ -216,10 +216,30 @@ async def voice_capabilities_gateway(request: Request) -> Response:
     return await forward_to_core(request)
 
 
+def _voice_headers(request: Request) -> dict[str, str]:
+    """Forward headers, but only trust X-User-Id from the web BFF.
+
+    The BFF proves itself with the internal service token; a direct public
+    caller could otherwise rotate X-User-Id to evade voice rate limits or
+    burn another user's quota, so untrusted callers are keyed by IP.
+    """
+    import hmac as _hmac
+    import os as _os
+
+    headers = {k: v for k, v in request.headers.items() if k.lower() not in {"host", "content-length", "x-internal-service-token"}}
+    expected = _os.getenv("INTERNAL_SERVICE_TOKEN") or ""
+    provided = request.headers.get("x-internal-service-token", "")
+    trusted_bff = bool(expected) and _hmac.compare_digest(provided, expected)
+    if not trusted_bff:
+        headers = {k: v for k, v in headers.items() if k.lower() != "x-user-id"}
+        headers["X-User-Id"] = f"ip:{get_trusted_client_ip(request)}"
+    return headers
+
+
 @router.post("/voice/speak", tags=["Voice"])
 async def voice_speak_gateway(request: Request) -> Response:
     # Piper first-load + synthesis can take a few seconds; allow 30s.
-    headers = {k: v for k, v in request.headers.items() if k.lower() not in {"host", "content-length", "x-internal-service-token"}}
+    headers = _voice_headers(request)
     body = await request.body()
     core_res = await core_client.request(
         method="POST", path=request.url.path, content=body, headers=headers, timeout=30.0
@@ -234,7 +254,7 @@ async def voice_speak_gateway(request: Request) -> Response:
 
 @router.post("/voice/transcribe", tags=["Voice"])
 async def voice_transcribe_gateway(request: Request) -> Response:
-    headers = {k: v for k, v in request.headers.items() if k.lower() not in {"host", "content-length", "x-internal-service-token"}}
+    headers = _voice_headers(request)
     body = await request.body()
     core_res = await core_client.request(
         method="POST", path=request.url.path, content=body, headers=headers, timeout=60.0
