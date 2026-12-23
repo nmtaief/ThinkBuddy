@@ -207,14 +207,21 @@ class ChatService:
         return is_allowed, current_count, max_quota
 
     async def record_usage(self, student_id: uuid.UUID, tokens: int = 0,
-                           count_message: bool = True) -> None:
+                           count_message: bool = True,
+                           tokens_in: int = 0, tokens_out: int = 0,
+                           paid: bool = False) -> None:
         """Upsert student daily usage counter.
 
         count_message=False records tokens only (e.g. study-note
         polish), so a non-chat AI call does not eat chat quota.
         """
-        today = datetime.now(UTC).date()
+        from core.chat.cost_limit import cost_micro_bdt, dhaka_today
+
+        today = dhaka_today()
         messages = 1 if count_message else 0
+        if paid and not tokens:
+            tokens = tokens_in + tokens_out
+        micro = cost_micro_bdt(tokens_in, tokens_out) if paid else 0
         stmt = (
             pg_insert(UsageCounter)
             .values(
@@ -222,12 +229,18 @@ class ChatService:
                 date=today,
                 chat_messages=messages,
                 tokens=tokens,
+                tokens_in=tokens_in if paid else 0,
+                tokens_out=tokens_out if paid else 0,
+                cost_bdt_micro=micro,
             )
             .on_conflict_do_update(
                 index_elements=["student_id", "date"],
                 set_={
                     "chat_messages": UsageCounter.chat_messages + messages,
                     "tokens": UsageCounter.tokens + tokens,
+                    "tokens_in": UsageCounter.tokens_in + (tokens_in if paid else 0),
+                    "tokens_out": UsageCounter.tokens_out + (tokens_out if paid else 0),
+                    "cost_bdt_micro": UsageCounter.cost_bdt_micro + micro,
                 },
             )
         )

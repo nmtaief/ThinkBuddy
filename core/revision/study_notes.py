@@ -629,6 +629,9 @@ async def polish_study_note(
              "remaining": max(0, POLISH_DAILY_LIMIT - used)}
     if used >= POLISH_DAILY_LIMIT:
         return _fallback(note, lang, "daily_limit_reached", quota, False)
+    from core.chat.cost_limit import check_cost_limit
+    if not (await check_cost_limit(db, target_id))["allowed"]:
+        return _fallback(note, lang, "monthly_cost_limit_reached", quota, False)
     await db.rollback()  # do not hold a DB transaction across the AI call
 
     try:
@@ -687,7 +690,8 @@ async def polish_study_note(
         from core.chat.service import ChatService
 
         await ChatService(db).record_usage(
-            target_id, tokens=tokens_in + tokens_out, count_message=False)
+            target_id, tokens=tokens_in + tokens_out, count_message=False,
+            tokens_in=tokens_in, tokens_out=tokens_out, paid=True)
     except Exception:
         logger.exception("notes polish: record_usage failed")
 

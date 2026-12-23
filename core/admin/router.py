@@ -408,6 +408,27 @@ async def admin_token_usage(_admin: Annotated[User | None, Depends(require_admin
         data["buddy_answer_cache"] = await _cache_stats()
     except Exception:
         data["buddy_answer_cache"] = None
+    try:
+        from core.chat.cost_limit import limit_bdt, month_bounds
+        from core.chat.models import UsageCounter
+        _start, _end = month_bounds()
+        _rows = (await db.execute(
+            select(UsageCounter.student_id,
+                   func.sum(UsageCounter.cost_bdt_micro))
+            .where(UsageCounter.date >= _start, UsageCounter.date < _end)
+            .group_by(UsageCounter.student_id))).all()
+        _used = [int(r[1] or 0) / 1_000_000 for r in _rows]
+        data["per_user_cost_limit"] = {
+            "limit_bdt_per_user_month": limit_bdt(False),
+            "demo_limit_bdt_month": limit_bdt(True),
+            "period": "month", "resets": _end.isoformat(),
+            "users_with_paid_usage": len(_used),
+            "users_at_limit": sum(1 for u in _used if u >= limit_bdt(False)),
+            "max_user_used_bdt": round(max(_used), 6) if _used else 0.0,
+            "total_ledger_bdt": round(sum(_used), 6),
+        }
+    except Exception:
+        data["per_user_cost_limit"] = None
     data["days"] = days
     data["note"] = None if data.get("total_messages") else "No token usage recorded yet in this period."
     return data

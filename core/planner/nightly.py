@@ -1023,7 +1023,9 @@ async def _run_nightly_locked(db: Any, student_id: Any, *, force: bool,
     }
 
     gateway = None
-    if nightly_enabled():
+    from core.chat.cost_limit import check_cost_limit
+    _cost_ok = (await check_cost_limit(db, student_id))["allowed"]
+    if nightly_enabled() and _cost_ok:
         try:
             from core.chat.llm import get_active_llm_gateway
 
@@ -1112,6 +1114,15 @@ async def _run_nightly_locked(db: Any, student_id: Any, *, force: bool,
     adjustments[STATE_KEY] = new_state
     row.ai_adjustments = adjustments  # reassign so JSONB change is tracked
     await db.commit()
+    if ai_info.get("used"):
+        try:
+            from core.chat.service import ChatService
+            await ChatService(db).record_usage(
+                student_id, count_message=False,
+                tokens_in=int(ai_info.get("tokens_in") or 0),
+                tokens_out=int(ai_info.get("tokens_out") or 0), paid=True)
+        except Exception:
+            logger.exception("Nightly cost ledger record failed")
     logger.info(
         "Nightly done student=%s date=%s focus=%s weak=%s ai=%s cost_bdt=%s",
         student_id, run_date, decision["focus_subjects"],
