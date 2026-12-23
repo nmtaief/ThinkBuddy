@@ -291,3 +291,26 @@ async def heading_index_search(
     from core.chat.concept_index import search_headings
 
     return {"query": q, "matches": search_headings(q, class_level, subject, limit)}
+
+
+@router.get("/video-hints/meta", summary="Video-derived teaching hints coverage")
+async def video_hints_meta(
+    current_user: Annotated[User, Depends(require_role("student"))],
+) -> dict[str, Any]:
+    from core.chat.video_hints import meta
+
+    return meta()
+
+
+@router.get("/video-hints/search", summary="Teaching hints for a topic")
+async def video_hints_search(
+    current_user: Annotated[User, Depends(require_role("student"))],
+    q: Annotated[str, Query(min_length=2, max_length=200)],
+    class_level: Annotated[int | None, Query(ge=6, le=13)] = None,
+    subject: Annotated[str | None, Query(max_length=40)] = None,
+    limit: Annotated[int, Query(ge=1, le=10)] = 5,
+) -> dict[str, Any]:
+    from core.chat.video_hints import search_video_hints
+
+    return {"query": q,
+            "matches": search_video_hints(q, class_level, subject, limit)}

@@ -1,0 +1,473 @@
+{
+ "entries": [
+  {
+   "id": "vh-014",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "physics",
+   "chapter": "Physical quantities measurement error",
+   "keywords": [
+    "error",
+    "ত্রুটি",
+    "measurement",
+    "পরিমাপ",
+    "dimension",
+    "unit",
+    "relative"
+   ],
+   "approach": "Hook puzzle then formula; book figure/page anchor",
+   "mistakes": "Area % error assumed equal to length % error (roughly doubles)",
+   "shortcut": "Relative errors add for product/power",
+   "example_type": "10% length -> 21% area",
+   "emphasis": "Worked example -> exam answer -> trap",
+   "part_minutes_hint": 40,
+   "sources": [
+    {
+     "title": "Relative error",
+     "channel": "Future Frame",
+     "url": "https://www.youtube.com/watch?v=_Q22EgVXQG8",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Dimensions",
+     "channel": "KNOWORA",
+     "url": "https://www.youtube.com/watch?v=K7vQthaFYmc",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-015",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "physics",
+   "chapter": "Motion distance displacement",
+   "keywords": [
+    "motion",
+    "গতি",
+    "distance",
+    "দূরত্ব",
+    "displacement",
+    "সরণ",
+    "velocity",
+    "acceleration",
+    "graph"
+   ],
+   "approach": "Return-home hook: distance nonzero, displacement zero; compare table",
+   "mistakes": "Distance/displacement and sign on return path confused",
+   "shortcut": "Displacement = final - initial position vector",
+   "example_type": "Round trip",
+   "emphasis": "Graph questions",
+   "part_minutes_hint": 45,
+   "sources": [
+    {
+     "title": "Distance displacement",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=VMxC-frVk4Y",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Motion chapter",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=fUz9S8qSmq4",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-016",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "physics",
+   "chapter": "Force momentum friction",
+   "keywords": [
+    "force",
+    "বল",
+    "newton",
+    "momentum",
+    "ভরবেগ",
+    "friction",
+    "ঘর্ষণ"
+   ],
+   "approach": "Laws with direction/sign setup before formula",
+   "mistakes": "Formula without direction; momentum sign",
+   "shortcut": "Draw force arrows first",
+   "example_type": "Board CQ solve",
+   "emphasis": "Board suggestion demand",
+   "part_minutes_hint": 45,
+   "sources": [
+    {
+     "title": "Force chapter",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=emHzoDvMoCc",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Board solve post",
+     "channel": "10 Minute School",
+     "url": "https://www.facebook.com/groups/1209779080255897/permalink/1555514529015682/",
+     "platform": "facebook",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-017",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "physics",
+   "chapter": "Static electricity",
+   "keywords": [
+    "static",
+    "electricity",
+    "স্থির",
+    "বিদ্যুৎ",
+    "charge",
+    "coulomb"
+   ],
+   "approach": "Charge interaction examples then law",
+   "mistakes": "Charge sign/distance in Coulomb law",
+   "shortcut": "Like repel unlike attract",
+   "example_type": "Charged rod",
+   "emphasis": "Lecture series",
+   "part_minutes_hint": 40,
+   "sources": [
+    {
+     "title": "Static electricity",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=_UYbx2T-fII&list=PL_zs8p71KFdWoQcVmWuWMTHs-jIO-hXtk",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-018",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "chemistry",
+   "chapter": "Periodic table",
+   "keywords": [
+    "periodic",
+    "table",
+    "পর্যায়",
+    "সারণি",
+    "electron",
+    "configuration",
+    "group",
+    "period"
+   ],
+   "approach": "Electron configuration -> period/group; trend table; H/He exceptions",
+   "mistakes": "Period/group from configuration errors; trend direction reversed",
+   "shortcut": "Last shell = period, valence = group (main group)",
+   "example_type": "Placeholder element CQ",
+   "emphasis": "One-shot staple",
+   "part_minutes_hint": 45,
+   "sources": [
+    {
+     "title": "Periodic table one-shot",
+     "channel": "Chemist-Bhai",
+     "url": "https://www.youtube.com/watch?v=FXxWN4DHEzs",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Bookish revision",
+     "channel": "Triomentor",
+     "url": "https://www.facebook.com/groups/1068388407851793/permalink/1639269844096977/",
+     "platform": "facebook",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-019",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "chemistry",
+   "chapter": "Chemical reactions redox equilibrium",
+   "keywords": [
+    "chemical",
+    "reaction",
+    "রাসায়নিক",
+    "বিক্রিয়া",
+    "redox",
+    "oxidation",
+    "equilibrium",
+    "le",
+    "chatelier"
+   ],
+   "approach": "Reaction type identification, oxidation number rules, equilibrium shift",
+   "mistakes": "Oxidation number rules; physical vs chemical change",
+   "shortcut": "OIL RIG style electron tracking in own words",
+   "example_type": "Rate/equilibrium CQ",
+   "emphasis": "Quick revision",
+   "part_minutes_hint": 45,
+   "sources": [
+    {
+     "title": "Chemical reactions",
+     "channel": "ChemBond",
+     "url": "https://www.youtube.com/watch?v=5-rHbGVLFt8",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-020",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "chemistry",
+   "chapter": "States structure energy mineral",
+   "keywords": [
+    "states",
+    "matter",
+    "পদার্থের",
+    "অবস্থা",
+    "chemical",
+    "energy",
+    "mineral",
+    "fossil"
+   ],
+   "approach": "Compare solid/liquid/gas; energy conversion chain; board question anchor",
+   "mistakes": "State properties mixed; exo/endothermic reversed",
+   "shortcut": "Particle spacing table",
+   "example_type": "Chattogram board 2025 type",
+   "emphasis": "Board-year queries",
+   "part_minutes_hint": 40,
+   "sources": [
+    {
+     "title": "States one-shot",
+     "channel": "NR Learning Zone",
+     "url": "https://www.youtube.com/watch?v=exsQHL1fMXI",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Chemical energy",
+     "channel": "GetHelp Edu",
+     "url": "https://www.youtube.com/watch?v=tOenjDI1I-M",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Mineral board",
+     "channel": "Miraz EduHub",
+     "url": "https://www.youtube.com/watch?v=wfCfzAvZOMw",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-021",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "biology",
+   "chapter": "Cell tissue division",
+   "keywords": [
+    "cell",
+    "কোষ",
+    "tissue",
+    "টিস্যু",
+    "mitosis",
+    "meiosis",
+    "division"
+   ],
+   "approach": "Stage/type compare table; type-wise MCQ drill",
+   "mistakes": "Mitosis/meiosis stage confusion in MCQ",
+   "shortcut": "Chromosome number halves only in meiosis",
+   "example_type": "Board + school MCQ types",
+   "emphasis": "SQ suggestion chapter",
+   "part_minutes_hint": 40,
+   "sources": [
+    {
+     "title": "Cell division MCQ",
+     "channel": "Fahim Simplifies",
+     "url": "https://www.youtube.com/watch?v=txsDc8u6adc",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Cell biology",
+     "channel": "E.Y. Academy",
+     "url": "https://www.youtube.com/watch?v=CTOPXAUxph4",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-022",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "biology",
+   "chapter": "Transport diffusion osmosis diagrams",
+   "keywords": [
+    "diffusion",
+    "ব্যাপন",
+    "osmosis",
+    "অভিস্রবণ",
+    "transpiration",
+    "diagram",
+    "nephron",
+    "neuron",
+    "heart"
+   ],
+   "approach": "Diagram draw+label as separate skill; process flow",
+   "mistakes": "Unlabelled diagram loses CQ marks; diffusion/osmosis direction",
+   "shortcut": "Water moves to higher solute concentration",
+   "example_type": "Raisin swelling type",
+   "emphasis": "Diagram revision high engagement",
+   "part_minutes_hint": 40,
+   "sources": [
+    {
+     "title": "Transport chapter",
+     "channel": "Fahad Sir",
+     "url": "https://www.youtube.com/watch?v=CNQdeDvqE00",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Diagrams revision",
+     "channel": "10 Minute School",
+     "url": "https://www.youtube.com/watch?v=EFYACU-Knos",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-023",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "higher_math",
+   "chapter": "Higher math MCQ types trigonometry geometry probability",
+   "keywords": [
+    "higher",
+    "math",
+    "উচ্চতর",
+    "গণিত",
+    "trigonometry",
+    "ত্রিকোণমিতি",
+    "geometry",
+    "probability",
+    "series",
+    "binomial",
+    "vector"
+   ],
+   "approach": "Type-wise MCQ, section strategy algebra/geometry-vector/trig-probability",
+   "mistakes": "Quadrant signs; CQ section choice strategy ignored",
+   "shortcut": "Method first, calculator trick as speed-up with conditions",
+   "example_type": "Top type MCQ sets",
+   "emphasis": "Answer 4, at least 1 per section",
+   "part_minutes_hint": 50,
+   "sources": [
+    {
+     "title": "Top 200 MCQ",
+     "channel": "Kabbo",
+     "url": "https://www.youtube.com/watch?v=s7Z1ebw4aR0",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Geometry MCQ",
+     "channel": "Sajan Sir",
+     "url": "https://www.youtube.com/watch?v=9fmakhf9Kio",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Final suggestion",
+     "channel": "Math With Prodip Sir",
+     "url": "https://www.youtube.com/shorts/_QxWvfKdpD0",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-024",
+   "classes": [
+    9,
+    10
+   ],
+   "subject": "math",
+   "chapter": "Set function ratio proportion algebra",
+   "keywords": [
+    "set",
+    "সেট",
+    "function",
+    "ফাংশন",
+    "ratio",
+    "অনুপাত",
+    "proportion",
+    "সমানুপাত",
+    "factorisation",
+    "real",
+    "numbers"
+   ],
+   "approach": "One unifying rule then board variants; notation drill",
+   "mistakes": "Power set/ordered pair equality; ratio algebra steps",
+   "shortcut": "Set builder vs roster conversion table",
+   "example_type": "All-board set CQ",
+   "emphasis": "Exercise/board queries",
+   "part_minutes_hint": 45,
+   "sources": [
+    {
+     "title": "Set board rule",
+     "channel": "Pora Academy",
+     "url": "https://www.youtube.com/watch?v=XJRSC5DWN7c",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Set function intro",
+     "channel": "Genius Galaxy",
+     "url": "https://www.youtube.com/watch?v=r7KvswHTyes",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Ratio proportion one-shot",
+     "channel": "i School",
+     "url": "https://www.youtube.com/watch?v=g2v68JpV8NQ",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Real numbers example",
+     "channel": "Future Frame",
+     "url": "https://www.youtube.com/watch?v=VCeRzx6BTB8",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  }
+ ]
+}

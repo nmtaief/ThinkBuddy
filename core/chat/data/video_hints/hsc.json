@@ -1,0 +1,531 @@
+{
+ "entries": [
+  {
+   "id": "vh-031",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "physics",
+   "chapter": "HSC vector wave current electricity magnetism",
+   "keywords": [
+    "vector",
+    "ভেক্টর",
+    "wave",
+    "তরঙ্গ",
+    "current",
+    "electricity",
+    "তড়িৎপ্রবাহ",
+    "magnetism",
+    "চুম্বক",
+    "gradient",
+    "divergence",
+    "curl"
+   ],
+   "approach": "Part-wise basics first, one-shot revision later; hook scene then formula; direction/sign setup",
+   "mistakes": "Component angle/sign; circuit simplification; determinant pattern memorised",
+   "shortcut": "Draw axes/circuit before formula",
+   "example_type": "Board CQ then admission variant",
+   "emphasis": "Basic->CQ/MCQ->admission ladder",
+   "part_minutes_hint": 50,
+   "sources": [
+    {
+     "title": "Vector part1",
+     "channel": "Odommo Academy",
+     "url": "https://www.youtube.com/watch?v=J52RrTPYnxs",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Current electricity full",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=hmfILBBcOh0",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Vector calculus",
+     "channel": "Acrux Academia",
+     "url": "https://www.youtube.com/watch?v=PRYFHxSWDmI",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Wave one-shot",
+     "channel": "EV Academy",
+     "url": "https://www.youtube.com/watch?v=pmHD_YPyGss",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-032",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "chemistry",
+   "chapter": "HSC organic chemistry mechanism",
+   "keywords": [
+    "organic",
+    "জৈব",
+    "bond",
+    "fission",
+    "carbocation",
+    "aromatic",
+    "substitution",
+    "activating",
+    "deactivating"
+   ],
+   "approach": "Ask who takes electron pair; stability order chart",
+   "mistakes": "Reactions memorised without mechanism direction",
+   "shortcut": "Stability/directing-effect table",
+   "example_type": "Mechanism MCQ",
+   "emphasis": "Medical/engineering depth",
+   "part_minutes_hint": 50,
+   "sources": [
+    {
+     "title": "Bond breaking",
+     "channel": "ChemBond",
+     "url": "https://www.youtube.com/watch?v=vkRp-qgefHM",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Carbocation shift",
+     "channel": "Shahid Chemistry Room",
+     "url": "https://www.youtube.com/watch?v=uL8cQr7-HDI",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Activating groups",
+     "channel": "Shahid Chemistry Room",
+     "url": "https://www.youtube.com/watch?v=7sOjW2MD79c",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-033",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "biology",
+   "chapter": "HSC biology medical terminology charts",
+   "keywords": [
+    "biology",
+    "জীববিজ্ঞান",
+    "heart",
+    "disease",
+    "virus",
+    "virion",
+    "prion",
+    "excretion",
+    "nephron",
+    "evolution",
+    "microorganism"
+   ],
+   "approach": "Comparison chart first, paragraph second; disease cause-symptom table",
+   "mistakes": "Similar terms confused virion/viroid/prion; excretion steps",
+   "shortcut": "Chart revision in seconds style",
+   "example_type": "Medical MCQ terminology",
+   "emphasis": "Main-book depth + speed",
+   "part_minutes_hint": 45,
+   "sources": [
+    {
+     "title": "Heart diseases",
+     "channel": "Radium Science Academy",
+     "url": "https://www.youtube.com/watch?v=1EJiDLNHm-Q",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Microorganism virus",
+     "channel": "Rafi Sir",
+     "url": "https://www.youtube.com/watch?v=mEcfgfNB0n0",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Excretion chart",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=I0KZEGbOW0k",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Medical roadmap",
+     "channel": "EdGenie",
+     "url": "https://www.youtube.com/watch?v=1251rurjUiY",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-034",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "higher_math",
+   "chapter": "HSC integration inverse trigonometry BUET",
+   "keywords": [
+    "integration",
+    "যোগজ",
+    "inverse",
+    "trigonometry",
+    "বিপরীত",
+    "বৃত্তীয়",
+    "buet",
+    "definite"
+   ],
+   "approach": "Method choice by function type; written steps/units for BUET",
+   "mistakes": "Integration parts choice; inverse trig conditions/domain",
+   "shortcut": "Type -> method table",
+   "example_type": "Previous admission single-question deep dive",
+   "emphasis": "Written step marks",
+   "part_minutes_hint": 50,
+   "sources": [
+    {
+     "title": "BUET integration solve",
+     "channel": "Physics by Noob",
+     "url": "https://www.youtube.com/watch?v=-PD6DvD4I-I",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Integration lecture",
+     "channel": "Math Solution Centre",
+     "url": "https://www.youtube.com/watch?v=ECLl18dCQAw",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Inverse trig",
+     "channel": "Mehedi Hasan",
+     "url": "https://www.youtube.com/watch?v=wTi3QK2SFek",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-035",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "ict",
+   "chapter": "HSC ICT chapter board MCQ",
+   "keywords": [
+    "hsc",
+    "ict",
+    "chapter",
+    "1",
+    "e-commerce",
+    "topology",
+    "number",
+    "system"
+   ],
+   "approach": "Basic+CQ+MCQ ladder; everyday hook",
+   "mistakes": "E-commerce model matching; number system check",
+   "shortcut": "Calculator check as verification only",
+   "example_type": "Board question per lesson",
+   "emphasis": "Lesson-wise parts",
+   "part_minutes_hint": 40,
+   "sources": [
+    {
+     "title": "ICT ch1 one-shot",
+     "channel": "Magnet Bhaiya",
+     "url": "https://www.youtube.com/watch?v=qEY4SnaG2sI",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "ICT lesson 1.16",
+     "channel": "CodeJogot",
+     "url": "https://www.youtube.com/watch?v=Kp_vRAqRIlc",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-036",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "bangla",
+   "chapter": "HSC Bangla literature admission",
+   "keywords": [
+    "hsc",
+    "bangla",
+    "সাহিত্য",
+    "poem",
+    "prose",
+    "nazrul",
+    "du"
+   ],
+   "approach": "Text lesson then admission MCQ angle",
+   "mistakes": "Theme without author/source",
+   "shortcut": "Author-source-theme points",
+   "example_type": "DU Bangla",
+   "emphasis": "Compulsory weight",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Song of Youth",
+     "channel": "Pro With Swadhin",
+     "url": "https://www.youtube.com/watch?v=mJuWBX-uH04",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-037",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "accounting",
+   "chapter": "HSC accounting finance central bank",
+   "keywords": [
+    "accounting",
+    "হিসাববিজ্ঞান",
+    "bills",
+    "exchange",
+    "maturity",
+    "finance",
+    "central",
+    "bank",
+    "bangladesh",
+    "bank"
+   ],
+   "approach": "Date/maturity step table; function linked to money/credit/FX",
+   "mistakes": "Maturity date slips; functions memorised unlinked",
+   "shortcut": "Timeline draw for bills",
+   "example_type": "DU C unit calculation+theory",
+   "emphasis": "Basic+MCQ+Written",
+   "part_minutes_hint": 45,
+   "sources": [
+    {
+     "title": "Bills of exchange",
+     "channel": "Md. Yasin Shaikh",
+     "url": "https://www.youtube.com/watch?v=7MgVsPRLCJY",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Central bank",
+     "channel": "Acrux Academia",
+     "url": "https://www.youtube.com/watch?v=2WmhMJprbh4",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-038",
+   "classes": [
+    11,
+    12,
+    13
+   ],
+   "subject": "english",
+   "chapter": "Admission English grammar sentence correction",
+   "keywords": [
+    "admission",
+    "english",
+    "subject",
+    "verb",
+    "agreement",
+    "sentence",
+    "correction",
+    "grammar",
+    "rules",
+    "narration",
+    "modifier"
+   ],
+   "approach": "Rule batches of 10, exception triggers, error-type identification",
+   "mistakes": "Easy grammar marks lost; NOT/EXCEPT ignored",
+   "shortcut": "Spot real subject first",
+   "example_type": "DU/GST written correction",
+   "emphasis": "Daily micro-part",
+   "part_minutes_hint": 35,
+   "sources": [
+    {
+     "title": "Subject verb agreement",
+     "channel": "Road to Public University",
+     "url": "https://www.youtube.com/watch?v=h2LoldS10DU&list=PLtUpgaAXtVYe5t_AhFO3t-BF45f_aLBdA&index=2",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Grammar rules",
+     "channel": "Adil Sir English",
+     "url": "https://www.youtube.com/watch?v=bt064JbGHRc",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "Sentence correction",
+     "channel": "Raihan x English",
+     "url": "https://www.youtube.com/watch?v=mXnSq-WgEFw",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "HSC English 2nd one-shot",
+     "channel": "Akib EduCare BD",
+     "url": "https://www.youtube.com/watch?v=XdfPA51Ne5s",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-039",
+   "classes": [
+    13
+   ],
+   "subject": "gk",
+   "chapter": "Admission GK current affairs DU GST routine exam technique",
+   "keywords": [
+    "gk",
+    "general",
+    "knowledge",
+    "current",
+    "affairs",
+    "du",
+    "gst",
+    "omr",
+    "negative",
+    "marking",
+    "routine"
+   ],
+   "approach": "Monthly top MCQ set; exam technique OMR/negative/written time",
+   "mistakes": "GK left last week; guessing under negative marking; OMR set code",
+   "shortcut": "Weekly GK, not cram chapter",
+   "example_type": "Top 50 monthly MCQ",
+   "emphasis": "Track routine",
+   "part_minutes_hint": 30,
+   "sources": [
+    {
+     "title": "Current affairs top50",
+     "channel": "Sohayok",
+     "url": "https://www.youtube.com/watch?v=mDrKm-BM1fI",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "DU routine",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=n0_ETS5LE2w",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "DU tips",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=cav3kKkCoKY",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "GST A solve",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=FGDCmi2gVDs",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  },
+  {
+   "id": "vh-040",
+   "classes": [
+    13
+   ],
+   "subject": "aptitude",
+   "chapter": "DU IBA private university NSU BRACU admission",
+   "keywords": [
+    "iba",
+    "nsu",
+    "bracu",
+    "private",
+    "admission",
+    "aptitude",
+    "analytical",
+    "work",
+    "time",
+    "parts",
+    "speech",
+    "degrees",
+    "comparison"
+   ],
+   "approach": "Separate track: arithmetic speed, grammar foundation, analytical, writing/viva; early start",
+   "mistakes": "Starting IBA after HSC; only easy past questions; no mock",
+   "shortcut": "Timed model test weekly",
+   "example_type": "Work-time, profit, ratio, trains",
+   "emphasis": "Pattern-driven narrower syllabus",
+   "part_minutes_hint": 40,
+   "sources": [
+    {
+     "title": "IBA work time",
+     "channel": "Merito",
+     "url": "https://www.youtube.com/watch?v=JLyXzzGgvuo",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "DU IBA prep",
+     "channel": "Tathirmichil",
+     "url": "https://www.youtube.com/watch?v=CJNUDuIU95s",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "NSU parts of speech",
+     "channel": "Privatune",
+     "url": "https://www.youtube.com/watch?v=02dU2Z_SiMk",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "BRACU degrees",
+     "channel": "Privatune",
+     "url": "https://www.youtube.com/watch?v=3PxksQBY4uQ",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "NSU math one-shot",
+     "channel": "",
+     "url": "https://www.youtube.com/watch?v=8YsJvla8zdM",
+     "platform": "youtube",
+     "date": null
+    },
+    {
+     "title": "BRACU previous questions",
+     "channel": "iCON Admission Aid",
+     "url": "https://www.youtube.com/watch?v=F3rwMRgub_U",
+     "platform": "youtube",
+     "date": null
+    }
+   ]
+  }
+ ]
+}

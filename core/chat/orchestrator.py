@@ -808,6 +808,11 @@ def _knowledge_fallback_messages(content: str, language: str, chunks, chapter_hi
         _hsc_ctx = hsc_context(content, class_level=class_level, subject=subject)
     except Exception:
         _hsc_ctx = ""
+    try:
+        from core.chat.video_hints import video_hint_text
+        hints += video_hint_text(content, class_level, subject)
+    except Exception:
+        pass
     if (class_level or 0) >= 11 or _hsc_ctx:
         return [
             {"role": "system", "content": (
@@ -874,6 +879,12 @@ def _concept_messages(content: str, language: str, matches, class_level=None, su
         _hsc_ctx = hsc_context(content, class_level=class_level, subject=subject)
     except Exception:
         _hsc_ctx = ""
+    try:
+        from core.chat.video_hints import video_hint_text
+        _hsc_ctx = (_hsc_ctx or "") + video_hint_text(
+            content, class_level, subject)
+    except Exception:
+        pass
     _hsc_line = (
         "This is an HSC/admission topic: explain from your own knowledge grounded in "
         "the syllabus context in the user message, and never claim to quote a "
