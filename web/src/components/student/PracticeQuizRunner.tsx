@@ -552,7 +552,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, co
                 ))}
               </select>
               <select value={qSubject} onChange={(e) => setQSubject(e.target.value)} style={{ padding: "6px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-xs)", fontWeight: 600 }}>
-                <option value="">{lang === "bn" ? "সব বিষয় (৬-১০)" : "All subjects (6-10)"}</option>
+                <option value="">{lang === "bn" ? "সব বিষয়" : "All subjects"}</option>
                 {QBANK_SUBJECTS.map((sub) => (
                   <option key={sub.slug} value={sub.slug}>{lang === "bn" ? sub.bn : sub.en}</option>
                 ))}
