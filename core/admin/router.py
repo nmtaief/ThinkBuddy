@@ -360,9 +360,31 @@ async def admin_token_usage(_admin: Annotated[User | None, Depends(require_admin
     data["nightly_ai"] = await _nightly_ai_aggregate(db, days)
     data["notes_polish"] = await _notes_polish_aggregate(db, days)
     data["daily_note_personal"] = await _daily_note_personal_aggregate(db, days)
+    try:
+        from core.chat.answer_cache import stats as _cache_stats
+
+        data["buddy_answer_cache"] = await _cache_stats()
+    except Exception:
+        data["buddy_answer_cache"] = None
     data["days"] = days
     data["note"] = None if data.get("total_messages") else "No token usage recorded yet in this period."
     return data
+
+
+@router.get("/answer-cache/stats", tags=["Admin"])
+async def admin_answer_cache_stats(_admin: Annotated[User | None, Depends(require_admin)]):
+    """Buddy answer cache hit/miss + saved tokens/cost."""
+    from core.chat.answer_cache import stats as _cache_stats
+
+    return await _cache_stats()
+
+
+@router.post("/answer-cache/purge", tags=["Admin"])
+async def admin_answer_cache_purge(_admin: Annotated[User | None, Depends(require_admin)]):
+    """Invalidate every cached Buddy answer (wrong-answer escape hatch)."""
+    from core.chat.answer_cache import purge as _cache_purge
+
+    return await _cache_purge()
 
 
 @router.get("/graph", tags=["Admin"])

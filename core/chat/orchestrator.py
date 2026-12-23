@@ -816,6 +816,35 @@ def _concept_citations(matches) -> list[dict]:
     return out
 
 
+def _cache_length_bucket(content: str) -> str:
+    if _is_brief(content):
+        return "brief"
+    if _DETAIL_RE.search(content or ""):
+        return "detail"
+    return "standard"  # Short default
+
+
+def _cache_register(content: str) -> str:
+    low = (content or "").lower()
+    return "formal" if re.search(
+        r"আপনি|আপনার|বলুন|করুন|\b(apni|apnar|den|bolen|koren)\b", low) else "friendly"
+
+
+def _serialise_citations(cits) -> list[dict]:
+    out = []
+    for c in cits or []:
+        if isinstance(c, dict):
+            out.append({**c, "chunk_id": str(c.get("chunk_id") or uuid.uuid4())})
+        else:  # retrieved chunk object
+            out.append({
+                "chunk_id": str(c.chunk_id), "book_title": c.book_title,
+                "chapter_title": _citation_chapter_label(c.chapter_title, c.chapter_number),
+                "chapter_number": c.chapter_number,
+                "printed_page": c.printed_page,
+            })
+    return out
+
+
 class ChatOrchestrator:
     """End-to-end chat orchestrator running guardrails, retrieval, LLM streaming, and citations."""
 
@@ -876,6 +905,50 @@ class ChatOrchestrator:
             with suppress(Exception):
                 await self.db.rollback()
             return None
+
+    def _answer_cache_scope(self, payload, effective_content, language,
+                            extracted_intent, effective_scope):
+        from core.chat.answer_cache import is_cacheable_question, make_scope
+        from core.chat.concept_index import classify_buddy_query
+
+        if not is_cacheable_question(
+                effective_content,
+                has_document=bool(getattr(payload, "document_context", None)),
+                has_image=bool(getattr(payload, "image_data", None))):
+            return None
+        return make_scope(
+            class_level=effective_scope.get("class_level"),
+            subject=effective_scope.get("subject") or extracted_intent.subject,
+            language=language,
+            register=_cache_register(effective_content),
+            length=_cache_length_bucket(effective_content),
+            intent=classify_buddy_query(effective_content, extracted_intent),
+        )
+
+    async def _answer_cache_lookup(self, scope, effective_content, is_followup):
+        if scope is None or is_followup:
+            return None
+        try:
+            from core.chat.answer_cache import lookup
+
+            return await lookup(scope, effective_content)
+        except Exception as exc:  # cache must never break chat
+            logger.debug("answer cache lookup skipped: %s", exc)
+            return None
+
+    async def _answer_cache_store(self, scope, effective_content, answer,
+                                  citations, confidence, tokens_in, tokens_out):
+        if scope is None:
+            return
+        try:
+            from core.chat.answer_cache import store
+
+            await store(scope, effective_content, answer=answer,
+                        citations=_serialise_citations(citations),
+                        confidence=confidence,
+                        tokens_in=tokens_in, tokens_out=tokens_out)
+        except Exception as exc:
+            logger.debug("answer cache store skipped: %s", exc)
 
     async def get_cached_turn(
         self,
@@ -1809,6 +1882,31 @@ class ChatOrchestrator:
             db=self.db,
         )
 
+        # 5a. Buddy answer cache: same question + scope from another
+        # student reuses the answer at 0 DeepSeek tokens. Follow-ups,
+        # personal/homework/document questions never reach here
+        # (scope is None / lookup refuses follow-ups).
+        _cache_scope = self._answer_cache_scope(
+            payload, effective_content, language, extracted_intent, effective_scope)
+        _hit = await self._answer_cache_lookup(
+            _cache_scope, effective_content, _is_followup)
+        if _hit:
+            _text = _hit["answer"]
+            _cits = _hit.get("citations") or []
+            _conf = float(_hit.get("confidence") or 0.0)
+            yield f"event: meta\ndata: {json.dumps({'message_id': str(message_id), 'session_id': str(session.id), 'retrieval_confidence': _conf, 'cache': _hit.get('cache')})}\n\n"
+            for _i in range(0, len(_text), 240):  # fast chunked stream
+                yield f"event: token\ndata: {json.dumps({'delta': _text[_i:_i + 240]}, ensure_ascii=False)}\n\n"
+            for _c in _cits:
+                yield f"event: citation\ndata: {json.dumps(_c, ensure_ascii=False)}\n\n"
+            _lat = int((time.perf_counter() - start_time) * 1000)
+            yield f"event: done\ndata: {json.dumps({'tokens_in': 0, 'tokens_out': 0, 'latency_ms': _lat, 'cache': _hit.get('cache')})}\n\n"
+            await self.chat_service.save_turn(
+                session_id=session.id, student_id=student_id,
+                user_content=payload.content, assistant_content=_text,
+                citations=_cits, retrieval_confidence=_conf, language=language)
+            return
+
         # 5b. General concept question, no book reference: answer
         # directly, heading index only enriches/cites if strong.
         from core.chat.concept_index import classify_buddy_query, search_headings
@@ -1841,6 +1939,9 @@ class ChatOrchestrator:
                     user_content=payload.content, assistant_content=_text,
                     citations=_cits, retrieval_confidence=_conf, language=language)
                 await self.chat_service.record_usage(student_id, tokens=60)
+                await self._answer_cache_store(
+                    _cache_scope, effective_content, _text, _cits,
+                    max(_conf, 0.8), 700, max(30, len(_text.split()) * 2))
                 return
             # LLM unavailable: fall through to retrieval flow below.
 
@@ -2033,6 +2134,13 @@ class ChatOrchestrator:
         )
         total_toks = tokens_in_count + tokens_out_count
         await self.chat_service.record_usage(student_id, tokens=total_toks)
+        await self._answer_cache_store(
+            _cache_scope, effective_content, full_assistant_text,
+            _dedupe_citations(chunks, confidence, answer=full_assistant_text,
+                              query=effective_content,
+                              expected_class=effective_scope.get("class_level")),
+            confidence, max(tokens_in_count, 900),
+            max(tokens_out_count, len(full_assistant_text.split()) * 2))
 
         if idempotency_key:
             await self.set_cached_turn(
@@ -2401,6 +2509,33 @@ class ChatOrchestrator:
             db=self.db,
         )
 
+        # 3a. Buddy answer cache (same safe rules as streaming path).
+        _cache_scope = self._answer_cache_scope(
+            payload, effective_content, language, extracted_intent, effective_scope)
+        _hit = await self._answer_cache_lookup(
+            _cache_scope, effective_content, _is_followup)
+        if _hit:
+            _cits = _hit.get("citations") or []
+            _conf = float(_hit.get("confidence") or 0.0)
+            _, asst_msg = await self.chat_service.save_turn(
+                session_id=session.id, student_id=student_id,
+                user_content=payload.content, assistant_content=_hit["answer"],
+                citations=_cits, retrieval_confidence=_conf, language=language)
+            return ChatMessageResponse(
+                id=asst_msg.id, session_id=session.id, role="assistant",
+                content=_hit["answer"], language=language, citations=[
+                    ChatCitationItem(
+                        chunk_id=uuid.UUID(str(c["chunk_id"])),
+                        book_title=c.get("book_title", ""),
+                        chapter_title=c.get("chapter_title", ""),
+                        chapter_number=c.get("chapter_number"),
+                        printed_page=int(c.get("printed_page") or 0),
+                        score=_conf)
+                    for c in _cits],
+                retrieval_confidence=_conf, tokens_in=0, tokens_out=0,
+                latency_ms=int((time.perf_counter() - start_time) * 1000),
+                created_at=asst_msg.created_at)
+
         # 3b. General concept question, no book reference: direct
         # explanation, heading index enriches/cites only if strong.
         from core.chat.concept_index import classify_buddy_query, search_headings
@@ -2428,6 +2563,9 @@ class ChatOrchestrator:
                     user_content=payload.content, assistant_content=_text,
                     citations=_cits, retrieval_confidence=_conf, language=language)
                 await self.chat_service.record_usage(student_id, tokens=60)
+                await self._answer_cache_store(
+                    _cache_scope, effective_content, _text, _cits,
+                    max(_conf, 0.8), 700, max(30, len(_text.split()) * 2))
                 return ChatMessageResponse(
                     id=asst_msg.id, session_id=session.id, role="assistant",
                     content=_text, language=language, citations=[
@@ -2563,6 +2701,13 @@ class ChatOrchestrator:
         )
         total_toks = toks_in + toks_out
         await self.chat_service.record_usage(student_id, tokens=total_toks)
+        await self._answer_cache_store(
+            _cache_scope, effective_content, final_content,
+            _dedupe_citations(chunks, confidence, answer=final_content,
+                              query=effective_content,
+                              expected_class=effective_scope.get("class_level")),
+            confidence, max(toks_in, 900),
+            max(toks_out, len(final_content.split()) * 2))
 
         citation_items = [
             ChatCitationItem(
