@@ -1018,6 +1018,26 @@ async def block_gateway_internal_routes(path: str) -> Response:
     )
 
 
+@router.get("/hsc/meta", tags=["HSC Admission"])
+async def hsc_meta_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/hsc/notes", tags=["HSC Admission"])
+async def hsc_notes_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/hsc/notes/{note_id}", tags=["HSC Admission"])
+async def hsc_note_gateway(note_id: str, request: Request) -> Response:
+    return await forward_to_core(request)
+
+
+@router.get("/hsc/questions", tags=["HSC Admission"])
+async def hsc_questions_gateway(request: Request) -> Response:
+    return await forward_to_core(request)
+
+
 @router.get("/written-questions", tags=["Quiz"])
 async def written_questions_gateway(request: Request) -> Response:
     """Written question bank (subject/level/board filters) -> core."""
