@@ -325,7 +325,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const greeting = lang === "bn"
     ? (_hour < 12 ? "সুপ্রভাত" : _hour < 17 ? "শুভ দুপুর" : "শুভ সন্ধ্যা")
     : (_hour < 12 ? "Good morning" : _hour < 17 ? "Good afternoon" : "Good evening");
-  const firstName = (studentName || "").trim().split(/\s+/)[0] || studentName;
+  const rawFirstName = (studentName || "").trim().split(/\s+/)[0] || studentName;
+  // Demo account name is stored in Bangla; keep greeting language consistent.
+  const firstName = lang === "en" && rawFirstName === "ডেমো" ? "Demo"
+    : lang === "bn" && rawFirstName === "Demo" ? "ডেমো" : rawFirstName;
   const totalHours = Math.round((_totalMins / 60) * 10) / 10;
   const examDaysLeft = examPlan?.hours_to_next_exam !== undefined
     ? Math.max(0, Math.ceil(examPlan.hours_to_next_exam / 24)) : null;
@@ -341,8 +344,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
   buddyTargetRef.current = buddyIdx;
   const buddyShownIdx = buddyDisplayIdx === null ? buddyIdx
     : Math.max(0, Math.min(buddyDisplayIdx, pathItems.length - 1));
-  const POS: [number, number][] = [[14,84],[38,48],[62,16],[86,64],[64,252],[40,292],[16,340],[40,520]];
-  const nodePos = (i: number): [number, number] => [POS[i % 8][0], POS[i % 8][1] + Math.floor(i / 8) * 640];
+  // Phone geometry: wider x-steps + taller y-steps so 104px labels
+  // never collide (desktop spacing overlaps labels at 360-430px).
+  const isNarrowPath = pathW > 0 && pathW < 560;
+  const POS: [number, number][] = isNarrowPath
+    ? [[18,118],[50,58],[82,118],[50,238],[18,358],[50,478],[82,598],[50,718]]
+    : [[14,84],[38,48],[62,16],[86,64],[64,252],[40,292],[16,340],[40,520]];
+  const cycleH = isNarrowPath ? 780 : 640;
+  const nodePos = (i: number): [number, number] => [POS[i % 8][0], POS[i % 8][1] + Math.floor(i / 8) * cycleH];
   const pathHeight = pathItems.length ? nodePos(pathItems.length - 1)[1] + 176 : 0;
   const smooth = (pts: {x:number;y:number}[]) => {
     if (pts.length < 2) return "";
