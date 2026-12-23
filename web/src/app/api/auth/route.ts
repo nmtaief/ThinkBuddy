@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateOrigin } from "@/lib/request-security";
 
-export const maxDuration = 10;
+export const maxDuration = 30;
 import {
   getSession,
   saveSession,
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
           role: role,
           display_name: name,
         }),
-        signal: AbortSignal.timeout(8500),
+        signal: AbortSignal.timeout(25000),
       });
     } catch (fetchErr: unknown) {
       const isTimeout =

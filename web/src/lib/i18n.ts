@@ -320,8 +320,8 @@ const BN_TO_EN_PHRASES: Array<[string, string]> = [
  * fallback tasks) that arrive in Bangla regardless of the UI language.
  * Textbook chapter/question content itself is left as-is.
  */
-export function localizeText(lang: Language, text: string | null | undefined): string {
-  if (!text) return "";
+export function localizeText(lang: Language, text: unknown): string {
+  if (typeof text !== "string" || !text) return "";
   if (lang === "bn") {
     // "অর্ধবার্ষিক পরীক্ষা (Half-Yearly Exam)" -> Bangla only in Bangla UI.
     return text.replace(/\s*\([A-Za-z][^)]*\)\s*$/, "").trim() || text;

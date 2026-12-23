@@ -10,7 +10,7 @@ import {
 import { SessionUser } from "@/lib/types";
 import { GATEWAY_WAKEUP_MESSAGE_BN, isJsonResponse } from "@/lib/upstream";
 
-export const maxDuration = 10;
+export const maxDuration = 30;
 
 
 export async function POST(req: NextRequest) {
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
         "ngrok-skip-browser-warning": "1",
       },
       body: JSON.stringify({ email, password }),
-      signal: AbortSignal.timeout(8500),
+      signal: AbortSignal.timeout(25000),
     });
 
     if (backendRes.status === 429) {

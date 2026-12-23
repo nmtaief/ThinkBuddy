@@ -25,11 +25,19 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess }: EmailPas
   async function submitWithColdStartRetry(url: string, payload: Record<string, unknown>) {
     const maxAttempts = 3;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      } catch (err) {
+        if (attempt >= maxAttempts) throw err;
+        setStatusMessage(lang === "bn" ? `সার্ভার চালু হচ্ছে, আবার চেষ্টা করা হচ্ছে (${attempt}/${maxAttempts})...` : `Server is starting, retrying (${attempt}/${maxAttempts})...`);
+        await new Promise((r) => setTimeout(r, 2000 * attempt));
+        continue;
+      }
 
       if ((res.status === 503 || res.status === 504) && attempt < maxAttempts) {
         setStatusMessage(lang === "bn" ? `সার্ভার চালু হচ্ছে, আবার চেষ্টা করা হচ্ছে (${attempt}/${maxAttempts})...` : `Server is starting, retrying (${attempt}/${maxAttempts})...`);
