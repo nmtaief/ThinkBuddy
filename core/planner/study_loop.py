@@ -311,13 +311,26 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             )
             return bool(due and due <= _day)
 
-        weak_new = [
-            t
-            for t in topics
-            if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
-            in ("weak", "not_enough_data", "improving")
-            or t.get("mark") in ("not_started", "shaky")
-        ]
+        def _needs_study(t: dict[str, Any]) -> bool:
+            status = topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
+            if status == "strong":
+                # A stale setup "shaky" mark must not drag a measured
+                # strong topic back into the study pool.
+                return False
+            if t.get("last_studied"):
+                # Studied topics move to the revision ladder (+1/+3/+7/+16);
+                # they must not re-enter the study pool the next day just
+                # because answered<5 still reads "not_enough_data". Only a
+                # measured weak attempt at/after studying sends it back.
+                last_attempt = str(t.get("last_attempt_date") or "")
+                if not (last_attempt >= str(t["last_studied"]) and status == "weak"):
+                    return False
+            return status in ("weak", "not_enough_data", "improving") or t.get("mark") in (
+                "not_started",
+                "shaky",
+            )
+
+        weak_new = [t for t in topics if _needs_study(t)]
         revision = [t for t in topics if due_on(t)]
         if not revision:
             # Nothing due (new student): revision share must not collapse into
@@ -325,10 +338,17 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             revision = [
                 t
                 for t in topics
-                if t.get("mark") in ("done", "shaky")
-                or topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
-                in ("weak", "improving")
-            ] or list(topics)
+                if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)) != "strong"
+                and (
+                    t.get("mark") in ("done", "shaky")
+                    or topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
+                    in ("weak", "improving")
+                )
+            ] or [
+                t
+                for t in topics
+                if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)) != "strong"
+            ]
         quiz_pool = [
             t
             for t in topics
@@ -384,9 +404,11 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
         leftover = daily_minutes - sum(t["minutes"] for t in tasks)
         if leftover > 0 and topics:
             for kind, pool, per in (
-                ("study", weak_new or topics, 25),
-                ("quiz", quiz_pool or topics, 15),
-                ("revision", topics, 15),
+                # Never refill leftover minutes from the full topic list:
+                # that pulled studied/strong topics back into study.
+                ("study", weak_new, 25),
+                ("quiz", quiz_pool, 15),
+                ("revision", revision, 15),
             ):
                 if leftover <= 0:
                     break
@@ -497,6 +519,10 @@ def apply_attempt(
         t["revision_step"] = step
         t["revision_due"] = next_revision_date(today, step).isoformat()
     t["status"] = topic_status(float(t["score"]), int(t["answered"]))
+    if t["status"] == "strong":
+        # Measured strong clears the setup guess (shaky/not_started),
+        # otherwise the stale mark keeps resurfacing in pools/reasons.
+        t["mark"] = "done"
     return t
 
 

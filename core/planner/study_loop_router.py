@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import date, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, TypeGuard
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -115,6 +115,15 @@ def _state(row: StudentStudySettings | None) -> dict[str, Any] | None:
     if row is None:
         return None
     return (row.ai_adjustments or {}).get(STATE_KEY)
+
+
+def _is_setup(state: dict[str, Any] | None) -> TypeGuard[dict[str, Any]]:
+    """A profile edit saved before setup (group/hours only) is not a
+    setup: treating any truthy state as setup faked a routine with no
+    topics/class/exam and hid the first-login wizard."""
+    return bool(
+        state and state.get("topics") and state.get("class_level") and state.get("exam_date")
+    )
 
 
 async def _save(
@@ -271,15 +280,35 @@ async def put_setup(
         seen.add(t.id)
         seen.add(k)
         prev = old.get(t.id) or old_by_key.get(k, {})
+        # Re-setup must never regress a mark: payload defaults
+        # (not_started/shaky) used to overwrite a studied "done" or a
+        # measured-strong topic, resurrecting it in the study pool and
+        # pending checks. Keep the stronger of old/new; measured strong
+        # always clears shaky.
+        _rank = {"not_started": 0, "shaky": 1, "done": 2}
+        prev_mark = str(prev.get("mark") or "")
+        effective_mark = prev_mark if _rank.get(prev_mark, 0) > _rank[t.mark] else t.mark
+        if (
+            int(prev.get("answered") or 0) >= loop.MIN_QUESTIONS_FOR_SCORE
+            and float(prev.get("score") or 0) > 75
+        ):
+            effective_mark = "done"
         topics.append(
             {
                 **t.model_dump(),
-                "score": prev.get("score", loop.SEED_SCORE[t.mark]),
+                "mark": effective_mark,
+                "score": prev.get("score")
+                if prev.get("score") is not None
+                else loop.SEED_SCORE[effective_mark],
                 "answered": prev.get("answered", 0),
                 "correct": prev.get("correct", 0),
                 "revision_due": prev.get("revision_due"),
                 "revision_step": prev.get("revision_step", 0),
                 "last_studied": prev.get("last_studied"),
+                "last_attempt_date": prev.get("last_attempt_date"),
+                "last_attempt_score": prev.get("last_attempt_score"),
+                "last_attempt_kind": prev.get("last_attempt_kind"),
+                "status": prev.get("status"),
                 "chapter_id": t.chapter_id or prev.get("chapter_id"),
                 "concept_id": t.concept_id or prev.get("concept_id"),
             }
@@ -304,7 +333,10 @@ async def put_setup(
         "target_university": payload.target_university,
         "topics": topics,
         # Shaky subjects get a 5-question check before trusting the guess.
-        "pending_checks": sorted({t.subject for t in payload.topics if t.mark == "shaky"}),
+        # Only still-shaky, unmeasured topics need the 5-question check.
+        "pending_checks": sorted(
+            {t["subject"] for t in topics if t["mark"] == "shaky" and not t.get("answered")}
+        ),
     }
     if getattr(current_user, "is_demo", False):
         # Shared judges' demo: show the rebuilt routine, never persist a
@@ -418,6 +450,10 @@ async def patch_profile(
         state["exam_date"] = payload.exam_date.isoformat()
     if payload.focus_subjects is not None:
         state["focus_subjects"] = list(dict.fromkeys(payload.focus_subjects))[:2]
+    if _is_setup(state):
+        state.pop("profile_only", None)
+    elif state:
+        state["profile_only"] = True
     if state:
         await _save(db, row, state)
     else:
@@ -443,7 +479,7 @@ async def get_loop(
     state = _state(row)
     if getattr(current_user, "is_demo", False) and _is_thin_demo_state(state):
         return {**_payload(_demo_sample_state(), {}), "is_demo_sample": True, "stored": False}
-    if not state:
+    if not _is_setup(state):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "STUDY_LOOP_NOT_SETUP", "message": "Study loop setup not done yet."},
@@ -462,7 +498,7 @@ async def post_attempt(
     await _guard(current_user, student_id, db)
     row = await _settings(db, student_id)
     state = _state(row)
-    if not state or row is None:
+    if not _is_setup(state) or row is None:
         raise HTTPException(
             status_code=404, detail={"code": "STUDY_LOOP_NOT_SETUP", "message": "Do setup first."}
         )
@@ -517,11 +553,32 @@ async def post_studied(
     await _guard(current_user, student_id, db)
     row = await _settings(db, student_id)
     state = _state(row)
-    if not state or row is None:
+    today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
+    if getattr(current_user, "is_demo", False):
+        # Shared judges' demo: marking studied must never persist into
+        # the shared account (setup/profile/attempts already guard
+        # this; /studied was the hole that polluted the next judge).
+        demo_state = (
+            state if _is_setup(state) and not _is_thin_demo_state(state) else _demo_sample_state()
+        )
+        topics = [
+            loop.mark_studied(t, today) if t["id"] == payload.topic_id else t
+            for t in demo_state.get("topics") or []
+        ]
+        if not any(t["id"] == payload.topic_id for t in topics):
+            raise HTTPException(
+                status_code=404,
+                detail={"code": "TOPIC_NOT_FOUND", "message": "Topic not in syllabus setup."},
+            )
+        return {
+            **_payload({**demo_state, "topics": topics}, {}),
+            "is_demo_sample": True,
+            "stored": False,
+        }
+    if not _is_setup(state) or row is None:
         raise HTTPException(
             status_code=404, detail={"code": "STUDY_LOOP_NOT_SETUP", "message": "Do setup first."}
         )
-    today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
     topics, found = [], False
     for t in state.get("topics") or []:
         if t["id"] == payload.topic_id:
