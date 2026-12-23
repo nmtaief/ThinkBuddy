@@ -1532,7 +1532,7 @@ async def _forward_admin(request: Request) -> Response:
         )
     res = await forward_to_core(request)
     if res.status_code in (401, 403):
-        await RateLimiter.record_failure(fail_key)
+        await RateLimiter.record_failure(fail_key, max_consecutive_failures=10, failure_window_seconds=900)
     elif res.status_code < 400:
         await RateLimiter.record_success(fail_key)
     return res
