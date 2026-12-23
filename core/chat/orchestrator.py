@@ -830,6 +830,12 @@ def _concept_messages(content: str, language: str, matches) -> list[dict]:
     from core.chat.concept_index import heading_hint_text
 
     hint = heading_hint_text(matches or [])
+    if not hint:
+        try:
+            from core.hsc.router import hsc_heading_hint
+            hint = hsc_heading_hint(content)
+        except Exception:
+            hint = ""
     hint_line = (
         f"Textbook location found in the heading index: {hint}. You may end with ONE short "
         "line naming that book/chapter/page exactly as given, nothing more. "

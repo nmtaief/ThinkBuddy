@@ -76,7 +76,7 @@ def shard_class(class_level: int | None) -> int | None:
     """Class 10 shares the 9-10 SSC books: it reads the class 9 shard."""
     if class_level is None:
         return None
-    return 9 if class_level >= 9 else class_level
+    return 9 if 9 <= class_level <= 10 else class_level
 
 
 def load_manifest() -> dict[str, Any]:
@@ -237,7 +237,7 @@ def meta_payload(class_level: int | None) -> dict[str, Any]:
         "by_class": manifest.get("by_class") or {},
         "class_labels": manifest.get("class_labels") or {},
         "shared_class_note": manifest.get("shared_class_note"),
-        "classes": [6, 7, 8, 9, 10],
+        "classes": [6, 7, 8, 9, 10, 11, 12, 13],
         "subjects_by_class": subjects_by_class,
         # Filter structure (subject -> chapters -> parts) for one class
         # only, so the meta payload stays small.
@@ -365,7 +365,7 @@ def sample_note_excerpts(class_level: int = 9,
 @router.get("/study-notes/meta", response_model=dict[str, Any])
 async def study_notes_meta(
     current_user: Annotated[User, Depends(get_current_user)],
-    class_level: int | None = Query(None, ge=6, le=10),
+    class_level: int | None = Query(None, ge=6, le=13),
 ) -> dict[str, Any]:
     """Coverage + filter structure; defaults to the student's own class."""
     is_demo = bool(getattr(current_user, "is_demo", False))
@@ -379,7 +379,7 @@ async def study_notes_meta(
 @router.get("/study-notes", response_model=dict[str, Any])
 async def list_study_notes(
     current_user: Annotated[User, Depends(get_current_user)],
-    class_level: int | None = Query(None, ge=6, le=10),
+    class_level: int | None = Query(None, ge=6, le=13),
     class_alias: int | None = Query(None, ge=6, le=10, alias="class"),
     subject: str | None = None,
     chapter: str | None = None,
@@ -390,6 +390,14 @@ async def list_study_notes(
 ) -> dict[str, Any]:
     """Browse/filter note summaries only (never full markdown)."""
     effective = class_level or class_alias
+    if effective is not None and effective >= 11:
+        from core.hsc.router import hsc_notes
+        rows = hsc_notes(effective, subject, q)
+        items = [{k: v for k, v in n.items() if k != "markdown"}
+                 for n in rows[offset:offset + limit]]
+        return {"total": len(rows), "items": items, "limit": limit,
+                "offset": offset, "class_level": effective,
+                "shard_class": effective}
     rows = filter_summaries(effective, subject, chapter, part, q)
     items = [{k: v for k, v in s.items() if k != "markdown"}
              for s in rows[offset:offset + limit]]
@@ -404,6 +412,11 @@ async def get_study_note(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
     """One full note (markdown + source pages); shard decoded lazily."""
+    if note_id.startswith("hsc-note-"):
+        from core.hsc.router import load_hsc
+        for _n in load_hsc().get("notes", []):
+            if _n.get("id") == note_id:
+                return {**_n, "version": 1}
     note = await run_in_threadpool(get_note, note_id)
     if note is None:
         raise HTTPException(

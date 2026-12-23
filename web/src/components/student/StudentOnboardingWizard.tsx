@@ -957,7 +957,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                   {lang === "bn" ? "কোন শ্রেণিতে পড়ো?" : "Select Your Class"}
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                  {[6, 7, 8, 9, 10].map((cls) => (
+                  {[6, 7, 8, 9, 10, 11, 12, 13].map((cls) => (
                     <button
                       key={cls}
                       type="button"
@@ -968,7 +968,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                           : "border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700"
                       }`}
                     >
-                      {lang === "bn" ? `${cls}ম শ্রেণি` : `Class ${cls}`}
+                      {cls === 13 ? (lang === "bn" ? "ভর্তি" : "Admission") : lang === "bn" ? `${cls}ম শ্রেণি` : `Class ${cls}`}
                     </button>
                   ))}
                 </div>

@@ -26,7 +26,7 @@ import {
 } from "@/lib/study-notes";
 
 const PAGE_SIZE = 20;
-const CLASS_OPTIONS = [6, 7, 8, 9, 10];
+const CLASS_OPTIONS = [6, 7, 8, 9, 10, 11, 12, 13];
 
 export default function StudyNotesBrowser({
   lang = "bn",
@@ -229,7 +229,7 @@ export default function StudyNotesBrowser({
         >
           {CLASS_OPTIONS.map((c) => (
             <option key={c} value={c}>
-              {bn ? `শ্রেণি ${fmtNum(lang, c)}` : `Class ${c}`}
+              {c === 13 ? (bn ? "ভর্তি (Admission)" : "Admission") : bn ? `শ্রেণি ${fmtNum(lang, c)}` : `Class ${c}`}
               {c === 9 ? " (9–10)" : c === 10 ? (bn ? " (৯–১০ বই)" : " (9–10 books)") : ""}
             </option>
           ))}

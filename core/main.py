@@ -280,6 +280,7 @@ from core.revision.daily_notes import router as daily_notes_router  # noqa: E402
 from core.revision.revision_cards import router as revision_cards_router  # noqa: E402
 from core.revision.study_notes import router as study_notes_router  # noqa: E402
 from core.voice.router import router as voice_router  # noqa: E402
+from core.hsc.router import router as hsc_router  # noqa: E402
 
 internal_routers = [
     auth_router,
@@ -308,6 +309,7 @@ internal_routers = [
     admin_router,
     audit_router,
     voice_router,
+    hsc_router,
 ]
 
 

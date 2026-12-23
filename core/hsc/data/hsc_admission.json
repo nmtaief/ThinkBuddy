@@ -1,0 +1,3729 @@
+{
+ "version": 1,
+ "generated": "2026-12-23",
+ "provenance": "Original ThinkBuddy content. Chapter/topic names are syllabus facts from NCTB curriculum and official admission circulars (DU/GST/medical/BUET, verify yearly). No private HSC author book text, no Udvash/ACS/guide questions or solutions copied. Old admission questions used only as pattern/topic reference for original variants.",
+ "sources": [
+  "NCTB curriculum/syllabus (nctb.gov.bd)",
+  "GST admission prospectus (gstadmission.ac.bd)",
+  "BMDC/DGME medical admission policy",
+  "DU admission circular",
+  "BUET admission circular"
+ ],
+ "papers": {
+  "compulsory": {
+   "bangla_1": [
+    "অপরিচিতা",
+    "বিলাসী",
+    "আমার পথ",
+    "মানব-কল্যাণ",
+    "মাসি-পিসি",
+    "বায়ান্নর দিনগুলো",
+    "রেইনকোট",
+    "সোনার তরী",
+    "বিদ্রোহী",
+    "প্রতিদান",
+    "তাহারেই পড়ে মনে",
+    "আঠারো বছর বয়স",
+    "ফেব্রুয়ারি ১৯৬৯",
+    "আমি কিংবদন্তির কথা বলছি",
+    "নূরলদীনের কথা মনে পড়ে যায়",
+    "ছবি",
+    "লালসালু (উপন্যাস)",
+    "সিরাজউদ্দৌলা (নাটক)"
+   ],
+   "bangla_2": [
+    "বাংলা উচ্চারণের নিয়ম",
+    "বাংলা বানানের নিয়ম",
+    "ব্যাকরণিক শব্দশ্রেণি",
+    "বাংলা শব্দ গঠন",
+    "বাক্যতত্ত্ব",
+    "অপপ্রয়োগ ও শুদ্ধ প্রয়োগ",
+    "পারিভাষিক শব্দ",
+    "অনুবাদ",
+    "দিনলিপি",
+    "প্রতিবেদন",
+    "বৈদ্যুতিন চিঠি",
+    "ভাবসম্প্রসারণ",
+    "সারাংশ ও সারমর্ম",
+    "সংলাপ",
+    "ক্ষুদে গল্প"
+   ],
+   "english_1": [
+    "People and Institutions Making History",
+    "Traffic Education",
+    "Etiquette and Manners",
+    "Human Relationships",
+    "Adolescence",
+    "Path to Higher Education",
+    "Human Rights",
+    "Environment and Nature",
+    "Myths and Literature",
+    "Dreams",
+    "Diaspora",
+    "Peace and Conflict"
+   ],
+   "english_2": [
+    "Grammar: articles and prepositions",
+    "Grammar: verb forms and tense",
+    "Grammar: sentence transformation",
+    "Grammar: narration",
+    "Grammar: modifiers and connectors",
+    "Vocabulary: synonyms antonyms",
+    "Comprehension",
+    "Paragraph writing",
+    "Composition and email",
+    "Completing sentences",
+    "Right form of verbs",
+    "Punctuation"
+   ],
+   "ict": [
+    "Information and Communication Technology: World and Bangladesh Perspective",
+    "Communication Systems and Networking",
+    "Number Systems and Digital Devices",
+    "Introduction to Web Design and HTML",
+    "Programming Language",
+    "Database Management System"
+   ]
+  },
+  "science": {
+   "physics_1": [
+    "Physical World and Measurement",
+    "Vector",
+    "Dynamics",
+    "Newtonian Mechanics",
+    "Work Energy and Power",
+    "Gravitation and Gravity",
+    "Structural Properties of Matter",
+    "Periodic Motion",
+    "Waves",
+    "Ideal Gas and Kinetic Theory of Gases"
+   ],
+   "physics_2": [
+    "Thermodynamics",
+    "Static Electricity",
+    "Current Electricity",
+    "Magnetic Effects of Current and Magnetism",
+    "Electromagnetic Induction and Alternating Current",
+    "Geometrical Optics",
+    "Physical Optics",
+    "Introduction to Modern Physics",
+    "Atomic Model and Nuclear Physics",
+    "Semiconductor and Electronics",
+    "Astronomy"
+   ],
+   "chemistry_1": [
+    "Safe Use of Laboratory",
+    "Qualitative Chemistry",
+    "Periodic Properties of Elements and Chemical Bonding",
+    "Chemical Change",
+    "Vocational Chemistry"
+   ],
+   "chemistry_2": [
+    "Environmental Chemistry",
+    "Organic Chemistry",
+    "Quantitative Chemistry",
+    "Electrochemistry",
+    "Economic Chemistry"
+   ],
+   "biology_1": [
+    "Cell and Its Structure",
+    "Cell Division",
+    "Cell Chemistry",
+    "Micro-organisms",
+    "Algae and Fungi",
+    "Bryophyta and Pteridophyta",
+    "Gymnosperms and Angiosperms",
+    "Tissue and Tissue System",
+    "Plant Physiology",
+    "Plant Reproduction",
+    "Biotechnology",
+    "Environment Distribution and Conservation of Organisms"
+   ],
+   "biology_2": [
+    "Human Anatomy: Coordination and Control",
+    "Human Anatomy: Locomotion and Movement",
+    "Human Anatomy: Digestion and Absorption",
+    "Human Anatomy: Blood and Circulation",
+    "Human Anatomy: Respiration and Breathing",
+    "Human Anatomy: Waste and Excretion",
+    "Human Anatomy: Locomotion",
+    "Coordination",
+    "Human Body Defence",
+    "Genetics and Evolution"
+   ],
+   "higher_math_1": [
+    "Matrices and Determinants",
+    "Vector",
+    "Straight Lines",
+    "Circle",
+    "Permutation and Combination",
+    "Trigonometric Ratios",
+    "Trigonometric Ratios of Associated Angles",
+    "Functions and Graph of Functions",
+    "Differentiation",
+    "Integration"
+   ],
+   "higher_math_2": [
+    "Real Numbers and Inequalities",
+    "Linear Programming",
+    "Complex Numbers",
+    "Polynomials and Polynomial Equations",
+    "Binomial Expansion",
+    "Conics",
+    "Inverse Trigonometric Functions and Trigonometric Equations",
+    "Statics",
+    "Motion of Particles in a Plane",
+    "Measures of Dispersion and Probability"
+   ]
+  },
+  "commerce": {
+   "accounting_1": [
+    "Introduction to Accounting",
+    "Accounting Books",
+    "Bank Reconciliation Statement",
+    "Trial Balance",
+    "Financial Statements",
+    "Receivables",
+    "Tangible and Intangible Assets",
+    "Depreciation",
+    "Incomplete Records"
+   ],
+   "accounting_2": [
+    "Partnership Business",
+    "Company Formation",
+    "Company Capital",
+    "Financial Statement Analysis",
+    "Cash Flow Statement",
+    "Management Accounting",
+    "Cost Accounting",
+    "Ratio Analysis"
+   ],
+   "finance_1": [
+    "Finance and Business Finance",
+    "Sources of Finance",
+    "Time Value of Money",
+    "Financial Markets",
+    "Bonds and Stocks",
+    "Capital Budgeting",
+    "Cost of Capital",
+    "Working Capital Management"
+   ],
+   "finance_2": [
+    "Banking System",
+    "Central Bank",
+    "Commercial Bank",
+    "Banking Services",
+    "Insurance Principles",
+    "Life Insurance",
+    "Fire and Marine Insurance",
+    "Banking Law"
+   ],
+   "business_org_1": [
+    "Business Environment",
+    "Business Organisation Forms",
+    "Partnership",
+    "Joint Stock Company",
+    "Co-operative Society",
+    "State Enterprise",
+    "Trade and Commerce"
+   ],
+   "business_org_2": [
+    "Management Concepts",
+    "Planning",
+    "Organising",
+    "Staffing",
+    "Directing and Leadership",
+    "Motivation",
+    "Controlling",
+    "Business Ethics"
+   ]
+  },
+  "arts": {
+   "economics_1": [
+    "Introduction to Economics",
+    "Consumer and Producer Behaviour",
+    "Production",
+    "Market",
+    "Labour Market",
+    "Capital",
+    "Land and Organisation",
+    "Money and Banking"
+   ],
+   "economics_2": [
+    "National Income",
+    "Employment and Unemployment",
+    "Inflation",
+    "International Trade",
+    "Public Finance",
+    "Economic Development of Bangladesh",
+    "Agriculture and Industry of Bangladesh",
+    "Population and Human Resources"
+   ],
+   "civics_1": [
+    "Introduction to Civics and Good Governance",
+    "Citizenship",
+    "Constitution",
+    "Government Organs",
+    "Local Government",
+    "Political Parties",
+    "Elections",
+    "Human Rights"
+   ],
+   "civics_2": [
+    "British Rule and Partition",
+    "Language Movement",
+    "Liberation War",
+    "Constitution of Bangladesh",
+    "Government of Bangladesh",
+    "Judiciary",
+    "Administration",
+    "Foreign Policy of Bangladesh"
+   ],
+   "logic_1": [
+    "Introduction to Logic",
+    "Language and Logic",
+    "Terms and Definition",
+    "Proposition",
+    "Inference",
+    "Syllogism",
+    "Fallacies"
+   ],
+   "sociology_1": [
+    "Introduction to Sociology",
+    "Culture",
+    "Socialisation",
+    "Social Institutions",
+    "Social Stratification",
+    "Social Change",
+    "Research Methods"
+   ]
+  }
+ },
+ "tracks": [
+  {
+   "id": "medical",
+   "name": "Medical / Dental (MBBS-BDS)",
+   "marks": {
+    "biology": 30,
+    "chemistry": 25,
+    "physics": 15,
+    "english": 15,
+    "gk_aptitude": 15
+   },
+   "total": 100,
+   "minutes": 75,
+   "negative": 0.25,
+   "source": "BMDC/DGME admission policy (verify current circular)"
+  },
+  {
+   "id": "gst",
+   "name": "GST Cluster",
+   "marks": {
+    "unit_a": "Physics 25, Chemistry 25 + two of Math/Biology/Bangla/English 25 each",
+    "unit_b": "Bangla 35, English 35, GK 30",
+    "unit_c": "Accounting 35, Business Organisation 35, Bangla 15, English 15"
+   },
+   "total": 100,
+   "minutes": 60,
+   "negative": 0.25,
+   "source": "GST admission prospectus (verify current circular)"
+  },
+  {
+   "id": "du",
+   "name": "University of Dhaka",
+   "marks": {
+    "note": "Science/Humanities/Business units, MCQ + written, GPA component"
+   },
+   "source": "DU admission circular (verify current circular)"
+  },
+  {
+   "id": "buet",
+   "name": "BUET / CKRUET",
+   "marks": {
+    "note": "Pre-selection MCQ + written Physics Chemistry Math"
+   },
+   "source": "BUET/CKRUET admission circular (verify current circular)"
+  }
+ ],
+ "notes": [
+  {
+   "id": "hsc-note-001",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "physics",
+   "chapter": "Vector",
+   "part": "Dot and cross product",
+   "title": "Dot and cross product",
+   "markdown": "# Dot and cross product\n\n**Key fact:** A·B = AB cosθ; |A×B| = AB sinθ\n\n## Explanation (our own words)\nDot product gives a scalar and measures how much two vectors point the same way. Cross product gives a vector perpendicular to both.\n\n## Example\nPerpendicular vectors: dot product is zero.\n\n## Common mistake\nUsing sin for dot product.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-002",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "physics",
+   "chapter": "Newtonian Mechanics",
+   "part": "Momentum and impulse",
+   "title": "Momentum and impulse",
+   "markdown": "# Momentum and impulse\n\n**Key fact:** Impulse J = Δp = FΔt\n\n## Explanation (our own words)\nA force acting for a time changes momentum. Spreading the same impulse over a longer time lowers the average force.\n\n## Example\nAirbags increase stopping time, reducing force on the passenger.\n\n## Common mistake\nThinking momentum is conserved only in elastic collisions.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-003",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "physics",
+   "chapter": "Work Energy and Power",
+   "part": "Work-energy theorem",
+   "title": "Work-energy theorem",
+   "markdown": "# Work-energy theorem\n\n**Key fact:** W_net = ΔK = ½mv² − ½mu²\n\n## Explanation (our own words)\nNet work done on a body equals its change in kinetic energy, whatever the path.\n\n## Example\nA 2 kg body speeds from 3 to 5 m/s: ΔK = 25−9 = 16 J.\n\n## Common mistake\nCounting only one force instead of net work.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-004",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "physics",
+   "chapter": "Thermodynamics",
+   "part": "First law",
+   "title": "First law",
+   "markdown": "# First law\n\n**Key fact:** ΔU = Q − W (work done by system)\n\n## Explanation (our own words)\nHeat added to a gas either raises internal energy or leaves as work done by the gas.\n\n## Example\nIn an adiabatic expansion Q=0, so ΔU = −W: the gas cools.\n\n## Common mistake\nSign confusion for work done on vs by the system.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-005",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "physics",
+   "chapter": "Current Electricity",
+   "part": "Kirchhoff laws",
+   "title": "Kirchhoff laws",
+   "markdown": "# Kirchhoff laws\n\n**Key fact:** ΣI = 0 at a junction; ΣV = 0 around a loop\n\n## Explanation (our own words)\nCharge conservation gives the junction rule; energy conservation gives the loop rule.\n\n## Example\nTwo currents 2 A and 3 A enter a junction, so 5 A leaves.\n\n## Common mistake\nApplying loop rule without consistent sign direction.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-006",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "physics",
+   "chapter": "Semiconductor and Electronics",
+   "part": "Logic gates",
+   "title": "Logic gates",
+   "markdown": "# Logic gates\n\n**Key fact:** NAND = NOT AND; NOR = NOT OR\n\n## Explanation (our own words)\nNAND and NOR are universal gates: any logic function can be built from either alone.\n\n## Example\nTwo NAND gates can make an AND gate.\n\n## Common mistake\nCalling OR a universal gate.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-007",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "chemistry",
+   "chapter": "Periodic Properties",
+   "part": "Ionisation energy trend",
+   "title": "Ionisation energy trend",
+   "markdown": "# Ionisation energy trend\n\n**Key fact:** IE generally increases across a period, decreases down a group\n\n## Explanation (our own words)\nAcross a period nuclear charge rises and radius shrinks, holding electrons tighter.\n\n## Example\nNa < Mg < Al roughly, with small exceptions.\n\n## Common mistake\nIgnoring exceptions like Be > B.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-008",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "chemistry",
+   "chapter": "Chemical Change",
+   "part": "pH and buffer",
+   "title": "pH and buffer",
+   "markdown": "# pH and buffer\n\n**Key fact:** pH = −log[H⁺]; buffer resists pH change\n\n## Explanation (our own words)\nA buffer is a weak acid/base with its conjugate partner; added H⁺ or OH⁻ is absorbed.\n\n## Example\nBlood pH is kept near 7.4 by bicarbonate buffer.\n\n## Common mistake\nThinking buffer keeps pH exactly constant forever.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-009",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "chemistry",
+   "chapter": "Organic Chemistry",
+   "part": "Isomerism",
+   "title": "Isomerism",
+   "markdown": "# Isomerism\n\n**Key fact:** Same molecular formula, different structure = isomers\n\n## Explanation (our own words)\nStructural isomers differ in bonding order; stereoisomers differ in spatial arrangement.\n\n## Example\nButane and isobutane are chain isomers.\n\n## Common mistake\nCalling allotropes isomers.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-010",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "chemistry",
+   "chapter": "Electrochemistry",
+   "part": "Faraday law",
+   "title": "Faraday law",
+   "markdown": "# Faraday law\n\n**Key fact:** m = (M × I × t)/(nF), F = 96500 C/mol\n\n## Explanation (our own words)\nMass deposited is proportional to charge passed and inversely to electrons per ion.\n\n## Example\nDoubling current for same time doubles deposited mass.\n\n## Common mistake\nForgetting n, electrons per ion.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-011",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "chemistry",
+   "chapter": "Quantitative Chemistry",
+   "part": "Molarity dilution",
+   "title": "Molarity dilution",
+   "markdown": "# Molarity dilution\n\n**Key fact:** M₁V₁ = M₂V₂\n\n## Explanation (our own words)\nDilution adds solvent, moles of solute stay the same.\n\n## Example\n100 mL of 1 M diluted to 500 mL gives 0.2 M.\n\n## Common mistake\nUsing volumes in different units.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-012",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "chemistry",
+   "chapter": "Qualitative Chemistry",
+   "part": "Flame test colours",
+   "title": "Flame test colours",
+   "markdown": "# Flame test colours\n\n**Key fact:** Na yellow, K lilac, Ca brick-red, Cu green-blue\n\n## Explanation (our own words)\nExcited electrons fall back and emit characteristic colours.\n\n## Example\nA persistent yellow flame suggests sodium.\n\n## Common mistake\nConfusing potassium lilac with calcium brick-red.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-013",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "biology",
+   "chapter": "Cell and Its Structure",
+   "part": "Mitochondria and ATP",
+   "title": "Mitochondria and ATP",
+   "markdown": "# Mitochondria and ATP\n\n**Key fact:** Mitochondria produce most ATP by aerobic respiration\n\n## Explanation (our own words)\nThe inner membrane folds (cristae) increase surface for respiration enzymes.\n\n## Example\nMuscle cells have many mitochondria.\n\n## Common mistake\nSaying ATP is made only in mitochondria (glycolysis is cytoplasmic).\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-014",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "biology",
+   "chapter": "Cell Division",
+   "part": "Meiosis",
+   "title": "Meiosis",
+   "markdown": "# Meiosis\n\n**Key fact:** Meiosis halves chromosome number: 2n → n\n\n## Explanation (our own words)\nTwo divisions with one DNA replication create genetic variation by crossing over.\n\n## Example\nHuman gametes carry 23 chromosomes.\n\n## Common mistake\nThinking meiosis produces identical cells.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-015",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "biology",
+   "chapter": "Blood and Circulation",
+   "part": "Human heart",
+   "title": "Human heart",
+   "markdown": "# Human heart\n\n**Key fact:** Right side: deoxygenated; left side: oxygenated blood\n\n## Explanation (our own words)\nDouble circulation separates pulmonary and systemic circuits.\n\n## Example\nLeft ventricle wall is thickest for systemic pressure.\n\n## Common mistake\nSwapping left and right sides.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-016",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "biology",
+   "chapter": "Genetics and Evolution",
+   "part": "Mendel monohybrid",
+   "title": "Mendel monohybrid",
+   "markdown": "# Mendel monohybrid\n\n**Key fact:** Aa × Aa → genotype 1:2:1, phenotype 3:1\n\n## Explanation (our own words)\nSegregation of alleles in gametes gives the classic ratios.\n\n## Example\nTall × tall heterozygotes can give dwarf offspring.\n\n## Common mistake\nExpecting 3:1 in every small family.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-017",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "biology",
+   "chapter": "Plant Physiology",
+   "part": "Photosynthesis factors",
+   "title": "Photosynthesis factors",
+   "markdown": "# Photosynthesis factors\n\n**Key fact:** Rate limited by light, CO₂ or temperature (limiting factor)\n\n## Explanation (our own words)\nThe factor in shortest supply caps the rate; raising others alone does not help.\n\n## Example\nIn dim light, extra CO₂ barely raises rate.\n\n## Common mistake\nThinking more light always means more photosynthesis.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-018",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "biology",
+   "chapter": "Human Body Defence",
+   "part": "Antibody and antigen",
+   "title": "Antibody and antigen",
+   "markdown": "# Antibody and antigen\n\n**Key fact:** Antibodies are proteins made by B-lymphocytes\n\n## Explanation (our own words)\nEach antibody binds a specific antigen; memory cells speed the second response.\n\n## Example\nVaccines train memory cells without full disease.\n\n## Common mistake\nSaying antibiotics work on viruses.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-019",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "higher_math",
+   "chapter": "Matrices and Determinants",
+   "part": "Inverse matrix",
+   "title": "Inverse matrix",
+   "markdown": "# Inverse matrix\n\n**Key fact:** A⁻¹ exists iff det(A) ≠ 0\n\n## Explanation (our own words)\nA singular matrix (det 0) has no inverse.\n\n## Example\n[[1,2],[2,4]] has det 0, no inverse.\n\n## Common mistake\nTrying to invert a singular matrix.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-020",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "higher_math",
+   "chapter": "Differentiation",
+   "part": "Chain rule",
+   "title": "Chain rule",
+   "markdown": "# Chain rule\n\n**Key fact:** d/dx f(g(x)) = f′(g(x))·g′(x)\n\n## Explanation (our own words)\nDifferentiate the outer function, then multiply by derivative of the inner.\n\n## Example\nd/dx sin(x²) = cos(x²)·2x.\n\n## Common mistake\nForgetting inner derivative.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-021",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "higher_math",
+   "chapter": "Integration",
+   "part": "Definite integral",
+   "title": "Definite integral",
+   "markdown": "# Definite integral\n\n**Key fact:** ∫ₐᵇ f(x)dx = F(b) − F(a)\n\n## Explanation (our own words)\nDefinite integral is signed area under the curve between limits.\n\n## Example\n∫₀¹ x dx = ½.\n\n## Common mistake\nForgetting +c matters only for indefinite integrals.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-022",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "higher_math",
+   "chapter": "Complex Numbers",
+   "part": "Modulus and argument",
+   "title": "Modulus and argument",
+   "markdown": "# Modulus and argument\n\n**Key fact:** |a+bi| = √(a²+b²)\n\n## Explanation (our own words)\nComplex numbers plot on Argand plane; modulus is distance from origin.\n\n## Example\n|3+4i| = 5.\n\n## Common mistake\nAdding a+b for modulus.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-023",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "higher_math",
+   "chapter": "Probability",
+   "part": "Independent events",
+   "title": "Independent events",
+   "markdown": "# Independent events\n\n**Key fact:** P(A∩B) = P(A)·P(B) if independent\n\n## Explanation (our own words)\nIndependent events do not affect each other's probability.\n\n## Example\nTwo fair coin tosses: P(HH)=¼.\n\n## Common mistake\nMultiplying probabilities of dependent events blindly.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-024",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "higher_math",
+   "chapter": "Conics",
+   "part": "Parabola",
+   "title": "Parabola",
+   "markdown": "# Parabola\n\n**Key fact:** y² = 4ax: focus (a,0), directrix x = −a\n\n## Explanation (our own words)\nA parabola is equidistant from focus and directrix.\n\n## Example\ny²=8x has focus (2,0).\n\n## Common mistake\nConfusing a with 4a.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-025",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "ict",
+   "chapter": "Number Systems",
+   "part": "Binary conversion",
+   "title": "Binary conversion",
+   "markdown": "# Binary conversion\n\n**Key fact:** (1011)₂ = 11₁₀\n\n## Explanation (our own words)\nEach binary digit is a power of two: 8+0+2+1.\n\n## Example\n(1111)₂ = 15.\n\n## Common mistake\nReading binary as decimal.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-026",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "ict",
+   "chapter": "Digital Devices",
+   "part": "Logic gate truth",
+   "title": "Logic gate truth",
+   "markdown": "# Logic gate truth\n\n**Key fact:** AND output 1 only when all inputs 1\n\n## Explanation (our own words)\nOR needs any 1; NOT flips; XOR needs inputs different.\n\n## Example\n1 AND 0 = 0; 1 OR 0 = 1.\n\n## Common mistake\nConfusing AND with OR.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-027",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "ict",
+   "chapter": "Programming Language",
+   "part": "Loop basics",
+   "title": "Loop basics",
+   "markdown": "# Loop basics\n\n**Key fact:** for/while repeat a block while condition holds\n\n## Explanation (our own words)\nLoops avoid repeating code; update the control variable to avoid infinite loop.\n\n## Example\nSumming 1..100 with a loop.\n\n## Common mistake\nForgetting to update loop variable.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-028",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "ict",
+   "chapter": "Database Management System",
+   "part": "Primary key",
+   "title": "Primary key",
+   "markdown": "# Primary key\n\n**Key fact:** Primary key uniquely identifies each row\n\n## Explanation (our own words)\nNo duplicates, no null in primary key.\n\n## Example\nStudent ID as primary key.\n\n## Common mistake\nUsing a name that can repeat as key.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-029",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "ict",
+   "chapter": "Communication Systems",
+   "part": "Bandwidth and topology",
+   "title": "Bandwidth and topology",
+   "markdown": "# Bandwidth and topology\n\n**Key fact:** Star topology: all nodes connect to central device\n\n## Explanation (our own words)\nBus, ring, star and mesh differ in wiring and failure impact.\n\n## Example\nStar failure of one cable affects one node.\n\n## Common mistake\nThinking mesh is cheapest.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-030",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "ict",
+   "chapter": "Web Design and HTML",
+   "part": "HTML basics",
+   "title": "HTML basics",
+   "markdown": "# HTML basics\n\n**Key fact:** HTML structures content with tags; CSS styles it\n\n## Explanation (our own words)\nHeadings, paragraphs, links and images are HTML elements.\n\n## Example\n<a href> makes a link.\n\n## Common mistake\nCalling HTML a programming language.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-031",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "bangla",
+   "chapter": "ব্যাকরণ",
+   "part": "সমাস",
+   "title": "সমাস",
+   "markdown": "# সমাস\n\n**Key fact:** সমাসে পূর্বপদ ও পরপদ মিলে নতুন শব্দ হয়\n\n## Explanation (our own words)\nদ্বন্দ্ব, কর্মধারয়, তৎপুরুষ, বহুব্রীহি, অব্যয়ীভাব, দ্বিগু—ব্যাসবাক্য দেখে চিনতে হয়।\n\n## Example\nহাতে-কলমে = অলুক দ্বন্দ্ব।\n\n## Common mistake\nব্যাসবাক্য না ভেঙে সমাস নির্ণয়।\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-032",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "bangla",
+   "chapter": "ব্যাকরণ",
+   "part": "কারক",
+   "title": "কারক",
+   "markdown": "# কারক\n\n**Key fact:** ক্রিয়ার সঙ্গে নামপদের সম্পর্কই কারক\n\n## Explanation (our own words)\nকর্তা, কর্ম, করণ, সম্প্রদান, অপাদান, অধিকরণ—বিভক্তি ও অর্থ দুটোই দেখতে হয়।\n\n## Example\n‘গাছ থেকে পাতা পড়ে’—অপাদান।\n\n## Common mistake\nশুধু বিভক্তি দেখে কারক ধরা।\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-033",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "bangla",
+   "chapter": "সাহিত্য",
+   "part": "লালসালু",
+   "title": "লালসালু",
+   "markdown": "# লালসালু\n\n**Key fact:** লালসালু: সৈয়দ ওয়ালীউল্লাহ\n\n## Explanation (our own words)\nমজিদের ধর্মব্যবসা ও গ্রামের মানুষের অন্ধবিশ্বাস উপন্যাসের কেন্দ্র।\n\n## Example\nমহব্বতনগর গ্রামে মজিদের মাজার-কেন্দ্রিক ক্ষমতা।\n\n## Common mistake\nলেখক ও চরিত্র গুলিয়ে ফেলা।\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-034",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "english",
+   "chapter": "Grammar",
+   "part": "Subject-verb agreement",
+   "title": "Subject-verb agreement",
+   "markdown": "# Subject-verb agreement\n\n**Key fact:** Singular subject → singular verb\n\n## Explanation (our own words)\nIgnore phrases between subject and verb; 'each/every' take singular.\n\n## Example\nEach of the students has a book.\n\n## Common mistake\nMatching verb to nearest noun.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-035",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "english",
+   "chapter": "Grammar",
+   "part": "Narration",
+   "title": "Narration",
+   "markdown": "# Narration\n\n**Key fact:** Reported speech shifts tense back\n\n## Explanation (our own words)\nPresent becomes past, 'now' becomes 'then', pronouns change by speaker.\n\n## Example\nHe said, 'I am busy' → He said that he was busy.\n\n## Common mistake\nForgetting pronoun change.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-036",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "english",
+   "chapter": "Grammar",
+   "part": "Conditionals",
+   "title": "Conditionals",
+   "markdown": "# Conditionals\n\n**Key fact:** If + past perfect, would have + past participle\n\n## Explanation (our own words)\nThird conditional talks about unreal past.\n\n## Example\nIf I had studied, I would have passed.\n\n## Common mistake\nMixing would in the if-clause.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-037",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "accounting",
+   "chapter": "Trial Balance",
+   "part": "Trial balance",
+   "title": "Trial balance",
+   "markdown": "# Trial balance\n\n**Key fact:** Trial balance checks arithmetical accuracy of ledger\n\n## Explanation (our own words)\nDebit and credit totals must agree; agreement does not prove no errors.\n\n## Example\nOmission error does not break trial balance.\n\n## Common mistake\nThinking agreed trial balance means error-free.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-038",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "accounting",
+   "chapter": "Depreciation",
+   "part": "Straight line depreciation",
+   "title": "Straight line depreciation",
+   "markdown": "# Straight line depreciation\n\n**Key fact:** Depreciation = (Cost − Scrap value)/Useful life\n\n## Explanation (our own words)\nEqual charge every year under straight-line method.\n\n## Example\nCost 1,00,000, scrap 10,000, life 9 years → 10,000/year.\n\n## Common mistake\nForgetting scrap value.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-039",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "accounting",
+   "chapter": "Ratio Analysis",
+   "part": "Current ratio",
+   "title": "Current ratio",
+   "markdown": "# Current ratio\n\n**Key fact:** Current ratio = Current assets / Current liabilities\n\n## Explanation (our own words)\nMeasures short-term liquidity; around 2:1 is a common benchmark.\n\n## Example\nCA 4 lakh, CL 2 lakh → 2:1.\n\n## Common mistake\nUsing total assets instead of current.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-040",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "finance",
+   "chapter": "Time Value of Money",
+   "part": "Future value",
+   "title": "Future value",
+   "markdown": "# Future value\n\n**Key fact:** FV = PV(1+r)ⁿ\n\n## Explanation (our own words)\nMoney today grows with compound interest over time.\n\n## Example\n1,000 taka at 10% for 2 years → 1,210.\n\n## Common mistake\nUsing simple interest formula for compounding.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-041",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "finance",
+   "chapter": "Banking",
+   "part": "Central bank",
+   "title": "Central bank",
+   "markdown": "# Central bank\n\n**Key fact:** Bangladesh Bank is the central bank\n\n## Explanation (our own words)\nIt issues currency, controls monetary policy and supervises banks.\n\n## Example\nRepo rate changes affect money supply.\n\n## Common mistake\nCalling a commercial bank central bank.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-042",
+   "class_level": 11,
+   "level": "class-11",
+   "subject": "economics",
+   "chapter": "Market",
+   "part": "Demand law",
+   "title": "Demand law",
+   "markdown": "# Demand law\n\n**Key fact:** Price ↑ → quantity demanded ↓ (other things equal)\n\n## Explanation (our own words)\nDemand curve slopes downward; exceptions are rare (Giffen/Veblen).\n\n## Example\nRice price rises, households buy less rice.\n\n## Common mistake\nConfusing movement along curve with shift.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-043",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "economics",
+   "chapter": "National Income",
+   "part": "GDP vs GNP",
+   "title": "GDP vs GNP",
+   "markdown": "# GDP vs GNP\n\n**Key fact:** GNP = GDP + net factor income from abroad\n\n## Explanation (our own words)\nGDP is within borders; GNP follows citizens' income.\n\n## Example\nRemittance-related factor income raises GNP.\n\n## Common mistake\nTreating GDP and GNP as identical.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-044",
+   "class_level": 12,
+   "level": "class-12",
+   "subject": "civics",
+   "chapter": "Liberation War",
+   "part": "Liberation War 1971",
+   "title": "Liberation War 1971",
+   "markdown": "# Liberation War 1971\n\n**Key fact:** Bangladesh independence: 16 December 1971 (Victory Day)\n\n## Explanation (our own words)\n26 March Independence Day; nine-month war ended 16 December.\n\n## Example\nMujibnagar government formed April 1971.\n\n## Common mistake\nSwapping 26 March and 16 December.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-045",
+   "class_level": 13,
+   "level": "admission",
+   "subject": "gk",
+   "chapter": "Bangladesh GK",
+   "part": "National symbols",
+   "title": "National symbols",
+   "markdown": "# National symbols\n\n**Key fact:** National anthem: Amar Sonar Bangla (Rabindranath Tagore)\n\n## Explanation (our own words)\nNational fruit jackfruit, flower shapla, animal Royal Bengal tiger.\n\n## Example\nShapla is water lily.\n\n## Common mistake\nConfusing national poet (Nazrul) with anthem writer.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-046",
+   "class_level": 13,
+   "level": "admission",
+   "subject": "gk",
+   "chapter": "Bangladesh GK",
+   "part": "Language Movement",
+   "title": "Language Movement",
+   "markdown": "# Language Movement\n\n**Key fact:** 21 February 1952: Language Movement martyrs day\n\n## Explanation (our own words)\nUNESCO declared 21 February International Mother Language Day (1999).\n\n## Example\nSalam, Barkat, Rafiq, Jabbar among martyrs.\n\n## Common mistake\nWrong year 1952 vs 1971.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  },
+  {
+   "id": "hsc-note-047",
+   "class_level": 13,
+   "level": "admission",
+   "subject": "gk",
+   "chapter": "Science GK",
+   "part": "SI units",
+   "title": "SI units",
+   "markdown": "# SI units\n\n**Key fact:** Force: newton, energy: joule, power: watt\n\n## Explanation (our own words)\nSI base units include metre, kilogram, second, ampere, kelvin, mole, candela.\n\n## Example\n1 watt = 1 joule/second.\n\n## Common mistake\nConfusing watt with joule.\n\n_Source: original ThinkBuddy note grounded in HSC syllabus topic / public admission syllabus. Facts and formulas are public knowledge; wording is ours._",
+   "source": "original",
+   "provenance": "ThinkBuddy original; syllabus topic from NCTB curriculum/public circular"
+  }
+ ],
+ "cards": [
+  {
+   "id": "hsc-card-001",
+   "class_level": 11,
+   "subject": "physics",
+   "chapter": "Vector",
+   "topic": "Dot and cross product",
+   "front": "Dot and cross product: key fact?",
+   "back_points": [
+    "A·B = AB cosθ; |A×B| = AB sinθ",
+    "Dot product gives a scalar and measures how much two vectors point the same way. Cross product gives a vector perpendicular to both."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-002",
+   "class_level": 11,
+   "subject": "physics",
+   "chapter": "Newtonian Mechanics",
+   "topic": "Momentum and impulse",
+   "front": "Momentum and impulse: key fact?",
+   "back_points": [
+    "Impulse J = Δp = FΔt",
+    "A force acting for a time changes momentum. Spreading the same impulse over a longer time lowers the average force."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-003",
+   "class_level": 11,
+   "subject": "physics",
+   "chapter": "Work Energy and Power",
+   "topic": "Work-energy theorem",
+   "front": "Work-energy theorem: key fact?",
+   "back_points": [
+    "W_net = ΔK = ½mv² − ½mu²",
+    "Net work done on a body equals its change in kinetic energy, whatever the path."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-004",
+   "class_level": 12,
+   "subject": "physics",
+   "chapter": "Thermodynamics",
+   "topic": "First law",
+   "front": "First law: key fact?",
+   "back_points": [
+    "ΔU = Q − W (work done by system)",
+    "Heat added to a gas either raises internal energy or leaves as work done by the gas."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-005",
+   "class_level": 12,
+   "subject": "physics",
+   "chapter": "Current Electricity",
+   "topic": "Kirchhoff laws",
+   "front": "Kirchhoff laws: key fact?",
+   "back_points": [
+    "ΣI = 0 at a junction; ΣV = 0 around a loop",
+    "Charge conservation gives the junction rule; energy conservation gives the loop rule."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-006",
+   "class_level": 12,
+   "subject": "physics",
+   "chapter": "Semiconductor and Electronics",
+   "topic": "Logic gates",
+   "front": "Logic gates: key fact?",
+   "back_points": [
+    "NAND = NOT AND; NOR = NOT OR",
+    "NAND and NOR are universal gates: any logic function can be built from either alone."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-007",
+   "class_level": 11,
+   "subject": "chemistry",
+   "chapter": "Periodic Properties",
+   "topic": "Ionisation energy trend",
+   "front": "Ionisation energy trend: key fact?",
+   "back_points": [
+    "IE generally increases across a period, decreases down a group",
+    "Across a period nuclear charge rises and radius shrinks, holding electrons tighter."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-008",
+   "class_level": 11,
+   "subject": "chemistry",
+   "chapter": "Chemical Change",
+   "topic": "pH and buffer",
+   "front": "pH and buffer: key fact?",
+   "back_points": [
+    "pH = −log[H⁺]; buffer resists pH change",
+    "A buffer is a weak acid/base with its conjugate partner; added H⁺ or OH⁻ is absorbed."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-009",
+   "class_level": 12,
+   "subject": "chemistry",
+   "chapter": "Organic Chemistry",
+   "topic": "Isomerism",
+   "front": "Isomerism: key fact?",
+   "back_points": [
+    "Same molecular formula, different structure = isomers",
+    "Structural isomers differ in bonding order; stereoisomers differ in spatial arrangement."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-010",
+   "class_level": 12,
+   "subject": "chemistry",
+   "chapter": "Electrochemistry",
+   "topic": "Faraday law",
+   "front": "Faraday law: key fact?",
+   "back_points": [
+    "m = (M × I × t)/(nF), F = 96500 C/mol",
+    "Mass deposited is proportional to charge passed and inversely to electrons per ion."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-011",
+   "class_level": 12,
+   "subject": "chemistry",
+   "chapter": "Quantitative Chemistry",
+   "topic": "Molarity dilution",
+   "front": "Molarity dilution: key fact?",
+   "back_points": [
+    "M₁V₁ = M₂V₂",
+    "Dilution adds solvent, moles of solute stay the same."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-012",
+   "class_level": 11,
+   "subject": "chemistry",
+   "chapter": "Qualitative Chemistry",
+   "topic": "Flame test colours",
+   "front": "Flame test colours: key fact?",
+   "back_points": [
+    "Na yellow, K lilac, Ca brick-red, Cu green-blue",
+    "Excited electrons fall back and emit characteristic colours."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-013",
+   "class_level": 11,
+   "subject": "biology",
+   "chapter": "Cell and Its Structure",
+   "topic": "Mitochondria and ATP",
+   "front": "Mitochondria and ATP: key fact?",
+   "back_points": [
+    "Mitochondria produce most ATP by aerobic respiration",
+    "The inner membrane folds (cristae) increase surface for respiration enzymes."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-014",
+   "class_level": 11,
+   "subject": "biology",
+   "chapter": "Cell Division",
+   "topic": "Meiosis",
+   "front": "Meiosis: key fact?",
+   "back_points": [
+    "Meiosis halves chromosome number: 2n → n",
+    "Two divisions with one DNA replication create genetic variation by crossing over."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-015",
+   "class_level": 12,
+   "subject": "biology",
+   "chapter": "Blood and Circulation",
+   "topic": "Human heart",
+   "front": "Human heart: key fact?",
+   "back_points": [
+    "Right side: deoxygenated; left side: oxygenated blood",
+    "Double circulation separates pulmonary and systemic circuits."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-016",
+   "class_level": 12,
+   "subject": "biology",
+   "chapter": "Genetics and Evolution",
+   "topic": "Mendel monohybrid",
+   "front": "Mendel monohybrid: key fact?",
+   "back_points": [
+    "Aa × Aa → genotype 1:2:1, phenotype 3:1",
+    "Segregation of alleles in gametes gives the classic ratios."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-017",
+   "class_level": 11,
+   "subject": "biology",
+   "chapter": "Plant Physiology",
+   "topic": "Photosynthesis factors",
+   "front": "Photosynthesis factors: key fact?",
+   "back_points": [
+    "Rate limited by light, CO₂ or temperature (limiting factor)",
+    "The factor in shortest supply caps the rate; raising others alone does not help."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-018",
+   "class_level": 12,
+   "subject": "biology",
+   "chapter": "Human Body Defence",
+   "topic": "Antibody and antigen",
+   "front": "Antibody and antigen: key fact?",
+   "back_points": [
+    "Antibodies are proteins made by B-lymphocytes",
+    "Each antibody binds a specific antigen; memory cells speed the second response."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-019",
+   "class_level": 11,
+   "subject": "higher_math",
+   "chapter": "Matrices and Determinants",
+   "topic": "Inverse matrix",
+   "front": "Inverse matrix: key fact?",
+   "back_points": [
+    "A⁻¹ exists iff det(A) ≠ 0",
+    "A singular matrix (det 0) has no inverse."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-020",
+   "class_level": 11,
+   "subject": "higher_math",
+   "chapter": "Differentiation",
+   "topic": "Chain rule",
+   "front": "Chain rule: key fact?",
+   "back_points": [
+    "d/dx f(g(x)) = f′(g(x))·g′(x)",
+    "Differentiate the outer function, then multiply by derivative of the inner."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-021",
+   "class_level": 11,
+   "subject": "higher_math",
+   "chapter": "Integration",
+   "topic": "Definite integral",
+   "front": "Definite integral: key fact?",
+   "back_points": [
+    "∫ₐᵇ f(x)dx = F(b) − F(a)",
+    "Definite integral is signed area under the curve between limits."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-022",
+   "class_level": 12,
+   "subject": "higher_math",
+   "chapter": "Complex Numbers",
+   "topic": "Modulus and argument",
+   "front": "Modulus and argument: key fact?",
+   "back_points": [
+    "|a+bi| = √(a²+b²)",
+    "Complex numbers plot on Argand plane; modulus is distance from origin."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-023",
+   "class_level": 12,
+   "subject": "higher_math",
+   "chapter": "Probability",
+   "topic": "Independent events",
+   "front": "Independent events: key fact?",
+   "back_points": [
+    "P(A∩B) = P(A)·P(B) if independent",
+    "Independent events do not affect each other's probability."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-024",
+   "class_level": 12,
+   "subject": "higher_math",
+   "chapter": "Conics",
+   "topic": "Parabola",
+   "front": "Parabola: key fact?",
+   "back_points": [
+    "y² = 4ax: focus (a,0), directrix x = −a",
+    "A parabola is equidistant from focus and directrix."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-025",
+   "class_level": 11,
+   "subject": "ict",
+   "chapter": "Number Systems",
+   "topic": "Binary conversion",
+   "front": "Binary conversion: key fact?",
+   "back_points": [
+    "(1011)₂ = 11₁₀",
+    "Each binary digit is a power of two: 8+0+2+1."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-026",
+   "class_level": 11,
+   "subject": "ict",
+   "chapter": "Digital Devices",
+   "topic": "Logic gate truth",
+   "front": "Logic gate truth: key fact?",
+   "back_points": [
+    "AND output 1 only when all inputs 1",
+    "OR needs any 1; NOT flips; XOR needs inputs different."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-027",
+   "class_level": 11,
+   "subject": "ict",
+   "chapter": "Programming Language",
+   "topic": "Loop basics",
+   "front": "Loop basics: key fact?",
+   "back_points": [
+    "for/while repeat a block while condition holds",
+    "Loops avoid repeating code; update the control variable to avoid infinite loop."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-028",
+   "class_level": 11,
+   "subject": "ict",
+   "chapter": "Database Management System",
+   "topic": "Primary key",
+   "front": "Primary key: key fact?",
+   "back_points": [
+    "Primary key uniquely identifies each row",
+    "No duplicates, no null in primary key."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-029",
+   "class_level": 11,
+   "subject": "ict",
+   "chapter": "Communication Systems",
+   "topic": "Bandwidth and topology",
+   "front": "Bandwidth and topology: key fact?",
+   "back_points": [
+    "Star topology: all nodes connect to central device",
+    "Bus, ring, star and mesh differ in wiring and failure impact."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-030",
+   "class_level": 11,
+   "subject": "ict",
+   "chapter": "Web Design and HTML",
+   "topic": "HTML basics",
+   "front": "HTML basics: key fact?",
+   "back_points": [
+    "HTML structures content with tags; CSS styles it",
+    "Headings, paragraphs, links and images are HTML elements."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-031",
+   "class_level": 11,
+   "subject": "bangla",
+   "chapter": "ব্যাকরণ",
+   "topic": "সমাস",
+   "front": "সমাস: key fact?",
+   "back_points": [
+    "সমাসে পূর্বপদ ও পরপদ মিলে নতুন শব্দ হয়",
+    "দ্বন্দ্ব, কর্মধারয়, তৎপুরুষ, বহুব্রীহি, অব্যয়ীভাব, দ্বিগু—ব্যাসবাক্য দেখে চিনতে হয়।"
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-032",
+   "class_level": 11,
+   "subject": "bangla",
+   "chapter": "ব্যাকরণ",
+   "topic": "কারক",
+   "front": "কারক: key fact?",
+   "back_points": [
+    "ক্রিয়ার সঙ্গে নামপদের সম্পর্কই কারক",
+    "কর্তা, কর্ম, করণ, সম্প্রদান, অপাদান, অধিকরণ—বিভক্তি ও অর্থ দুটোই দেখতে হয়।"
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-033",
+   "class_level": 12,
+   "subject": "bangla",
+   "chapter": "সাহিত্য",
+   "topic": "লালসালু",
+   "front": "লালসালু: key fact?",
+   "back_points": [
+    "লালসালু: সৈয়দ ওয়ালীউল্লাহ",
+    "মজিদের ধর্মব্যবসা ও গ্রামের মানুষের অন্ধবিশ্বাস উপন্যাসের কেন্দ্র।"
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-034",
+   "class_level": 11,
+   "subject": "english",
+   "chapter": "Grammar",
+   "topic": "Subject-verb agreement",
+   "front": "Subject-verb agreement: key fact?",
+   "back_points": [
+    "Singular subject → singular verb",
+    "Ignore phrases between subject and verb; 'each/every' take singular."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-035",
+   "class_level": 11,
+   "subject": "english",
+   "chapter": "Grammar",
+   "topic": "Narration",
+   "front": "Narration: key fact?",
+   "back_points": [
+    "Reported speech shifts tense back",
+    "Present becomes past, 'now' becomes 'then', pronouns change by speaker."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-036",
+   "class_level": 12,
+   "subject": "english",
+   "chapter": "Grammar",
+   "topic": "Conditionals",
+   "front": "Conditionals: key fact?",
+   "back_points": [
+    "If + past perfect, would have + past participle",
+    "Third conditional talks about unreal past."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-037",
+   "class_level": 11,
+   "subject": "accounting",
+   "chapter": "Trial Balance",
+   "topic": "Trial balance",
+   "front": "Trial balance: key fact?",
+   "back_points": [
+    "Trial balance checks arithmetical accuracy of ledger",
+    "Debit and credit totals must agree; agreement does not prove no errors."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-038",
+   "class_level": 11,
+   "subject": "accounting",
+   "chapter": "Depreciation",
+   "topic": "Straight line depreciation",
+   "front": "Straight line depreciation: key fact?",
+   "back_points": [
+    "Depreciation = (Cost − Scrap value)/Useful life",
+    "Equal charge every year under straight-line method."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-039",
+   "class_level": 12,
+   "subject": "accounting",
+   "chapter": "Ratio Analysis",
+   "topic": "Current ratio",
+   "front": "Current ratio: key fact?",
+   "back_points": [
+    "Current ratio = Current assets / Current liabilities",
+    "Measures short-term liquidity; around 2:1 is a common benchmark."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-040",
+   "class_level": 11,
+   "subject": "finance",
+   "chapter": "Time Value of Money",
+   "topic": "Future value",
+   "front": "Future value: key fact?",
+   "back_points": [
+    "FV = PV(1+r)ⁿ",
+    "Money today grows with compound interest over time."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-041",
+   "class_level": 12,
+   "subject": "finance",
+   "chapter": "Banking",
+   "topic": "Central bank",
+   "front": "Central bank: key fact?",
+   "back_points": [
+    "Bangladesh Bank is the central bank",
+    "It issues currency, controls monetary policy and supervises banks."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-042",
+   "class_level": 11,
+   "subject": "economics",
+   "chapter": "Market",
+   "topic": "Demand law",
+   "front": "Demand law: key fact?",
+   "back_points": [
+    "Price ↑ → quantity demanded ↓ (other things equal)",
+    "Demand curve slopes downward; exceptions are rare (Giffen/Veblen)."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-043",
+   "class_level": 12,
+   "subject": "economics",
+   "chapter": "National Income",
+   "topic": "GDP vs GNP",
+   "front": "GDP vs GNP: key fact?",
+   "back_points": [
+    "GNP = GDP + net factor income from abroad",
+    "GDP is within borders; GNP follows citizens' income."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-044",
+   "class_level": 12,
+   "subject": "civics",
+   "chapter": "Liberation War",
+   "topic": "Liberation War 1971",
+   "front": "Liberation War 1971: key fact?",
+   "back_points": [
+    "Bangladesh independence: 16 December 1971 (Victory Day)",
+    "26 March Independence Day; nine-month war ended 16 December."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-045",
+   "class_level": 13,
+   "subject": "gk",
+   "chapter": "Bangladesh GK",
+   "topic": "National symbols",
+   "front": "National symbols: key fact?",
+   "back_points": [
+    "National anthem: Amar Sonar Bangla (Rabindranath Tagore)",
+    "National fruit jackfruit, flower shapla, animal Royal Bengal tiger."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-046",
+   "class_level": 13,
+   "subject": "gk",
+   "chapter": "Bangladesh GK",
+   "topic": "Language Movement",
+   "front": "Language Movement: key fact?",
+   "back_points": [
+    "21 February 1952: Language Movement martyrs day",
+    "UNESCO declared 21 February International Mother Language Day (1999)."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  },
+  {
+   "id": "hsc-card-047",
+   "class_level": 13,
+   "subject": "gk",
+   "chapter": "Science GK",
+   "topic": "SI units",
+   "front": "SI units: key fact?",
+   "back_points": [
+    "Force: newton, energy: joule, power: watt",
+    "SI base units include metre, kilogram, second, ampere, kelvin, mole, candela."
+   ],
+   "colour": "#dcefe0",
+   "source": "original"
+  }
+ ],
+ "questions": [
+  {
+   "id": "hsc-q-001a",
+   "class_level": 11,
+   "subject": "physics",
+   "chapter": "Vector",
+   "topic": "Dot and cross product",
+   "question": "Two vectors are perpendicular. Their dot product is—",
+   "options": [
+    "AB",
+    "0",
+    "AB/2",
+    "-AB"
+   ],
+   "correct_index": 1,
+   "explanation": "Dot product gives a scalar and measures how much two vectors point the same way. Cross product gives a vector perpendicular to both.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-001b",
+   "class_level": 13,
+   "subject": "physics",
+   "chapter": "Vector",
+   "topic": "Dot and cross product",
+   "question": "Which statement about Dot and cross product is correct?",
+   "options": [
+    "A·B = AB cosθ; |A×B| = AB sinθ",
+    "Impulse J = Δp = FΔt",
+    "W_net = ΔK = ½mv² − ½mu²",
+    "ΔU = Q − W (work done by system)"
+   ],
+   "correct_index": 0,
+   "explanation": "Dot product gives a scalar and measures how much two vectors point the same way. Cross product gives a vector perpendicular to both.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-002a",
+   "class_level": 11,
+   "subject": "physics",
+   "chapter": "Newtonian Mechanics",
+   "topic": "Momentum and impulse",
+   "question": "An airbag protects mainly because it—",
+   "options": [
+    "increases momentum",
+    "increases stopping time",
+    "removes inertia",
+    "increases mass"
+   ],
+   "correct_index": 1,
+   "explanation": "A force acting for a time changes momentum. Spreading the same impulse over a longer time lowers the average force.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-002b",
+   "class_level": 13,
+   "subject": "physics",
+   "chapter": "Newtonian Mechanics",
+   "topic": "Momentum and impulse",
+   "question": "Which statement about Momentum and impulse is correct?",
+   "options": [
+    "A·B = AB cosθ; |A×B| = AB sinθ",
+    "Impulse J = Δp = FΔt",
+    "W_net = ΔK = ½mv² − ½mu²",
+    "ΔU = Q − W (work done by system)"
+   ],
+   "correct_index": 1,
+   "explanation": "A force acting for a time changes momentum. Spreading the same impulse over a longer time lowers the average force.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-003a",
+   "class_level": 11,
+   "subject": "physics",
+   "chapter": "Work Energy and Power",
+   "topic": "Work-energy theorem",
+   "question": "Net work equals change in—",
+   "options": [
+    "potential energy",
+    "kinetic energy",
+    "momentum",
+    "power"
+   ],
+   "correct_index": 1,
+   "explanation": "Net work done on a body equals its change in kinetic energy, whatever the path.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-003b",
+   "class_level": 13,
+   "subject": "physics",
+   "chapter": "Work Energy and Power",
+   "topic": "Work-energy theorem",
+   "question": "Which statement about Work-energy theorem is correct?",
+   "options": [
+    "A·B = AB cosθ; |A×B| = AB sinθ",
+    "Impulse J = Δp = FΔt",
+    "W_net = ΔK = ½mv² − ½mu²",
+    "ΔU = Q − W (work done by system)"
+   ],
+   "correct_index": 2,
+   "explanation": "Net work done on a body equals its change in kinetic energy, whatever the path.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-004a",
+   "class_level": 12,
+   "subject": "physics",
+   "chapter": "Thermodynamics",
+   "topic": "First law",
+   "question": "In adiabatic expansion of an ideal gas, temperature—",
+   "options": [
+    "rises",
+    "falls",
+    "stays same",
+    "becomes zero"
+   ],
+   "correct_index": 1,
+   "explanation": "Heat added to a gas either raises internal energy or leaves as work done by the gas.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-004b",
+   "class_level": 13,
+   "subject": "physics",
+   "chapter": "Thermodynamics",
+   "topic": "First law",
+   "question": "Which statement about First law is correct?",
+   "options": [
+    "A·B = AB cosθ; |A×B| = AB sinθ",
+    "Impulse J = Δp = FΔt",
+    "W_net = ΔK = ½mv² − ½mu²",
+    "ΔU = Q − W (work done by system)"
+   ],
+   "correct_index": 3,
+   "explanation": "Heat added to a gas either raises internal energy or leaves as work done by the gas.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-005a",
+   "class_level": 12,
+   "subject": "physics",
+   "chapter": "Current Electricity",
+   "topic": "Kirchhoff laws",
+   "question": "Kirchhoff junction rule follows conservation of—",
+   "options": [
+    "energy",
+    "charge",
+    "mass",
+    "momentum"
+   ],
+   "correct_index": 1,
+   "explanation": "Charge conservation gives the junction rule; energy conservation gives the loop rule.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-005b",
+   "class_level": 13,
+   "subject": "physics",
+   "chapter": "Current Electricity",
+   "topic": "Kirchhoff laws",
+   "question": "Which statement about Kirchhoff laws is correct?",
+   "options": [
+    "ΣI = 0 at a junction; ΣV = 0 around a loop",
+    "A·B = AB cosθ; |A×B| = AB sinθ",
+    "Impulse J = Δp = FΔt",
+    "W_net = ΔK = ½mv² − ½mu²"
+   ],
+   "correct_index": 0,
+   "explanation": "Charge conservation gives the junction rule; energy conservation gives the loop rule.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-006a",
+   "class_level": 12,
+   "subject": "physics",
+   "chapter": "Semiconductor and Electronics",
+   "topic": "Logic gates",
+   "question": "Which gate is universal?",
+   "options": [
+    "OR",
+    "AND",
+    "NAND",
+    "XOR"
+   ],
+   "correct_index": 2,
+   "explanation": "NAND and NOR are universal gates: any logic function can be built from either alone.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-006b",
+   "class_level": 13,
+   "subject": "physics",
+   "chapter": "Semiconductor and Electronics",
+   "topic": "Logic gates",
+   "question": "Which statement about Logic gates is correct?",
+   "options": [
+    "A·B = AB cosθ; |A×B| = AB sinθ",
+    "NAND = NOT AND; NOR = NOT OR",
+    "Impulse J = Δp = FΔt",
+    "W_net = ΔK = ½mv² − ½mu²"
+   ],
+   "correct_index": 1,
+   "explanation": "NAND and NOR are universal gates: any logic function can be built from either alone.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-007a",
+   "class_level": 11,
+   "subject": "chemistry",
+   "chapter": "Periodic Properties",
+   "topic": "Ionisation energy trend",
+   "question": "Ionisation energy generally decreases—",
+   "options": [
+    "across a period",
+    "down a group",
+    "with nuclear charge",
+    "as radius shrinks"
+   ],
+   "correct_index": 1,
+   "explanation": "Across a period nuclear charge rises and radius shrinks, holding electrons tighter.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-007b",
+   "class_level": 13,
+   "subject": "chemistry",
+   "chapter": "Periodic Properties",
+   "topic": "Ionisation energy trend",
+   "question": "Which statement about Ionisation energy trend is correct?",
+   "options": [
+    "pH = −log[H⁺]; buffer resists pH change",
+    "Same molecular formula, different structure = isomers",
+    "IE generally increases across a period, decreases down a group",
+    "m = (M × I × t)/(nF), F = 96500 C/mol"
+   ],
+   "correct_index": 2,
+   "explanation": "Across a period nuclear charge rises and radius shrinks, holding electrons tighter.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-008a",
+   "class_level": 11,
+   "subject": "chemistry",
+   "chapter": "Chemical Change",
+   "topic": "pH and buffer",
+   "question": "A buffer solution contains—",
+   "options": [
+    "strong acid + strong base",
+    "weak acid + its salt",
+    "only water",
+    "only salt"
+   ],
+   "correct_index": 1,
+   "explanation": "A buffer is a weak acid/base with its conjugate partner; added H⁺ or OH⁻ is absorbed.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-008b",
+   "class_level": 13,
+   "subject": "chemistry",
+   "chapter": "Chemical Change",
+   "topic": "pH and buffer",
+   "question": "Which statement about pH and buffer is correct?",
+   "options": [
+    "IE generally increases across a period, decreases down a group",
+    "Same molecular formula, different structure = isomers",
+    "m = (M × I × t)/(nF), F = 96500 C/mol",
+    "pH = −log[H⁺]; buffer resists pH change"
+   ],
+   "correct_index": 3,
+   "explanation": "A buffer is a weak acid/base with its conjugate partner; added H⁺ or OH⁻ is absorbed.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-009a",
+   "class_level": 12,
+   "subject": "chemistry",
+   "chapter": "Organic Chemistry",
+   "topic": "Isomerism",
+   "question": "Butane and isobutane are—",
+   "options": [
+    "isotopes",
+    "chain isomers",
+    "allotropes",
+    "homologues"
+   ],
+   "correct_index": 1,
+   "explanation": "Structural isomers differ in bonding order; stereoisomers differ in spatial arrangement.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-009b",
+   "class_level": 13,
+   "subject": "chemistry",
+   "chapter": "Organic Chemistry",
+   "topic": "Isomerism",
+   "question": "Which statement about Isomerism is correct?",
+   "options": [
+    "Same molecular formula, different structure = isomers",
+    "IE generally increases across a period, decreases down a group",
+    "pH = −log[H⁺]; buffer resists pH change",
+    "m = (M × I × t)/(nF), F = 96500 C/mol"
+   ],
+   "correct_index": 0,
+   "explanation": "Structural isomers differ in bonding order; stereoisomers differ in spatial arrangement.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-010a",
+   "class_level": 12,
+   "subject": "chemistry",
+   "chapter": "Electrochemistry",
+   "topic": "Faraday law",
+   "question": "In electrolysis, deposited mass is proportional to—",
+   "options": [
+    "voltage only",
+    "charge passed",
+    "temperature",
+    "electrode size only"
+   ],
+   "correct_index": 1,
+   "explanation": "Mass deposited is proportional to charge passed and inversely to electrons per ion.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-010b",
+   "class_level": 13,
+   "subject": "chemistry",
+   "chapter": "Electrochemistry",
+   "topic": "Faraday law",
+   "question": "Which statement about Faraday law is correct?",
+   "options": [
+    "IE generally increases across a period, decreases down a group",
+    "m = (M × I × t)/(nF), F = 96500 C/mol",
+    "pH = −log[H⁺]; buffer resists pH change",
+    "Same molecular formula, different structure = isomers"
+   ],
+   "correct_index": 1,
+   "explanation": "Mass deposited is proportional to charge passed and inversely to electrons per ion.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-011a",
+   "class_level": 12,
+   "subject": "chemistry",
+   "chapter": "Quantitative Chemistry",
+   "topic": "Molarity dilution",
+   "question": "100 mL 1 M solution diluted to 500 mL: new molarity—",
+   "options": [
+    "0.5 M",
+    "0.2 M",
+    "2 M",
+    "0.1 M"
+   ],
+   "correct_index": 1,
+   "explanation": "Dilution adds solvent, moles of solute stay the same.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-011b",
+   "class_level": 13,
+   "subject": "chemistry",
+   "chapter": "Quantitative Chemistry",
+   "topic": "Molarity dilution",
+   "question": "Which statement about Molarity dilution is correct?",
+   "options": [
+    "IE generally increases across a period, decreases down a group",
+    "pH = −log[H⁺]; buffer resists pH change",
+    "M₁V₁ = M₂V₂",
+    "Same molecular formula, different structure = isomers"
+   ],
+   "correct_index": 2,
+   "explanation": "Dilution adds solvent, moles of solute stay the same.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-012a",
+   "class_level": 11,
+   "subject": "chemistry",
+   "chapter": "Qualitative Chemistry",
+   "topic": "Flame test colours",
+   "question": "Brick-red flame indicates—",
+   "options": [
+    "sodium",
+    "potassium",
+    "calcium",
+    "copper"
+   ],
+   "correct_index": 2,
+   "explanation": "Excited electrons fall back and emit characteristic colours.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-012b",
+   "class_level": 13,
+   "subject": "chemistry",
+   "chapter": "Qualitative Chemistry",
+   "topic": "Flame test colours",
+   "question": "Which statement about Flame test colours is correct?",
+   "options": [
+    "IE generally increases across a period, decreases down a group",
+    "pH = −log[H⁺]; buffer resists pH change",
+    "Same molecular formula, different structure = isomers",
+    "Na yellow, K lilac, Ca brick-red, Cu green-blue"
+   ],
+   "correct_index": 3,
+   "explanation": "Excited electrons fall back and emit characteristic colours.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-013a",
+   "class_level": 11,
+   "subject": "biology",
+   "chapter": "Cell and Its Structure",
+   "topic": "Mitochondria and ATP",
+   "question": "Most ATP in aerobic respiration is produced in—",
+   "options": [
+    "ribosome",
+    "mitochondria",
+    "Golgi body",
+    "nucleus"
+   ],
+   "correct_index": 1,
+   "explanation": "The inner membrane folds (cristae) increase surface for respiration enzymes.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-013b",
+   "class_level": 13,
+   "subject": "biology",
+   "chapter": "Cell and Its Structure",
+   "topic": "Mitochondria and ATP",
+   "question": "Which statement about Mitochondria and ATP is correct?",
+   "options": [
+    "Mitochondria produce most ATP by aerobic respiration",
+    "Meiosis halves chromosome number: 2n → n",
+    "Right side: deoxygenated; left side: oxygenated blood",
+    "Aa × Aa → genotype 1:2:1, phenotype 3:1"
+   ],
+   "correct_index": 0,
+   "explanation": "The inner membrane folds (cristae) increase surface for respiration enzymes.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-014a",
+   "class_level": 11,
+   "subject": "biology",
+   "chapter": "Cell Division",
+   "topic": "Meiosis",
+   "question": "Meiosis produces cells with chromosome number—",
+   "options": [
+    "2n",
+    "n",
+    "4n",
+    "same as parent always"
+   ],
+   "correct_index": 1,
+   "explanation": "Two divisions with one DNA replication create genetic variation by crossing over.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-014b",
+   "class_level": 13,
+   "subject": "biology",
+   "chapter": "Cell Division",
+   "topic": "Meiosis",
+   "question": "Which statement about Meiosis is correct?",
+   "options": [
+    "Mitochondria produce most ATP by aerobic respiration",
+    "Meiosis halves chromosome number: 2n → n",
+    "Right side: deoxygenated; left side: oxygenated blood",
+    "Aa × Aa → genotype 1:2:1, phenotype 3:1"
+   ],
+   "correct_index": 1,
+   "explanation": "Two divisions with one DNA replication create genetic variation by crossing over.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-015a",
+   "class_level": 12,
+   "subject": "biology",
+   "chapter": "Blood and Circulation",
+   "topic": "Human heart",
+   "question": "Oxygenated blood leaves the heart through—",
+   "options": [
+    "pulmonary artery",
+    "aorta",
+    "vena cava",
+    "pulmonary vein into right atrium"
+   ],
+   "correct_index": 1,
+   "explanation": "Double circulation separates pulmonary and systemic circuits.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-015b",
+   "class_level": 13,
+   "subject": "biology",
+   "chapter": "Blood and Circulation",
+   "topic": "Human heart",
+   "question": "Which statement about Human heart is correct?",
+   "options": [
+    "Mitochondria produce most ATP by aerobic respiration",
+    "Meiosis halves chromosome number: 2n → n",
+    "Right side: deoxygenated; left side: oxygenated blood",
+    "Aa × Aa → genotype 1:2:1, phenotype 3:1"
+   ],
+   "correct_index": 2,
+   "explanation": "Double circulation separates pulmonary and systemic circuits.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-016a",
+   "class_level": 12,
+   "subject": "biology",
+   "chapter": "Genetics and Evolution",
+   "topic": "Mendel monohybrid",
+   "question": "Aa × Aa phenotypic ratio (dominant:recessive)—",
+   "options": [
+    "1:1",
+    "3:1",
+    "9:3:3:1",
+    "1:2:1"
+   ],
+   "correct_index": 1,
+   "explanation": "Segregation of alleles in gametes gives the classic ratios.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-016b",
+   "class_level": 13,
+   "subject": "biology",
+   "chapter": "Genetics and Evolution",
+   "topic": "Mendel monohybrid",
+   "question": "Which statement about Mendel monohybrid is correct?",
+   "options": [
+    "Mitochondria produce most ATP by aerobic respiration",
+    "Meiosis halves chromosome number: 2n → n",
+    "Right side: deoxygenated; left side: oxygenated blood",
+    "Aa × Aa → genotype 1:2:1, phenotype 3:1"
+   ],
+   "correct_index": 3,
+   "explanation": "Segregation of alleles in gametes gives the classic ratios.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-017a",
+   "class_level": 11,
+   "subject": "biology",
+   "chapter": "Plant Physiology",
+   "topic": "Photosynthesis factors",
+   "question": "Photosynthesis rate is capped by the—",
+   "options": [
+    "fastest factor",
+    "limiting factor",
+    "average factor",
+    "last factor"
+   ],
+   "correct_index": 1,
+   "explanation": "The factor in shortest supply caps the rate; raising others alone does not help.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-017b",
+   "class_level": 13,
+   "subject": "biology",
+   "chapter": "Plant Physiology",
+   "topic": "Photosynthesis factors",
+   "question": "Which statement about Photosynthesis factors is correct?",
+   "options": [
+    "Rate limited by light, CO₂ or temperature (limiting factor)",
+    "Mitochondria produce most ATP by aerobic respiration",
+    "Meiosis halves chromosome number: 2n → n",
+    "Right side: deoxygenated; left side: oxygenated blood"
+   ],
+   "correct_index": 0,
+   "explanation": "The factor in shortest supply caps the rate; raising others alone does not help.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-018a",
+   "class_level": 12,
+   "subject": "biology",
+   "chapter": "Human Body Defence",
+   "topic": "Antibody and antigen",
+   "question": "Antibodies are produced by—",
+   "options": [
+    "red blood cells",
+    "B-lymphocytes",
+    "platelets",
+    "neurons"
+   ],
+   "correct_index": 1,
+   "explanation": "Each antibody binds a specific antigen; memory cells speed the second response.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-018b",
+   "class_level": 13,
+   "subject": "biology",
+   "chapter": "Human Body Defence",
+   "topic": "Antibody and antigen",
+   "question": "Which statement about Antibody and antigen is correct?",
+   "options": [
+    "Mitochondria produce most ATP by aerobic respiration",
+    "Antibodies are proteins made by B-lymphocytes",
+    "Meiosis halves chromosome number: 2n → n",
+    "Right side: deoxygenated; left side: oxygenated blood"
+   ],
+   "correct_index": 1,
+   "explanation": "Each antibody binds a specific antigen; memory cells speed the second response.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-019a",
+   "class_level": 11,
+   "subject": "higher_math",
+   "chapter": "Matrices and Determinants",
+   "topic": "Inverse matrix",
+   "question": "A matrix has inverse only if its determinant is—",
+   "options": [
+    "zero",
+    "non-zero",
+    "negative",
+    "one"
+   ],
+   "correct_index": 1,
+   "explanation": "A singular matrix (det 0) has no inverse.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-019b",
+   "class_level": 13,
+   "subject": "higher_math",
+   "chapter": "Matrices and Determinants",
+   "topic": "Inverse matrix",
+   "question": "Which statement about Inverse matrix is correct?",
+   "options": [
+    "d/dx f(g(x)) = f′(g(x))·g′(x)",
+    "∫ₐᵇ f(x)dx = F(b) − F(a)",
+    "A⁻¹ exists iff det(A) ≠ 0",
+    "|a+bi| = √(a²+b²)"
+   ],
+   "correct_index": 2,
+   "explanation": "A singular matrix (det 0) has no inverse.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-020a",
+   "class_level": 11,
+   "subject": "higher_math",
+   "chapter": "Differentiation",
+   "topic": "Chain rule",
+   "question": "d/dx sin(x²) = —",
+   "options": [
+    "cos(x²)",
+    "2x cos(x²)",
+    "-2x cos(x²)",
+    "2x sin(x²)"
+   ],
+   "correct_index": 1,
+   "explanation": "Differentiate the outer function, then multiply by derivative of the inner.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-020b",
+   "class_level": 13,
+   "subject": "higher_math",
+   "chapter": "Differentiation",
+   "topic": "Chain rule",
+   "question": "Which statement about Chain rule is correct?",
+   "options": [
+    "A⁻¹ exists iff det(A) ≠ 0",
+    "∫ₐᵇ f(x)dx = F(b) − F(a)",
+    "|a+bi| = √(a²+b²)",
+    "d/dx f(g(x)) = f′(g(x))·g′(x)"
+   ],
+   "correct_index": 3,
+   "explanation": "Differentiate the outer function, then multiply by derivative of the inner.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-021a",
+   "class_level": 11,
+   "subject": "higher_math",
+   "chapter": "Integration",
+   "topic": "Definite integral",
+   "question": "∫₀¹ x dx = —",
+   "options": [
+    "1",
+    "1/2",
+    "0",
+    "2"
+   ],
+   "correct_index": 1,
+   "explanation": "Definite integral is signed area under the curve between limits.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-021b",
+   "class_level": 13,
+   "subject": "higher_math",
+   "chapter": "Integration",
+   "topic": "Definite integral",
+   "question": "Which statement about Definite integral is correct?",
+   "options": [
+    "∫ₐᵇ f(x)dx = F(b) − F(a)",
+    "A⁻¹ exists iff det(A) ≠ 0",
+    "d/dx f(g(x)) = f′(g(x))·g′(x)",
+    "|a+bi| = √(a²+b²)"
+   ],
+   "correct_index": 0,
+   "explanation": "Definite integral is signed area under the curve between limits.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-022a",
+   "class_level": 12,
+   "subject": "higher_math",
+   "chapter": "Complex Numbers",
+   "topic": "Modulus and argument",
+   "question": "|3+4i| = —",
+   "options": [
+    "7",
+    "5",
+    "1",
+    "25"
+   ],
+   "correct_index": 1,
+   "explanation": "Complex numbers plot on Argand plane; modulus is distance from origin.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-022b",
+   "class_level": 13,
+   "subject": "higher_math",
+   "chapter": "Complex Numbers",
+   "topic": "Modulus and argument",
+   "question": "Which statement about Modulus and argument is correct?",
+   "options": [
+    "A⁻¹ exists iff det(A) ≠ 0",
+    "|a+bi| = √(a²+b²)",
+    "d/dx f(g(x)) = f′(g(x))·g′(x)",
+    "∫ₐᵇ f(x)dx = F(b) − F(a)"
+   ],
+   "correct_index": 1,
+   "explanation": "Complex numbers plot on Argand plane; modulus is distance from origin.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-023a",
+   "class_level": 12,
+   "subject": "higher_math",
+   "chapter": "Probability",
+   "topic": "Independent events",
+   "question": "For independent events, P(A and B) = —",
+   "options": [
+    "P(A)+P(B)",
+    "P(A)·P(B)",
+    "P(A)-P(B)",
+    "1"
+   ],
+   "correct_index": 1,
+   "explanation": "Independent events do not affect each other's probability.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-023b",
+   "class_level": 13,
+   "subject": "higher_math",
+   "chapter": "Probability",
+   "topic": "Independent events",
+   "question": "Which statement about Independent events is correct?",
+   "options": [
+    "A⁻¹ exists iff det(A) ≠ 0",
+    "d/dx f(g(x)) = f′(g(x))·g′(x)",
+    "P(A∩B) = P(A)·P(B) if independent",
+    "∫ₐᵇ f(x)dx = F(b) − F(a)"
+   ],
+   "correct_index": 2,
+   "explanation": "Independent events do not affect each other's probability.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-024a",
+   "class_level": 12,
+   "subject": "higher_math",
+   "chapter": "Conics",
+   "topic": "Parabola",
+   "question": "Focus of y² = 8x is—",
+   "options": [
+    "(8,0)",
+    "(2,0)",
+    "(4,0)",
+    "(0,2)"
+   ],
+   "correct_index": 1,
+   "explanation": "A parabola is equidistant from focus and directrix.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-024b",
+   "class_level": 13,
+   "subject": "higher_math",
+   "chapter": "Conics",
+   "topic": "Parabola",
+   "question": "Which statement about Parabola is correct?",
+   "options": [
+    "A⁻¹ exists iff det(A) ≠ 0",
+    "d/dx f(g(x)) = f′(g(x))·g′(x)",
+    "∫ₐᵇ f(x)dx = F(b) − F(a)",
+    "y² = 4ax: focus (a,0), directrix x = −a"
+   ],
+   "correct_index": 3,
+   "explanation": "A parabola is equidistant from focus and directrix.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-025a",
+   "class_level": 11,
+   "subject": "ict",
+   "chapter": "Number Systems",
+   "topic": "Binary conversion",
+   "question": "(1011)₂ in decimal is—",
+   "options": [
+    "1011",
+    "11",
+    "13",
+    "9"
+   ],
+   "correct_index": 1,
+   "explanation": "Each binary digit is a power of two: 8+0+2+1.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-025b",
+   "class_level": 13,
+   "subject": "ict",
+   "chapter": "Number Systems",
+   "topic": "Binary conversion",
+   "question": "Which statement about Binary conversion is correct?",
+   "options": [
+    "(1011)₂ = 11₁₀",
+    "AND output 1 only when all inputs 1",
+    "for/while repeat a block while condition holds",
+    "Primary key uniquely identifies each row"
+   ],
+   "correct_index": 0,
+   "explanation": "Each binary digit is a power of two: 8+0+2+1.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-026a",
+   "class_level": 11,
+   "subject": "ict",
+   "chapter": "Digital Devices",
+   "topic": "Logic gate truth",
+   "question": "1 XOR 1 = —",
+   "options": [
+    "1",
+    "0",
+    "2",
+    "undefined"
+   ],
+   "correct_index": 1,
+   "explanation": "OR needs any 1; NOT flips; XOR needs inputs different.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-026b",
+   "class_level": 13,
+   "subject": "ict",
+   "chapter": "Digital Devices",
+   "topic": "Logic gate truth",
+   "question": "Which statement about Logic gate truth is correct?",
+   "options": [
+    "(1011)₂ = 11₁₀",
+    "AND output 1 only when all inputs 1",
+    "for/while repeat a block while condition holds",
+    "Primary key uniquely identifies each row"
+   ],
+   "correct_index": 1,
+   "explanation": "OR needs any 1; NOT flips; XOR needs inputs different.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-027a",
+   "class_level": 11,
+   "subject": "ict",
+   "chapter": "Programming Language",
+   "topic": "Loop basics",
+   "question": "An infinite loop happens when—",
+   "options": [
+    "condition never becomes false",
+    "loop runs once",
+    "variable is integer",
+    "code is short"
+   ],
+   "correct_index": 0,
+   "explanation": "Loops avoid repeating code; update the control variable to avoid infinite loop.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-027b",
+   "class_level": 13,
+   "subject": "ict",
+   "chapter": "Programming Language",
+   "topic": "Loop basics",
+   "question": "Which statement about Loop basics is correct?",
+   "options": [
+    "(1011)₂ = 11₁₀",
+    "AND output 1 only when all inputs 1",
+    "for/while repeat a block while condition holds",
+    "Primary key uniquely identifies each row"
+   ],
+   "correct_index": 2,
+   "explanation": "Loops avoid repeating code; update the control variable to avoid infinite loop.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-028a",
+   "class_level": 11,
+   "subject": "ict",
+   "chapter": "Database Management System",
+   "topic": "Primary key",
+   "question": "A primary key must be—",
+   "options": [
+    "repeated",
+    "unique and not null",
+    "always text",
+    "always null"
+   ],
+   "correct_index": 1,
+   "explanation": "No duplicates, no null in primary key.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-028b",
+   "class_level": 13,
+   "subject": "ict",
+   "chapter": "Database Management System",
+   "topic": "Primary key",
+   "question": "Which statement about Primary key is correct?",
+   "options": [
+    "(1011)₂ = 11₁₀",
+    "AND output 1 only when all inputs 1",
+    "for/while repeat a block while condition holds",
+    "Primary key uniquely identifies each row"
+   ],
+   "correct_index": 3,
+   "explanation": "No duplicates, no null in primary key.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-029a",
+   "class_level": 11,
+   "subject": "ict",
+   "chapter": "Communication Systems",
+   "topic": "Bandwidth and topology",
+   "question": "In star topology nodes connect to—",
+   "options": [
+    "each other in a ring",
+    "a central device",
+    "a single bus only",
+    "nothing"
+   ],
+   "correct_index": 1,
+   "explanation": "Bus, ring, star and mesh differ in wiring and failure impact.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-029b",
+   "class_level": 13,
+   "subject": "ict",
+   "chapter": "Communication Systems",
+   "topic": "Bandwidth and topology",
+   "question": "Which statement about Bandwidth and topology is correct?",
+   "options": [
+    "Star topology: all nodes connect to central device",
+    "(1011)₂ = 11₁₀",
+    "AND output 1 only when all inputs 1",
+    "for/while repeat a block while condition holds"
+   ],
+   "correct_index": 0,
+   "explanation": "Bus, ring, star and mesh differ in wiring and failure impact.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-030a",
+   "class_level": 11,
+   "subject": "ict",
+   "chapter": "Web Design and HTML",
+   "topic": "HTML basics",
+   "question": "Which tag creates a hyperlink?",
+   "options": [
+    "<link> only",
+    "<a>",
+    "<href>",
+    "<url>"
+   ],
+   "correct_index": 1,
+   "explanation": "Headings, paragraphs, links and images are HTML elements.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-030b",
+   "class_level": 13,
+   "subject": "ict",
+   "chapter": "Web Design and HTML",
+   "topic": "HTML basics",
+   "question": "Which statement about HTML basics is correct?",
+   "options": [
+    "(1011)₂ = 11₁₀",
+    "HTML structures content with tags; CSS styles it",
+    "AND output 1 only when all inputs 1",
+    "for/while repeat a block while condition holds"
+   ],
+   "correct_index": 1,
+   "explanation": "Headings, paragraphs, links and images are HTML elements.",
+   "level": "easy",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant; admission pattern"
+  },
+  {
+   "id": "hsc-q-031a",
+   "class_level": 11,
+   "subject": "bangla",
+   "chapter": "ব্যাকরণ",
+   "topic": "সমাস",
+   "question": "‘সিংহাসন’ কোন সমাস?",
+   "options": [
+    "দ্বন্দ্ব",
+    "মধ্যপদলোপী কর্মধারয়",
+    "বহুব্রীহি",
+    "দ্বিগু"
+   ],
+   "correct_index": 1,
+   "explanation": "দ্বন্দ্ব, কর্মধারয়, তৎপুরুষ, বহুব্রীহি, অব্যয়ীভাব, দ্বিগু—ব্যাসবাক্য দেখে চিনতে হয়।",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-032a",
+   "class_level": 11,
+   "subject": "bangla",
+   "chapter": "ব্যাকরণ",
+   "topic": "কারক",
+   "question": "‘গাছ থেকে পাতা পড়ে’—‘গাছ থেকে’ কোন কারক?",
+   "options": [
+    "করণ",
+    "অপাদান",
+    "অধিকরণ",
+    "সম্প্রদান"
+   ],
+   "correct_index": 1,
+   "explanation": "কর্তা, কর্ম, করণ, সম্প্রদান, অপাদান, অধিকরণ—বিভক্তি ও অর্থ দুটোই দেখতে হয়।",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-033a",
+   "class_level": 12,
+   "subject": "bangla",
+   "chapter": "সাহিত্য",
+   "topic": "লালসালু",
+   "question": "‘লালসালু’ উপন্যাসের লেখক—",
+   "options": [
+    "শওকত ওসমান",
+    "সৈয়দ ওয়ালীউল্লাহ",
+    "আখতারুজ্জামান ইলিয়াস",
+    "হুমায়ূন আহমেদ"
+   ],
+   "correct_index": 1,
+   "explanation": "মজিদের ধর্মব্যবসা ও গ্রামের মানুষের অন্ধবিশ্বাস উপন্যাসের কেন্দ্র।",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-034a",
+   "class_level": 11,
+   "subject": "english",
+   "chapter": "Grammar",
+   "topic": "Subject-verb agreement",
+   "question": "Each of the boys ___ present.",
+   "options": [
+    "are",
+    "is",
+    "were",
+    "have"
+   ],
+   "correct_index": 1,
+   "explanation": "Ignore phrases between subject and verb; 'each/every' take singular.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-035a",
+   "class_level": 11,
+   "subject": "english",
+   "chapter": "Grammar",
+   "topic": "Narration",
+   "question": "He said, “I am ill.” Indirect: He said that he ___ ill.",
+   "options": [
+    "is",
+    "was",
+    "am",
+    "be"
+   ],
+   "correct_index": 1,
+   "explanation": "Present becomes past, 'now' becomes 'then', pronouns change by speaker.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-036a",
+   "class_level": 12,
+   "subject": "english",
+   "chapter": "Grammar",
+   "topic": "Conditionals",
+   "question": "If I had known, I ___ helped.",
+   "options": [
+    "will",
+    "would have",
+    "would",
+    "had"
+   ],
+   "correct_index": 1,
+   "explanation": "Third conditional talks about unreal past.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-037a",
+   "class_level": 11,
+   "subject": "accounting",
+   "chapter": "Trial Balance",
+   "topic": "Trial balance",
+   "question": "Which error does NOT affect trial balance?",
+   "options": [
+    "one-sided posting",
+    "complete omission",
+    "wrong total of one side",
+    "posting to wrong side"
+   ],
+   "correct_index": 1,
+   "explanation": "Debit and credit totals must agree; agreement does not prove no errors.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-038a",
+   "class_level": 11,
+   "subject": "accounting",
+   "chapter": "Depreciation",
+   "topic": "Straight line depreciation",
+   "question": "Straight-line depreciation charges—",
+   "options": [
+    "more in early years",
+    "equal amount yearly",
+    "only at sale",
+    "random amount"
+   ],
+   "correct_index": 1,
+   "explanation": "Equal charge every year under straight-line method.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-039a",
+   "class_level": 12,
+   "subject": "accounting",
+   "chapter": "Ratio Analysis",
+   "topic": "Current ratio",
+   "question": "Current ratio measures—",
+   "options": [
+    "profitability",
+    "liquidity",
+    "solvency only",
+    "efficiency only"
+   ],
+   "correct_index": 1,
+   "explanation": "Measures short-term liquidity; around 2:1 is a common benchmark.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-040a",
+   "class_level": 11,
+   "subject": "finance",
+   "chapter": "Time Value of Money",
+   "topic": "Future value",
+   "question": "FV of 1000 at 10% compound for 2 years—",
+   "options": [
+    "1200",
+    "1210",
+    "1100",
+    "1020"
+   ],
+   "correct_index": 1,
+   "explanation": "Money today grows with compound interest over time.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-041a",
+   "class_level": 12,
+   "subject": "finance",
+   "chapter": "Banking",
+   "topic": "Central bank",
+   "question": "Bangladesh's central bank is—",
+   "options": [
+    "Sonali Bank",
+    "Bangladesh Bank",
+    "Janata Bank",
+    "Agrani Bank"
+   ],
+   "correct_index": 1,
+   "explanation": "It issues currency, controls monetary policy and supervises banks.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-042a",
+   "class_level": 11,
+   "subject": "economics",
+   "chapter": "Market",
+   "topic": "Demand law",
+   "question": "Demand curve normally slopes—",
+   "options": [
+    "upward",
+    "downward",
+    "vertical",
+    "horizontal always"
+   ],
+   "correct_index": 1,
+   "explanation": "Demand curve slopes downward; exceptions are rare (Giffen/Veblen).",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-043a",
+   "class_level": 12,
+   "subject": "economics",
+   "chapter": "National Income",
+   "topic": "GDP vs GNP",
+   "question": "GNP differs from GDP by—",
+   "options": [
+    "taxes",
+    "net factor income from abroad",
+    "imports only",
+    "population"
+   ],
+   "correct_index": 1,
+   "explanation": "GDP is within borders; GNP follows citizens' income.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-044a",
+   "class_level": 12,
+   "subject": "civics",
+   "chapter": "Liberation War",
+   "topic": "Liberation War 1971",
+   "question": "Victory Day of Bangladesh is—",
+   "options": [
+    "26 March",
+    "16 December",
+    "21 February",
+    "14 December"
+   ],
+   "correct_index": 1,
+   "explanation": "26 March Independence Day; nine-month war ended 16 December.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-045a",
+   "class_level": 13,
+   "subject": "gk",
+   "chapter": "Bangladesh GK",
+   "topic": "National symbols",
+   "question": "Writer of national anthem—",
+   "options": [
+    "Kazi Nazrul Islam",
+    "Rabindranath Tagore",
+    "Jasimuddin",
+    "Sukanta"
+   ],
+   "correct_index": 1,
+   "explanation": "National fruit jackfruit, flower shapla, animal Royal Bengal tiger.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-046a",
+   "class_level": 13,
+   "subject": "gk",
+   "chapter": "Bangladesh GK",
+   "topic": "Language Movement",
+   "question": "International Mother Language Day is—",
+   "options": [
+    "16 December",
+    "21 February",
+    "26 March",
+    "1 May"
+   ],
+   "correct_index": 1,
+   "explanation": "UNESCO declared 21 February International Mother Language Day (1999).",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  },
+  {
+   "id": "hsc-q-047a",
+   "class_level": 13,
+   "subject": "gk",
+   "chapter": "Science GK",
+   "topic": "SI units",
+   "question": "SI unit of power is—",
+   "options": [
+    "joule",
+    "watt",
+    "newton",
+    "pascal"
+   ],
+   "correct_index": 1,
+   "explanation": "SI base units include metre, kilogram, second, ampere, kelvin, mole, candela.",
+   "level": "medium",
+   "format": "mcq",
+   "source": "original-variant",
+   "provenance": "Original variant in admission/HSC pattern; not copied from guides"
+  }
+ ],
+ "headings": [
+  {
+   "h": "Dot and cross product",
+   "ct": "Vector",
+   "c": 11,
+   "s": "physics",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "dot and cross product"
+   ]
+  },
+  {
+   "h": "Momentum and impulse",
+   "ct": "Newtonian Mechanics",
+   "c": 11,
+   "s": "physics",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "momentum and impulse"
+   ]
+  },
+  {
+   "h": "Work-energy theorem",
+   "ct": "Work Energy and Power",
+   "c": 11,
+   "s": "physics",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "work-energy theorem"
+   ]
+  },
+  {
+   "h": "First law",
+   "ct": "Thermodynamics",
+   "c": 12,
+   "s": "physics",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "first law"
+   ]
+  },
+  {
+   "h": "Kirchhoff laws",
+   "ct": "Current Electricity",
+   "c": 12,
+   "s": "physics",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "kirchhoff laws"
+   ]
+  },
+  {
+   "h": "Logic gates",
+   "ct": "Semiconductor and Electronics",
+   "c": 12,
+   "s": "physics",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "logic gates"
+   ]
+  },
+  {
+   "h": "Ionisation energy trend",
+   "ct": "Periodic Properties",
+   "c": 11,
+   "s": "chemistry",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "ionisation energy trend"
+   ]
+  },
+  {
+   "h": "pH and buffer",
+   "ct": "Chemical Change",
+   "c": 11,
+   "s": "chemistry",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "ph and buffer"
+   ]
+  },
+  {
+   "h": "Isomerism",
+   "ct": "Organic Chemistry",
+   "c": 12,
+   "s": "chemistry",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "isomerism"
+   ]
+  },
+  {
+   "h": "Faraday law",
+   "ct": "Electrochemistry",
+   "c": 12,
+   "s": "chemistry",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "faraday law"
+   ]
+  },
+  {
+   "h": "Molarity dilution",
+   "ct": "Quantitative Chemistry",
+   "c": 12,
+   "s": "chemistry",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "molarity dilution"
+   ]
+  },
+  {
+   "h": "Flame test colours",
+   "ct": "Qualitative Chemistry",
+   "c": 11,
+   "s": "chemistry",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "flame test colours"
+   ]
+  },
+  {
+   "h": "Mitochondria and ATP",
+   "ct": "Cell and Its Structure",
+   "c": 11,
+   "s": "biology",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "mitochondria and atp"
+   ]
+  },
+  {
+   "h": "Meiosis",
+   "ct": "Cell Division",
+   "c": 11,
+   "s": "biology",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "meiosis"
+   ]
+  },
+  {
+   "h": "Human heart",
+   "ct": "Blood and Circulation",
+   "c": 12,
+   "s": "biology",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "human heart"
+   ]
+  },
+  {
+   "h": "Mendel monohybrid",
+   "ct": "Genetics and Evolution",
+   "c": 12,
+   "s": "biology",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "mendel monohybrid"
+   ]
+  },
+  {
+   "h": "Photosynthesis factors",
+   "ct": "Plant Physiology",
+   "c": 11,
+   "s": "biology",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "photosynthesis factors"
+   ]
+  },
+  {
+   "h": "Antibody and antigen",
+   "ct": "Human Body Defence",
+   "c": 12,
+   "s": "biology",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "antibody and antigen"
+   ]
+  },
+  {
+   "h": "Inverse matrix",
+   "ct": "Matrices and Determinants",
+   "c": 11,
+   "s": "higher_math",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "inverse matrix"
+   ]
+  },
+  {
+   "h": "Chain rule",
+   "ct": "Differentiation",
+   "c": 11,
+   "s": "higher_math",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "chain rule"
+   ]
+  },
+  {
+   "h": "Definite integral",
+   "ct": "Integration",
+   "c": 11,
+   "s": "higher_math",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "definite integral"
+   ]
+  },
+  {
+   "h": "Modulus and argument",
+   "ct": "Complex Numbers",
+   "c": 12,
+   "s": "higher_math",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "modulus and argument"
+   ]
+  },
+  {
+   "h": "Independent events",
+   "ct": "Probability",
+   "c": 12,
+   "s": "higher_math",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "independent events"
+   ]
+  },
+  {
+   "h": "Parabola",
+   "ct": "Conics",
+   "c": 12,
+   "s": "higher_math",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "parabola"
+   ]
+  },
+  {
+   "h": "Binary conversion",
+   "ct": "Number Systems",
+   "c": 11,
+   "s": "ict",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "binary conversion"
+   ]
+  },
+  {
+   "h": "Logic gate truth",
+   "ct": "Digital Devices",
+   "c": 11,
+   "s": "ict",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "logic gate truth"
+   ]
+  },
+  {
+   "h": "Loop basics",
+   "ct": "Programming Language",
+   "c": 11,
+   "s": "ict",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "loop basics"
+   ]
+  },
+  {
+   "h": "Primary key",
+   "ct": "Database Management System",
+   "c": 11,
+   "s": "ict",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "primary key"
+   ]
+  },
+  {
+   "h": "Bandwidth and topology",
+   "ct": "Communication Systems",
+   "c": 11,
+   "s": "ict",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "bandwidth and topology"
+   ]
+  },
+  {
+   "h": "HTML basics",
+   "ct": "Web Design and HTML",
+   "c": 11,
+   "s": "ict",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "html basics"
+   ]
+  },
+  {
+   "h": "সমাস",
+   "ct": "ব্যাকরণ",
+   "c": 11,
+   "s": "bangla",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "সমাস"
+   ]
+  },
+  {
+   "h": "কারক",
+   "ct": "ব্যাকরণ",
+   "c": 11,
+   "s": "bangla",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "কারক"
+   ]
+  },
+  {
+   "h": "লালসালু",
+   "ct": "সাহিত্য",
+   "c": 12,
+   "s": "bangla",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "লালসালু"
+   ]
+  },
+  {
+   "h": "Subject-verb agreement",
+   "ct": "Grammar",
+   "c": 11,
+   "s": "english",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "subject-verb agreement"
+   ]
+  },
+  {
+   "h": "Narration",
+   "ct": "Grammar",
+   "c": 11,
+   "s": "english",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "narration"
+   ]
+  },
+  {
+   "h": "Conditionals",
+   "ct": "Grammar",
+   "c": 12,
+   "s": "english",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "conditionals"
+   ]
+  },
+  {
+   "h": "Trial balance",
+   "ct": "Trial Balance",
+   "c": 11,
+   "s": "accounting",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "trial balance"
+   ]
+  },
+  {
+   "h": "Straight line depreciation",
+   "ct": "Depreciation",
+   "c": 11,
+   "s": "accounting",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "straight line depreciation"
+   ]
+  },
+  {
+   "h": "Current ratio",
+   "ct": "Ratio Analysis",
+   "c": 12,
+   "s": "accounting",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "current ratio"
+   ]
+  },
+  {
+   "h": "Future value",
+   "ct": "Time Value of Money",
+   "c": 11,
+   "s": "finance",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "future value"
+   ]
+  },
+  {
+   "h": "Central bank",
+   "ct": "Banking",
+   "c": 12,
+   "s": "finance",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "central bank"
+   ]
+  },
+  {
+   "h": "Demand law",
+   "ct": "Market",
+   "c": 11,
+   "s": "economics",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "demand law"
+   ]
+  },
+  {
+   "h": "GDP vs GNP",
+   "ct": "National Income",
+   "c": 12,
+   "s": "economics",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "gdp vs gnp"
+   ]
+  },
+  {
+   "h": "Liberation War 1971",
+   "ct": "Liberation War",
+   "c": 12,
+   "s": "civics",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "liberation war 1971"
+   ]
+  },
+  {
+   "h": "National symbols",
+   "ct": "Bangladesh GK",
+   "c": 13,
+   "s": "gk",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "national symbols"
+   ]
+  },
+  {
+   "h": "Language Movement",
+   "ct": "Bangladesh GK",
+   "c": 13,
+   "s": "gk",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "language movement"
+   ]
+  },
+  {
+   "h": "SI units",
+   "ct": "Science GK",
+   "c": 13,
+   "s": "gk",
+   "k": [
+    "definition",
+    "formula"
+   ],
+   "kw": [
+    "si units"
+   ]
+  }
+ ]
+}

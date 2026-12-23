@@ -513,6 +513,13 @@ async def written_questions(
     a silently wrong subject/class. An unmappable subject returns an
     honest empty result instead of other subjects' questions.
     """
+    if class_level is not None and class_level >= 11:
+        from core.hsc.router import hsc_questions
+        _items = hsc_questions(class_level, subject, chapter,
+                               max(1, min(limit, 50)))
+        return {"total": len(_items), "items": _items,
+                "matched_scope": "hsc-original",
+                "scope_counts": {"hsc-original": len(_items)}}
     from sqlalchemy import func as _func, or_ as _or
     from core.quiz.models import Question, QuestionKey
     from core.quiz.seed_bank import (
