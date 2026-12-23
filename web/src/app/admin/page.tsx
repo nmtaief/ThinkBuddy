@@ -12,7 +12,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "users", label: "Users", icon: "◎" },
   { id: "requests", label: "Requests", icon: "☰" },
   { id: "tokens", label: "Token Usage", icon: "◐" },
-  { id: "api", label: "API / DeepSeek", icon: "⚿" },
+  { id: "api", label: "API", icon: "⚿" },
   { id: "graph", label: "Graph", icon: "⬡" },
   { id: "system", label: "System", icon: "⚙" },
 ];
@@ -76,7 +76,7 @@ export default function AdminPage() {
           setModel(c.primary_model || "deepseek-chat"); setTemperature(c.temperature ?? 0.3);
         }
       }
-      const failed = [["Overview", d], ["Users", usersOk || null], ["Requests", r], ["Token Usage", t], ["API / DeepSeek", c], ["Graph", g], ["System", s]]
+      const failed = [["Overview", d], ["Users", usersOk || null], ["Requests", r], ["Token Usage", t], ["API", c], ["Graph", g], ["System", s]]
         .filter(([, v]) => !v).map(([k]) => k);
       setLastRefreshed(new Date());
       setNotice(prev => failed.length ? `Refresh incomplete — could not load: ${failed.join(", ")}. Showing last good data for those sections.` : (prev.startsWith("Refresh incomplete") ? "" : prev));
@@ -229,7 +229,7 @@ export default function AdminPage() {
         </>}
 
         {tab === "api" && <section className="adm-panel adm-form">
-          <h2>API / DeepSeek</h2>
+          <h2>API</h2>
           <p className="adm-muted">Saved here = stored in database (<code>ai_tutor_configs</code>), masked on display, and Buddy uses it first — priority over Railway <code>DEEPSEEK_API_KEY</code> env.
             Railway env key: <b>{dash?.deepseek?.env_configured ? "configured" : "not set"}</b> · Saved key: <b>{config?.has_api_key ? config.api_key_masked : "none"}</b></p>
           <label>Provider<select value={provider} onChange={e => { setProvider(e.target.value); if (e.target.value === "deepseek") setModel("deepseek-chat"); }}>
