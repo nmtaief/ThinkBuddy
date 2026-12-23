@@ -213,6 +213,9 @@ export default function AdminPage() {
               ["Est. cost", cost(usage?.estimated_cost_usd, usage?.estimated_cost_bdt)]].map(([k, v]) =>
               <div className="adm-card" key={k}><span>{k}</span><b>{v}</b></div>)}
           </section>
+          {usage?.per_user_cost_limit && <section className="adm-panel"><h2>Per-user AI cost limit</h2>
+            <p>৳{usage.per_user_cost_limit.limit_bdt_per_user_month} per user / month (demo ৳{usage.per_user_cost_limit.demo_limit_bdt_month}) · resets {usage.per_user_cost_limit.resets} · {fmt(usage.per_user_cost_limit.users_at_limit)} users at limit · max used ৳{usage.per_user_cost_limit.max_user_used_bdt} · ledger total ৳{usage.per_user_cost_limit.total_ledger_bdt}</p>
+          </section>}
           <section className="adm-panel"><h2>Daily token usage</h2>
             {usage?.note && <p className="adm-muted">{usage.note}</p>}
             {(usage?.daily_trend || []).map((d: any) => <div className="bar-row" key={d.date}><span>{d.date}</span>

@@ -1169,6 +1169,9 @@ async def _personal_layer(db, *, current_user, target_id, row, state,
         return fallback("cached_only_for_viewer")
     if used >= PERSONAL_DAILY_LIMIT:
         return fallback("daily_limit_reached")
+    from core.chat.cost_limit import check_cost_limit
+    if not (await check_cost_limit(db, target_id))["allowed"]:
+        return fallback("monthly_cost_limit_reached")
     gateway = await _resolve_gateway(db)
     if gateway is None:
         return fallback("no_llm_configured")
@@ -1234,7 +1237,8 @@ async def _personal_layer(db, *, current_user, target_id, row, state,
         from core.chat.service import ChatService
 
         await ChatService(db).record_usage(
-            target_id, tokens=tokens_in + tokens_out, count_message=False)
+            target_id, tokens=tokens_in + tokens_out, count_message=False,
+            tokens_in=tokens_in, tokens_out=tokens_out, paid=True)
     except Exception:
         logger.exception("daily note personal: record_usage failed")
     return {**entry, "styles": list(PERSONAL_STYLES),

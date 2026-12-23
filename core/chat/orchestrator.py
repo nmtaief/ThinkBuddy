@@ -1046,6 +1046,16 @@ class ChatOrchestrator:
         return gw
 
 
+    async def _cost_limit_state(self, student_id):
+        from core.chat.cost_limit import check_cost_limit
+        return await check_cost_limit(self.db, student_id)
+
+    async def _record_paid(self, student_id, tokens_in, tokens_out):
+        await self.chat_service.record_usage(
+            student_id, tokens=int(tokens_in or 0) + int(tokens_out or 0),
+            tokens_in=int(tokens_in or 0), tokens_out=int(tokens_out or 0),
+            paid=True)
+
     async def _resolve_deepseek_db_config(self) -> dict[str, Any] | None:
         """Admin DB DeepSeek config (key/model/base) takes priority over env."""
         try:
@@ -1957,6 +1967,13 @@ class ChatOrchestrator:
                 )
                 _provider = None
         if _provider in ("gemini", "deepseek", "claude"):
+            if not (await self._cost_limit_state(student_id))["allowed"]:
+                from core.chat.cost_limit import limit_message as _lm
+                _msg = _lm(language)
+                yield f"event: meta\ndata: {json.dumps({'message_id': str(message_id), 'session_id': str(session.id), 'retrieval_confidence': 0, 'cost_limit': True})}\n\n"
+                yield f"event: token\ndata: {json.dumps({'delta': _msg}, ensure_ascii=False)}\n\n"
+                yield f"event: done\ndata: {json.dumps({'tokens_in': 0, 'tokens_out': 0, 'latency_ms': 0, 'cost_limit': True})}\n\n"
+                return
             from core.chat.tool_orchestrator import LLMToolOrchestrator
 
             tool_orch = LLMToolOrchestrator(
@@ -2039,7 +2056,7 @@ class ChatOrchestrator:
                 model=res.model,
                 language=language,
             )
-            await self.chat_service.record_usage(student_id, tokens=res.tokens_in + res.tokens_out)
+            await self._record_paid(student_id, res.tokens_in, res.tokens_out)
             return
 
         # 5. Hybrid Retrieval with Boosting & Reranking (Conversational Query Rewriting)
@@ -2093,6 +2110,15 @@ class ChatOrchestrator:
         # directly, heading index only enriches/cites if strong.
         from core.chat.concept_index import classify_buddy_query, search_headings
 
+        _cost_state = await self._cost_limit_state(student_id)
+        if not _cost_state["allowed"]:
+            from core.chat.cost_limit import limit_message as _lm
+            _msg = _lm(language)
+            yield f"event: meta\ndata: {json.dumps({'message_id': str(message_id), 'session_id': str(session.id), 'retrieval_confidence': 0, 'cost_limit': True})}\n\n"
+            yield f"event: token\ndata: {json.dumps({'delta': _msg}, ensure_ascii=False)}\n\n"
+            yield f"event: done\ndata: {json.dumps({'tokens_in': 0, 'tokens_out': 0, 'latency_ms': 0, 'cost_limit': True})}\n\n"
+            await self.chat_service.record_usage(student_id, tokens=0)
+            return
         if classify_buddy_query(effective_content, extracted_intent) == "concept_general":
             _matches = [] if _is_ask_ai_prefill(effective_content) else search_headings(
                 effective_query,
@@ -2120,7 +2146,7 @@ class ChatOrchestrator:
                     session_id=session.id, student_id=student_id,
                     user_content=payload.content, assistant_content=_text,
                     citations=_cits, retrieval_confidence=_conf, language=language)
-                await self.chat_service.record_usage(student_id, tokens=60)
+                await self._record_paid(student_id, _res.tokens_in, _res.tokens_out)
                 await self._answer_cache_store(
                     _cache_scope, effective_content, _text, _cits,
                     max(_conf, 0.8), 700, max(30, len(_text.split()) * 2))
@@ -2157,6 +2183,7 @@ class ChatOrchestrator:
         # labelled not-textbook, clarifying question, no citations.
         if confidence < CONFIDENCE_THRESHOLD or not chunks:
             fallback_text = _not_found_text(language)
+            _fb = None
             try:
                 _fb = await gateway.generate_chat(
                     _knowledge_fallback_messages(prompt_question, language, chunks, chapter_hint_text=__import__('core.chat.concept_index', fromlist=['chapter_hint']).chapter_hint(effective_scope.get('class_level'), effective_scope.get('subject') or extracted_intent.subject, effective_scope.get('chapter')), class_level=effective_scope.get('class_level'), subject=effective_scope.get('subject') or extracted_intent.subject),
@@ -2185,7 +2212,7 @@ class ChatOrchestrator:
                 retrieval_confidence=confidence,
                 language=language,
             )
-            await self.chat_service.record_usage(student_id, tokens=45)
+            await self._record_paid(student_id, getattr(_fb, "tokens_in", 0) or 0, getattr(_fb, "tokens_out", 0) or 0)
             if idempotency_key:
                 await self.set_cached_turn(
                     student_id=student_id,
@@ -2332,7 +2359,10 @@ class ChatOrchestrator:
             language=language,
         )
         total_toks = tokens_in_count + tokens_out_count
-        await self.chat_service.record_usage(student_id, tokens=total_toks)
+        await self._record_paid(
+            student_id,
+            getattr(gateway, "last_tokens_in", 0) or max(tokens_in_count, sum(len(m.get("content") or "") for m in prompt_messages) // 3),
+            getattr(gateway, "last_tokens_out", 0) or max(tokens_out_count, len(full_assistant_text.split()) * 2))
         await self._answer_cache_store(
             _cache_scope, effective_content, full_assistant_text,
             _dedupe_citations(chunks, confidence, answer=full_assistant_text,
@@ -2647,6 +2677,18 @@ class ChatOrchestrator:
         if _json_provider == "deepseek":
             _json_provider = None
         if _json_provider in ("gemini", "deepseek", "claude"):
+            if not (await self._cost_limit_state(student_id))["allowed"]:
+                from core.chat.cost_limit import limit_message as _lm
+                _msg = _lm(language)
+                _, _asst = await self.chat_service.save_turn(
+                    session_id=session.id, student_id=student_id,
+                    user_content=payload.content, assistant_content=_msg,
+                    citations=[], retrieval_confidence=0.0, language=language)
+                return ChatMessageResponse(
+                    id=_asst.id, session_id=session.id, role="assistant",
+                    content=_msg, language=language, citations=[],
+                    retrieval_confidence=0.0, tokens_in=0, tokens_out=0,
+                    latency_ms=0, created_at=_asst.created_at)
             from core.chat.tool_orchestrator import LLMToolOrchestrator
 
             tool_orch = LLMToolOrchestrator(
@@ -2673,7 +2715,7 @@ class ChatOrchestrator:
                 model=res.model,
                 language=language,
             )
-            await self.chat_service.record_usage(student_id, tokens=res.tokens_in + res.tokens_out)
+            await self._record_paid(student_id, res.tokens_in, res.tokens_out)
             return ChatMessageResponse(
                 id=asst_msg.id,
                 session_id=session.id,
@@ -2742,6 +2784,20 @@ class ChatOrchestrator:
         # explanation, heading index enriches/cites only if strong.
         from core.chat.concept_index import classify_buddy_query, search_headings
 
+        _cost_state = await self._cost_limit_state(student_id)
+        if not _cost_state["allowed"]:
+            from core.chat.cost_limit import limit_message as _lm
+            _msg = _lm(language)
+            _, _asst = await self.chat_service.save_turn(
+                session_id=session.id, student_id=student_id,
+                user_content=payload.content, assistant_content=_msg,
+                citations=[], retrieval_confidence=0.0, language=language)
+            await self.chat_service.record_usage(student_id, tokens=0)
+            return ChatMessageResponse(
+                id=_asst.id, session_id=session.id, role="assistant",
+                content=_msg, language=language, citations=[],
+                retrieval_confidence=0.0, tokens_in=0, tokens_out=0,
+                latency_ms=0, created_at=_asst.created_at)
         if classify_buddy_query(effective_content, extracted_intent) == "concept_general":
             _matches = [] if _is_ask_ai_prefill(effective_content) else search_headings(
                 effective_query,
@@ -2764,7 +2820,7 @@ class ChatOrchestrator:
                     session_id=session.id, student_id=student_id,
                     user_content=payload.content, assistant_content=_text,
                     citations=_cits, retrieval_confidence=_conf, language=language)
-                await self.chat_service.record_usage(student_id, tokens=60)
+                await self._record_paid(student_id, _res.tokens_in, _res.tokens_out)
                 await self._answer_cache_store(
                     _cache_scope, effective_content, _text, _cits,
                     max(_conf, 0.8), 700, max(30, len(_text.split()) * 2))
@@ -2810,6 +2866,7 @@ class ChatOrchestrator:
         # labelled not-textbook, clarifying question, no citations.
         if confidence < CONFIDENCE_THRESHOLD or not chunks:
             fallback_text = _not_found_text(language)
+            _fb = None
             try:
                 _fb = await gateway.generate_chat(
                     _knowledge_fallback_messages(prompt_question, language, chunks, chapter_hint_text=__import__('core.chat.concept_index', fromlist=['chapter_hint']).chapter_hint(effective_scope.get('class_level'), effective_scope.get('subject') or extracted_intent.subject, effective_scope.get('chapter')), class_level=effective_scope.get('class_level'), subject=effective_scope.get('subject') or extracted_intent.subject),
@@ -2831,7 +2888,7 @@ class ChatOrchestrator:
                 retrieval_confidence=confidence,
                 language=language,
             )
-            await self.chat_service.record_usage(student_id, tokens=35)
+            await self._record_paid(student_id, getattr(_fb, "tokens_in", 0) or 0, getattr(_fb, "tokens_out", 0) or 0)
             resp = ChatMessageResponse(
                 id=asst_msg.id,
                 session_id=session.id,
@@ -2917,7 +2974,7 @@ class ChatOrchestrator:
             language=language,
         )
         total_toks = toks_in + toks_out
-        await self.chat_service.record_usage(student_id, tokens=total_toks)
+        await self._record_paid(student_id, toks_in, toks_out)
         await self._answer_cache_store(
             _cache_scope, effective_content, final_content,
             _dedupe_citations(chunks, confidence, answer=final_content,

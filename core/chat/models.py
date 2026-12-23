@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Date,
     DateTime,
@@ -151,6 +152,10 @@ class UsageCounter(Base):
     date: Mapped[date] = mapped_column(Date, primary_key=True, nullable=False)
     chat_messages: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # Paid-AI cost ledger in micro-BDT (৳0.15/month cap = 150000).
+    cost_bdt_micro: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
 
 
 class ChatIdempotencyRecord(Base):
