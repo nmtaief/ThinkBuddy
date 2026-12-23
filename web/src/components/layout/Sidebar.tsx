@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Language, translations } from "@/lib/i18n";
 import { UserRole } from "@/lib/types";
 import {
@@ -17,6 +17,8 @@ import {
   CheckCircle,
   FileText,
   Bell,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -28,6 +30,14 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab, lang }) => {
   const t = translations[lang];
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    try { setCollapsed(localStorage.getItem("tb_sidebar_collapsed") === "1"); } catch {}
+  }, []);
+  const toggleCollapsed = () => setCollapsed((c) => {
+    try { localStorage.setItem("tb_sidebar_collapsed", c ? "0" : "1"); } catch {}
+    return !c;
+  });
 
   const studentLinks = [
     { id: "today", label: t.nav.today, icon: Calendar },
@@ -53,9 +63,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
 
   return (
     <aside
-      className="sidebar-container"
+      className={`sidebar-container${collapsed ? " is-collapsed" : ""}`}
       style={{
-        width: 240,
+        width: collapsed ? 76 : 240,
+        transition: "width .3s ease",
         backgroundColor: "var(--color-surface)",
         borderRight: "1px solid var(--color-border)",
         display: "flex",
@@ -64,6 +75,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
         flexShrink: 0,
       }}
     >
+      <button
+        type="button"
+        onClick={toggleCollapsed}
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? (lang === "bn" ? "সাইডবার খোলো" : "Open sidebar") : (lang === "bn" ? "সাইডবার বন্ধ করো" : "Collapse sidebar")}
+        title={collapsed ? (lang === "bn" ? "সাইডবার খোলো" : "Open sidebar") : (lang === "bn" ? "সাইডবার বন্ধ করো" : "Collapse sidebar")}
+        className="tb-sidebar-toggle"
+      >
+        {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+        {!collapsed && <span>{lang === "bn" ? "বন্ধ করো" : "Collapse"}</span>}
+      </button>
       <nav style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)" }}>
         {links.map((link) => {
           const Icon = link.icon;
@@ -73,6 +95,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
               key={link.id}
               data-testid={`nav-${link.id}`}
               onClick={() => onSelectTab(link.id)}
+              title={link.label}
+              aria-label={link.label}
               className="touch-target"
               style={{
                 display: "flex",
@@ -87,12 +111,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
                 fontSize: 14.5,
                 textAlign: "left",
                 width: "100%",
-                justifyContent: "flex-start",
+                justifyContent: collapsed ? "center" : "flex-start",
                 transition: "all 0.15s ease",
               }}
             >
               <Icon size={18} />
-              <span>{link.label}</span>
+              {!collapsed && <span>{link.label}</span>}
             </button>
           );
         })}

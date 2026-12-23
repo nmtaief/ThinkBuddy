@@ -69,6 +69,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     return null;
   });
   const buddyTargetRef = useRef<number | null>(null);
+  const [buddyMoving, setBuddyMoving] = useState(false);
   useEffect(() => {
     const target = buddyTargetRef.current;
     if (target === null || target < 0) return;
@@ -77,11 +78,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
       if (buddyDisplayIdx === null) setBuddyDisplayIdx(target);
       return;
     }
+    setBuddyMoving(true);
     const timer = setTimeout(() => {
       setBuddyDisplayIdx(target);
       try { sessionStorage.setItem(buddyStorageKey, String(target)); } catch {}
     }, 140);
-    return () => clearTimeout(timer);
+    const stop = setTimeout(() => setBuddyMoving(false), 140 + 1250);
+    return () => { clearTimeout(timer); clearTimeout(stop); };
   });
   const [pathW, setPathW] = useState(900);
   const pathRo = useRef<ResizeObserver | null>(null);
@@ -315,8 +318,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
       ? (lang === "bn" ? "আজকের সব পড়া শেষ! সাবাশ! " : "All today's study done! Bravo! ")
       : completedBlocksCount > 0
         ? (lang === "bn"
-            ? `${toBengaliDigits(completedBlocksCount)}/${toBengaliDigits(totalBlocksCount)} সেশন শেষ! দারুণ! `
-            : `${completedBlocksCount}/${totalBlocksCount} sessions done! `)
+            ? `সেশন ${toBengaliDigits(completedBlocksCount)} শেষ! চলো সেশন ${toBengaliDigits(completedBlocksCount + 1)} শুরু করি!`
+            : `Session ${completedBlocksCount} done! Let's start session ${completedBlocksCount + 1}!`)
         : isExamMode
           ? (lang === "bn" ? "শান্ত মনে শুরু করো, আমি সাথে আছি! " : "Start calm, I'm with you! ")
           : (lang === "bn" ? "আজকের প্রথম সেশন শুরু করো! " : "Let's start today's first session! ");
@@ -349,10 +352,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const isNarrowPath = pathW > 0 && pathW < 560;
   const POS: [number, number][] = isNarrowPath
     ? [[18,118],[50,58],[82,118],[50,238],[18,358],[50,478],[82,598],[50,718]]
-    : [[14,84],[38,48],[62,16],[86,64],[64,252],[40,292],[16,340],[40,520]];
-  const cycleH = isNarrowPath ? 780 : 640;
+    : [[9,110],[36,58],[63,14],[90,86],[66,300],[38,352],[10,420],[38,640]];
+  const cycleH = isNarrowPath ? 780 : 790;
   const nodePos = (i: number): [number, number] => [POS[i % 8][0], POS[i % 8][1] + Math.floor(i / 8) * cycleH];
-  const pathHeight = pathItems.length ? nodePos(pathItems.length - 1)[1] + 176 : 0;
+  const pathHeight = pathItems.length ? nodePos(pathItems.length - 1)[1] + 200 : 0;
   const smooth = (pts: {x:number;y:number}[]) => {
     if (pts.length < 2) return "";
     let d = `M${pts[0].x} ${pts[0].y}`;
@@ -512,7 +515,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             })}
             {buddyIdx >= 0 && (
               <div
-                className="tb-path-buddy"
+                className={`tb-path-buddy${buddyMoving ? " is-walking" : ""}`}
                 role="button"
                 tabIndex={0}
                 aria-label={`${L(lang, "শুরু করো", "Start")}: ${itemTitle(pathItems[buddyIdx])}`}
@@ -521,7 +524,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 onClick={() => startItem(pathItems[buddyIdx])}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); startItem(pathItems[buddyIdx]); } }}
               >
-                <ThinkBuddyMascot state={todayMascotState} performanceTone={dailyProgressPct >= 75 ? "excellent" : undefined} size={72} customBubble={todayMascotBubble} />
+                <ThinkBuddyMascot state={todayMascotState} performanceTone={dailyProgressPct >= 75 ? "excellent" : undefined} size={84} showBubble={!buddyMoving} customBubble={todayMascotBubble} lang={lang} />
               </div>
             )}
           </div>
@@ -531,6 +534,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
       {/* Bottom of home: quick-revision entry (full carousel lives on
           the Revision page), then Today's Note last. */}
+      <div className="tb-home-bottom">
+      <div className="tb-home-bottom-main">
       <button
         type="button"
         className="tb-home-rev-entry tb-neu"
@@ -550,6 +555,23 @@ export const TodayView: React.FC<TodayViewProps> = ({
           task_type: item.task_type,
         }))}
       />
+      </div>
+      <aside className="tb-home-progress-card tb-neu" aria-label={L(lang, "আজকের অগ্রগতি", "Today's progress")}>
+        <h2>{L(lang, "আজকের অগ্রগতি", "Today's progress")}</h2>
+        <div className="tb-home-progress-big">{fmtNum(lang, dailyProgressPct)}%</div>
+        <div className="tb-editorial-bar"><i style={{ width: `${dailyProgressPct}%` }} /></div>
+        <ul>
+          <li><span>{L(lang, "সেশন শেষ", "Sessions done")}</span><strong>{fmtNum(lang, completedBlocksCount)}/{fmtNum(lang, totalBlocksCount)}</strong></li>
+          <li><span>{L(lang, "পড়া হয়েছে", "Studied")}</span><strong>{fmtNum(lang, _doneMins)} {L(lang, "মি", "min")}</strong></li>
+          <li><span>{L(lang, "বাকি", "Remaining")}</span><strong>{fmtNum(lang, Math.max(0, _totalMins - _doneMins))} {L(lang, "মি", "min")}</strong></li>
+          <li><span>{L(lang, "স্ট্রিক", "Streak")}</span><strong>{fmtNum(lang, streakDays)} {L(lang, "দিন", "days")}</strong></li>
+          {examDaysLeft !== null && <li><span>{targetLabel}</span><strong>{fmtNum(lang, examDaysLeft)} {L(lang, "দিন বাকি", "days left")}</strong></li>}
+        </ul>
+        <button type="button" className="tb-home-progress-link" onClick={() => onNavigateTab?.("progress")}>
+          {L(lang, "সব অগ্রগতি দেখো", "See all progress")} →
+        </button>
+      </aside>
+      </div>
 
       {quizTask && (
         <DailyQuizSheet
