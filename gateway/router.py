@@ -6,6 +6,7 @@ and routes requests downstream to the Core Service via internal service client.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import uuid
 from typing import Any
@@ -444,7 +445,10 @@ async def exchange_google_token(payload: GoogleAuthRequest, request: Request) ->
 
 @router.post("/auth/refresh", response_model=TokenResponse, tags=["Auth"])
 async def refresh_auth_token(payload: RefreshTokenRequest, request: Request) -> Response:
-    """Rotate refresh token and issue a new access token."""
+    """Rotate refresh token and issue a new access token (generous NAT-aware limit)."""
+    limited = await _auth_rate_limit(request, "refresh", 600, 600)
+    if limited is not None:
+        return limited
     return await forward_to_core(request, json_body=payload.model_dump(mode="json"))
 
 
@@ -454,37 +458,86 @@ async def logout(payload: RefreshTokenRequest, request: Request) -> Response:
     return await forward_to_core(request, json_body=payload.model_dump(mode="json"))
 
 
+
+async def _auth_rate_limit(
+    request: Request, action: str, max_requests: int, window_seconds: int,
+    identifier: str | None = None,
+) -> JSONResponse | None:
+    """Per-IP (and optional hashed-identifier) fixed-window limit for auth routes.
+
+    NAT-aware ceilings: a school/judging hall shares one IP, so limits are
+    paired with the hashed email where available and stay generous per IP.
+    Returns a 429 response when exceeded, else None.
+    """
+    trusted_ip = get_trusted_client_ip(request)
+    checks = [(f"rl:auth_{action}:ip:{trusted_ip}", max_requests, window_seconds)]
+    if identifier:
+        digest = hashlib.sha256(identifier.strip().lower().encode()).hexdigest()[:24]
+        checks.append((f"rl:auth_{action}:id:{digest}", max(5, max_requests // 3), window_seconds))
+    for key, limit, window in checks:
+        allowed, retry_after = await RateLimiter.check_rate_limit(
+            key, max_requests=limit, window_seconds=window
+        )
+        if not allowed:
+            return JSONResponse(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                headers={"Retry-After": str(retry_after)},
+                content={
+                    "error": {
+                        "code": "RATE_LIMIT_EXCEEDED",
+                        "message": "Too many attempts. Please try again later.",
+                        "request_id": request_id_ctx.get() or "",
+                    }
+                },
+            )
+    return None
+
 @router.post("/auth/register", tags=["Auth"])
 async def register_with_email(request: Request) -> Response:
-    """Register a new user with email and password."""
+    """Register a new user with email and password (rate limited)."""
     body = await request.json()
+    limited = await _auth_rate_limit(request, "register", 60, 3600, str(body.get("email") or "") or None)
+    if limited is not None:
+        return limited
     return await forward_to_core(request, json_body=body)
 
 
 @router.post("/auth/login", tags=["Auth"])
 async def login_with_email(request: Request) -> Response:
-    """Authenticate with email and password."""
+    """Authenticate with email and password (rate limited; core also locks per account)."""
     body = await request.json()
+    limited = await _auth_rate_limit(request, "login", 90, 300, str(body.get("email") or "") or None)
+    if limited is not None:
+        return limited
     return await forward_to_core(request, json_body=body)
 
 
 @router.post("/auth/password/change", tags=["Auth"])
 async def change_password(request: Request) -> Response:
-    """Change or set user password."""
+    """Change or set user password (rate limited current-password guesses)."""
+    limited = await _auth_rate_limit(request, "password_change", 30, 600)
+    if limited is not None:
+        return limited
     body = await request.json()
     return await forward_to_core(request, json_body=body)
 
 
 @router.post("/auth/password/reset-request", tags=["Auth"])
 async def request_password_reset(request: Request) -> Response:
-    """Request a password reset email."""
+    """Request a password reset email (rate limited against email bombing)."""
     body = await request.json()
+    limited = await _auth_rate_limit(request, "reset_request", 30, 3600, str(body.get("email") or "") or None)
+    if limited is not None:
+        return limited
     return await forward_to_core(request, json_body=body)
 
 
 @router.post("/auth/password/reset-confirm", tags=["Auth"])
 async def confirm_password_reset(request: Request) -> Response:
-    """Confirm a password reset token."""
+    """Confirm a password reset token (rate limited)."""
+    limited = await _auth_rate_limit(request, "reset_confirm", 30, 600)
+    if limited is not None:
+        return limited
     body = await request.json()
     return await forward_to_core(request, json_body=body)
 
@@ -1458,34 +1511,60 @@ async def daily_note_gateway(note_date: str, request: Request) -> Response:
 # -------------------------------------------------------------------------
 # Admin Configuration & Governance
 # -------------------------------------------------------------------------
+
+async def _forward_admin(request: Request) -> Response:
+    trusted_ip = get_trusted_client_ip(request)
+    fail_key = f"rl:admin_pin:ip:{trusted_ip}"
+    allowed, retry_after = await RateLimiter.check_rate_limit(
+        fail_key, max_requests=300, window_seconds=60
+    )
+    if not allowed:
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(retry_after)},
+            content={
+                "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Too many admin attempts. Please try again later.",
+                    "request_id": request_id_ctx.get() or "",
+                }
+            },
+        )
+    res = await forward_to_core(request)
+    if res.status_code in (401, 403):
+        await RateLimiter.record_failure(fail_key)
+    elif res.status_code < 400:
+        await RateLimiter.record_success(fail_key)
+    return res
+
 @router.get("/admin/{path:path}", tags=["Admin"], operation_id="gateway_admin_get")
 async def forward_admin_get(path: str, request: Request) -> Response:
     """Forward admin GET requests downstream to Core Service."""
-    return await forward_to_core(request)
+    return await _forward_admin(request)
 
 
 @router.post("/admin/{path:path}", tags=["Admin"], operation_id="gateway_admin_post")
 async def forward_admin_post(path: str, request: Request) -> Response:
     """Forward admin POST requests downstream to Core Service."""
-    return await forward_to_core(request)
+    return await _forward_admin(request)
 
 
 @router.put("/admin/{path:path}", tags=["Admin"], operation_id="gateway_admin_put")
 async def forward_admin_put(path: str, request: Request) -> Response:
     """Forward admin PUT requests downstream to Core Service."""
-    return await forward_to_core(request)
+    return await _forward_admin(request)
 
 
 @router.patch("/admin/{path:path}", tags=["Admin"], operation_id="gateway_admin_patch")
 async def forward_admin_patch(path: str, request: Request) -> Response:
     """Forward admin PATCH requests downstream to Core Service."""
-    return await forward_to_core(request)
+    return await _forward_admin(request)
 
 
 @router.delete("/admin/{path:path}", tags=["Admin"], operation_id="gateway_admin_delete")
 async def forward_admin_delete(path: str, request: Request) -> Response:
     """Forward admin DELETE requests downstream to Core Service."""
-    return await forward_to_core(request)
+    return await _forward_admin(request)
 
 
 # -------------------------------------------------------------------------

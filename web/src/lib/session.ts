@@ -29,11 +29,13 @@ export interface StoredSession {
 }
 
 function getSecret(): string {
-  return (
-    process.env.SESSION_SECRET ||
-    process.env.INTERNAL_SERVICE_SECRET ||
-    "dev_web_session_secret_change_in_production_32b"
-  );
+  const secret = process.env.SESSION_SECRET || process.env.INTERNAL_SERVICE_SECRET || "";
+  if (secret.length >= 32) return secret;
+  if (process.env.NODE_ENV === "production") {
+    // Fail closed: never sign session cookies with a known fallback secret.
+    throw new Error("SESSION_SECRET (min 32 chars) must be configured in production");
+  }
+  return "dev-only-session-secret-not-for-production";
 }
 
 export function generateRandomId(prefix = "id"): string {

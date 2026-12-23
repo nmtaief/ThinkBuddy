@@ -37,6 +37,10 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const contentLength = Number(req.headers.get("content-length") || 0);
+  if (contentLength > 8 * 1024 * 1024) {
+    return errorStream("VALIDATION_ERROR", "Request too large. Please send a smaller photo.");
+  }
   const session = await getSession();
   const body = await req.json().catch(() => ({}));
   const { session_id, message, class_override, image_data, retry_message_id, provider } = body;
@@ -52,6 +56,12 @@ export async function POST(req: NextRequest) {
 
   if (!message || typeof message !== "string" || !message.trim()) {
     return errorStream("VALIDATION_ERROR", "Message is required.");
+  }
+  if (message.length > 4000) {
+    return errorStream("VALIDATION_ERROR", "Message is too long (max 4000 characters).");
+  }
+  if (image_data && (typeof image_data !== "string" || image_data.length > 7_000_000)) {
+    return errorStream("VALIDATION_ERROR", "Photo is too large. Please send a smaller photo (max about 5 MB).");
   }
 
   // Root cause of the instant "server unavailable" message: an absent/expired

@@ -5,7 +5,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -63,8 +63,21 @@ app.middleware("http")(metrics_middleware)
 
 
 @app.get("/metrics", tags=["Observability"])
-async def get_metrics() -> Any:
-    """Prometheus metrics scrape endpoint."""
+async def get_metrics(request: Request) -> Any:
+    """Prometheus metrics: token-gated, never public.
+
+    Requires Authorization: Bearer $METRICS_TOKEN (or the internal service
+    token). Without a configured token the endpoint is closed in production.
+    """
+    import hmac as _hmac
+
+    expected = os.getenv("METRICS_TOKEN") or os.getenv("INTERNAL_SERVICE_TOKEN") or ""
+    provided = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    if not expected or not provided or not _hmac.compare_digest(provided, expected):
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"error": {"code": "NOT_FOUND", "message": "Endpoint not found"}},
+        )
     return metrics_endpoint()
 
 
