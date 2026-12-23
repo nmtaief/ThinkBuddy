@@ -681,6 +681,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass }) =>
             <RotateCcw size={14} />
             <span>{lang === "bn" ? "নতুন" : "New"}</span>
           </button>
+        </div>
       </div>
 
       {voice.voiceError && (
