@@ -75,7 +75,8 @@ class ChatMessageCreateRequest(BaseModel):
     )
     image_data: str | None = Field(
         default=None,
-        description="Optional base64 JPEG/PNG data of student question photo",
+        max_length=7_000_000,
+        description="Optional base64 JPEG/PNG data of student question photo (max ~5 MB decoded)",
     )
     provider: Literal["gemini", "deepseek", "claude"] | None = Field(
         default=None,

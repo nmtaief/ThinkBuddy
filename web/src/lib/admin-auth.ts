@@ -7,10 +7,18 @@ const MAX_AGE = 8 * 60 * 60;
 function secret(): string {
   return process.env.ADMIN_PANEL_PIN || "";
 }
-function sign(payload: string): string {
-  return crypto.createHmac("sha256", secret()).update(payload).digest("base64url");
+function signingKey(): string {
+  // Sign admin cookies with the session secret, never the PIN itself:
+  // a leaked cookie must not let an attacker brute-force the PIN offline.
+  const key = process.env.SESSION_SECRET || "";
+  if (key.length >= 32) return key;
+  if (process.env.NODE_ENV === "production") return "";
+  return "dev-only-admin-signing-key-not-for-production";
 }
-export function pinConfigured(): boolean { return secret().length >= 6; }
+function sign(payload: string): string {
+  return crypto.createHmac("sha256", signingKey()).update(payload).digest("base64url");
+}
+export function pinConfigured(): boolean { return secret().length >= 6 && signingKey().length >= 32; }
 export function verifyPin(pin: string): boolean {
   const expected = secret();
   if (!expected || !pin) return false;

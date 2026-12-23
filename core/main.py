@@ -6,7 +6,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -112,7 +112,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
-    allow_origin_regex=r"https://thinkbuddy-web-.*\.vercel\.app",
+    allow_origin_regex=r"https://thinkbuddy-web(-nmtaief)?\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -122,8 +122,17 @@ app.middleware("http")(metrics_middleware)
 
 
 @app.get("/metrics", tags=["Observability"])
-async def get_metrics() -> Any:
-    """Prometheus metrics scrape endpoint."""
+async def get_metrics(request: Request) -> Any:
+    """Prometheus metrics: token-gated, never public (see gateway)."""
+    import hmac as _hmac
+
+    expected = os.getenv("METRICS_TOKEN") or os.getenv("INTERNAL_SERVICE_TOKEN") or ""
+    provided = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    if not expected or not provided or not _hmac.compare_digest(provided, expected):
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"error": {"code": "NOT_FOUND", "message": "Endpoint not found"}},
+        )
     return metrics_endpoint()
 
 
