@@ -459,7 +459,7 @@ export function DailyNotesCard({
     setSaving(true);
     try {
       await apiClient.setDailyNoteStyle(next);
-      const raw = await apiClient.getDailyNotes();
+      const raw = await apiClient.getDailyNotes(next);
       setRemote(normalizeDailyNotes(raw));
     } catch { /* local style still applies */ }
     setSaving(false);
