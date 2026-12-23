@@ -22,10 +22,15 @@ export const QBANK_SUBJECTS: { slug: string; bn: string; en: string }[] = [
   { slug: "business", bn: "ব্যবসায় উদ্যোগ", en: "Business Entrepreneurship" },
   { slug: "agriculture", bn: "কৃষি শিক্ষা", en: "Agricultural Studies" },
   { slug: "home_science", bn: "গার্হস্থ্য বিজ্ঞান", en: "Home Science" },
+  { slug: "business_org", bn: "ব্যবসায় সংগঠন ও ব্যবস্থাপনা", en: "Business Organisation" },
+  { slug: "gk", bn: "সাধারণ জ্ঞান", en: "General Knowledge" },
+  { slug: "aptitude", bn: "বিশ্লেষণী দক্ষতা", en: "Analytical Aptitude" },
+  { slug: "logic", bn: "যুক্তিবিদ্যা", en: "Logic" },
+  { slug: "sociology", bn: "সমাজবিজ্ঞান", en: "Sociology" },
 ];
 
 export function storedClassLevel(): number | undefined {
   if (typeof window === "undefined") return undefined;
   const n = parseInt(localStorage.getItem("tb_class_level") || "", 10);
-  return n >= 6 && n <= 10 ? n : undefined;
+  return n >= 6 && n <= 13 ? n : undefined;
 }
