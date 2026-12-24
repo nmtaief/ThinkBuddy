@@ -70,10 +70,10 @@ export const ProgressCharts: React.FC<{ lang: Language; studentId?: string; acce
         </p>
         {subjects.length ? subjects.map(s => (
           <div key={s.name} style={{ marginBottom: 14 }}>
-            <button type="button" onClick={() => setOpenSubject(openSubject === s.name ? null : s.name)} aria-expanded={openSubject === s.name}
+            <button type="button" className="tb-mastery-row" onClick={() => setOpenSubject(openSubject === s.name ? null : s.name)} aria-expanded={openSubject === s.name}
               style={{ width: "100%", display: "grid", gridTemplateColumns: "minmax(110px,200px) 1fr 130px", gap: 14, alignItems: "center", fontSize: 15, background: "none", border: "none", cursor: "pointer", color: "inherit", textAlign: "left", padding: "6px 0", minHeight: 44 }}>
-              <span style={{ fontWeight: 700 }}>{s.name} {openSubject === s.name ? "▾" : "▸"}</span>
-              <span style={{ height: 20, borderRadius: 10, background: "var(--color-surface-hover, #e5e7eb)", overflow: "hidden" }}>
+              <span className="tb-mastery-name" style={{ fontWeight: 700 }}>{s.name} {openSubject === s.name ? "▾" : "▸"}</span>
+              <span className="tb-mastery-bar" style={{ height: 20, borderRadius: 10, background: "var(--color-surface-hover, #e5e7eb)", overflow: "hidden" }}>
                 {s.mastery != null && <span style={{ display: "block", height: "100%", width: `${s.mastery}%`, background: accent, borderRadius: 10 }} />}
               </span>
               <span>{s.mastery != null ? `${fmtNum(lang, s.mastery)}% · ${fmtNum(lang, s.correct)}/${fmtNum(lang, s.answered)}` : noData}</span>
@@ -81,7 +81,7 @@ export const ProgressCharts: React.FC<{ lang: Language; studentId?: string; acce
             {openSubject === s.name && (
               <div style={{ margin: "6px 0 4px 12px", padding: "12px 14px", borderLeft: `3px solid ${accent}`, display: "grid", gap: 10 }}>
                 {s.chapters.map((ch, i) => (
-                  <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(120px,1fr) minmax(90px,220px) 120px", gap: 12, alignItems: "center", fontSize: 14 }}>
+                  <div key={i} className="tb-mastery-chrow" style={{ display: "grid", gridTemplateColumns: "minmax(120px,1fr) minmax(90px,220px) 120px", gap: 12, alignItems: "center", fontSize: 14 }}>
                     <span>{ch.title}</span>
                     <span style={{ height: 14, borderRadius: 7, background: "var(--color-surface-hover, #e5e7eb)", overflow: "hidden" }}>
                       {ch.mastery != null && <span style={{ display: "block", height: "100%", width: `${ch.mastery}%`, background: accent, borderRadius: 7 }} />}

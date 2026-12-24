@@ -284,14 +284,14 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10, width: "100%" }}>
                 <div>
-                  <label style={stepLabel}>{lang === "bn" ? "১. বিষয়" : "1. Subject"}</label>
-                  <select value={cqSubject} onChange={(e) => { setCqSubjectFilter(e.target.value); setCqChapterFilter(""); }} style={selectStyle}>
+                  <label className="tb-step-label" style={stepLabel}>{lang === "bn" ? "১. বিষয়" : "1. Subject"}</label>
+                  <select value={cqSubject} aria-label={lang === "bn" ? "বিষয়" : "Subject"} onChange={(e) => { setCqSubjectFilter(e.target.value); setCqChapterFilter(""); }} style={selectStyle}>
                     {cqSubjects.map((sub) => <option key={sub} value={sub}>{sub}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label style={stepLabel}>{lang === "bn" ? "২. অধ্যায়" : "2. Chapter"}</label>
-                  <select value={cqChapter} onChange={(e) => setCqChapterFilter(e.target.value)} style={selectStyle}>
+                  <label className="tb-step-label" style={stepLabel}>{lang === "bn" ? "২. অধ্যায়" : "2. Chapter"}</label>
+                  <select value={cqChapter} aria-label={lang === "bn" ? "অধ্যায়" : "Chapter"} onChange={(e) => setCqChapterFilter(e.target.value)} style={selectStyle}>
                     {cqChapters.map((c) => <option key={c} value={c}>{lang === "bn" ? `অধ্যায় ${fmtNum(lang, c)}` : `Chapter ${c}`}</option>)}
                   </select>
                 </div>
@@ -498,15 +498,15 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
           {!attempt && !review && (
             <div className="card" style={{ padding: "var(--space-5)", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, alignItems: "end" }}>
               <div>
-                <label style={stepLabel}>{lang === "bn" ? "১. বিষয় বেছে নাও" : "1. Choose subject"}</label>
-                <select value={qSubject} onChange={(e) => { setQSubject(e.target.value); setSelectedTopicId(""); }} style={selectStyle}>
+                <label className="tb-step-label" style={stepLabel}>{lang === "bn" ? "১. বিষয় বেছে নাও" : "1. Choose subject"}</label>
+                <select value={qSubject} aria-label={lang === "bn" ? "বিষয়" : "Subject"} onChange={(e) => { setQSubject(e.target.value); setSelectedTopicId(""); }} style={selectStyle}>
                   <option value="">{lang === "bn" ? "সব বিষয়" : "All subjects"}</option>
                   {quizSubjectOptions.map((sub) => <option key={sub.slug} value={sub.slug}>{sub.label}</option>)}
                 </select>
               </div>
               <div>
-                <label style={stepLabel}>{lang === "bn" ? "২. অধ্যায় বেছে নাও" : "2. Choose chapter"}</label>
-                <select value={selectedTopicId} onChange={(e) => setSelectedTopicId(e.target.value)} style={selectStyle} disabled={!quizChapterTopics.length}>
+                <label className="tb-step-label" style={stepLabel}>{lang === "bn" ? "২. অধ্যায় বেছে নাও" : "2. Choose chapter"}</label>
+                <select value={selectedTopicId} aria-label={lang === "bn" ? "অধ্যায়" : "Chapter"} onChange={(e) => setSelectedTopicId(e.target.value)} style={selectStyle} disabled={!quizChapterTopics.length}>
                   <option value="">{lang === "bn" ? "সব অধ্যায়" : "All chapters"}</option>
                   {quizChapterTopics.map((t: any) => <option key={t.id} value={t.id}>{t.title}</option>)}
                 </select>
