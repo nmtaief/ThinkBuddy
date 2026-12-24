@@ -10,7 +10,7 @@ import { SessionUser } from "@/lib/types";
 
 
 /* Odometer: counts up once when visible; static under reduced-motion. */
-const CountUp: React.FC<{ value: number; suffix?: string }> = ({ value, suffix = "" }) => {
+const CountUp: React.FC<{ value: number; suffix?: string; lang?: Language }> = ({ value, suffix = "", lang = "en" }) => {
   const [shown, setShown] = useState(value);
   const ref = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -31,14 +31,14 @@ const CountUp: React.FC<{ value: number; suffix?: string }> = ({ value, suffix =
     io.observe(el);
     return () => { io.disconnect(); cancelAnimationFrame(raf); };
   }, [value]);
-  return <b ref={ref}>{shown.toLocaleString("en-US")}{suffix}</b>;
+  return <b ref={ref}>{shown.toLocaleString(lang === "bn" ? "bn-BD" : "en-US")}{suffix}</b>;
 };
 
 /* Typewriter: real example questions Buddy can answer; static if reduced-motion. */
 const TypewriterPrompts: React.FC<{ lang: Language }> = ({ lang }) => {
   const prompts = lang === "bn"
-    ? ["ক্লাস ৯ গণিতের ৯.২ এর ৪ নং করে দাও", "পদার্থবিজ্ঞান অধ্যায় ৩ সহজ করে বোঝাও", "Class 8 science, page 42 explain koro"]
-    : ["Solve Class 9 Math exercise 9.2, question 4", "Explain Physics chapter 3 simply", "ক্লাস ৮ বিজ্ঞান, পৃষ্ঠা ৪২ বোঝাও"];
+    ? ["ক্লাস ৯ গণিতের ৯.২ এর ৪ নং করে দাও", "পদার্থবিজ্ঞান অধ্যায় ৩ সহজ করে বোঝাও", "অষ্টম শ্রেণির বিজ্ঞান, পৃষ্ঠা ৪২ বোঝাও"]
+    : ["Solve Class 9 Math exercise 9.2, question 4", "Explain Physics chapter 3 simply", "Explain Class 8 Science, page 42"];
   const [text, setText] = useState(prompts[0]);
   useEffect(() => {
     if (typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -97,6 +97,14 @@ export const AuthView: React.FC<AuthViewProps> = ({
 }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
+  const [todayLabel, setTodayLabel] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const day = new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB", { weekday: "long", timeZone: "Asia/Dhaka" }).format(new Date());
+      setTodayLabel(day);
+    } catch { setTodayLabel(null); }
+  }, [lang]);
 
   const demoLogin = async () => {
     setIsLoading(true);
@@ -192,7 +200,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             <div className="tb-app" aria-label="Preview of today's routine in ThinkBuddy">
               <div className="tb-app-bar">
                 <span className="tb-dot" /><span className="tb-dot" /><span className="tb-dot" />
-                <span className="tb-mono">{L(lang, "আজ · মঙ্গলবার", "Today · Tuesday")}</span>
+                <span className="tb-mono">{todayLabel ? `${L(lang, "আজ", "Today")} · ${todayLabel}` : L(lang, "আজ", "Today")}</span>
               </div>
               <div className="tb-app-body">
                 <div className="tb-app-mascot">
@@ -220,7 +228,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     <div className="tb-task-title">{L(lang, "মাস্টারি কুইজ — বীজগণিতীয় রাশি", "Mastery quiz — Algebraic expressions")}</div>
                     <div className="tb-task-sub">{L(lang, "২০টি প্রশ্ন · স্কোর ১৭/২০", "20 questions · Scored 17/20")}</div>
                   </div>
-                  <div className="tb-task-meta">85%</div>
+                  <div className="tb-task-meta">{L(lang, "৮৫%", "85%")}</div>
                 </div>
                 <div className="tb-task done">
                   <span className="tb-check">✓</span>
@@ -241,7 +249,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
               </div>
               <div className="tb-score">
                 <div className="tb-score-row">
-                  <strong>Algebraic expressions</strong>
+                  <strong>{L(lang, "বীজগণিতীয় রাশি", "Algebraic expressions")}</strong>
                   <span>{L(lang, "৮৫% দক্ষতা", "85% mastery")}</span>
                 </div>
                 <div className="tb-bar"><i style={{ width: "85%" }} /></div>
@@ -253,10 +261,10 @@ export const AuthView: React.FC<AuthViewProps> = ({
 
         <div className="tb-stats">
           <div className="tb-wrap tb-stats-grid">
-            <div className="tb-stat"><CountUp value={67} /><span>{L(lang, "জ্ঞানভাণ্ডারে এনসিটিবি বই", "NCTB books in the knowledge base")}</span></div>
-            <div className="tb-stat"><CountUp value={14283} /><span>{L(lang, "বোর্ড ও অনুশীলনী প্রশ্ন, অধ্যায় অনুযায়ী", "Board and practice questions, mapped to chapters")}</span></div>
-            <div className="tb-stat"><CountUp value={20} /><span>{L(lang, "প্রতিটি টপিকের পর MCQ", "MCQs after every topic you study")}</span></div>
-            <div className="tb-stat"><b>6–Admission</b><span>{L(lang, "শ্রেণি ৬ থেকে HSC ও বিশ্ববিদ্যালয় ভর্তি", "Class 6 through HSC and university admission")}</span></div>
+            <div className="tb-stat"><CountUp value={71} lang={lang} /><span>{L(lang, "জ্ঞানভাণ্ডারে এনসিটিবি বই", "NCTB books in the knowledge base")}</span></div>
+            <div className="tb-stat"><CountUp value={14283} lang={lang} /><span>{L(lang, "বোর্ড ও অনুশীলনী প্রশ্ন, অধ্যায় অনুযায়ী", "Board and practice questions, mapped to chapters")}</span></div>
+            <div className="tb-stat"><CountUp value={20} lang={lang} /><span>{L(lang, "প্রতিটি টপিকের পর MCQ", "MCQs after every topic you study")}</span></div>
+            <div className="tb-stat"><b>{L(lang, "৬–ভর্তি", "6–Admission")}</b><span>{L(lang, "শ্রেণি ৬ থেকে HSC ও বিশ্ববিদ্যালয় ভর্তি", "Class 6 through HSC and university admission")}</span></div>
           </div>
         </div>
 
@@ -269,6 +277,11 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 <p>
                   {L(lang, "বাডি, রুটিন, কুইজ, লিখিত অনুশীলন ও বাড়ির কাজ — লগইন করলেই আজকের রুটিন তৈরি।", "Buddy, routine, quiz, written practice and homework — log in and today's routine is already waiting.")}
                 </p>
+                {selectedSubject && (
+                  <p className="tb-selected-subject" role="status">
+                    {L(lang, `তুমি বেছে নিয়েছো: ${selectedSubject} — লগইনের পর এই বিষয় থেকে শুরু করো।`, `You picked ${selectedSubject} — start with it after login.`)}
+                  </p>
+                )}
               </div>
             </div>
             <div className="tb-login-card">
@@ -352,8 +365,9 @@ export const AuthView: React.FC<AuthViewProps> = ({
             <div className="tb-subject-slider" role="list" aria-label={L(lang, "বিষয়সমূহ", "Subjects")}
               onScroll={(e) => { const el = e.currentTarget; const bar = el.parentElement?.querySelector(".tb-slider-progress i") as HTMLElement | null; if (bar && el.scrollWidth > el.clientWidth) bar.style.transform = `translateX(${(el.scrollLeft / (el.scrollWidth - el.clientWidth)) * 455}%)`; }}>
               {SUBJECT_SLIDES.map((s, i) => (
-                <a key={s.en} role="listitem" className="tb-subject-slide" href="#login">
-                  <span className="tb-mono">{String(i + 1).padStart(2, "0")}</span>
+                <a key={s.en} role="listitem" className="tb-subject-slide" href="#login"
+                  onClick={() => { const name = lang === "bn" ? s.bn : s.en; setSelectedSubject(name); try { sessionStorage.setItem("tb_subject_intent", s.en); } catch { /* private mode */ } }}>
+                  <span className="tb-mono">{lang === "bn" ? (i + 1).toLocaleString("bn-BD", { minimumIntegerDigits: 2 }) : String(i + 1).padStart(2, "0")}</span>
                   <strong>{lang === "bn" ? s.bn : s.en}</strong>
                   <p>{lang === "bn" ? s.bnNote : s.enNote}</p>
                   <span className="tb-subject-next">{L(lang, "অধ্যায় দেখো, দুর্বল জায়গা থেকে শুরু করো →", "See chapters, start from your weak spot →")}</span>
@@ -361,6 +375,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
               ))}
             </div>
             <div className="tb-slider-progress" aria-hidden="true"><i /></div>
+            <p className="tb-slider-hint">{L(lang, "সব ৯টি বিষয় দেখতে পাশে সোয়াইপ করো →", "Swipe sideways to see all 9 subjects →")}</p>
             <p style={{ marginTop: 28 }}>
               <a className="tb-btn" href="#login">{L(lang, "পড়া শুরু করো", "Start studying")}</a>
             </p>
