@@ -2193,3 +2193,47 @@ html{scroll-padding-top:76px}
   .tb-revision-head h2 svg{flex:0 0 auto;margin-top:2px}
   .tb-revision-head .flex.flex-wrap span{white-space:nowrap}
 }
+
+/* Landing pass (2026-12-24): overlap, dark header, stats, subjects */
+html{scroll-padding-top:88px}
+#login,#loop,#subjects,#top{scroll-margin-top:88px}
+.tb-header{z-index:60}
+.tb-nav{min-width:0}
+.tb-nav-tools{flex:none}
+.tb-selected-subject{margin-top:16px!important;padding:12px 14px;border:1px solid var(--tb-line);border-left:3px solid var(--tb-accent);border-radius:12px;background:var(--tb-surface);color:var(--tb-ink)!important;font-size:15px!important;font-weight:600}
+.tb-subject-next{opacity:.92;transform:none}
+.tb-subject-slide:focus-visible{outline:2px solid var(--tb-highlight);outline-offset:-2px}
+.tb-slider-hint{margin-top:10px;font-size:13.5px;color:var(--tb-muted)}
+.tb-typewriter{min-height:48px}
+.tb-stat b{white-space:nowrap}
+[data-theme="dark"] .tb-header{background:var(--tb-bg)!important;border-bottom-color:var(--tb-line-strong)}
+[data-theme="dark"] .tb-nav nav a,[data-theme="dark"] .tb-lede,[data-theme="dark"] .tb-hero-note,
+[data-theme="dark"] .tb-stat span,[data-theme="dark"] .tb-step p,[data-theme="dark"] .tb-subject-slide p,
+[data-theme="dark"] .tb-section-head p,[data-theme="dark"] .tb-task-sub,[data-theme="dark"] .tb-score p{color:var(--tb-muted)}
+[data-theme="dark"] .tb-mono{color:var(--tb-muted)}
+[data-theme="dark"] .tb-hero .tb-mono,[data-theme="dark"] .tb-meet .tb-mono,[data-theme="dark"] .tb-subject-slide .tb-mono{color:var(--tb-accent)}
+@media(max-width:900px){.tb-nav{gap:14px}}
+@media(max-width:640px){
+  .tb-wrap{padding:0 18px}
+  .tb-nav{height:64px;gap:10px}
+  .tb-wordmark{font-size:16px;gap:7px}
+  .tb-nav-tools{gap:6px}
+  .tb-nav-tools .btn-secondary{padding:8px 10px;font-size:13.5px}
+  .tb-nav-tools .tb-btn-small{display:none}
+  .tb-hero{padding:36px 0 44px}
+  .tb-hero h1{font-size:clamp(36px,11vw,48px)}
+  .tb-app-body{padding:16px 16px 4px}
+  .tb-score{margin:6px 16px 16px}
+  .tb-app-mascot{flex-wrap:wrap}
+  .tb-task{gap:10px}
+  .tb-stat{padding:20px 12px}
+  .tb-stat b{font-size:28px}
+  .tb-login-card{padding:22px 18px}
+  .tb-section{padding:48px 0}
+  .tb-subject-slide{flex-basis:min(240px,78vw)}
+}
+@media(max-width:380px){
+  .tb-wordmark{font-size:15px}
+  .tb-nav-tools .btn-secondary span{display:none}
+  .tb-stat b{font-size:24px}
+}
