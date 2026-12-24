@@ -36,6 +36,19 @@ export function gatewayUnavailableResponse(status = 502): NextResponse {
  *   GATEWAY_UNAVAILABLE JSON error.
  */
 export async function normalizeUpstreamResponse(res: Response): Promise<NextResponse> {
+  // Conditional-request validators must survive the proxy, otherwise the
+  // browser can never revalidate (e.g. study-notes meta, ~170KB) and
+  // every open is a full re-download.
+  const cacheHeaders: Record<string, string> = {};
+  const etag = res.headers.get("etag");
+  const cacheControl = res.headers.get("cache-control");
+  if (etag) cacheHeaders["ETag"] = etag;
+  if (cacheControl) cacheHeaders["Cache-Control"] = cacheControl;
+
+  if (res.status === 304) {
+    return new NextResponse(null, { status: 304, headers: cacheHeaders });
+  }
+
   const text = await res.text().catch(() => "");
 
   if (!text.trim()) {
@@ -60,6 +73,6 @@ export async function normalizeUpstreamResponse(res: Response): Promise<NextResp
 
   return new NextResponse(text, {
     status: res.status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...cacheHeaders },
   });
 }

@@ -4,6 +4,7 @@ import asyncio
 import contextvars
 import logging
 import os
+import re
 import sys
 import time
 import uuid
@@ -55,14 +56,18 @@ elif is_worker:
     engine_kwargs["pool_size"] = settings.WORKER_DB_POOL_SIZE
     engine_kwargs["max_overflow"] = settings.WORKER_DB_MAX_OVERFLOW
     engine_kwargs["pool_timeout"] = settings.DB_POOL_TIMEOUT
-    engine_kwargs["pool_pre_ping"] = True
+    engine_kwargs["pool_pre_ping"] = (
+        False  # pre-ping costs a Neon round trip per checkout; pool_recycle=300 bounds staleness
+    )
     engine_kwargs["pool_recycle"] = 300
     engine_kwargs["pool_use_lifo"] = True
 else:
     engine_kwargs["pool_size"] = settings.DB_POOL_SIZE
     engine_kwargs["max_overflow"] = settings.DB_MAX_OVERFLOW
     engine_kwargs["pool_timeout"] = settings.DB_POOL_TIMEOUT
-    engine_kwargs["pool_pre_ping"] = True
+    engine_kwargs["pool_pre_ping"] = (
+        False  # pre-ping costs a Neon round trip per checkout; pool_recycle=300 bounds staleness
+    )
     engine_kwargs["pool_recycle"] = 300
     # LIFO: reuse the hottest connections and let idle ones age out
     # (Neon pooled endpoint + scale-to-zero friendly), instead of
@@ -77,6 +82,18 @@ engine: AsyncEngine = create_async_engine(
 # Context variable for per-request database query tracking (mutable container for cross-task visibility)
 db_query_stats_ctx: contextvars.ContextVar[list[float] | None] = contextvars.ContextVar(
     "db_query_stats", default=None
+)
+
+# Mutable container (same cross-task pattern as db_query_stats_ctx) set by
+# get_db_session; the cursor event below flips it when a write statement
+# runs so read-only requests can skip the commit round trip to Neon.
+_dml_executed_ctx: contextvars.ContextVar[list[bool] | None] = contextvars.ContextVar(
+    "dml_executed", default=None
+)
+
+_DML_RE = re.compile(
+    r"^\s*(?:insert|update|delete|merge)\b|^\s*with\b[^;]*\b(?:insert|update|delete)\b",
+    re.IGNORECASE | re.DOTALL,
 )
 
 
@@ -96,6 +113,9 @@ def before_cursor_execute(
     conn: Any, cursor: Any, statement: Any, parameters: Any, context: Any, executemany: Any
 ) -> None:
     conn.info.setdefault("query_start_stack", []).append(time.perf_counter())
+    flag = _dml_executed_ctx.get()
+    if flag is not None and not flag[0] and isinstance(statement, str) and _DML_RE.match(statement):
+        flag[0] = True
 
 
 @event.listens_for(engine.sync_engine, "after_cursor_execute")
@@ -141,11 +161,20 @@ AsyncSessionLocal = async_session_factory
 
 
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
-    """Dependency for obtaining an asynchronous database session."""
+    """Dependency for obtaining an asynchronous database session.
+
+    Commits only when the handler actually wrote something (pending ORM
+    changes or a DML statement). Clean read-only sessions skip the commit,
+    which was a full Neon round trip on every GET.
+    """
+    dml_flag = [False]
+    _dml_executed_ctx.set(dml_flag)
     async with async_session_factory() as session:
         try:
             yield session
-            if session.is_active:
+            if session.is_active and (
+                dml_flag[0] or session.new or session.dirty or session.deleted
+            ):
                 await session.commit()
         except Exception:
             if session.is_active:

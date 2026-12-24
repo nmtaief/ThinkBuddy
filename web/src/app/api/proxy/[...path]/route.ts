@@ -242,6 +242,10 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
   }
   const attemptToken = req.headers.get("x-attempt-token");
   if (attemptToken) headers["X-Attempt-Token"] = attemptToken;
+  // Forward conditional-request validator so cacheable GETs (study-notes
+  // meta) can answer 304 instead of re-sending the full body.
+  const ifNoneMatch = req.headers.get("if-none-match");
+  if (ifNoneMatch) headers["If-None-Match"] = ifNoneMatch;
 
   const contentType = req.headers.get("content-type");
   if (contentType) {

@@ -26,6 +26,7 @@ from __future__ import annotations
 import base64
 import collections
 import gzip
+import hashlib
 import json
 import logging
 import os
@@ -36,11 +37,12 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, cast
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
+from starlette.responses import Response
 
 from core.auth.dependencies import get_current_user
 from core.auth.models import User
@@ -57,6 +59,11 @@ _SHARD_CACHE: collections.OrderedDict[int, dict[str, dict[str, Any]]] = collecti
 _SHARD_LOCK = threading.Lock()
 _POLISH_MEM_CACHE: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
 _POLISH_MEM_MAX = 128
+# Serialized /study-notes/meta bodies keyed by (class, demo, group,
+# allowed-subject filter, personalized, dataset version). The payload is
+# ~170KB and was re-serialized and re-downloaded on every Revision open.
+_META_CACHE: dict[tuple[Any, ...], tuple[bytes, str]] = {}
+META_CACHE_CONTROL = "private, max-age=300, stale-while-revalidate=600"
 POLISH_KEY = "notes_polish_v1"
 POLISH_DAILY_LIMIT = 5
 POLISH_CACHE_TTL = 90 * 24 * 3600
@@ -114,6 +121,7 @@ def _schedule_notes_unload() -> None:
             with _SHARD_LOCK:
                 _SHARD_CACHE.clear()
             _MANIFEST_CACHE.pop("manifest", None)
+            _META_CACHE.clear()
 
         schedule_idle_unload("study-notes", idle_ttl("STUDY_NOTES_IDLE_SECONDS", 900), _unload)
     except Exception as _exc:
@@ -405,20 +413,48 @@ def sample_note_excerpts(class_level: int = 9, limit: int = 3) -> list[dict[str,
 # ---------------------------------------------------------------------------
 @router.get("/study-notes/meta", response_model=dict[str, Any])
 async def study_notes_meta(
+    request: Request,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
     class_level: int | None = Query(None, ge=6, le=13),
-) -> dict[str, Any]:
-    """Coverage + filter structure; defaults to the student's own class."""
+) -> Response:
+    """Coverage + filter structure; defaults to the student's own class.
+
+    The serialized body is cached in-process per (class, group filter)
+    and served with ETag + Cache-Control so repeat Revision opens are a
+    304 instead of a ~170KB re-download.
+    """
     is_demo = bool(getattr(current_user, "is_demo", False))
     effective = class_level or current_user.class_level or (9 if is_demo else None)
-    payload = meta_payload(effective)
+
+    allowed: Any = None
+    group: Any = None
+    personalized = False
     if not is_demo:
-        from core.revision.personalization import allowed_subjects, load_state, subject_allowed
+        from core.revision.personalization import allowed_subjects, load_state
 
         state = await load_state(db, current_user.id)
         allowed = allowed_subjects(state, effective)
         if allowed is not None:
+            group = (state or {}).get("group")
+            personalized = bool(state)
+
+    manifest = load_manifest()
+    cache_key = (
+        effective,
+        is_demo,
+        group,
+        frozenset(allowed) if allowed is not None else None,
+        personalized,
+        manifest.get("version"),
+        manifest.get("note_count"),
+    )
+    hit = _META_CACHE.get(cache_key)
+    if hit is None:
+        payload = meta_payload(effective)
+        if allowed is not None:
+            from core.revision.personalization import subject_allowed
+
             payload["structure"] = {
                 k: v
                 for k, v in (payload.get("structure") or {}).items()
@@ -428,11 +464,19 @@ async def study_notes_meta(
                 c: [x for x in subs if subject_allowed(x, allowed)]
                 for c, subs in (payload.get("subjects_by_class") or {}).items()
             }
-            payload["group"] = (state or {}).get("group")
-            payload["personalized"] = bool(state)
-    payload["default_class"] = effective
-    payload["is_demo_sample"] = is_demo
-    return payload
+            payload["group"] = group
+            payload["personalized"] = personalized
+        payload["default_class"] = effective
+        payload["is_demo_sample"] = is_demo
+        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        etag = f'"{hashlib.sha256(body).hexdigest()}"'
+        hit = (body, etag)
+        _META_CACHE[cache_key] = hit
+    body, etag = hit
+    headers = {"ETag": etag, "Cache-Control": META_CACHE_CONTROL}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(content=body, media_type="application/json", headers=headers)
 
 
 @router.get("/study-notes", response_model=dict[str, Any])
