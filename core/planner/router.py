@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
 from core.audit.models import AuditLog
@@ -1378,11 +1378,26 @@ async def get_today_payload(
         .where(StudySetup.student_id == student_id)
         .order_by(Plan.version.desc().nullslast())
     )
-    session_factory = async_sessionmaker(
-        bind=db.bind, class_=AsyncSession, expire_on_commit=False, autoflush=False
+    # db.bind is the in-transaction AsyncConnection once a query has
+    # run; parallel sessions must bind to the engine, not share it.
+    _bind = db.bind
+    if isinstance(_bind, AsyncConnection):
+        _bind = _bind.engine
+    # Only a real engine bind can spawn parallel sessions; an injected
+    # session without one (tests/mocks) falls back to sequential queries
+    # on the given session.
+    _parallel = isinstance(_bind, AsyncEngine)
+    session_factory = (
+        async_sessionmaker(_bind, class_=AsyncSession, expire_on_commit=False, autoflush=False)
+        if _parallel
+        else None
     )
 
     async def _fetch_profile() -> StudentProfile | None:
+        if session_factory is None:
+            return (
+                await db.execute(select(StudentProfile).where(StudentProfile.user_id == student_id))
+            ).scalar_one_or_none()
         async with session_factory() as fetch_db:
             return (
                 await fetch_db.execute(
@@ -1391,16 +1406,25 @@ async def get_today_payload(
             ).scalar_one_or_none()
 
     async def _fetch_setups_plan() -> list[Any]:
+        if session_factory is None:
+            return list((await db.execute(stmt_setups_plan)).fetchall())
         async with session_factory() as fetch_db:
             return list((await fetch_db.execute(stmt_setups_plan)).fetchall())
 
     async def _fetch_routine_state() -> dict[str, Any]:
+        if session_factory is None:
+            return await _routine_state(db, student_id)
         async with session_factory() as fetch_db:
             return await _routine_state(fetch_db, student_id)
 
-    profile, sp_rows, routine_state = await asyncio.gather(
-        _fetch_profile(), _fetch_setups_plan(), _fetch_routine_state()
-    )
+    if _parallel:
+        profile, sp_rows, routine_state = await asyncio.gather(
+            _fetch_profile(), _fetch_setups_plan(), _fetch_routine_state()
+        )
+    else:
+        profile = await _fetch_profile()
+        sp_rows = await _fetch_setups_plan()
+        routine_state = await _fetch_routine_state()
 
     tz_name = (profile.time_zone if profile else None) or "Asia/Dhaka"
     try:

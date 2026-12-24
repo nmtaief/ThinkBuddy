@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm.attributes import flag_modified
 
 from core.audit.models import AuditLog
@@ -266,14 +266,33 @@ class ParentService:
         # 3. Fetch the nine independent datasets in parallel, each on its
         # own session (an AsyncSession cannot run concurrent queries).
         # Sequentially these were nine Neon round trips back to back.
-        session_factory = async_sessionmaker(
-            bind=db.bind, class_=AsyncSession, expire_on_commit=False, autoflush=False
+        # db.bind is the in-transaction AsyncConnection once a query has
+        # run; parallel sessions must bind to the engine, not share it.
+        _bind = db.bind
+        if isinstance(_bind, AsyncConnection):
+            _bind = _bind.engine
+        # Only a real engine bind can spawn parallel sessions; an injected
+        # session without one (tests/mocks) falls back to sequential
+        # queries on the given session.
+        _parallel = isinstance(_bind, AsyncEngine)
+        session_factory = (
+            async_sessionmaker(_bind, class_=AsyncSession, expire_on_commit=False, autoflush=False)
+            if _parallel
+            else None
         )
 
         async def _fetch(stmt: Any, *, rows: bool = False) -> Any:
+            if session_factory is None:
+                res = await db.execute(stmt)
+                return res.all() if rows else res.scalars().all()
             async with session_factory() as fetch_db:
                 res = await fetch_db.execute(stmt)
                 return res.all() if rows else res.scalars().all()
+
+        async def _fetch_all(stmts: list[Any]) -> list[Any]:
+            if _parallel:
+                return list(await asyncio.gather(*stmts))
+            return [await stmt for stmt in stmts]
 
         (
             user_rows,
@@ -285,49 +304,53 @@ class ParentService:
             sugg_records,
             settings_rows,
             chat_rows,
-        ) = await asyncio.gather(
-            _fetch(select(User).where(User.id == student_id)),
-            _fetch(select(StudentProfile).where(StudentProfile.user_id == student_id)),
-            _fetch(
-                select(ProgressDaily)
-                .where(ProgressDaily.student_id == student_id)
-                .order_by(ProgressDaily.date.desc())
-            ),
-            _fetch(
-                select(Mastery, Book.subject)
-                .join(Chapter, Mastery.chapter_id == Chapter.id)
-                .join(Book, Chapter.book_id == Book.id)
-                .where(Mastery.student_id == student_id),
-                rows=True,
-            ),
-            _fetch(select(RevisionItem).where(RevisionItem.student_id == student_id)),
-            _fetch(select(StudySetup).where(StudySetup.student_id == student_id)),
-            _fetch(
-                select(StudentChangeRequest)
-                .where(
-                    StudentChangeRequest.student_id == student_id,
-                    StudentChangeRequest.status == "pending",
-                )
-                .order_by(StudentChangeRequest.created_at.desc())
-            ),
-            _fetch(
-                select(StudentStudySettings).where(StudentStudySettings.student_id == student_id)
-            ),
-            _fetch(
-                select(
-                    ChatCitation.chapter_title,
-                    ChatCitation.book_title,
-                    func.count(ChatCitation.id).label("q_count"),
-                    func.max(ChatCitation.created_at).label("last_asked"),
-                )
-                .join(ChatMessage, ChatCitation.message_id == ChatMessage.id)
-                .join(ChatSession, ChatMessage.session_id == ChatSession.id)
-                .where(ChatSession.student_id == student_id)
-                .group_by(ChatCitation.chapter_title, ChatCitation.book_title)
-                .order_by(func.count(ChatCitation.id).desc())
-                .limit(10),
-                rows=True,
-            ),
+        ) = await _fetch_all(
+            [
+                _fetch(select(User).where(User.id == student_id)),
+                _fetch(select(StudentProfile).where(StudentProfile.user_id == student_id)),
+                _fetch(
+                    select(ProgressDaily)
+                    .where(ProgressDaily.student_id == student_id)
+                    .order_by(ProgressDaily.date.desc())
+                ),
+                _fetch(
+                    select(Mastery, Book.subject)
+                    .join(Chapter, Mastery.chapter_id == Chapter.id)
+                    .join(Book, Chapter.book_id == Book.id)
+                    .where(Mastery.student_id == student_id),
+                    rows=True,
+                ),
+                _fetch(select(RevisionItem).where(RevisionItem.student_id == student_id)),
+                _fetch(select(StudySetup).where(StudySetup.student_id == student_id)),
+                _fetch(
+                    select(StudentChangeRequest)
+                    .where(
+                        StudentChangeRequest.student_id == student_id,
+                        StudentChangeRequest.status == "pending",
+                    )
+                    .order_by(StudentChangeRequest.created_at.desc())
+                ),
+                _fetch(
+                    select(StudentStudySettings).where(
+                        StudentStudySettings.student_id == student_id
+                    )
+                ),
+                _fetch(
+                    select(
+                        ChatCitation.chapter_title,
+                        ChatCitation.book_title,
+                        func.count(ChatCitation.id).label("q_count"),
+                        func.max(ChatCitation.created_at).label("last_asked"),
+                    )
+                    .join(ChatMessage, ChatCitation.message_id == ChatMessage.id)
+                    .join(ChatSession, ChatMessage.session_id == ChatSession.id)
+                    .where(ChatSession.student_id == student_id)
+                    .group_by(ChatCitation.chapter_title, ChatCitation.book_title)
+                    .order_by(func.count(ChatCitation.id).desc())
+                    .limit(10),
+                    rows=True,
+                ),
+            ]
         )
 
         user = user_rows[0] if user_rows else None
