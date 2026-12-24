@@ -171,7 +171,7 @@ export default function TopperPartsBrowser({
           onClick={() => setDetail(null)}
         >
           <div
-            className="bg-white dark:bg-slate-900"
+            className="tb-topper-sheet bg-white dark:bg-slate-900"
             style={{
               width: "100%", maxWidth: 760, maxHeight: "88vh", overflowY: "auto",
               borderRadius: "20px 20px 0 0", padding: 20,

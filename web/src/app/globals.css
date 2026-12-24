@@ -2076,3 +2076,98 @@ img,video,canvas,svg{max-width:100%}
 .tb-header{background:var(--tb-bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 html{scroll-padding-top:76px}
 .tb-skeleton-home[aria-busy="true"]{min-height:320px}
+
+/* ============================================================
+   Mobile browser pass (2026-12-24): Revision shaking root causes,
+   removed labels still showing on phones, every view at 390px.
+   ============================================================ */
+/* Fixed background must not resize when the mobile URL bar
+   collapses on scroll (that repaint reads as page shaking). */
+.tb-bglayer{height:100lvh;bottom:auto}
+.content-area{overflow-anchor:none}
+
+@media(max-width:820px){
+  /* --- Revision shaking --- */
+  /* Drag follows the finger 1:1; the .22s transition made the card
+     lag, overshoot and oscillate on every pointermove. */
+  .tb-revcard--top.is-dragging{transition:none!important;will-change:transform}
+  /* No 3D flip on phones: rotateY + backface flickers Bangla text
+     mid-flip. Crossfade faces instead, same tap behaviour. */
+  .tb-revflip{transform:none!important;transition:none}
+  .tb-revface{transition:opacity .18s ease}
+  .tb-revface--back{transform:none;opacity:0;visibility:hidden}
+  .tb-revflip.is-flipped .tb-revface--front{opacity:0;visibility:hidden}
+  .tb-revflip.is-flipped .tb-revface--back{opacity:1;visibility:visible}
+  /* Head must never wrap to a second line (height jump when the
+     known-count text appears): count hides earlier, title shrinks. */
+  .tb-revrail-head{flex-wrap:nowrap}
+  .tb-revrail-title{font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tb-revrail-nav{flex:none}
+  /* Dots keep one fixed-height row; wrapping changed page height. */
+  .tb-revrail-dots{flex-wrap:nowrap;overflow:hidden;height:9px;align-items:center}
+  .tb-revrail-dots i{flex:none}
+  /* Async sections: reserve closer to loaded height, no jump. */
+  .tb-revpage-carousel,.tb-revrail{min-height:0}
+  .tb-revision-page>section{min-height:0}
+}
+@media(max-width:460px){.tb-revrail-count{display:none}}
+
+@media(max-width:599px){
+  /* --- Removed labels still showing on mobile ---
+     Quiz/CQ step labels ("1. Subject") were meant to hide on
+     phones (compact controls) but the old .tb-quiz-filters rule
+     never matched this markup. Selects keep aria-labels. */
+  .tb-step-label{display:none!important}
+  /* Practice choice descriptions + path step kind already hidden/
+     tiny; keep titles only so rows stay one line. */
+  .tb-practice-choice-desc{display:none}
+
+  /* --- Progress mastery rows: 110+bar+130 overflowed 390px --- */
+  .tb-mastery-row{grid-template-columns:minmax(0,1fr) auto!important;gap:6px 12px!important}
+  .tb-mastery-name{overflow-wrap:anywhere}
+  .tb-mastery-bar{grid-column:1/-1;order:3}
+  .tb-mastery-chrow{grid-template-columns:minmax(0,1fr) auto!important;gap:6px 12px!important}
+  .tb-mastery-chrow>*:nth-child(2){grid-column:1/-1;order:3}
+
+  /* --- Buddy chat: keyboard + bottom nav must not bury input.
+     interactiveWidget=resizes-content shrinks dvh; drop the
+     420px floor that pushed the composer under the keyboard. */
+  .tb-chat-shell{height:calc(100dvh - 196px - env(safe-area-inset-bottom,0px))!important;min-height:320px}
+  .tb-chat-shell>div:first-child{padding:10px 12px!important}
+  .tb-chat-shell h2{font-size:15px!important;white-space:nowrap}
+
+  /* --- Sheets/modals: dynamic viewport + safe area --- */
+  .tb-topper-sheet{max-height:92dvh!important;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))!important;overscroll-behavior:contain}
+  .tb-quizsheet{max-height:92dvh}
+
+  /* --- Every view: nothing wider than the phone --- */
+  .content-area img,.content-area svg{max-width:100%}
+  .content-area pre,.content-area code{overflow-wrap:anywhere}
+  .content-area table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  /* Long Bangla/English words in cards, notes, questions */
+  .card,.tb-note-md,.tb-revcard-front{overflow-wrap:break-word}
+  /* iOS zoom guard wins over later 14px select rules */
+  .content-area select,.content-area input,.content-area textarea,
+  .tb-quiz-filters select,.tb-written-filters select,
+  .tb-homework-cq-picker select{font-size:16px!important}
+  /* Bottom nav: labels never wrap to two lines / shift height */
+  .bottom-nav-mobile button{min-width:0}
+  .bottom-nav-mobile button span{font-size:11px;line-height:1.2}
+  /* Admin cards fit two-across at 390 without squeeze */
+  .adm-cards{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+  .adm-main{padding:16px 14px calc(24px + env(safe-area-inset-bottom,0px))}
+  .adm-panel{padding:16px 14px}
+  /* Wizard/setup: footer buttons stay reachable, no sideways slide */
+  .tb-setup-overlay{overflow-x:clip}
+  .tb-wizard-step.is-next,.tb-wizard-step.is-prev{animation-duration:.22s}
+  /* Landing: hero/stats/login already stack; stop stat squeeze */
+  .tb-stats-grid{grid-template-columns:1fr 1fr}
+  .tb-login-card{width:100%;box-sizing:border-box}
+}
+@media(max-width:360px){
+  .tb-revrail-title{font-size:18px}
+  .bottom-nav-mobile button span{font-size:10.5px}
+}
+@media(prefers-reduced-motion:reduce){
+  .tb-revface{transition:none}
+}

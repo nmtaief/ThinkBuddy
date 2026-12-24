@@ -63,7 +63,8 @@ export function QuickRevisionRail({
   const [marks, setMarks] = useState<Record<string, "know" | "shaky">>({});
   const [justKnown, setJustKnown] = useState<string | null>(null);
   const [dragX, setDragX] = useState(0);
-  const dragRef = useRef<{ startX: number; dx: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{ startX: number; startY: number; dx: number; moved: boolean; locked: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
   const suppressClickUntil = useRef(0);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -170,18 +171,33 @@ export function QuickRevisionRail({
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
-    dragRef.current = { startX: e.clientX, dx: 0, moved: false };
+    dragRef.current = { startX: e.clientX, startY: e.clientY, dx: 0, moved: false, locked: false };
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const d = dragRef.current;
-    if (!d) return;
-    d.dx = e.clientX - d.startX;
-    if (Math.abs(d.dx) > 8) d.moved = true;
-    if (d.moved) setDragX(d.dx);
+    if (!d || d.locked) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    // Direction lock: a mostly-vertical touch is page scroll, not a
+    // card drag. Without this the card shakes sideways while the
+    // page scrolls under the finger.
+    if (!d.moved && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+      d.locked = true;
+      setDragX(0);
+      setDragging(false);
+      return;
+    }
+    d.dx = dx;
+    if (Math.abs(d.dx) > 8) {
+      d.moved = true;
+      setDragging(true);
+      setDragX(d.dx);
+    }
   };
   const onPointerUp = () => {
     const d = dragRef.current;
     dragRef.current = null;
+    setDragging(false);
     if (!d) return;
     if (d.moved) suppressClickUntil.current = Date.now() + 250;
     if (d.dx <= -60) go(1);
@@ -273,7 +289,7 @@ export function QuickRevisionRail({
 
         <div
           key={card.id}
-          className="tb-revcard tb-revcard--top tb-neu"
+          className={`tb-revcard tb-revcard--top tb-neu${dragging ? " is-dragging" : ""}`}
           role="button"
           tabIndex={0}
           aria-pressed={flipped}
