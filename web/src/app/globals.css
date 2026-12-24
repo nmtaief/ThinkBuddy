@@ -2171,3 +2171,25 @@ html{scroll-padding-top:76px}
 @media(prefers-reduced-motion:reduce){
   .tb-revface{transition:none}
 }
+
+/* --- 2026-12-24 phone video fixes: bubble clip, path label overlap,
+   revision head wrap. Decode-scramble headings removed in DecodeText. --- */
+/* A later desktop rule set the path bubble position:relative, undoing
+   the absolute float above Buddy; with left:50%/translate it shifted
+   off the left edge on phones ("'s start today's first session!").
+   Restore the float and nudge right so edge nodes stay on screen. */
+.tb-path-buddy .tb-mascot-bubble{position:absolute;bottom:calc(100% + 10px);left:50%;
+  transform:translateX(-36%)!important;width:max-content;
+  max-width:min(168px,52vw)!important;margin:0;z-index:6;text-align:center}
+@media(max-width:599px){
+  .tb-path-buddy .tb-mascot-bubble{max-width:min(156px,50vw)!important;transform:translateX(-34%)!important}
+  /* Dotted path line ran through step labels; give label text a
+     solid backdrop so it stays readable over the line/doodles. */
+  .tb-pathwrap .tb-step-text{background:color-mix(in srgb,var(--tb-bg) 88%,transparent);
+    border-radius:10px;padding:8px 6px 6px;margin-top:6px}
+  .tb-pathwrap .tb-step.is-buddy .tb-step-text{margin-top:14px}
+  /* Revision head: icon was wrapping onto its own line above title */
+  .tb-revision-head h2{flex-wrap:nowrap;align-items:flex-start}
+  .tb-revision-head h2 svg{flex:0 0 auto;margin-top:2px}
+  .tb-revision-head .flex.flex-wrap span{white-space:nowrap}
+}
