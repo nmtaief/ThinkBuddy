@@ -10,7 +10,9 @@ Standing Rules & Deliverables:
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 import uuid
 from datetime import UTC, date, datetime
 from typing import Any
@@ -18,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm.attributes import flag_modified
 
 from core.audit.models import AuditLog
@@ -50,6 +52,12 @@ from core.planner.router import execute_student_plan_regeneration
 from core.progress.models import Mastery, ProgressDaily, RevisionItem
 
 logger = logging.getLogger("thinkbuddy.parent")
+
+# Short in-process dashboard cache (30s), checked only AFTER the parent
+# linkage authorization above it; Redis (60s) remains the shared layer.
+# Invalidation clears both.
+_DASHBOARD_MEM_CACHE: dict[uuid.UUID, tuple[float, StudentDashboardResponse]] = {}
+_DASHBOARD_MEM_TTL = 30.0
 
 # Class band recommended minute ceilings (Item 5)
 CLASS_BAND_RECOMMENDED_CEILINGS: dict[str, int] = {
@@ -234,26 +242,122 @@ class ParentService:
         # 1. Authorization MUST be evaluated BEFORE reading or returning any cached dashboard (Item 5)
         await ParentService.verify_parent_student_link(db, parent_id, student_id)
 
-        # 2. Check Redis cache only AFTER verifying active parent linkage
+        # 2. Check caches only AFTER verifying active parent linkage:
+        # in-process (30s) first, then Redis (60s). get_redis_client() is
+        # synchronous; awaiting it raised TypeError, which the except
+        # swallowed, so the Redis cache silently never worked.
         cache_key = f"thinkbuddy:dashboard:{student_id}"
+        mem_hit = _DASHBOARD_MEM_CACHE.get(student_id)
+        if mem_hit is not None and mem_hit[0] > time.monotonic():
+            return mem_hit[1]
         try:
-            redis = await get_redis_client()
+            redis = get_redis_client()
             cached = await redis.get(cache_key)
             if cached:
-                return StudentDashboardResponse.model_validate_json(cached)
+                dashboard = StudentDashboardResponse.model_validate_json(cached)
+                _DASHBOARD_MEM_CACHE[student_id] = (
+                    time.monotonic() + _DASHBOARD_MEM_TTL,
+                    dashboard,
+                )
+                return dashboard
         except Exception as ex:
             logger.debug("Redis cache miss/error for dashboard %s: %s", student_id, ex)
 
-        # 1. Fetch student user and profile
-        stmt_u = select(User).where(User.id == student_id)
-        res_u = await db.execute(stmt_u)
-        user = res_u.scalars().first()
+        # 3. Fetch the nine independent datasets in parallel, each on its
+        # own session (an AsyncSession cannot run concurrent queries).
+        # Sequentially these were nine Neon round trips back to back.
+        # db.bind is the in-transaction AsyncConnection once a query has
+        # run; parallel sessions must bind to the engine, not share it.
+        _bind = db.bind
+        if isinstance(_bind, AsyncConnection):
+            _bind = _bind.engine
+        # Only a real engine bind can spawn parallel sessions; an injected
+        # session without one (tests/mocks) falls back to sequential
+        # queries on the given session.
+        _parallel = isinstance(_bind, AsyncEngine)
+        session_factory = (
+            async_sessionmaker(_bind, class_=AsyncSession, expire_on_commit=False, autoflush=False)
+            if _parallel
+            else None
+        )
+
+        async def _fetch(stmt: Any, *, rows: bool = False) -> Any:
+            if session_factory is None:
+                res = await db.execute(stmt)
+                return res.all() if rows else res.scalars().all()
+            async with session_factory() as fetch_db:
+                res = await fetch_db.execute(stmt)
+                return res.all() if rows else res.scalars().all()
+
+        async def _fetch_all(stmts: list[Any]) -> list[Any]:
+            if _parallel:
+                return list(await asyncio.gather(*stmts))
+            return [await stmt for stmt in stmts]
+
+        (
+            user_rows,
+            profile_rows,
+            progress_rows,
+            mastery_rows,
+            rev_items,
+            setups,
+            sugg_records,
+            settings_rows,
+            chat_rows,
+        ) = await _fetch_all(
+            [
+                _fetch(select(User).where(User.id == student_id)),
+                _fetch(select(StudentProfile).where(StudentProfile.user_id == student_id)),
+                _fetch(
+                    select(ProgressDaily)
+                    .where(ProgressDaily.student_id == student_id)
+                    .order_by(ProgressDaily.date.desc())
+                ),
+                _fetch(
+                    select(Mastery, Book.subject)
+                    .join(Chapter, Mastery.chapter_id == Chapter.id)
+                    .join(Book, Chapter.book_id == Book.id)
+                    .where(Mastery.student_id == student_id),
+                    rows=True,
+                ),
+                _fetch(select(RevisionItem).where(RevisionItem.student_id == student_id)),
+                _fetch(select(StudySetup).where(StudySetup.student_id == student_id)),
+                _fetch(
+                    select(StudentChangeRequest)
+                    .where(
+                        StudentChangeRequest.student_id == student_id,
+                        StudentChangeRequest.status == "pending",
+                    )
+                    .order_by(StudentChangeRequest.created_at.desc())
+                ),
+                _fetch(
+                    select(StudentStudySettings).where(
+                        StudentStudySettings.student_id == student_id
+                    )
+                ),
+                _fetch(
+                    select(
+                        ChatCitation.chapter_title,
+                        ChatCitation.book_title,
+                        func.count(ChatCitation.id).label("q_count"),
+                        func.max(ChatCitation.created_at).label("last_asked"),
+                    )
+                    .join(ChatMessage, ChatCitation.message_id == ChatMessage.id)
+                    .join(ChatSession, ChatMessage.session_id == ChatSession.id)
+                    .where(ChatSession.student_id == student_id)
+                    .group_by(ChatCitation.chapter_title, ChatCitation.book_title)
+                    .order_by(func.count(ChatCitation.id).desc())
+                    .limit(10),
+                    rows=True,
+                ),
+            ]
+        )
+
+        user = user_rows[0] if user_rows else None
         if not user:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
 
-        stmt_prof = select(StudentProfile).where(StudentProfile.user_id == student_id)
-        res_prof = await db.execute(stmt_prof)
-        profile = res_prof.scalars().first()
+        profile = profile_rows[0] if profile_rows else None
         class_level = profile.class_level if profile else 10
         class_band = "6-8" if class_level <= 8 else ("9-10" if class_level <= 10 else "11-12")
         group = (profile.group if profile else None) or "general"
@@ -264,15 +368,6 @@ class ParentService:
             group=group,
             avatar_url=None,
         )
-
-        # 2. Progress and Streaks
-        stmt_p = (
-            select(ProgressDaily)
-            .where(ProgressDaily.student_id == student_id)
-            .order_by(ProgressDaily.date.desc())
-        )
-        res_p = await db.execute(stmt_p)
-        progress_rows = res_p.scalars().all()
 
         total_mins = sum(r.minutes for r in progress_rows)
         total_tasks_done = sum(r.tasks_done for r in progress_rows)
@@ -292,16 +387,6 @@ class ParentService:
             weekly_grace_available=True,
             quiz_score_avg=avg_quiz,
         )
-
-        # 3. Non-labeling Subject Mastery
-        stmt_m = (
-            select(Mastery, Book.subject)
-            .join(Chapter, Mastery.chapter_id == Chapter.id)
-            .join(Book, Chapter.book_id == Book.id)
-            .where(Mastery.student_id == student_id)
-        )
-        res_m = await db.execute(stmt_m)
-        mastery_rows = res_m.all()
 
         subject_scores: dict[str, list[float]] = {}
         for m_obj, subj in mastery_rows:
@@ -331,10 +416,6 @@ class ParentService:
                 )
             )
 
-        # 4. Spaced Revision
-        stmt_rev = select(RevisionItem).where(RevisionItem.student_id == student_id)
-        res_rev = await db.execute(stmt_rev)
-        rev_items = res_rev.scalars().all()
         now_dt = datetime.now(UTC)
         due_count = sum(1 for r in rev_items if r.due_at <= now_dt)
         box_dist: dict[str, int] = {}
@@ -347,34 +428,19 @@ class ParentService:
             boxes_distribution=box_dist,
         )
 
-        # 5. Upcoming Exams
-        stmt_setups = select(StudySetup).where(StudySetup.student_id == student_id)
-        res_setups = await db.execute(stmt_setups)
-        setups = res_setups.scalars().all()
         today_date = dhaka_today()
         upcoming_exams: list[ParentExamCountdown] = []
-        for s in setups:
-            delta_days = (s.exam_date - today_date).days
+        for setup_row in setups:
+            delta_days = (setup_row.exam_date - today_date).days
             upcoming_exams.append(
                 ParentExamCountdown(
-                    subject=s.subject,
-                    exam_name=s.exam_name,
-                    exam_date=s.exam_date,
+                    subject=setup_row.subject,
+                    exam_name=setup_row.exam_name,
+                    exam_date=setup_row.exam_date,
                     days_remaining=delta_days,
                 )
             )
 
-        # 6. AI Suggestions (pending review) with Template Mapping (Item 4)
-        stmt_sugg = (
-            select(StudentChangeRequest)
-            .where(
-                StudentChangeRequest.student_id == student_id,
-                StudentChangeRequest.status == "pending",
-            )
-            .order_by(StudentChangeRequest.created_at.desc())
-        )
-        res_sugg = await db.execute(stmt_sugg)
-        sugg_records = res_sugg.scalars().all()
         ai_suggestions: list[ParentAiSuggestionView] = []
         for sugg_req in sugg_records:
             ch = sugg_req.requested_changes or {}
@@ -384,7 +450,6 @@ class ParentService:
                 sub_name = ch.get("subject")
                 raw_rationale = ch.get("rationale") or "Pacing adjustment recommended."
 
-                # Use approved localized template with fallback word filter (Item 4)
                 clean_rationale = format_parent_reason(
                     reason_code=reason_code,
                     raw_text=raw_rationale,
@@ -427,13 +492,7 @@ class ParentService:
                     )
                 )
 
-        # 7. Recent Auto-Applied Adjustments (with one-tap undo)
-        stmt_sett = select(StudentStudySettings).where(
-            StudentStudySettings.student_id == student_id
-        )
-        res_sett = await db.execute(stmt_sett)
-        settings_obj = res_sett.scalars().first()
-
+        settings_obj = settings_rows[0] if settings_rows else None
         recent_adjustments: list[ParentAiAdjustmentView] = []
         adaptive_mode = settings_obj.adaptive_mode if settings_obj else "suggest"
         if settings_obj and settings_obj.ai_adjustments:
@@ -451,22 +510,7 @@ class ParentService:
                 if not a.get("undone", False)
             )
 
-        # 8. Topic-Level AI Chat Summaries (Deliverable 12: strictly no raw transcripts)
-        stmt_chat = (
-            select(
-                ChatCitation.chapter_title,
-                ChatCitation.book_title,
-                func.count(ChatCitation.id).label("q_count"),
-                func.max(ChatCitation.created_at).label("last_asked"),
-            )
-            .join(ChatMessage, ChatCitation.message_id == ChatMessage.id)
-            .join(ChatSession, ChatMessage.session_id == ChatSession.id)
-            .where(ChatSession.student_id == student_id)
-            .group_by(ChatCitation.chapter_title, ChatCitation.book_title)
-            .order_by(func.count(ChatCitation.id).desc())
-            .limit(10)
-        )
-        res_chat = await db.execute(stmt_chat)
+        # Topic-Level AI Chat Summaries (Deliverable 12: strictly no raw transcripts)
         chat_topics = [
             ParentChatTopicSummary(
                 topic=row[0],
@@ -474,7 +518,7 @@ class ParentService:
                 question_count=int(row[2]),
                 last_asked_at=row[3],
             )
-            for row in res_chat.all()
+            for row in chat_rows
         ]
 
         dashboard_response = StudentDashboardResponse(
@@ -489,9 +533,13 @@ class ParentService:
             adaptive_mode=adaptive_mode,
         )
 
-        # Cache response in Redis with 60s TTL (Item 7)
+        # Cache response in-process (30s) and in Redis with 60s TTL (Item 7)
+        _DASHBOARD_MEM_CACHE[student_id] = (
+            time.monotonic() + _DASHBOARD_MEM_TTL,
+            dashboard_response,
+        )
         try:
-            redis = await get_redis_client()
+            redis = get_redis_client()
             await redis.set(cache_key, dashboard_response.model_dump_json(), ex=60)
         except Exception as ex:
             logger.debug("Failed to set dashboard cache for %s: %s", student_id, ex)
@@ -892,8 +940,9 @@ class ParentService:
     @staticmethod
     async def invalidate_student_dashboard_cache(student_id: uuid.UUID) -> None:
         """Invalidate cached student dashboard after modifications (Item 7)."""
+        _DASHBOARD_MEM_CACHE.pop(student_id, None)
         try:
-            redis = await get_redis_client()
+            redis = get_redis_client()
             await redis.delete(f"thinkbuddy:dashboard:{student_id}")
         except Exception as ex:
             logger.debug("Failed deleting student dashboard cache for %s: %s", student_id, ex)

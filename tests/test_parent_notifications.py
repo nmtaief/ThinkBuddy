@@ -1376,7 +1376,7 @@ async def test_dashboard_query_count_and_caching() -> None:
     parent_token = fam["parent_token"]
 
     # Clear cache initially
-    redis = await get_redis_client()
+    redis = get_redis_client()  # sync getter; awaiting it was the cache bug
     await redis.delete(f"thinkbuddy:dashboard:{student_id}")
 
     transport = ASGITransport(app=core_app)
@@ -1789,7 +1789,7 @@ async def test_dashboard_auth_evaluated_before_cache_read_revoked_parent() -> No
         assert res1.status_code == 200
 
         # Verify Redis has the cache key
-        redis = await get_redis_client()
+        redis = get_redis_client()  # sync getter; awaiting it was the cache bug
         cached = await redis.get(f"thinkbuddy:dashboard:{student_id}")
         assert cached is not None
 

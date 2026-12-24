@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 import zlib
@@ -13,7 +14,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
 from core.audit.models import AuditLog
@@ -1128,15 +1129,41 @@ def _topic_task(
     )
 
 
+def _fallback_topics_from(
+    state: dict[str, Any],
+    setup_subjects: list[str],
+    profile_daily_minutes: int | None,
+) -> tuple[list[dict[str, Any]], int]:
+    """Routine topics, else setup subjects as topics; plus daily minutes.
+
+    Pure version over prefetched data so Today needs no extra queries.
+    """
+    topics = [t for t in (state.get("topics") or []) if isinstance(t, dict)]
+    daily_mins = int(round(float(state.get("daily_hours") or 2.5) * 60))
+    if topics:
+        return topics, daily_mins
+    if profile_daily_minutes:
+        daily_mins = int(profile_daily_minutes)
+    topics = [
+        {
+            "id": f"{subject}-1",
+            "subject_slug": subject,
+            "subject": subject,
+            "title": subject,
+        }
+        for subject in setup_subjects
+    ]
+    return topics, daily_mins
+
+
 async def _fallback_topics(
     db: AsyncSession, student_id: uuid.UUID
 ) -> tuple[list[dict[str, Any]], int]:
     """Routine topics, else setup subjects as topics; plus daily minutes."""
     state = await _routine_state(db, student_id)
     topics = [t for t in (state.get("topics") or []) if isinstance(t, dict)]
-    daily_mins = int(round(float(state.get("daily_hours") or 2.5) * 60))
     if topics:
-        return topics, daily_mins
+        return _fallback_topics_from(state, [], None)
     setups = (
         (await db.execute(select(StudySetup).where(StudySetup.student_id == student_id)))
         .scalars()
@@ -1145,18 +1172,11 @@ async def _fallback_topics(
     profile = (
         await db.execute(select(StudentProfile).where(StudentProfile.user_id == student_id))
     ).scalar_one_or_none()
-    if profile and profile.daily_minutes:
-        daily_mins = int(profile.daily_minutes)
-    topics = [
-        {
-            "id": f"{setup.subject}-1",
-            "subject_slug": setup.subject,
-            "subject": setup.subject,
-            "title": setup.subject,
-        }
-        for setup in setups
-    ]
-    return topics, daily_mins
+    return _fallback_topics_from(
+        state,
+        [setup.subject for setup in setups],
+        profile.daily_minutes if profile else None,
+    )
 
 
 @router.get("/students/{student_id}/plan", response_model=PlanResponse)
@@ -1339,10 +1359,74 @@ async def get_today_payload(
             },
         )
 
-    # 1. Resolve student timezone
-    stmt_tz = select(StudentProfile.time_zone).where(StudentProfile.user_id == student_id)
-    tz_res = await db.execute(stmt_tz)
-    tz_name = tz_res.scalar_one_or_none() or "Asia/Dhaka"
+    # 1. Prefetch profile, setups+active-plan provenance, and routine
+    # state in parallel (separate sessions; one AsyncSession cannot run
+    # concurrent queries), then query today's tasks. Sequentially these
+    # were ~5 Neon round trips back to back on the home screen.
+    stmt_setups_plan = (
+        select(
+            StudySetup.subject,
+            StudySetup.exam_date,
+            Plan.provider,
+            Plan.generation_reason,
+            Plan.params,
+        )
+        .outerjoin(
+            Plan,
+            (Plan.setup_id == StudySetup.id) & (Plan.status == "active"),
+        )
+        .where(StudySetup.student_id == student_id)
+        .order_by(Plan.version.desc().nullslast())
+    )
+    # db.bind is the in-transaction AsyncConnection once a query has
+    # run; parallel sessions must bind to the engine, not share it.
+    _bind = db.bind
+    if isinstance(_bind, AsyncConnection):
+        _bind = _bind.engine
+    # Only a real engine bind can spawn parallel sessions; an injected
+    # session without one (tests/mocks) falls back to sequential queries
+    # on the given session.
+    _parallel = isinstance(_bind, AsyncEngine)
+    session_factory = (
+        async_sessionmaker(_bind, class_=AsyncSession, expire_on_commit=False, autoflush=False)
+        if _parallel
+        else None
+    )
+
+    async def _fetch_profile() -> StudentProfile | None:
+        if session_factory is None:
+            return (
+                await db.execute(select(StudentProfile).where(StudentProfile.user_id == student_id))
+            ).scalar_one_or_none()
+        async with session_factory() as fetch_db:
+            return (
+                await fetch_db.execute(
+                    select(StudentProfile).where(StudentProfile.user_id == student_id)
+                )
+            ).scalar_one_or_none()
+
+    async def _fetch_setups_plan() -> list[Any]:
+        if session_factory is None:
+            return list((await db.execute(stmt_setups_plan)).fetchall())
+        async with session_factory() as fetch_db:
+            return list((await fetch_db.execute(stmt_setups_plan)).fetchall())
+
+    async def _fetch_routine_state() -> dict[str, Any]:
+        if session_factory is None:
+            return await _routine_state(db, student_id)
+        async with session_factory() as fetch_db:
+            return await _routine_state(fetch_db, student_id)
+
+    if _parallel:
+        profile, sp_rows, routine_state = await asyncio.gather(
+            _fetch_profile(), _fetch_setups_plan(), _fetch_routine_state()
+        )
+    else:
+        profile = await _fetch_profile()
+        sp_rows = await _fetch_setups_plan()
+        routine_state = await _fetch_routine_state()
+
+    tz_name = (profile.time_zone if profile else None) or "Asia/Dhaka"
     try:
         user_tz = ZoneInfo(tz_name)
     except Exception:
@@ -1402,7 +1486,11 @@ async def get_today_payload(
     if not rows:
         # No Plan tasks (onboarding/routine only): today must match the
         # routine the student sees, not an empty home.
-        topics, daily_mins = await _fallback_topics(db, student_id)
+        topics, daily_mins = _fallback_topics_from(
+            routine_state,
+            list(dict.fromkeys(row[0] for row in sp_rows)),
+            profile.daily_minutes if profile else None,
+        )
         if topics:
 
             def _due(topic: dict[str, Any]) -> int:
@@ -1427,25 +1515,7 @@ async def get_today_payload(
                 else:
                     study_tasks.append(task_resp)
 
-    # 3. Calculate exam countdowns and resolve active plan provenance in a single query
-    stmt_setups_plan = (
-        select(
-            StudySetup.subject,
-            StudySetup.exam_date,
-            Plan.provider,
-            Plan.generation_reason,
-            Plan.params,
-        )
-        .outerjoin(
-            Plan,
-            (Plan.setup_id == StudySetup.id) & (Plan.status == "active"),
-        )
-        .where(StudySetup.student_id == student_id)
-        .order_by(Plan.version.desc().nullslast())
-    )
-    res_sp = await db.execute(stmt_setups_plan)
-    sp_rows = res_sp.fetchall()
-
+    # 3. Exam countdowns + active plan provenance from the prefetched rows
     countdowns: dict[str, int] = {}
     prov = "deterministic"
     gen_reason = "deterministic_baseline"
