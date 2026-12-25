@@ -37,9 +37,12 @@ def test_34_dark_login_labels_readable():
 
 
 def test_35_landing_ict_minutes_match_demo():
+    # Khanmigo-structure landing (2026-12-25) removed the tonight list
+    # entirely, so no stale per-subject minutes can mismatch the demo.
     auth = _read("web/src/components/auth/AuthView.tsx")
-    assert "Study · 25 min" in auth
-    assert "ICT" in auth and "15 min" not in auth.split("ICT")[1][:120]
+    assert "Study · 15 min" not in auth
+    assert "Study smarter tonight." in auth
+    assert "Basic" in auth and "Pro" in auth and "Plus" in auth
 
 
 def test_37_ssc_series_gated_to_class_9_10():
