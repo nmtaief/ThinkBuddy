@@ -373,7 +373,8 @@ class ParentService:
         total_tasks_done = sum(r.tasks_done for r in progress_rows)
         total_tasks_all = sum(r.tasks_total for r in progress_rows)
         completion_pct = (
-            round((total_tasks_done / total_tasks_all) * 100.0, 1) if total_tasks_all > 0 else 100.0
+            # No tasks yet = 0% done, never a fake 100% for a new account.
+            round((total_tasks_done / total_tasks_all) * 100.0, 1) if total_tasks_all > 0 else 0.0
         )
         latest_streak = progress_rows[0].streak if progress_rows else 0
         quiz_scores = [r.quiz_avg for r in progress_rows if r.quiz_avg is not None]
@@ -395,7 +396,7 @@ class ParentService:
         subjects_mastery: list[ParentMasterySubjectSummary] = []
         for subj, scores in subject_scores.items():
             avg_m = round(sum(scores) / len(scores), 2) if scores else 0.5
-            if avg_m < 0.6:
+            if avg_m < 0.5:
                 m_status = "needs_practice"
                 m_status_bn = "অনুশীলন প্রয়োজন"
             elif avg_m < 0.8:

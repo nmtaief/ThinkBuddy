@@ -132,6 +132,14 @@ async def _save(
     state: dict[str, Any],
     mistakes: list[dict[str, Any]] | None = None,
 ) -> None:
+    # Save selection + hard/easy mixture with every state save, so
+    # class/routine/revision/practice all read one persisted selection.
+    try:
+        from core.planner.routine_mixtures import refresh_saved_mixture
+
+        state = refresh_saved_mixture(state, datetime.now(ZoneInfo("Asia/Dhaka")).date())
+    except Exception as _exc:
+        logging.getLogger(__name__).debug("mixture refresh skipped: %s", _exc)
     adjustments = dict(row.ai_adjustments or {})
     adjustments[STATE_KEY] = state
     if mistakes is not None:
@@ -207,6 +215,53 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
         }
         topics.append(item)
     topics.sort(key=lambda t: -t["priority"])
+
+    # Weakness / gaps / revision-due / homework, from the same saved
+    # topics routine+revision+practice read. Bands: weak <50,
+    # improving 50-75, strong >75, <5 answered = not enough data.
+    # Gaps = not-started chapters (never measured, never fake-weak).
+    def _brief(t: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "topic_id": t.get("id"),
+            "subject": t.get("subject"),
+            "subject_slug": t.get("subject_slug"),
+            "title": t.get("title"),
+            "score": t.get("score"),
+            "status": t.get("status"),
+            "mark": t.get("mark"),
+            "revision_due": t.get("revision_due"),
+        }
+
+    weak_topics = [_brief(t) for t in topics if t.get("status") == "weak"]
+    gap_topics = [
+        _brief(t)
+        for t in topics
+        if t.get("mark") == "not_started" and not int(t.get("answered") or 0)
+    ]
+    due_topics = [
+        _brief(t)
+        for t in topics
+        if t.get("revision_due") and str(t["revision_due"]) <= today.isoformat()
+    ]
+    due_topics.sort(key=lambda t: str(t.get("revision_due")))
+    # Homework target: weakest measured chapter first, else first gap.
+    homework_target: dict[str, Any] | None = (
+        weak_topics[0] if weak_topics else gap_topics[0] if gap_topics else None
+    )
+    insights = {
+        "weak_topics": weak_topics[:10],
+        "gap_topics": gap_topics[:10],
+        "revision_due": due_topics[:20],
+        "revision_due_count": len(due_topics),
+        "homework_target": homework_target,
+        "bands": {
+            "weak": sum(1 for t in topics if t.get("status") == "weak"),
+            "improving": sum(1 for t in topics if t.get("status") == "improving"),
+            "strong": sum(1 for t in topics if t.get("status") == "strong"),
+            "not_enough_data": sum(1 for t in topics if t.get("status") == "not_enough_data"),
+            "gaps": len(gap_topics),
+        },
+    }
     from core.planner.calendar_bd import day_info, institution_for
 
     return {
@@ -224,10 +279,11 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
                     "target_university",
                 )
             },
-            "selected_subject_slugs": sorted(
-                {t["subject_slug"] for t in topics if t.get("subject_slug")}
-            ),
-            "selected_subject_names": sorted({t["subject"] for t in topics if t.get("subject")}),
+            "selected_subject_slugs": state.get("selected_subject_slugs")
+            or sorted({t["subject_slug"] for t in topics if t.get("subject_slug")}),
+            "selected_subject_names": state.get("selected_subject_names")
+            or sorted({t["subject"] for t in topics if t.get("subject")}),
+            "routine_mixture": state.get("routine_mixture"),
             "institution": institution_for(
                 state.get("class_level"), bool(state.get("admission_candidate"))
             ),
@@ -236,6 +292,7 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
             ),
         },
         "topics": topics,
+        "insights": insights,
         "routine": loop.build_routine(state, today, days=7),
         "scoring": {
             "formula": "new score = 70% old + 30% latest attempt",
@@ -512,6 +569,16 @@ async def get_loop(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "STUDY_LOOP_NOT_SETUP", "message": "Study loop setup not done yet."},
         )
+    # Existing students (saved before mixtures): generate + persist
+    # the saved mixture/selection on first read, not just on re-setup.
+    if row is not None and not getattr(current_user, "is_demo", False):
+        from core.planner.routine_mixtures import mixture_for_state
+
+        today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
+        current = mixture_for_state(state, today)
+        if current and state.get("routine_mixture") != current:
+            state = {**state, "routine_mixture": current}
+            await _save(db, row, state)
     return _payload(state, _part_progress(row))
 
 

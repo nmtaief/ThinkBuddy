@@ -126,7 +126,7 @@ async def run_three_day_review_cycle(
         select(Mastery.chapter_id)
         .where(
             Mastery.student_id == student_id,
-            Mastery.score < 0.60,
+            Mastery.score < 0.50,
         )
         .order_by(Mastery.score.asc())
         .limit(3)

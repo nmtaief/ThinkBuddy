@@ -226,7 +226,7 @@ class ProgressService:
         if avg_conf < 0.35:
             status = "not_enough_data"
             label_bn = "পর্যাপ্ত তথ্য নেই"
-        elif avg_score >= 0.80:
+        elif avg_score > 0.75:
             status = "mastered"
             label_bn = "দক্ষতা অর্জিত"
         elif avg_score < 0.50:
@@ -358,7 +358,7 @@ class ProgressService:
             if r.confidence < 0.35:
                 status = "not_enough_data"
                 label_bn = "পর্যাপ্ত তথ্য নেই"
-            elif r.score >= 0.80:
+            elif r.score > 0.75:
                 status = "mastered"
                 label_bn = "দক্ষতা অর্জিত"
             elif r.score < 0.50:
@@ -391,7 +391,7 @@ class ProgressService:
                         "mastered", "in_progress", "needs_practice", "not_enough_data"
                     ] = "not_enough_data"
                     g_label = "পর্যাপ্ত তথ্য নেই"
-                elif group["score"] >= 0.80:
+                elif group["score"] > 0.75:
                     g_status = "mastered"
                     g_label = "দক্ষতা অর্জিত"
                 elif group["score"] < 0.50:

@@ -34,7 +34,9 @@ interface ChapterMastery {
   chapter: string;
   score: number;
   confidence: number;
-  state: "mastered" | "needs_practice" | "not_enough_data";
+  state: "mastered" | "in_progress" | "needs_practice" | "not_enough_data";
+  mark?: string;
+  revision_due?: string | null;
   box: number;
   answered?: number;
   correct?: number;
@@ -138,14 +140,21 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
               .map((t: any) => ({
                 subject: t.subject,
                 chapter: t.title,
-                score: (t.answered||0) > 0 ? Math.round(100*(t.correct||0)/(t.answered||1)) : 0,
+                // Topic score (70% old + 30% latest), same bands as
+                // routine: weak <50, improving 50-75, strong >75.
+                // Raw correct/answered here disagreed with routine.
+                score: Math.round(t.score ?? ((t.answered||0) > 0 ? 100*(t.correct||0)/(t.answered||1) : 0)),
                 confidence: Math.min(1, (t.answered || 0) / 20),
-                state: (t.answered||0) < 5 ? "not_enough_data" : (100*(t.correct||0)/Math.max(1,t.answered||1)) >= 75 ? "mastered" : "needs_practice",
+                state: (t.answered||0) < 5 ? "not_enough_data" : (t.score ?? 0) > 75 ? "mastered" : (t.score ?? 0) < 50 ? "needs_practice" : "in_progress",
+                mark: t.mark,
+                revision_due: t.revision_due || null,
                 box: Math.min(4, (t.revision_step || 0) + 1),
                 answered: t.answered || 0,
                 correct: t.correct || 0,
               }))
           );
+          const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+          setDueRevisionCount(topics.filter((t: any) => t.revision_due && String(t.revision_due) <= todayStr).length);
           return;
         }
       } catch {}
@@ -197,6 +206,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
   }
 
   const weakTopics = masteryItems.filter((i) => i.state === "needs_practice");
+  const gapTopics = masteryItems.filter((i) => i.mark === "not_started" && !(i.answered || 0));
   const masteredTopics = masteryItems.filter((i) => i.state === "mastered");
   const measured = masteryItems.filter((m) => m.state !== "not_enough_data");
   // Overall must move as soon as any topic is measured: topics with
@@ -204,7 +214,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
   // otherwise a real quiz left Overall Mastery stuck at 0%.
   const scored = masteryItems.filter((m) => (m.answered || 0) > 0);
   const overallMastery = scored.length
-    ? Math.round(100 * scored.reduce((a, m) => a + (m.correct || 0), 0) / Math.max(1, scored.reduce((a, m) => a + (m.answered || 0), 0)))
+    ? Math.round(scored.reduce((a, m) => a + m.score, 0) / scored.length)
     : 0;
   const totalAnswered = masteryItems.reduce((a, m) => a + (m.answered || 0), 0);
   const totalCorrect = masteryItems.reduce((a, m) => a + (m.correct || 0), 0);
@@ -212,7 +222,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
 
   // Derive Buddy's dynamic performance & results reaction
   const buddyState: MascotState =
-    (lastQuizResult && lastQuizResult.percentage >= 75) || overallMastery >= 75 || streakDays >= 3
+    (lastQuizResult && lastQuizResult.percentage >= 75) || overallMastery > 75 || streakDays >= 3
       ? "happy"
       : weakTopics.length > 0 || (lastQuizResult && lastQuizResult.percentage < 50)
         ? "thinking"
@@ -230,7 +240,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
       ? lastQuizResult.percentage >= 75
         ? `সর্বশেষ কুইজে ${fmtNum(lang, lastQuizResult.score)}/${fmtNum(lang, lastQuizResult.total)} (${fmtNum(lang, lastQuizResult.percentage)}%) পেয়েছো — চমৎকার! `
         : `সর্বশেষ কুইজে ${fmtNum(lang, lastQuizResult.score)}/${fmtNum(lang, lastQuizResult.total)} হয়েছে — একটু অনুশীলনেই ১০০% হবে! `
-      : overallMastery >= 75
+      : overallMastery > 75
         ? `তোমার সামগ্রিক দক্ষতা ${fmtNum(lang, overallMastery)}% — দারুণ এগোচ্ছো! `
         : `সামগ্রিক দক্ষতা ${fmtNum(lang, overallMastery)}% — আজই রিভিশন দিয়ে আরও এগিয়ে যাও! `,
     weakTopics.length > 0
@@ -246,7 +256,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
       ? lastQuizResult.percentage >= 75
         ? `Awesome ${lastQuizResult.score}/${lastQuizResult.total} (${lastQuizResult.percentage}%) in your latest quiz! `
         : `Scored ${lastQuizResult.score}/${lastQuizResult.total} last quiz — a quick review will boost it! `
-      : overallMastery >= 75
+      : overallMastery > 75
         ? `Overall mastery is ${overallMastery}% — keep shining! `
         : `Overall mastery is ${overallMastery}% — start today's revision to level up! `,
     weakTopics.length > 0
@@ -444,6 +454,18 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
         </div>
       )}
 
+      {gapTopics.length > 0 && (
+        <div className="p-5 rounded-2xl bg-sky-50/90 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/60 shadow-sm space-y-3">
+          <h3 className="text-xs font-extrabold text-sky-900 dark:text-sky-200 uppercase tracking-wider">
+            {lang === "bn" ? `এখনো শুরু হয়নি (${fmtNum(lang, gapTopics.length)}টি অধ্যায়)` : `Not started yet (${gapTopics.length} chapters)`}
+          </h3>
+          <p className="text-xs text-sky-800 dark:text-sky-200/90">
+            {gapTopics.slice(0, 6).map((g) => `${g.subject} — ${g.chapter}`).join(" • ")}
+            {gapTopics.length > 6 ? " …" : ""}
+          </p>
+        </div>
+      )}
+
       {/* Full Chapter Mastery List */}
       <div className="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 shadow-sm space-y-4">
         <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -456,7 +478,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
             let badgeClass = "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800";
             let label = t.growthMindset.mastered;
 
-            if (item.state === "needs_practice") {
+            if (item.state === "in_progress") {
+              badgeClass = "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800";
+              label = lang === "bn" ? "উন্নতি হচ্ছে" : "Improving";
+            } else if (item.state === "needs_practice") {
               badgeClass = "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-800";
               label = t.growthMindset.needsPractice;
             } else if (item.state === "not_enough_data") {

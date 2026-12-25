@@ -13,7 +13,9 @@ from typing import Any
 
 from core.curriculum.nctb_subjects import (
     get_subjects_for_class_and_group,
+    normalize_subject_slug,
 )
+from core.planner.routine_mixtures import load_class
 
 
 @dataclass
@@ -100,15 +102,32 @@ def calculate_study_and_revision_dataset(
     days_remaining = max(0, (target_exam - today).days)
 
     all_catalog_subjects = get_subjects_for_class_and_group(class_level, group)
-    active_slugs = set(selected_subject_slugs or [s.slug for s in all_catalog_subjects])
-    weak_set = set(weak_subject_slugs or [])
-    focus_set = set(focus_subject_slugs or [])
+
+    # Selected subjects arrive in mixed vocabularies (catalog
+    # c9_physics vs plain physics vs display name). Normalize both
+    # sides; falling back to ALL subjects when the plain slugs did
+    # not match catalog slugs put unselected subjects in the routine.
+    def _norm_set(values: list[str] | None) -> set[str]:
+        return {normalize_subject_slug(v) for v in values or [] if normalize_subject_slug(v)}
+
+    active_norm = _norm_set(selected_subject_slugs)
+    weak_norm = _norm_set(weak_subject_slugs)
+    focus_norm = _norm_set(focus_subject_slugs)
     priorities = subject_priorities or {}
     chap_status_map = chapter_statuses or {}
 
-    active_subjects = [s for s in all_catalog_subjects if s.slug in active_slugs]
-    if not active_subjects:
+    if active_norm:
+        active_subjects = [
+            s for s in all_catalog_subjects if normalize_subject_slug(s.slug) in active_norm
+        ]
+        # Selection given but nothing matched: keep the selection
+        # honest (empty) instead of silently scheduling everything.
+        if not active_subjects:
+            active_subjects = []
+    else:
         active_subjects = all_catalog_subjects
+    weak_set = {s.slug for s in active_subjects if normalize_subject_slug(s.slug) in weak_norm}
+    focus_set = {s.slug for s in active_subjects if normalize_subject_slug(s.slug) in focus_norm}
 
     total_daily_mins = int(round(effective_daily_hours * 60))
     # Daily budget breakdown (Study Loop spec): 50% weak/new study,
@@ -128,7 +147,11 @@ def calculate_study_and_revision_dataset(
     # Step 1: Base subject weight calculation
     weights: dict[str, float] = {}
     for s in active_subjects:
-        p_name = priorities.get(s.slug, "main" if s.is_stem else "normal")
+        p_name = (
+            priorities.get(s.slug)
+            or priorities.get(normalize_subject_slug(s.slug))
+            or ("main" if s.is_stem else "normal")
+        )
         p_mult = p_multipliers.get(p_name, 1.0)
         is_weak = s.slug in weak_set
         is_focus = s.slug in focus_set
@@ -158,7 +181,11 @@ def calculate_study_and_revision_dataset(
         w = weights[s.slug]
         is_weak = s.slug in weak_set
         is_focus = s.slug in focus_set
-        p_name = priorities.get(s.slug, "main" if s.is_stem else "normal")
+        p_name = (
+            priorities.get(s.slug)
+            or priorities.get(normalize_subject_slug(s.slug))
+            or ("main" if s.is_stem else "normal")
+        )
         is_core = is_weak or is_focus or s.is_stem or w >= 1.3
 
         # Routine Strategy calculation
@@ -395,7 +422,9 @@ def calculate_study_and_revision_dataset(
     _times_scheduled: dict[str, int] = {}
 
     def _pick_day(count: int) -> list[Any]:
-        ranked = sorted(
+        # Least-scheduled first (full selected coverage), ordered so
+        # hard and easy subjects alternate within the day.
+        pool = sorted(
             allocated_list,
             key=lambda sub: (
                 _times_scheduled.get(sub.slug, 0),
@@ -403,7 +432,22 @@ def calculate_study_and_revision_dataset(
                 sub.slug,
             ),
         )
-        picks = ranked[:count]
+        picks: list[Any] = []
+        while pool and len(picks) < count:
+            if not picks:
+                picks.append(pool.pop(0))
+                continue
+            prev_load = load_class(picks[-1].slug)
+            want = {"hard": "easy", "easy": "hard", "medium": "hard"}[prev_load]
+            nxt = next(
+                (sub for sub in pool if load_class(sub.slug) == want),
+                next(
+                    (sub for sub in pool if load_class(sub.slug) != prev_load),
+                    pool[0],
+                ),
+            )
+            pool.remove(nxt)
+            picks.append(nxt)
         for sub in picks:
             _times_scheduled[sub.slug] = _times_scheduled.get(sub.slug, 0) + 1
         return picks
@@ -450,6 +494,7 @@ def calculate_study_and_revision_dataset(
                     "subject_slug": sub.slug,
                     "subject_name_bn": sub.name_bn,
                     "subject_name_en": sub.name_en,
+                    "load": load_class(sub.slug),
                     "is_weak": sub.is_weak,
                     "is_focus": sub.is_focus,
                     "total_minutes": study_m + rev_m + quiz_m,

@@ -109,7 +109,7 @@ def compute_mastery(
         label_bn = "পর্যাপ্ত তথ্য নেই"
         action_en = "Complete study and daily quiz to establish mastery."
         action_bn = "দক্ষতা মূল্যায়নের জন্য পড়াশোনা ও কুইজ সম্পন্ন করো।"
-    elif final_score >= config.mastery_threshold:
+    elif final_score > config.mastery_threshold:
         status = "mastered"
         label_bn = "দক্ষতা অর্জিত"
         action_en = "Maintain mastery with spaced repetition reviews."
