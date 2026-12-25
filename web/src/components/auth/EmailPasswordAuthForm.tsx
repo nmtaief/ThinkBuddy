@@ -10,10 +10,11 @@ interface EmailPasswordAuthFormProps {
   // can enter the app immediately instead of forcing a full page reload
   // (the reload used to lose the session -- see api-client.ts).
   onSuccess: (user?: any) => void;
+  initialMode?: "login" | "register";
 }
 
-export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess }: EmailPasswordAuthFormProps) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess, initialMode = "login" }: EmailPasswordAuthFormProps) {
+  const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
