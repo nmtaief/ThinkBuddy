@@ -376,7 +376,7 @@ export default function StudyNotesBrowser({
                       : "Polished — free from cache next time"
                   : bn
                     ? "DeepSeek দিয়ে পলিশ করো"
-                    : "Polish with DeepSeek"}
+                    : "Polish note"}
             </button>
             {polish?.polished && (
               <span className="text-[11px] text-slate-500 dark:text-slate-400">

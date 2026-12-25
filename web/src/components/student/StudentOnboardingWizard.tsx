@@ -353,6 +353,22 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   };
   // Calculate balanced allocation dataset
   const calculateAllocation = async () => {
+    const windowMins = (() => { const [sh, sm] = studyWindowStart.split(":").map(Number); const [eh, em] = studyWindowEnd.split(":").map(Number); return (eh * 60 + em) - (sh * 60 + sm); })();
+    const invalid = selectedSubjects.length === 0
+      ? L(lang, "কমপক্ষে একটি বিষয় বেছে নাও।", "Choose at least one subject.")
+      : windowMins <= 0
+        ? L(lang, "পড়ার শেষ সময় শুরুর পরে হতে হবে।", "Study end time must be after start time.")
+        : dailyHours * 60 > windowMins
+          ? L(lang, "দৈনিক পড়ার সময় তোমার পড়ার window-এর চেয়ে বেশি হতে পারে না।", "Daily study hours cannot exceed your study window.")
+          : examDate < new Date().toISOString().split("T")[0]
+            ? L(lang, "পরীক্ষার তারিখ ভবিষ্যতে হতে হবে।", "Exam date must be in the future.")
+            : null;
+    if (invalid) {
+      setErrorMsg(invalid);
+      setAllocation(null);
+      setAIReview({ ai_review_status: "needs_more_time", ai_guidance_bn: invalid, ai_guidance_en: invalid, key_recommendations: [], feasibility_score: 0 });
+      return;
+    }
     setIsCalculating(true);
     setErrorMsg(null);
     try {

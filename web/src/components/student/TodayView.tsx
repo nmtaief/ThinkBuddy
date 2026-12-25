@@ -346,8 +346,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
   // must not show high % while most minutes remain).
   const _blocks: any[] = useRoutine ? routineTasks : (examPlan?.blocks || []);
   const _totalMins = _blocks.reduce((a, b) => a + (b.estimated_minutes || b.duration_minutes || 0), 0);
-  const _doneMins = _blocks.filter((b) => completedTaskIds.has(b.id))
+  const _plannedDoneMins = _blocks.filter((b) => completedTaskIds.has(b.id))
     .reduce((a, b) => a + (b.estimated_minutes || b.duration_minutes || 0), 0);
+  // Actual studied minutes only: finishing a 45-min task in 14s must
+  // not credit 45 minutes (audit). Same source Progress reads.
+  const _doneMins = typeof window !== "undefined"
+    ? Math.min(_totalMins || 0, parseInt(localStorage.getItem("tb_study_minutes_today") || "0", 10) || 0)
+    : 0;
   const dailyProgressPct = _totalMins > 0 ? Math.round((_doneMins / _totalMins) * 100)
     : Math.round((completedBlocksCount / Math.max(1, totalBlocksCount)) * 100);
   const todayMascotState: MascotState =
@@ -514,7 +519,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
       <div className="tb-editorial-progress" aria-label={L(lang, "আজকের রুটিন", "Today's routine")}>
         <div className="tb-editorial-bar"><i style={{ width: `${dailyProgressPct}%` }} /></div>
-        <p>{fmtNum(lang, completedBlocksCount)} {L(lang, "এর মধ্যে", "of")} {fmtNum(lang, totalBlocksCount)} {L(lang, "সম্পন্ন", "done")} · {fmtNum(lang, dailyProgressPct)}%</p>
+        <p>{lang === "bn" ? `${fmtNum(lang, totalBlocksCount)} এর মধ্যে ${fmtNum(lang, completedBlocksCount)} সম্পন্ন` : `${completedBlocksCount} of ${totalBlocksCount} done`} · {fmtNum(lang, dailyProgressPct)}%</p>
       </div>
 
       </div>
@@ -629,7 +634,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <li><span>{L(lang, "সেশন শেষ", "Sessions done")}</span><strong>{fmtNum(lang, completedBlocksCount)}/{fmtNum(lang, totalBlocksCount)}</strong></li>
           <li><span>{L(lang, "পড়া হয়েছে", "Studied")}</span><strong>{fmtNum(lang, _doneMins)} {L(lang, "মি", "min")}</strong></li>
           <li><span>{L(lang, "বাকি", "Remaining")}</span><strong>{fmtNum(lang, Math.max(0, _totalMins - _doneMins))} {L(lang, "মি", "min")}</strong></li>
-          <li><span>{L(lang, "স্ট্রিক", "Streak")}</span><strong>{fmtNum(lang, streakDays)} {L(lang, "দিন", "days")}</strong></li>
+          <li><span>{L(lang, "স্ট্রিক", "Streak")}</span><strong>{fmtNum(lang, streakDays)} {L(lang, "দিন", streakDays === 1 ? "day" : "days")}</strong></li>
           {examDaysLeft !== null && <li><span>{targetLabel}</span><strong>{fmtNum(lang, examDaysLeft)} {L(lang, "দিন বাকি", "days left")}</strong></li>}
         </ul>
         <button type="button" className="tb-home-progress-link" onClick={() => onNavigateTab?.("progress")}>

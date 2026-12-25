@@ -367,7 +367,11 @@ class QuizService:
 
             attempt.state = "active"
             attempt.started_at = now
-            attempt.deadline_at = now + timedelta(seconds=quiz.time_limit_s)
+            attempt.deadline_at = now + timedelta(
+                seconds=max(quiz.time_limit_s, 3600)
+                if quiz.mode == "practice"
+                else quiz.time_limit_s
+            )
             attempt.integrity_score = init_integrity_score
             attempt.unverified_device = is_unverified
             attempt.nonce_hash = None  # Single-use nonce consumed upon activation
@@ -451,7 +455,9 @@ class QuizService:
                 init_event_type = "unverified_device_attestation"
                 is_unverified_device = True
 
-        deadline = now + timedelta(seconds=quiz.time_limit_s)
+        deadline = now + timedelta(
+            seconds=max(quiz.time_limit_s, 3600) if quiz.mode == "practice" else quiz.time_limit_s
+        )
         attempt_token = f"att_{secrets.token_hex(24)}"
 
         attempt = QuizAttempt(
@@ -686,7 +692,6 @@ class QuizService:
 
         # 4. Grade item
         is_correct = await self.grading.grade_item(item, response, time_spent_ms)
-        await self.db.flush()
 
         # 5. Check server-side anomalies scaled by stem length and question type
         if attempt.mode == "assessed":
@@ -701,24 +706,25 @@ class QuizService:
                 question=q_current,
             )
 
-        # 6. Fetch next item
-        next_stmt = select(AttemptItem).where(
-            AttemptItem.attempt_id == attempt.id,
-            AttemptItem.position == position + 1,
-        )
-        next_res = await self.db.execute(next_stmt)
-        next_item = next_res.scalar_one_or_none()
-
-        next_item_public = None
-        if next_item:
-            q_res = await self.db.execute(
-                select(Question).where(Question.id == next_item.question_id)
+        # 6. Fetch next item + its question in ONE round trip (answer
+        # latency audit: every extra Neon round trip ~0.5-1s).
+        next_row = (
+            await self.db.execute(
+                select(AttemptItem, Question)
+                .join(Question, Question.id == AttemptItem.question_id)
+                .where(
+                    AttemptItem.attempt_id == attempt.id,
+                    AttemptItem.position == position + 1,
+                )
             )
-            q_next = q_res.scalar_one()
+        ).first()
+        next_item = next_row[0] if next_row else None
+        next_item_public = None
+        if next_row and next_item is not None:
             next_item_public = AttemptItemPublic(
                 position=next_item.position,
                 nonce=next_item.nonce,
-                question=_format_attempt_question_public(q_next, attempt.id),
+                question=_format_attempt_question_public(next_row[1], attempt.id),
             )
 
         # Check quiz mode for feedback: Assessed mode strictly withholds correctness until submit

@@ -328,7 +328,7 @@ export default function RevisionQueueView({
                   ) : (
                     <span className="text-[11px] text-slate-500 flex items-center gap-1">
                       <Calendar className="w-3 h-3" />
-                      {lang === "bn" ? `পরবর্তী রিভিশন: ${item.due_date}` : `Next due: ${item.due_date}`}
+                      {item.due_date ? (lang === "bn" ? `পরবর্তী রিভিশন: ${item.due_date}` : `Next due: ${item.due_date}`) : (lang === "bn" ? "পড়ার ৭ দিন পর রিভিশন" : "Revision 7 days after studying")}
                     </span>
                   )}
                 </div>
@@ -344,7 +344,7 @@ export default function RevisionQueueView({
                     {item.book_title}
                   </span>
                   <span className="text-indigo-600 dark:text-indigo-400 font-semibold">
-                     এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? fmtNum(lang, item.printed_page_start) : item.printed_page_start}–{lang === "bn" ? fmtNum(lang, item.printed_page_end) : item.printed_page_end}
+                     {item.printed_page_start > 1 ? `${lang === "bn" ? "এনসিটিবি পাঠ্যবই পৃষ্ঠা নং" : "NCTB textbook page"} ${lang === "bn" ? fmtNum(lang, item.printed_page_start) : item.printed_page_start}–${lang === "bn" ? fmtNum(lang, item.printed_page_end) : item.printed_page_end}` : (lang === "bn" ? "এনসিটিবি পাঠ্যবই" : "NCTB textbook")}
                   </span>
                 </div>
               </div>

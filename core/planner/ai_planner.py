@@ -261,9 +261,12 @@ async def review_and_generate_ai_plan(
     weeks_remaining = max(1.0, days / 7.0)
     chapters_per_week = round(unread_chapters / weeks_remaining, 1)
 
-    # Feasibility score
+    # Feasibility score: impossible inputs never approved.
     hours_per_unread_chapter = (days * (total_study_mins / 60.0)) / max(1, unread_chapters)
-    if hours_per_unread_chapter >= 5.0:
+    if not payload.selected_subjects or days <= 0 or target_hours <= 0:
+        ai_status = "needs_more_time"
+        feasibility_score = 0.0
+    elif hours_per_unread_chapter >= 5.0:
         ai_status = "optimal"
         feasibility_score = 0.95
     elif hours_per_unread_chapter >= 3.0:
@@ -285,7 +288,7 @@ async def review_and_generate_ai_plan(
         )
     if done_chapters > 0:
         key_recs.append(
-            f"স্পেসড রিভিশন: পড়া শেষ হওয়া {done_chapters}টি অধ্যায় ভুলে যাওয়া রোধে ১, ৩ ও ৭ দিনের বিরতিতে লাইটনার বক্সে রিভিশন দেওয়া হবে।"
+            f"স্পেসড রিভিশন: পড়া শেষ হওয়া {done_chapters}টি অধ্যায়ের প্রথম রিভিশন ৭ দিন পর, তারপর ১৬, ৩০ ও ৪৫ দিনে দেওয়া হবে।"
         )
 
     for sub in dataset_summary.subjects:

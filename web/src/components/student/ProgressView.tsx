@@ -57,6 +57,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
   const [inRevisionSession, setInRevisionSession] = useState(false);
   const [dueRevisionCount, setDueRevisionCount] = useState(0);
   const goRevision = () => { if (onNavigateToRevision) onNavigateToRevision(); else setInRevisionSession(true); };
+  const goPractice = () => { try { localStorage.setItem("tb_practice_initial_mode", "quiz"); } catch {} window.dispatchEvent(new CustomEvent("tb_navigate_tab", { detail: "practice" })); };
   const [coachTipIdx, setCoachTipIdx] = useState(0);
   const [streakDays, setStreakDays] = useState(() => {
     if (typeof window !== "undefined") {
@@ -336,7 +337,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
 
         <button
           type="button"
-          onClick={goRevision}
+          onClick={goPractice}
           className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
         >
           <TrendingUp className="w-3.5 h-3.5" />
@@ -374,7 +375,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
             {lang === "bn" ? fmtNum(lang, studyMinutesToday) : studyMinutesToday} {lang === "bn" ? "মিনিট" : "min"}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 font-medium">
-            {lang === "bn" ? "দৈনিক লক্ষ্য: ৬০ মিনিট" : "Daily goal: 60 min"}
+            {lang === "bn" ? `দৈনিক লক্ষ্য: ${fmtNum(lang, Math.round((parseFloat(localStorage.getItem("tb_daily_hours") || "3") || 3) * 60))} মিনিট` : `Daily goal: ${Math.round((parseFloat(localStorage.getItem("tb_daily_hours") || "3") || 3) * 60)} min`}
           </p>
         </div>
 
@@ -453,7 +454,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
                 </div>
 
                 <button
-                  onClick={goRevision}
+                  onClick={goPractice}
                   className="px-3 py-1.5 text-xs font-bold text-rose-700 dark:text-rose-200 bg-rose-100 dark:bg-rose-900/60 hover:bg-rose-200 dark:hover:bg-rose-800 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {lang === "bn" ? "অনুশীলন" : "Practice"}

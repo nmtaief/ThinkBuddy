@@ -116,7 +116,12 @@ def serialize_config_response(config: AITutorConfig) -> AITutorConfigResponse:
         primary_model=config.primary_model,
         fallback_model=config.fallback_model,
         temperature=config.temperature,
-        system_prompt=config.system_prompt,
+        system_prompt=__import__(
+            "core.chat.buddy_controls", fromlist=["parse_controls"]
+        ).parse_controls(config.system_prompt)[0],
+        buddy_controls=__import__(
+            "core.chat.buddy_controls", fromlist=["parse_controls"]
+        ).parse_controls(config.system_prompt)[1],
         embedding_provider=config.embedding_provider,
         has_embedding_api_key=bool(config.embedding_api_key),
         embedding_api_key_masked=mask_secret(config.embedding_api_key),
@@ -163,8 +168,16 @@ async def update_ai_tutor_config(
     if request.temperature is not None:
         config.temperature = request.temperature
 
+    from core.chat.buddy_controls import pack_controls, parse_controls
+
+    _prompt, _controls = parse_controls(config.system_prompt)
     if request.system_prompt is not None:
-        config.system_prompt = request.system_prompt.strip()
+        _prompt = request.system_prompt.strip()
+    if getattr(request, "buddy_controls", None):
+        _controls.update(request.buddy_controls or {})
+    if request.is_enabled is not None:
+        _controls["buddy_enabled"] = request.is_enabled
+    config.system_prompt = pack_controls(_prompt, _controls)
 
     if request.embedding_provider is not None:
         config.embedding_provider = request.embedding_provider.strip().lower()

@@ -465,7 +465,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                   <div style={{ fontSize: 20, marginBottom: 8 }}></div>
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--tb-highlight)", margin: "0 0 8px" }}>Leitner Spaced Revision</h3>
                   <p style={{ fontSize: 14, color: "var(--tb-muted)", lineHeight: 1.6, margin: 0 }}>
-                    Automated flashcard intervals (1, 3, 7, 14, 30 days) and weak-subject boost multipliers beat the forgetting curve before school and board exams.
+                    Automated flashcard intervals (7, 16, 30, 45 days) and weak-subject boost multipliers beat the forgetting curve before school and board exams.
                   </p>
                 </div>
               </div>
@@ -805,7 +805,7 @@ ThinkBuddy is an authentic bilingual (Bangla/English) AI Teacher grounded in the
                     </tr>
                     <tr style={{ borderBottom: "1px solid var(--tb-line)" }}>
                       <td style={{ padding: "12px 14px", fontWeight: 700, color: "var(--tb-ink)" }}>Leitner Spaced Revision</td>
-                      <td style={{ padding: "12px 14px", color: "var(--tb-muted)" }}>Automated 1, 3, 7, 14, 30 day interval flashcard queue</td>
+                      <td style={{ padding: "12px 14px", color: "var(--tb-muted)" }}>Automated 7, 16, 30, 45 day interval flashcard queue</td>
                       <td style={{ padding: "12px 14px" }}><span style={{ backgroundColor: "var(--tb-accent-wash)", color: "var(--tb-accent)", padding: "2px 8px", borderRadius: 4, fontSize: 11, fontWeight: 700 }}>LIVE</span></td>
                       <td style={{ padding: "12px 14px", color: "var(--tb-highlight)" }}>Web / Background Worker</td>
                     </tr>

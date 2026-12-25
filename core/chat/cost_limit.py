@@ -1,4 +1,4 @@
-"""Per-user monthly paid-AI cost cap: ৳2/user/month.
+"""Per-user monthly paid-AI cost cap: ৳5/user/month (admin toggle).
 
 Rates match existing admin analytics: input $0.15/1M, output
 $0.60/1M, ৳122/$. Cached/free answers never count. The shared
@@ -24,7 +24,7 @@ RATE_OUT_USD_PER_1M = 0.60
 BDT_PER_USD = 122.0
 
 
-DEFAULT_LIMIT_BDT = 2.0
+DEFAULT_LIMIT_BDT = 5.0
 DEFAULT_DEMO_LIMIT_BDT = 15.0
 
 
@@ -138,9 +138,14 @@ async def check_cost_limit(db: AsyncSession, student_id: uuid.UUID) -> dict:
             ).scalar_one()
         )
         used = micro / 1_000_000.0
-        limit = limit_bdt(is_demo)
+        from core.chat.buddy_controls import load_controls
+
+        controls = await load_controls(db)
+        limit = float(
+            controls.get("demo_limit_bdt" if is_demo else "monthly_limit_bdt") or limit_bdt(is_demo)
+        )
         return {
-            "allowed": used < limit,
+            "allowed": (not controls.get("rate_limit_enabled", True)) or used < limit,
             "used_bdt": round(used, 6),
             "limit_bdt": limit,
             "is_demo": is_demo,

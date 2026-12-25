@@ -161,6 +161,7 @@ export interface QuizItem {
 export interface QuizAttempt {
   attempt_id: string;
   attempt_token?: string;
+  deadline_at?: string;
   total_items?: number;
   current_item: QuizItem;
 }
