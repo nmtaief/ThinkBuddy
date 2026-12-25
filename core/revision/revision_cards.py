@@ -142,15 +142,23 @@ def _filter(
     query: str | None,
 ) -> list[dict[str, Any]]:
     slug = _norm_subject(subject)
-    chapter_norm = " ".join(chapter.lower().split()) if chapter else None
+    chapter_norm = " ".join(chapter.lower().replace("ধবনি", "ধ্বনি").split()) if chapter else None
     query_norm = " ".join(query.lower().split()) if query else None
     out = []
     for card in cards:
         if class_level is not None and card.get("class_level") != class_level:
             continue
-        if slug and card.get("subject") != slug:
-            continue
-        if chapter_norm and chapter_norm not in str(card.get("chapter", "")).lower():
+        if slug:
+            card_slug = _norm_subject(str(card.get("subject") or "")) or ""
+            # bangla <-> bangla_grammar, english <-> english_grammar
+            if not (
+                card_slug == slug
+                or card_slug.startswith(slug + "_")
+                or slug.startswith(card_slug + "_")
+            ):
+                continue
+        card_chapter = str(card.get("chapter", "")).lower().replace("ধবনি", "ধ্বনি")
+        if chapter_norm and chapter_norm not in card_chapter and card_chapter not in chapter_norm:
             continue
         if query_norm:
             haystack = " ".join(str(card.get(k, "")) for k in ("chapter", "topic", "front")).lower()
