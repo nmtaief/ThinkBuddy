@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { Language, L } from "@/lib/i18n";
 import { Globe } from "lucide-react";
 import { Logo } from "@/components/Logo";
-import { EmailPasswordAuthForm } from "@/components/auth/EmailPasswordAuthForm";
 import { ThinkBuddyMascot } from "@/components/student/ThinkBuddyMascot";
 import { LANDING_SCREENS } from "@/components/auth/landingScreens";
 import { SessionUser } from "@/lib/types";
@@ -25,9 +24,7 @@ interface AuthViewProps {
 export const AuthView: React.FC<AuthViewProps> = ({ lang, onToggleLang, onGoogleSuccess }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [screen, setScreen] = useState(0);
-  const goRegister = () => { setAuthMode("register"); document.getElementById("login")?.scrollIntoView({ behavior: "smooth" }); };
 
   const demoLogin = async () => {
     setIsLoading(true);
@@ -99,6 +96,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ lang, onToggleLang, onGoogle
             <button type="button" onClick={onToggleLang} className="tb-poster-lang">
               <Globe size={15} /><span>{lang === "bn" ? "English" : "বাংলা"}</span>
             </button>
+            <a className="tb-night-btn tb-night-btn-ghost" href="/login">{L(lang, "লগইন", "Login")}</a>
             <button type="button" className="tb-night-btn tb-night-btn-primary" disabled={isLoading} onClick={demoLogin}>{L(lang, "ডেমো দেখো", "Try the demo")}</button>
           </div>
         </header>
@@ -109,8 +107,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ lang, onToggleLang, onGoogle
             <h1>{L(lang, "আজ রাতে পড়ো।", "Study tonight.")}<br /><em>{L(lang, "পরীক্ষার হলে মনে পড়বে।", "Remember on exam day.")}</em></h1>
             <p className="tb-night-lede">{L(lang, "স্কুল থেকে ফিরে ThinkBuddy খুললেই আজ রাতের তালিকা তৈরি: কোন অধ্যায়, কত মিনিট, আর ঠিক পরেই ছোট একটা কুইজ। পরিকল্পনা করতে হয় না। প্রথম ধাপ থেকে শুরু করলেই হলো।", "Open ThinkBuddy after school and tonight's list is already made: which chapter, how many minutes, and a short quiz right after. No planning. Just start at step one.")}</p>
             <div className="tb-night-hero-ctas">
-              <button type="button" className="tb-night-btn tb-night-btn-primary" onClick={goRegister}>{L(lang, "বিনামূল্যে শুরু করো", "Start free")}</button>
-              <a className="tb-night-btn tb-night-btn-ghost" href="#screens">{L(lang, "আসল অ্যাপটা দেখো ↓", "See the real app ↓")}</a>
+              <a className="tb-night-btn tb-night-btn-primary" href="/login?mode=register">{L(lang, "বিনামূল্যে শুরু করো", "Start free")}</a>
+              <a className="tb-night-btn tb-night-btn-ghost" href="/login">{L(lang, "লগইন", "Login")}</a>
             </div>
             <p className="tb-night-fine">{L(lang, "উত্তর আসে তোমার NCTB বই থেকে, পৃষ্ঠা নম্বরসহ। বইয়ে না থাকলে Buddy সেটা বলেই দেয়, অনুমান করে না।", "Answers come from your NCTB book, page number included. If the book does not cover it, Buddy says so instead of guessing.")}</p>
             {error && <p role="alert" className="tb-poster-error">{error}</p>}
@@ -179,36 +177,17 @@ export const AuthView: React.FC<AuthViewProps> = ({ lang, onToggleLang, onGoogle
             </div>
           </section>
 
-          <section className="tb-night-section" id="login">
-            <div className="tb-login-grid">
-              <div>
-                <h2>{L(lang, "পড়া শুরু করো", "Start studying")}</h2>
-                <p className="tb-night-muted tb-night-section-lead">{L(lang, "ক্লাস ও বিষয় বেছে নিলেই আজকের পরিকল্পনা দেখতে পাবে।", "Pick your class and subjects to see today's plan.")}</p>
-              </div>
-              <div className="tb-login-card">
-                <h2 style={{ fontSize: 28, lineHeight: 1.2, margin: "0 0 6px", color: "#0e3b2c" }}>{lang === "bn" ? "ThinkBuddy-তে স্বাগতম" : "Welcome to ThinkBuddy"}</h2>
-                <p style={{ fontSize: 14.5, color: "#4f635a", marginBottom: 22 }}>
-                  {lang === "bn" ? "ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করো। অভিভাবকও একই অ্যাকাউন্টে লগইন করে প্রোফাইল থেকে অভিভাবক ভিউ দেখতে পারবেন" : "Log in with email and password. Parents use the same account, then open Parent view from Profile"}
-                </p>
-                <EmailPasswordAuthForm
-                  key={authMode}
-                  initialMode={authMode}
-                  lang={lang}
-                  role="student"
-                  onSuccess={(newUser) => {
-                    if (onGoogleSuccess && newUser) onGoogleSuccess(newUser);
-                    else window.location.reload();
-                  }}
-                />
-                {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
-                  <div className="tb-demo-box">
-                    <span style={{ display: "block", marginBottom: 10, fontSize: 13, fontWeight: 700, color: "#b34d0d" }}>{lang === "bn" ? "ডেমো লগইন" : "Demo login"}</span>
-                    <button type="button" disabled={isLoading} onClick={demoLogin} className="tb-night-btn tb-night-btn-dark" style={{ width: "100%" }}>
-                      {isLoading ? "..." : lang === "bn" ? "ডেমো শিক্ষার্থী হিসেবে প্রবেশ" : "Enter as Demo Student"}
-                    </button>
-                  </div>
-                )}
-              </div>
+          <section className="tb-night-section tb-night-start" id="start">
+            <h2>{L(lang, "পড়া শুরু করো", "Start studying")}</h2>
+            <p className="tb-night-muted tb-night-section-lead" style={{ margin: "0 auto" }}>{L(lang, "ক্লাস ও বিষয় বেছে নিলেই আজকের পরিকল্পনা দেখতে পাবে।", "Pick your class and subjects to see today's plan.")}</p>
+            <div className="tb-night-hero-ctas">
+              <a className="tb-night-btn tb-night-btn-primary" href="/login?mode=register">{L(lang, "বিনামূল্যে শুরু করো", "Start free")}</a>
+              <a className="tb-night-btn tb-night-btn-ghost" href="/login">{L(lang, "লগইন", "Login")}</a>
+              {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
+                <button type="button" disabled={isLoading} onClick={demoLogin} className="tb-night-btn tb-night-btn-ghost">
+                  {isLoading ? "..." : L(lang, "ডেমো দেখো", "Try the demo")}
+                </button>
+              )}
             </div>
           </section>
 
