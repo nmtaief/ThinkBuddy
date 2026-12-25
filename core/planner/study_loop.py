@@ -272,6 +272,10 @@ def _pick(
     # round-robin — never pull in the next chapter of a subject.
     idx = 0
     while left > 0 and picked:
+        if left <= 5 and tasks:
+            # No 1-minute sessions: fold the tail into the last block.
+            tasks[-1]["minutes"] += left
+            break
         t = picked[idx % len(picked)]
         idx += 1
         mins = min(per_task, left)
@@ -623,6 +627,9 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             _cont = [t for t in tasks if t["kind"] == "study"] or tasks
             _ci = 0
             while leftover > 0 and _cont:
+                if leftover <= 5 and tasks:
+                    tasks[-1]["minutes"] += leftover
+                    break
                 # Few topics: continued capped sessions of today's own
                 # chapters, round-robin, never one giant block and
                 # never the next chapter of a subject.
