@@ -809,7 +809,12 @@ async def rewrite_conversational_query(
             "5th": 5,
             "পঞ্চম": 5,
         }
-        target_qno = ord_map.get(ord_match.group(1), 2) if ord_match else int(num_match.group(1))
+        if ord_match:
+            target_qno = ord_map.get(ord_match.group(1), 2)
+        elif num_match:
+            target_qno = int(num_match.group(1))
+        else:
+            target_qno = 2
         rewritten = f"Class {scope.get('class_level', 8)} {scope.get('subject') or 'math'} chapter {scope.get('chapter', 1)} exercise {scope.get('exercise_label') or 'অনুশীলনী ১'} question {target_qno}"
         logger.info("Rewrite follow-up query: '%s' -> '%s'", raw_query, rewritten)
         return rewritten
