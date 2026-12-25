@@ -759,19 +759,48 @@ async def rewrite_conversational_query(
                     logger.info("Rewrite retry query: '%s' -> '%s'", raw_query, prev_text)
                     return prev_text
 
-    # Case 1: Ordinal follow-up ("and the second one?", "দ্বিতীয়টি?", "and question 2?")
-    ord_match = re.search(
-        r"\b(?:the\s+)?(second|third|fourth|fifth|2nd|3rd|4th|5th|দ্বিতীয়|তৃতীয়|চতুর্থ|পঞ্চম)\s*(?:one|question|no|টা|টি)?\b",
-        q_lower,
+    # Case 1: Ordinal follow-up ("and the second one?", "দ্বিতীয়টি?",
+    # "and question 2?"). The WHOLE query must be the ordinal
+    # reference, with a real exercise scope from history: a bare
+    # search for "third" rewrote "Explain Newton's third law" (and
+    # "নিউটনের তৃতীয় সূত্র") into a math exercise question, so the
+    # heading index never saw the concept and no textbook citation
+    # was produced.
+    _ord_lead = (
+        r"(?:(?:and|now|then|please|what\s+about|how\s+about|explain|"
+        r"tell\s+me|show\s+me|give\s+me|solve|আর|এবার|তাহলে)\s+)*"
     )
-    if ord_match:
-        ord_word = ord_match.group(1)
+    _ord_tail = (
+        r"(?:\s*(?:one|question|no|number|ta|ti|টা|টি|নম্বর|প্রশ্ন)){0,2}"
+        r"(?:\s+(?:please|explain|bolo|dao|বলো|দাও|বুঝিয়ে\s+দাও|বুঝিয়ে\s+দাও))?"
+    )
+    ord_match = re.fullmatch(
+        _ord_lead + r"(?:the\s+)?(first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th|"
+        r"প্রথম|দ্বিতীয়|দ্বিতীয়|তৃতীয়|তৃতীয়|চতুর্থ|পঞ্চম)" + _ord_tail,
+        _q_stripped,
+    )
+    num_match = None
+    if not ord_match:
+        num_match = re.fullmatch(
+            _ord_lead + r"(?:question|no|number|প্রশ্ন)\s*([1-5])" + _ord_tail,
+            _q_stripped,
+        )
+    if (
+        (ord_match or num_match)
+        and history_messages
+        and (scope.get("chapter") or scope.get("exercise_label"))
+    ):
         ord_map = {
+            "first": 1,
+            "1st": 1,
+            "প্রথম": 1,
             "second": 2,
             "2nd": 2,
+            "দ্বিতীয়": 2,
             "দ্বিতীয়": 2,
             "third": 3,
             "3rd": 3,
+            "তৃতীয়": 3,
             "তৃতীয়": 3,
             "fourth": 4,
             "4th": 4,
@@ -780,8 +809,10 @@ async def rewrite_conversational_query(
             "5th": 5,
             "পঞ্চম": 5,
         }
-        target_qno = ord_map.get(ord_word, 2)
-        rewritten = f"Class {scope.get('class_level', 8)} {scope.get('subject', 'math')} chapter {scope.get('chapter', 1)} exercise {scope.get('exercise_label', 'অনুশীলনী ১')} question {target_qno}"
+        target_qno = (
+            ord_map.get(ord_match.group(1), 2) if ord_match else int(num_match.group(1))
+        )
+        rewritten = f"Class {scope.get('class_level', 8)} {scope.get('subject') or 'math'} chapter {scope.get('chapter', 1)} exercise {scope.get('exercise_label') or 'অনুশীলনী ১'} question {target_qno}"
         logger.info("Rewrite follow-up query: '%s' -> '%s'", raw_query, rewritten)
         return rewritten
 
