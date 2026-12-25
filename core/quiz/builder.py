@@ -301,6 +301,15 @@ class QuizBuilderService:
             for scope, kw in tiers:
                 if len(candidates) >= question_count:
                     break
+                # Chapter named and chapter tiers found questions: never
+                # dilute with other chapters of the subject (audit:
+                # মুনাফা quiz had km/miles, circle, ages). Serve fewer.
+                if (
+                    candidates
+                    and chapter_name
+                    and scope.startswith(("subject", "class"))
+                ):
+                    break
                 stmt = _stmt(**kw).order_by(func.random()).limit(300)
                 _before = len(candidates)
                 for q in (await self.db.execute(stmt)).scalars().all():

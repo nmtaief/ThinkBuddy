@@ -270,7 +270,7 @@ export default function RevisionSessionView({
             {currentItem.subject} • {currentItem.chapter_title}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-             {currentItem.book_title} (পৃষ্ঠা {lang === "bn" ? fmtNum(lang, currentItem.printed_page_start) : currentItem.printed_page_start}–{lang === "bn" ? fmtNum(lang, currentItem.printed_page_end) : currentItem.printed_page_end})
+             {currentItem.book_title}{currentItem.printed_page_start > 1 ? ` (${lang === "bn" ? "পৃষ্ঠা" : "Page"} ${lang === "bn" ? fmtNum(lang, currentItem.printed_page_start) : currentItem.printed_page_start}–${lang === "bn" ? fmtNum(lang, currentItem.printed_page_end) : currentItem.printed_page_end})` : ""}
           </div>
           <h3 className="text-base font-bold text-slate-900 dark:text-white leading-relaxed">
             {currentItem.question.question_bn}

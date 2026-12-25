@@ -285,14 +285,17 @@ def generic_explanation(
     if (language or "").lower().startswith("en"):
         ans = f"The correct answer is: {correct}. " if correct else ""
         return (
-            f"{ans}This question is from {where_en}. Re-read that part of "
-            "the textbook, then say in your own words why this answer is "
-            "correct and the other options are not. Still stuck? Use Ask AI "
-            "for a step-by-step explanation."
+            f"{ans}How to get it: (1) underline what the question asks and "
+            f"the given values; (2) recall the rule/formula from {where_en} "
+            "and apply it to those values; (3) match your result to the "
+            "options and reject each option that breaks the rule or uses a "
+            "wrong value/unit. Still stuck? Use Ask AI for the full working."
         )
     ans = f"সঠিক উত্তর: {correct}। " if correct else ""
     return (
-        f"{ans}এই প্রশ্নটি {where_bn}। বইয়ের এই অংশটি আবার পড়ে নিজের ভাষায় "
-        "বলো কেন এই উত্তরটি সঠিক আর বাকি অপশনগুলো নয়। তবু আটকে গেলে "
-        "Ask AI দিয়ে ধাপে ধাপে ব্যাখ্যা নাও।"
+        f"{ans}কীভাবে পাবে: (১) প্রশ্নে কী চাওয়া হয়েছে আর দেওয়া মানগুলো "
+        f"দাগ দাও; (২) {where_bn} নিয়ম/সূত্রটি মনে করে সেই মানে বসাও; "
+        "(৩) ফলাফল অপশনের সঙ্গে মেলাও, আর যে অপশন নিয়ম ভাঙে বা ভুল "
+        "মান/একক ব্যবহার করে তা বাদ দাও। তবু আটকে গেলে Ask AI দিয়ে "
+        "পুরো সমাধান নাও।"
     )

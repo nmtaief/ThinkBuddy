@@ -293,13 +293,18 @@ export default function PlanTimelineView({
           localStorage.setItem("tb_study_loop_scores", JSON.stringify(synced));
         }
         window.dispatchEvent(new Event("tb_exam_plan_updated"));
-        window.dispatchEvent(new Event("tb_study_loop_updated"));
+        // No tb_study_loop_updated here: Plan reloads syllabus from
+        // topics on that event and would revert this toggle visually.
       } catch {}
     }
   };
 
+  const [examError, setExamError] = useState<string | null>(null);
   const handleAddExam = () => {
-    if (!newSubjectBn.trim() || !newExamDate) return;
+    if (!newSubjectBn.trim()) { setExamError(L(lang, "পরীক্ষার নাম দাও।", "Enter the exam name.")); return; }
+    if (!newExamDate || newExamDate < new Date().toISOString().split("T")[0]) { setExamError(L(lang, "পরীক্ষার তারিখ আজ বা ভবিষ্যতে হতে হবে।", "Exam date must be today or later.")); return; }
+    if (!newStartTime || !newEndTime || newEndTime <= newStartTime) { setExamError(L(lang, "শেষের সময় শুরুর পরে হতে হবে।", "End time must be after start time.")); return; }
+    setExamError(null);
     const newEntry: ExamTimetableEntry = {
       id: `tt_${Date.now()}`,
       series: newSeries,
@@ -487,7 +492,7 @@ export default function PlanTimelineView({
           <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
             <div className="flex items-center justify-between">
               <span className="font-semibold">{lang === "bn" ? "১. মূল সিলেবাস অধ্যয়ন" : "1. Core Syllabus"}</span>
-              <span className="text-emerald-600 font-bold">{L(lang, "সম্পন্ন", "Done")}</span>
+              <span className="text-emerald-600 font-bold">{syllabusList.some((s) => s.has_remaining_syllabus) ? L(lang, "চলমান", "In progress") : L(lang, "সম্পন্ন", "Done")}</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="font-semibold">{lang === "bn" ? "২. শুধু রিভিশন (শেষ ৭ দিন)" : "2. Revision Week"}</span>
@@ -774,7 +779,7 @@ export default function PlanTimelineView({
                       {lang === "bn" ? fmtNum(lang, s.time) : s.time} {lang === "bn" ? "মিনিট" : "min"}
                     </td>
                     <td className="py-3.5 px-4 text-slate-500 font-mono">
-                      {s.isWeak ? L(lang, "১-২-৫-১০ দিন", "1-2-5-10 days") : L(lang, "১-৩-৭-১৪ দিন", "1-3-7-14 days")}
+                      {L(lang, "৭-১৬-৩০-৪৫ দিন", "7-16-30-45 days")}
                     </td>
                   </tr>
                 ))}
@@ -865,6 +870,7 @@ export default function PlanTimelineView({
               </div>
 
               <div className="flex items-end">
+              {examError && <p role="alert" className="text-xs font-bold text-rose-600">{examError}</p>}
                 <button
                   onClick={handleAddExam}
                   className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all"

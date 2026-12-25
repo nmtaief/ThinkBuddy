@@ -341,5 +341,9 @@ export function localizeText(lang: Language, text: unknown): string {
   for (const [bn, en] of Object.entries(BN_TO_EN_EXACT).sort((a, b) => b[0].length - a[0].length)) bounded(bn, en);
   for (const [bn, en] of BN_TO_EN_PHRASES) bounded(bn, en);
   out = out.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
-  return out.replace(/\s{2,}/g, " ").trim();
+  out = out.replace(/\s{2,}/g, " ").trim();
+  // Never serve Frankenstein mixed text ("of Bangladesh মুক্তিযুদ্ধ"):
+  // if Bangla remains untranslated, keep the pure Bangla original.
+  if (/[\u0980-\u09FF]/.test(out) && /[A-Za-z]/.test(out)) return trimmed;
+  return out;
 }

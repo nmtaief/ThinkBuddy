@@ -49,11 +49,13 @@ export const ParentView: React.FC<{
         {onBackToStudent && <button className="btn-secondary touch-target" style={{ marginTop: 10 }} onClick={onBackToStudent}>{bn ? "শিক্ষার্থী ভিউতে ফিরো" : "Back to student view"}</button>}
       </header>
 
+      {studentId && !loaded && <div style={card} role="status" aria-busy="true">{bn ? "লোড হচ্ছে…" : "Loading…"}</div>}
       {!studentId && <div style={card}>{bn ? "কোনো শিক্ষার্থী যুক্ত নেই।" : "No student linked yet."}</div>}
       {studentId && loaded && !topics.length && (
         <div style={card}>{bn ? "এখনো রুটিন/কুইজের ডেটা নেই — শিক্ষার্থী সেটআপ ও কুইজ শুরু করলে এখানে অগ্রগতি দেখা যাবে।" : "No routine/quiz data yet — progress appears once the student sets up and takes quizzes."}</div>
       )}
 
+      {loaded && (<>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 12 }}>
         <section style={card}>
           <h3 style={{ margin: "0 0 6px", fontSize: 14, display: "flex", gap: 6, alignItems: "center" }}><Trophy size={16} color={BLUE} />{bn ? "কুইজের নম্বর" : "Quiz marks"}</h3>
@@ -99,6 +101,7 @@ export const ParentView: React.FC<{
           </p>
         </section>
       </div>
+      </>)}
     </div>
   );
 };

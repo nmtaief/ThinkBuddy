@@ -121,46 +121,46 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess, initialMod
       <form onSubmit={handleSubmit} className="space-y-3 text-left">
         {mode === "register" && (
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="tb-auth-name" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
               {L(lang, "নাম", "Full Name")}
             </label>
-            <input
+            <input id="tb-auth-name" autoComplete="name"
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={L(lang, "তোমার নাম লিখো", "Enter your name")}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-3 py-2.5 text-base focus:border-blue-500 focus:outline-none"
             />
           </div>
         )}
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
+          <label htmlFor="tb-auth-email" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
             {L(lang, "ইমেইল", "Email")}
           </label>
-          <input
+          <input id="tb-auth-email" autoComplete="email"
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@example.com"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base focus:border-blue-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-3 py-2.5 text-base focus:border-blue-500 focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
+          <label htmlFor="tb-auth-password" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
             {L(lang, "পাসওয়ার্ড", "Password")}{mode === "register" ? L(lang, " — কমপক্ষে ১০ অক্ষর", " — min 10 chars") : ""}
           </label>
           <div className="relative">
-            <input
+            <input id="tb-auth-password" autoComplete={mode === "login" ? "current-password" : "new-password"}
               type={showPassword ? "text" : "password"}
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••••"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 pr-16 text-base focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-3 py-2.5 pr-16 text-base focus:border-blue-500 focus:outline-none"
             />
             <button
               type="button"
@@ -172,6 +172,18 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess, initialMod
           </div>
         </div>
 
+        {mode === "login" && (
+          <button type="button" className="text-sm font-semibold text-blue-700 dark:text-blue-300 underline"
+            onClick={async () => {
+              if (!email.trim()) { setError(L(lang, "আগে ইমেইল লিখো, তারপর পাসওয়ার্ড রিসেট চাও।", "Enter your email first, then request a reset.")); return; }
+              try {
+                const r = await fetch("/api/proxy/auth/password/reset-request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+                setStatusMessage(r.ok ? L(lang, "রিসেট লিংক পাঠানো হয়েছে — ইমেইল দেখো।", "Reset link sent — check your email.") : L(lang, "এখন রিসেট পাঠানো যাচ্ছে না। পরে আবার চেষ্টা করো।", "Reset email is unavailable right now. Try again later."));
+              } catch { setError(L(lang, "সংযোগ করা যাচ্ছে না।", "Could not connect.")); }
+            }}>
+            {L(lang, "পাসওয়ার্ড ভুলে গেছো?", "Forgot password?")}
+          </button>
+        )}
         {statusMessage && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
             {statusMessage}

@@ -240,6 +240,11 @@ export default function Home() {
 
   // Single navigation entry: legacy ids and the setup wizard are
   // intercepted here so no sidebar/panel entry for them exists.
+  useEffect(() => {
+    const onNav = (e: Event) => { const tab = (e as CustomEvent).detail; if (typeof tab === "string") setCurrentTab(tab as any); };
+    window.addEventListener("tb_navigate_tab", onNav);
+    return () => window.removeEventListener("tb_navigate_tab", onNav);
+  }, []);
   const handleSelectTab = (tab: string) => {
     if (tab === "onboarding") { setShowSetup(true); return; }
     if (tab === "quiz") { setPracticeMode("quiz"); setCurrentTab("practice"); return; }

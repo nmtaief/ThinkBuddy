@@ -58,6 +58,7 @@ class AITutorConfigResponse(BaseModel):
         ge=1, le=10, description="Maximum number of authoritative chunks retrieved per prompt"
     )
     is_enabled: bool = Field(description="Whether AI Tutor Chat is enabled")
+    buddy_controls: dict = Field(default_factory=dict, description="Buddy toggles/limits")
     created_at: datetime
     updated_at: datetime
 
@@ -93,6 +94,7 @@ class UpdateAITutorConfigRequest(BaseModel):
     )
     max_chunks: int | None = Field(default=None, ge=1, le=10, description="Max chunks to retrieve")
     is_enabled: bool | None = Field(default=None, description="Enable or disable AI Tutor")
+    buddy_controls: dict | None = Field(default=None, description="Buddy toggles/limits")
 
 
 class TestLLMRequest(BaseModel):

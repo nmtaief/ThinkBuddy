@@ -30,6 +30,13 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
   const [attempt, setAttempt] = useState<QuizAttempt | null>(null);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ isCorrect: boolean } | null>(null);
+  const [pendingNext, setPendingNext] = useState<any>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (!attempt?.deadline_at) { setSecondsLeft(null); return; }
+    const tick = () => setSecondsLeft(Math.max(0, Math.round((new Date(attempt.deadline_at!).getTime() - Date.now()) / 1000)));
+    tick(); const id = setInterval(tick, 1000); return () => clearInterval(id);
+  }, [attempt?.deadline_at]);
   const [review, setReview] = useState<QuizReviewItem[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [quizError, setQuizError] = useState("");
@@ -145,6 +152,11 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
   };
 
   const handleAnswer = async () => {
+    if (attempt && pendingNext) {
+      setAttempt({ ...attempt, current_item: pendingNext });
+      setPendingNext(null); setFeedback(null); setSelectedOption(null); setQuizError("");
+      return;
+    }
     if (!attempt || !selectedOption) return;
     setLoading(true);
     try {
@@ -158,8 +170,8 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
 
       setFeedback({ isCorrect: !!res.is_correct });
       if (res.has_more && res.next_item) {
-        setAttempt({ ...attempt, current_item: res.next_item });
-        setSelectedOption(null);
+        // Stay on this question showing feedback; Next advances.
+        setPendingNext(res.next_item);
       }
 
       if (!res.has_more) {
@@ -223,7 +235,11 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
       }
     } catch (e: any) {
       // Never strand the student on question 1 with no message.
-      setQuizError(e?.message || (lang === "bn" ? "উত্তর জমা হয়নি। আবার চেষ্টা করো।" : "Answer was not submitted. Try again."));
+      const expired = /deadline|expired/i.test(String(e?.message || ""));
+      setQuizError(expired
+        ? (lang === "bn" ? "সময় শেষ হয়ে গেছে। নতুন করে কুইজ শুরু করো।" : "Time is up. Start a new quiz to continue.")
+        : e?.message || (lang === "bn" ? "উত্তর জমা হয়নি। আবার চেষ্টা করো।" : "Answer was not submitted. Try again."));
+      if (expired) { setAttempt(null); setFeedback(null); setPendingNext(null); }
     } finally {
       setLoading(false);
     }
@@ -316,7 +332,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
       .finally(() => { if (!cancelled) setCqLoading(false); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, cqSubject, cqChapter, effectiveClass]);
+  }, [activeTab, cqSubject, cqChapter, effectiveClass, lang]);
 
   return (
     <div className="tb-quiz-page" style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
@@ -707,11 +723,12 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
                 <div style={{ flex: 1 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                     <span className="badge badge-success">
-                      প্রশ্ন {lang === "bn" ? fmtNum(lang, attempt.current_item.position) : attempt.current_item.position}
+                      {lang === "bn" ? "প্রশ্ন" : "Question"} {lang === "bn" ? fmtNum(lang, attempt.current_item.position) : attempt.current_item.position}
                       {attempt.total_items ? ` / ${lang === "bn" ? fmtNum(lang, attempt.total_items) : attempt.total_items}` : ""}
                     </span>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
+                    <span style={{ fontSize: "var(--text-xs)", color: secondsLeft !== null && secondsLeft < 60 ? "var(--tb-wrong)" : "var(--color-text-muted)", fontWeight: 700 }}>
                       {L(lang, "অনুশীলনী মোড", "Practice Mode")}
+                      {secondsLeft !== null && ` · ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`}
                     </span>
                   </div>
                   <div style={{ fontSize: "var(--text-lg)", fontWeight: 600 }}>
@@ -727,6 +744,8 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
                   return (
                     <button
                       key={opt.id}
+                      aria-pressed={isSelected}
+                      disabled={!!pendingNext}
                       onClick={() => setSelectedOption(opt.id)}
                       className="touch-target tb-quiz-option"
                       style={{
@@ -770,11 +789,11 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
               <div style={{ display: "flex", justifyContent: "flex-end" }}>
                 <button
                   onClick={handleAnswer}
-                  disabled={!selectedOption || loading}
+                  disabled={(!selectedOption && !pendingNext) || loading}
                   className="btn-primary touch-target"
                   style={{ display: "inline-flex", gap: "var(--space-2)" }}
                 >
-                  <span>{loading ? L(lang, "যাচাই হচ্ছে...", "Checking...") : L(lang, "উত্তর জমা দিন", "Submit Answer")}</span>
+                  <span>{loading ? L(lang, "যাচাই হচ্ছে...", "Checking...") : pendingNext ? L(lang, "পরের প্রশ্ন", "Next question") : L(lang, "উত্তর জমা দিন", "Submit Answer")}</span>
                   <ArrowRight size={18} />
                 </button>
               </div>

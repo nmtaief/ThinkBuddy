@@ -111,7 +111,7 @@ export function buildDeepQuestionExplanation(
       `Core Concept: ${coreExplanation}`,
       `Why "${correctText}" fits: Re-read the key phrase in "${questionText}" — "${correctText}" directly matches the required rule.`,
       otherDistractors.length > 0
-        ? `Why other options (${otherDistractors.slice(0, 2).join(", ")}) are incorrect: They either belong to a different formula/category or miss a key constraint in the question.`
+        ? `Why other options (${otherDistractors.join(", ")}) are incorrect: They either belong to a different formula/category or miss a key constraint in the question.`
         : `Verify by plugging "${correctText}" back into the question statement.`,
     ];
 
@@ -153,7 +153,7 @@ export function buildDeepQuestionExplanation(
     `মূল ধারণা ও সূত্র: ${coreExplanation}`,
     `সঠিক উত্তর যাচাই: প্রশ্নের মূল অংশ ("${questionText.length > 65 ? `${questionText.slice(0, 65)}...` : questionText}") লক্ষ্য করলে দেখা যায়, এখানে সরাসরি "${correctText}"-এর শর্তটিই পূরণ হয়।`,
     otherDistractors.length > 0
-      ? `বাকি অপশনগুলো কেন বাদ যাবে: "${otherDistractors.slice(0, 2).join('", "')}" ইত্যাদি বিকল্পগুলো সম্পর্কিত অন্য নিয়ম বা ভিন্ন মানের সাথে যুক্ত, তাই এগুলো সঠিক নয়।`
+      ? `বাকি অপশনগুলো কেন বাদ যাবে: "${otherDistractors.join('", "')}" ইত্যাদি বিকল্পগুলো সম্পর্কিত অন্য নিয়ম বা ভিন্ন মানের সাথে যুক্ত, তাই এগুলো সঠিক নয়।`
       : `নিশ্চিত হতে সঠিক উত্তর "${correctText}" দিয়ে প্রশ্নটি আরেকবার মিলিয়ে নাও।`,
   ];
 

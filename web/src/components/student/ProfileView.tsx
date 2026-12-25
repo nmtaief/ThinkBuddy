@@ -28,7 +28,8 @@ export const ProfileView: React.FC<{
         headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
         body: JSON.stringify(patch),
       });
-      setMsg(r.ok ? (bn ? "সংরক্ষিত হয়েছে।" : "Saved.") : (bn ? "সংরক্ষণ করা যায়নি।" : "Could not save."));
+      if (r.ok) setMsg(bn ? "সংরক্ষিত হয়েছে।" : "Saved.");
+      else { const j = await r.json().catch(() => ({})); const reason = j?.error?.message || j?.detail?.message || j?.message; setMsg(reason || (bn ? "সংরক্ষণ করা যায়নি।" : "Could not save.")); }
       if (r.ok) setLoop((l: any) => l ? { ...l, setup: { ...l.setup, ...patch } } : l);
     } catch { setMsg(bn ? "সংরক্ষণ করা যায়নি।" : "Could not save."); }
   };
@@ -74,9 +75,10 @@ export const ProfileView: React.FC<{
           <div style={{ display: "grid", gap: 6, flex: 1, minWidth: 180 }}>
             <label style={{ fontSize: 13 }}>{bn ? "নাম" : "Name"}
               <input value={name} onChange={e => setName(e.target.value)} style={{ display: "block", width: "100%", marginTop: 4, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--color-border)", fontSize: 16, background: "var(--color-surface)" }} /></label>
-            <button className="btn-secondary touch-target" style={{ justifySelf: "start" }} onClick={() => saveProfile({ name })}>{bn ? "নাম সংরক্ষণ" : "Save name"}</button>
+            <button className="btn-secondary touch-target" style={{ justifySelf: "start" }} onClick={() => name.trim() ? saveProfile({ name: name.trim() }) : setMsg(bn ? "নাম খালি রাখা যাবে না।" : "Name cannot be empty.")}>{bn ? "নাম সংরক্ষণ" : "Save name"}</button>
           </div>
         </div>
+        {msg && <p role="status" style={{ fontSize: 13, fontWeight: 700, margin: "4px 0 10px" }}>{msg}</p>}
         <div style={row}><span>{bn ? "শ্রেণি" : "Class"}</span><strong>{profileClass ? fmtNum(lang, profileClass) : "—"}</strong></div>
         <div style={row}><span>{bn ? "গ্রুপ" : "Group"}</span>
           <select value={profileGroup} onChange={e => { setGroup(e.target.value); saveProfile({ group: e.target.value }); }} className="touch-target" style={{ padding: "8px 10px", borderRadius: 10, border: "1px solid var(--color-border)", background: "var(--color-surface)", fontSize: 15 }}>
@@ -102,7 +104,7 @@ export const ProfileView: React.FC<{
         <div style={row}><span>{bn ? "ফোকাস বিষয় (সর্বোচ্চ ২)" : "Focus subjects (max 2)"}</span>
           <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input value={focus} onChange={e => setFocus(e.target.value)} placeholder={bn ? "গণিত, বিজ্ঞান" : "Math, Science"} style={{ padding: "8px 10px", borderRadius: 10, border: "1px solid var(--color-border)", fontSize: 15, background: "var(--color-surface)" }} />
-            <button className="btn-secondary touch-target" onClick={() => saveProfile({ focus_subjects: focus.split(",").map(x => x.trim()).filter(Boolean).slice(0, 2) })}>{bn ? "বদলাও" : "Edit"}</button>
+            <button className="btn-secondary touch-target" onClick={() => { const known = ["গণিত","বিজ্ঞান","পদার্থ","রসায়ন","জীববিজ্ঞান","ইংরেজি","বাংলা","হিসাববিজ্ঞান","ফিন্যান্স","math","science","physics","chemistry","biology","english","bangla","accounting","finance"]; const vals = focus.split(",").map(x => x.trim()).filter(Boolean).slice(0, 2); if (vals.some(v => !known.some(k => v.toLowerCase().includes(k)))) { setMsg(bn ? "ফোকাস বিষয় হিসেবে আসল বিষয়ের নাম দাও (যেমন গণিত, বিজ্ঞান)।" : "Use real subject names for focus (e.g. Math, Science)."); return; } saveProfile({ focus_subjects: vals }); }}>{bn ? "বদলাও" : "Edit"}</button>
           </span></div>
         {setup.admission_candidate && <>
           <div style={row}><span>{bn ? "ভর্তি ট্র্যাক" : "Admission track"}</span><strong>{setup.target_track || "—"}</strong></div>

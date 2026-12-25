@@ -43,6 +43,38 @@ DEMO_BUDDY_MESSAGE = (
 )
 
 
+async def assert_buddy_controls(db: AsyncSession, current_user: User, content: str = "") -> None:
+    from core.chat.buddy_controls import exploit_reason, guard_message, load_controls
+
+    controls = await load_controls(db)
+    if not controls.get("buddy_enabled", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "BUDDY_DISABLED",
+                "message": "Buddy is temporarily off. Notes, quiz and revision still work.",
+            },
+        )
+    if getattr(current_user, "is_demo", False):
+        msg = (
+            DEMO_BUDDY_MESSAGE
+            if controls.get("login_reminder_enabled", True)
+            else "Buddy is unavailable in demo mode."
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "DEMO_BUDDY_LOGIN_REQUIRED", "message": msg},
+        )
+    if content and controls.get("exploit_guard_enabled", True) and exploit_reason(content):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "EXPLOIT_GUARD",
+                "message": guard_message(getattr(current_user, "preferred_language", None)),
+            },
+        )
+
+
 def assert_buddy_allowed(current_user: User) -> None:
     """AI Buddy is for real accounts only; demo login cannot spend AI.
 
@@ -69,7 +101,7 @@ async def create_chat_session(
     payload: ChatSessionCreateRequest | None = None,
 ) -> ChatSessionResponse:
     """Create a new chat session (locked during active assessed quiz or pending deletion)."""
-    assert_buddy_allowed(current_user)
+    await assert_buddy_controls(db, current_user)
     if current_user.status == "pending_deletion":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -169,7 +201,7 @@ async def send_chat_message(
         - SSE StreamingResponse when Accept: text/event-stream or payload.stream == True
         - ChatMessageResponse JSON when payload.stream == False and Accept != text/event-stream
     """
-    assert_buddy_allowed(current_user)
+    await assert_buddy_controls(db, current_user, payload.content)
     if current_user.status == "pending_deletion":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

@@ -47,6 +47,9 @@ export default function AdminPage() {
   // API form
   const [provider, setProvider] = useState("deepseek"); const [model, setModel] = useState("deepseek-chat");
   const [apiKey, setApiKey] = useState(""); const [temperature, setTemperature] = useState(0.3);
+  const [buddyOn, setBuddyOn] = useState(true); const [rateLimitOn, setRateLimitOn] = useState(true);
+  const [monthlyLimit, setMonthlyLimit] = useState(5); const [guardOn, setGuardOn] = useState(true);
+  const [loginReminderOn, setLoginReminderOn] = useState(true);
   const [testResult, setTestResult] = useState("");
 
   const loadUsers = useCallback(async (q = "") => {
@@ -74,6 +77,9 @@ export default function AdminPage() {
         if (tabRef.current !== "api") {
           setProvider(["deepseek","openrouter","openai","groq","custom"].includes(c.llm_provider) && !(c.primary_model||"").startsWith("deepseek") ? c.llm_provider : "deepseek");
           setModel(c.primary_model || "deepseek-chat"); setTemperature(c.temperature ?? 0.3);
+          const bc = c.buddy_controls || {}; setBuddyOn(bc.buddy_enabled ?? c.is_enabled ?? true);
+          setRateLimitOn(bc.rate_limit_enabled ?? true); setMonthlyLimit(bc.monthly_limit_bdt ?? 5);
+          setGuardOn(bc.exploit_guard_enabled ?? true); setLoginReminderOn(bc.login_reminder_enabled ?? true);
         }
       }
       const failed = [["Overview", d], ["Users", usersOk || null], ["Requests", r], ["Token Usage", t], ["API", c], ["Graph", g], ["System", s]]
@@ -94,7 +100,8 @@ export default function AdminPage() {
   }
   async function saveApi() {
     setBusy(true); setNotice("");
-    const body: any = { llm_provider: provider, primary_model: model, fallback_model: model, temperature, is_enabled: true,
+    const body: any = { llm_provider: provider, primary_model: model, fallback_model: model, temperature, is_enabled: buddyOn,
+      buddy_controls: { buddy_enabled: buddyOn, rate_limit_enabled: rateLimitOn, monthly_limit_bdt: monthlyLimit, exploit_guard_enabled: guardOn, login_reminder_enabled: loginReminderOn },
       api_base: provider === "deepseek" ? "https://api.deepseek.com" : provider === "openrouter" ? "https://openrouter.ai/api/v1" : config?.api_base || null };
     if (apiKey.trim()) body.api_key = apiKey.trim(); // blank = keep existing saved key
     const r = await fetch("/api/admin/ai-tutor/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -239,6 +246,12 @@ export default function AdminPage() {
             <small className="adm-muted">Suggested: deepseek-chat (fast, recommended). Free text allowed if your key has another model.</small></label>
           <label>API key<input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder={config?.has_api_key ? `Saved: ${config.api_key_masked} — leave blank to keep` : "Paste DeepSeek API key (sk-…)"} autoComplete="off" /></label>
           <label>Temperature: {temperature}<input type="range" min={0} max={2} step={0.1} value={temperature} onChange={e => setTemperature(Number(e.target.value))} /></label>
+          <h3>Buddy controls</h3>
+          <label><input type="checkbox" checked={buddyOn} onChange={e => setBuddyOn(e.target.checked)} /> Buddy enabled</label>
+          <label><input type="checkbox" checked={rateLimitOn} onChange={e => setRateLimitOn(e.target.checked)} /> Rate limit (monthly cost cap)</label>
+          <label>Monthly limit per user (৳)<input type="number" min={0} step={0.5} value={monthlyLimit} onChange={e => setMonthlyLimit(Number(e.target.value))} /></label>
+          <label><input type="checkbox" checked={guardOn} onChange={e => setGuardOn(e.target.checked)} /> Exploit guard (prompt injection / token farming)</label>
+          <label><input type="checkbox" checked={loginReminderOn} onChange={e => setLoginReminderOn(e.target.checked)} /> Login reminder for demo/guest Buddy</label>
           <div className="adm-row left"><button disabled={busy} onClick={saveApi} className="adm-btn primary">Save API settings</button>
             <button disabled={busy} onClick={testApi} className="adm-btn">Test connection</button></div>
           {testResult && <p className="adm-result">{testResult}</p>}

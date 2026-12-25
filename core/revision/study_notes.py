@@ -176,11 +176,43 @@ def load_shard(class_level: int) -> dict[str, dict[str, Any]]:
     return notes
 
 
+_OCR_GARBAGE_RE = __import__("re").compile(
+    r"(\b[A-Z]{3,}[!.,]?\b.*[\u0980-\u09FF]|[\u0980-\u09FF].*\b[A-Z]{3,}[!.,]?\b|"
+    r"[A-Za-z][\u0980-\u09FF]|[\u0980-\u09FF][A-Za-z]|\b[a-z][A-Z]\b|�)"
+)
+
+
+def clean_note_markdown(markdown: str) -> str:
+    """Drop OCR-garbage lines before serving a note (audit 2026-12-25:
+    "kG -৯পরিফেরা … ARCHES!", "Fc পথ =")."""
+    out = []
+    for line in (markdown or "").splitlines():
+        text = line.strip(" -•*")
+        if text and _OCR_GARBAGE_RE.search(text) and not text.startswith("#"):
+            # Keep legit English headings/formulas: only drop when the
+            # line mixes Bangla with latin garbage or ends in a fragment.
+            if any("\u0980" <= ch <= "\u09ff" for ch in text) or text.endswith("="):
+                continue
+        out.append(line)
+    return "\n".join(out)
+
+
 def get_note(note_id: str) -> dict[str, Any] | None:
     summary = (load_manifest().get("_by_id") or {}).get(note_id)
     if summary is None:
         return None
-    return load_shard(int(summary["class"])).get(note_id)
+    note = load_shard(int(summary["class"])).get(note_id)
+    if note is None:
+        return None
+    note = dict(note)
+    if note.get("markdown"):
+        note["markdown"] = clean_note_markdown(str(note["markdown"]))
+    # One-word cut titles ("বাংলাদেশের", "ফসলের") -> chapter title.
+    part = str(note.get("part") or note.get("title") or "")
+    if part and len(part.split()) == 1 and note.get("chapter"):
+        note["part"] = note["chapter"]
+        note["title"] = note["chapter"]
+    return note
 
 
 def _norm(value: Any) -> str:
@@ -230,6 +262,14 @@ def filter_summaries(
             )
             if not all(t in haystack for t in tokens):
                 continue
+        if s.get("part") and len(str(s["part"]).split()) == 1 and s.get("chapter"):
+            s = {
+                **s,
+                "part": s["chapter"],
+                "title": s.get("title")
+                if len(str(s.get("title") or "").split()) > 1
+                else s["chapter"],
+            }
         out.append(s)
     return out
 

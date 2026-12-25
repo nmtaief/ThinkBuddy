@@ -544,7 +544,7 @@ def render_topper_note(part: dict[str, Any], locale: str = "bn", today: date | N
         "",
         "## 🔁 Revision",
         "- "
-        + ("আজ পড়া কাল ভুলে যাই → " if not en else "Read today, forget tomorrow → ")
+        + ("পড়ার ৭ দিন পর প্রথম revision → " if not en else "First revision 7 days after studying → ")
         + " → ".join(f"{d} " + ("দিন" if not en else "days") for d in REVISION_OFFSETS_DAYS),
         "- "
         + ("তারিখ: " if not en else "Dates: ")

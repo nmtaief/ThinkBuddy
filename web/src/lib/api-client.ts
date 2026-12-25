@@ -271,6 +271,7 @@ export const apiClient = {
       attempt_id: started.attempt_id,
       attempt_token: started.attempt_token,
       total_items: started.total_items,
+      deadline_at: started.deadline_at,
       current_item: item
         ? {
             position: item.position,

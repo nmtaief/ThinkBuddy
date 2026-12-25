@@ -527,7 +527,28 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
     setQuizValidationMsg(null);
   };
 
+  const [finishError, setFinishError] = useState("");
+  const [lesson, setLesson] = useState<{ title: string; lines: string[] } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const q = encodeURIComponent(String(task.title || "").replace(/^.*—\s*/, ""));
+    fetch(`/api/proxy/study-notes?q=${q}&limit=3`, { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(async (j) => {
+        const first = j?.items?.[0];
+        if (!first?.id || cancelled) return;
+        const d = await fetch(`/api/proxy/study-notes/${encodeURIComponent(first.id)}`, { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null));
+        if (cancelled || !d?.markdown) return;
+        const lines = String(d.markdown).split("\n").map((x: string) => x.replace(/^[-#*\s]+/, "").trim()).filter((x: string) => x.length > 18).slice(0, 12);
+        if (lines.length) setLesson({ title: d.part || d.chapter || task.title, lines });
+      }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [task.title]);
   const handleFinishSession = () => {
+    if (secondsElapsed < 60 && !quizSubmitted && pagesProgress.every((p) => !p.completed)) {
+      setFinishError(lang === "bn" ? "আগে নোটটা পড়ো বা কুইজ দাও — তারপর সেশন শেষ করো।" : "Read the note or take the quiz first, then finish.");
+      return;
+    }
     onComplete(task.id, secondsElapsed, "", quizSubmitted ? quizScore : answeredCount);
   };
 
@@ -643,7 +664,7 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
             }}
           >
             <ShieldCheck size={14} />
-            <span>ThinkBuddy Pro Verified</span>
+            <span>{lang === "bn" ? "NCTB পাঠ্যবই নোট" : "NCTB textbook note"}</span>
           </span>
         </div>
       </div>
@@ -800,6 +821,15 @@ export const StudySessionRoomView: React.FC<StudySessionRoomViewProps> = ({
         </div>
       </div>
 
+      {lesson && (
+        <div className="card" style={{ padding: "var(--space-6)" }}>
+          <h2 style={{ fontSize: "var(--text-lg)", fontWeight: 700, marginTop: 0 }}>{lang === "bn" ? "আজকের পাঠ" : "Today's lesson"} — {lesson.title}</h2>
+          <ul style={{ margin: 0, paddingLeft: 20, display: "grid", gap: 8, fontSize: "var(--text-sm)", lineHeight: 1.7 }}>
+            {lesson.lines.map((line, i) => <li key={i}>{line}</li>)}
+          </ul>
+        </div>
+      )}
+      {finishError && <p role="alert" style={{ color: "var(--tb-wrong)", fontWeight: 700 }}>{finishError}</p>}
       {/* SECTION 1: Page-by-Page Progress with Immediate Summary on Each Page */}
       <div className="card" style={{ padding: "var(--space-6)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "var(--space-4)", flexWrap: "wrap", gap: "var(--space-2)" }}>

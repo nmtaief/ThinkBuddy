@@ -335,7 +335,7 @@ export function QuickRevisionRail({
                   <li key={i}>{point}</li>
                 ))}
               </ul>
-              {card.source && <span className="tb-revcard-source">{card.source}</span>}
+              {card.source && !/qbank:|\.json|graph-v/.test(card.source) && <span className="tb-revcard-source">{card.source}</span>}
             </div>
           </div>
           {marks[card.id] && (

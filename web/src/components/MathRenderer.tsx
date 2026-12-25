@@ -153,6 +153,9 @@ function parseMarkdownToHtml(text: string): string {
   html = html.replace(/(?<!\*)\*([^*]+?)\*(?!\*)/g, "<em>$1</em>");
   // Inline code: `code`
   html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+  // Raw powers/subscripts from question banks: p^3, x_2, C_10H_8
+  html = html.replace(/\^\{?([0-9a-zA-Z+-]+)\}?/g, "<sup>$1</sup>");
+  html = html.replace(/_\{?([0-9]+)\}?/g, "<sub>$1</sub>");
 
   return html;
 }

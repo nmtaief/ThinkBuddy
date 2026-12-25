@@ -399,6 +399,16 @@ def _good_bullet(text: str) -> bool:
         return False
     if _JUNK_RE.search(text):
         return False
+    # OCR garbage: mixed-script tokens, random latin caps inside Bangla,
+    # fragments like "kG -৯পরিফেরা ... ARCHES!" / "Fc পথ =".
+    tokens = text.split()
+    mixed = [t for t in tokens if re.search(r"[A-Za-z]", t) and re.search(r"[\u0980-\u09FF]", t)]
+    caps = [t for t in tokens if re.fullmatch(r"[A-Z]{3,}[!.,]?", t.strip("-•*"))]
+    camel = [t for t in tokens if re.fullmatch(r"[a-z][A-Z][A-Za-z]*", t.strip("-•*.,"))]
+    if mixed or caps or len(camel) >= 2:
+        return False
+    if re.search(r"\s=\s*$", text) or text.count("!") >= 2:
+        return False
     letters = sum(ch.isalpha() for ch in text)
     if letters < len(text) * 0.55:  # OCR symbol soup
         return False
@@ -579,12 +589,22 @@ _SYMBOL_MEANINGS = [
 
 def _teacher_enrich(sections: Any, title: Any, subject: Any, en: Any) -> Any:
     """Add definition (never empty), symbols, intuition, memory trick."""
-    hay = " ".join(
-        [str(title or ""), str(subject or "")] + sections.get("core", []) + sections.get("defs", [])
-    ).lower()
+    # Glossary match on the TITLE only, whole-token: substring matching
+    # put the physics definition of বল (force) into agriculture/Islam/
+    # Bangla notes via বলে/বলো, and cell into ICT (audit 2026-12-25).
+    hay = str(title or "").lower()
+
+    def _kw(text: str, kw: str) -> bool:
+        return bool(
+            re.search(
+                r"(?<![0-9a-z\u0980-\u09ff])" + re.escape(kw) + r"(?![0-9a-z\u0980-\u09ff])",
+                text.lower(),
+            )
+        )
+
     match = None
     for entry in _GLOSSARY:
-        if any(k in hay for k in entry[0]):
+        if any(_kw(hay, k) for k in entry[0]):
             match = entry
             break
     defs = list(sections.get("defs") or [])
@@ -593,7 +613,7 @@ def _teacher_enrich(sections: Any, title: Any, subject: Any, en: Any) -> Any:
             cue in b.lower()
             for cue in (" is ", " means ", "হলো", "কাকে বলে", "per unit", "প্রতি একক")
         )
-        and (match is None or any(k in b.lower() for k in match[0]))
+        and (match is None or any(_kw(b, k) for k in match[0]))
         for b in defs
     )
     if match and not has_def:

@@ -639,6 +639,8 @@ async def written_questions(
     tiers: list[tuple[str, list[str], bool]] = []
     if tokens:
         tiers.append(("chapter+class" if class_values else "chapter", exact_formats, True))
+    if tokens and fallback_formats:
+        tiers.append(("chapter+format_fallback", fallback_formats, True))
     tiers.append(("subject+class" if class_values else "subject", exact_formats, False))
     if fallback_formats:
         tiers.append(
@@ -659,6 +661,8 @@ async def written_questions(
     for scope, formats, use_chapter in tiers:
         if len(rows) >= want:
             break
+        if rows and tokens and not use_chapter:
+            break  # chapter named: no other-chapter top-up
         stmt = _base(formats, use_chapter)
         found = (await db.execute(stmt.order_by(_func.random()).limit(want * 3))).all()
         added = 0
@@ -869,6 +873,8 @@ async def topic_questions(
     for name, refine in scopes:
         if len(rows) >= want:
             break
+        if rows and chapter_name and name.startswith(("subject", "class")):
+            break  # chapter named: serve fewer, never other chapters
         use_language = not name.endswith("+language_relaxed")
         stmt = refine(_base(use_language)).order_by(_func.random()).limit(want * 3)
         found = list((await db.execute(stmt)).all())
