@@ -159,3 +159,15 @@ def test_payload_insights_weak_gaps_due_homework():
     assert ins["bands"]["weak"] >= 1 and ins["bands"]["gaps"] > 0
     assert ins["homework_target"]["topic_id"] == "math-1"
     assert payload["setup"]["selected_subject_slugs"] or True
+
+
+def test_few_subjects_no_giant_revision_or_duplicate_sequence():
+    state = _subset_state({"math", "bangla", "ict", "religion"})
+    routine = build_routine(state, date(2026, 12, 25))
+    for day in routine:
+        assert day["planned_minutes"] in (120, 180)
+        for t in day["tasks"]:
+            assert t["minutes"] <= 30, (day["date"], t)
+        study_subjects = [t["subject"] for t in day["tasks"] if t["kind"] == "study"]
+        for a, b in zip(study_subjects, study_subjects[1:], strict=False):
+            assert a != b, (day["date"], study_subjects)
