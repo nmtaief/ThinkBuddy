@@ -1,8 +1,8 @@
 """Spaced revision scheduler using Leitner 5-box system.
 
 Deliverable 3 & Requirement 4:
-- Leitner boxes 1 to 5 with intervals (1, 3, 7, 16, 30 days) —
-the same 1/3/7/16 ladder the study loop uses.
+- Leitner boxes 1 to 5 with intervals (7, 16, 30, 45, 60 days) —
+the same 7/16/30/45 ladder the study loop uses.
 - Promote on correct (box + 1), demote on wrong (box = 1).
 - Cap revision queue by available daily minutes.
 - Exclude subjects in blackout on the target date or past their exam date.
@@ -24,11 +24,11 @@ from core.progress.models import Mastery, RevisionItem
 
 # Default Leitner intervals in days
 LEITNER_INTERVALS = {
-    1: timedelta(days=1),
-    2: timedelta(days=3),
-    3: timedelta(days=7),
-    4: timedelta(days=16),
-    5: timedelta(days=30),
+    1: timedelta(days=7),
+    2: timedelta(days=16),
+    3: timedelta(days=30),
+    4: timedelta(days=45),
+    5: timedelta(days=60),
 }
 
 # Estimated minutes per revision item (for queue capping)
@@ -47,7 +47,7 @@ def calculate_next_box(current_box: int, is_correct: bool) -> tuple[int, timedel
     else:
         next_box = 1
 
-    interval = LEITNER_INTERVALS.get(next_box, timedelta(days=1))
+    interval = LEITNER_INTERVALS.get(next_box, timedelta(days=7))
     return next_box, interval
 
 

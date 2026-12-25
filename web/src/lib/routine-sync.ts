@@ -31,6 +31,7 @@ export function routineToSchedule(routine: LoopDay[] | undefined | null): DayPla
       item.total_minutes += t.minutes || 0;
       if (t.kind === "revision") item.revision_minutes += t.minutes || 0;
       else if (t.kind === "quiz") item.quiz_minutes = (item.quiz_minutes || 0) + (t.minutes || 0);
+      else if (t.kind === "homework") item.homework_minutes = (item.homework_minutes || 0) + (t.minutes || 0);
       else item.study_minutes += t.minutes || 0;
       bySubject.set(slug, item);
     }
@@ -45,6 +46,7 @@ export function routineToSchedule(routine: LoopDay[] | undefined | null): DayPla
       daily_study_minutes: day.split_minutes?.study ?? items.reduce((a, i) => a + i.study_minutes, 0),
       daily_revision_minutes: day.split_minutes?.revision ?? items.reduce((a, i) => a + i.revision_minutes, 0),
       daily_quiz_minutes: day.split_minutes?.quiz ?? items.reduce((a, i) => a + (i.quiz_minutes || 0), 0),
+      daily_homework_minutes: day.split_minutes?.homework ?? items.reduce((a, i) => a + (i.homework_minutes || 0), 0),
       items,
     };
   });

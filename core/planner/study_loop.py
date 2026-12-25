@@ -16,8 +16,11 @@ Attempt score: difficulty-weighted correctness; hint/retry = partial credit
 caller capping) lowers that question's credit by 10% only.
 Routine priority: exam_importance x (100 - score)
   + focus-subject boost + overdue-revision boost.
-Daily split: ~50% weak/new, ~30% revision, ~20% quiz.
-Revision ladder after studying a topic: +1, +3, +7, +16 days.
+Daily split: ~50% weak/new, ~30% revision, ~20% quiz; with a measured
+weak topic, 10% becomes homework CQ on that weak chapter (45/25/20/10),
+placed last in the day. Progress is quality: a weak attempt lowers the
+score (signed score_delta), it never counts as strength.
+Revision ladder after studying a topic: +7, +16, +30, +45 days.
 Missed day: overdue work is spread over the next days (capped share/day),
 never piled onto tomorrow. Last 14 days before exam: revision + mock focus.
 Strong subjects still get a small weekly slot.
@@ -30,13 +33,18 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any, cast
 
-REVISION_LADDER_DAYS = (1, 3, 7, 16)
+REVISION_LADDER_DAYS = (7, 16, 30, 45)
+REVISION_MIN_STUDY_DAYS = 7
 MIN_QUESTIONS_FOR_SCORE = 5
 FOCUS_BOOST = 25.0
 OVERDUE_BOOST_PER_DAY = 8.0
 OVERDUE_BOOST_CAP = 40.0
 DAILY_SPLIT = {"study": 0.50, "revision": 0.30, "quiz": 0.20}
 EXAM_FORTNIGHT_SPLIT = {"study": 0.15, "revision": 0.50, "quiz": 0.35}
+# Measured weakness earns extra homework inside the same daily budget
+# (never added on top): study/revision/quiz/homework.
+WEAK_HOMEWORK_SPLIT = {"study": 0.45, "revision": 0.25, "quiz": 0.20, "homework": 0.10}
+WEAK_HOMEWORK_EXAM_SPLIT = {"study": 0.10, "revision": 0.45, "quiz": 0.35, "homework": 0.10}
 # Initial score seed from the student's own setup mark (their guess).
 SEED_SCORE = {"not_started": 30.0, "shaky": 45.0, "done": 70.0}
 DIFFICULTY_WEIGHT = {"easy": 1.0, "medium": 1.5, "hard": 2.0}
@@ -87,9 +95,22 @@ def topic_status(score: float, answered: int) -> str:
 
 
 def next_revision_date(studied_on: date, step: int) -> date:
-    """step 0..3 -> +1/+3/+7/+16 days; beyond ladder -> +16 again."""
+    """step 0..3 -> +7/+16/+30/+45 days; beyond ladder -> +45 again."""
     idx = min(max(step, 0), len(REVISION_LADDER_DAYS) - 1)
     return studied_on + timedelta(days=REVISION_LADDER_DAYS[idx])
+
+
+def already_studied(topic: dict[str, Any]) -> bool:
+    return bool(topic.get("last_studied")) or topic.get("mark") == "done"
+
+
+def revision_full_eligible(topic: dict[str, Any], day: date) -> bool:
+    """Full revision only 7+ days after studying (user 2026-12-25)."""
+    last = topic.get("last_studied")
+    if last:
+        return (day - date.fromisoformat(str(last))).days >= REVISION_MIN_STUDY_DAYS
+    due = topic.get("revision_due")
+    return bool(due and date.fromisoformat(str(due)) <= day and already_studied(topic))
 
 
 def priority(topic: dict[str, Any], today: date, focus_subjects: list[str]) -> float:
@@ -126,6 +147,8 @@ def reason_line(topic: dict[str, Any], kind: str, today: date) -> str:
         bits.append("check quiz to measure")
     elif kind == "study" and topic_status(float(topic.get("score") or 0), answered) == "weak":
         bits.append("weak topic first")
+    if kind == "homework":
+        bits.append("extra homework CQ for this weak chapter")
     return f"{name}: " + ", ".join(bits) if bits else str(name)
 
 
@@ -328,6 +351,7 @@ def _sequence(
     revision: list[dict[str, Any]],
     quiz: list[dict[str, Any]],
     day_order: list[str] | None = None,
+    homework: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Order the day as study → its quiz → revision break → next pair.
 
@@ -395,6 +419,9 @@ def _sequence(
             out.append(extra_quiz.pop(0))
         if rev:
             out.append(rev.pop(0))
+    # Homework CQ is the day's last sitting: write after studying,
+    # quizzing and revising the weak chapter, never before it.
+    out.extend(homework or [])
     return out
 
 
@@ -453,7 +480,19 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
         # admission has no institution day and a larger flexible cap.
         daily_minutes = study_minutes_for_day(state, day)
         fortnight = bool(exam_date and 1 <= (exam_date - day).days <= 14)
-        split = EXAM_FORTNIGHT_SPLIT if fortnight else DAILY_SPLIT
+        has_weak = any(
+            topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)) == "weak"
+            for t in topics
+        )
+        split = (
+            WEAK_HOMEWORK_EXAM_SPLIT
+            if fortnight and has_weak
+            else WEAK_HOMEWORK_SPLIT
+            if has_weak
+            else EXAM_FORTNIGHT_SPLIT
+            if fortnight
+            else DAILY_SPLIT
+        )
         budget = {k: int(round(daily_minutes * v)) for k, v in split.items()}
         budget["study"] += daily_minutes - sum(budget.values())
 
@@ -470,7 +509,7 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                 # strong topic back into the study pool.
                 return False
             if t.get("last_studied"):
-                # Studied topics move to the revision ladder (+1/+3/+7/+16);
+                # Studied topics move to the revision ladder (+7/+16/+30/+45);
                 # they must not re-enter the study pool the next day just
                 # because answered<5 still reads "not_enough_data". Only a
                 # measured weak attempt at/after studying sends it back.
@@ -485,37 +524,36 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
         # One current chapter per subject (syllabus order): later
         # chapters wait until the current one is done.
         weak_new = _current_per_subject([t for t in topics if _needs_study(t)])
-        revision = _current_per_subject(
+        # Revision gate (user 2026-12-25): full revision only after
+        # 7 days of study; already-studied chapters get LIGHT revision
+        # before that; new/shaky unstudied chapters get none (their
+        # minutes go to study/homework instead).
+        revision_full = _current_per_subject(
             sorted(
-                [t for t in topics if due_on(t)],
+                [t for t in topics if due_on(t) and revision_full_eligible(t, day)],
                 key=lambda t: str(
                     spread_due.get(str(t.get("id"))) or t.get("revision_due") or "9999-12-31"
                 ),
             )
         )
-        if not revision:
-            # Nothing due (new student): revision share must not collapse into
-            # study (80/0/20). Early-revise weak/done topics instead.
-            revision = _current_per_subject(
-                [
-                    t
-                    for t in topics
-                    if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
-                    != "strong"
-                    and (
-                        t.get("mark") in ("done", "shaky")
-                        or topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
-                        in ("weak", "improving")
-                    )
-                ]
-            ) or _current_per_subject(
-                [
-                    t
-                    for t in topics
-                    if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
-                    != "strong"
-                ]
-            )
+        revision = revision_full or _current_per_subject(
+            [
+                t
+                for t in topics
+                if already_studied(t)
+                and topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
+                != "strong"
+            ]
+        )
+        if not revision_full:
+            # Light revision only: cap at ~10% of the day, give the
+            # rest to study (weak/new work), never a full revision block
+            # for material studied less than a week ago.
+            light_cap = min(budget["revision"], max(10, round(daily_minutes * 0.10)))
+            budget["study"] += budget["revision"] - light_cap
+            budget["revision"] = light_cap if revision else 0
+            if not revision:
+                budget["study"] += light_cap
         quiz_pool = _current_per_subject(
             [
                 t
@@ -557,11 +595,10 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             day_order=list(reversed(day_order)) if day_order else None,
         )
         if not revision_tasks and budget["revision"] > 0:
-            # Few selected subjects, all studied today: early-revise
-            # today's chapters in capped blocks instead of leaving the
-            # revision budget to duplicate study sessions.
+            # Few selected subjects: light-revise already-studied
+            # chapters only, never new material.
             revision_tasks = _pick(
-                weak_new,
+                [t for t in weak_new if already_studied(t)],
                 budget["revision"],
                 "revision",
                 day,
@@ -591,7 +628,35 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                 exclude_ids={str(t.get("topic_id")) for t in study_tasks},
                 day_order=day_order,
             )
-        tasks = study_tasks + revision_tasks + quiz_tasks
+        # Extra homework only for measured weak chapters (one current
+        # chapter per subject, weakest first), inside the budget.
+        homework_pool = _current_per_subject(
+            sorted(
+                [
+                    t
+                    for t in topics
+                    if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
+                    == "weak"
+                ],
+                key=lambda t: float(t.get("score") or 0),
+            )
+        )
+        homework_tasks = (
+            _pick(
+                homework_pool,
+                budget.get("homework", 0),
+                "homework",
+                day,
+                focus,
+                used,
+                per_task=20,
+                subject_days=subject_days,
+                day_order=day_order,
+            )
+            if budget.get("homework", 0) > 0
+            else []
+        )
+        tasks = study_tasks + revision_tasks + quiz_tasks + homework_tasks
         # Totals must equal the student's daily budget: unused revision/quiz
         # minutes (e.g. nothing due today) move to study/quiz, never vanish,
         # and no kind may push the day over budget.
@@ -683,12 +748,13 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             [t for t in tasks if t["kind"] == "revision"],
             [t for t in tasks if t["kind"] == "quiz"],
             day_order=day_order,
+            homework=[t for t in tasks if t["kind"] == "homework"],
         )
         for subj_key in {_subject_key(t) for t in tasks if _subject_key(t)}:
             subject_days[subj_key] = subject_days.get(subj_key, 0) + 1
         actual_split = {
             k: sum(t["minutes"] for t in tasks if t["kind"] == k)
-            for k in ("study", "revision", "quiz")
+            for k in ("study", "revision", "quiz", "homework")
         }
         info = day_info(day, state.get("class_level"), bool(state.get("admission_candidate")))
         routine.append(
@@ -727,7 +793,11 @@ def apply_attempt(
     old = t.get("score")
     if old is None:
         old = SEED_SCORE.get(str(t.get("mark") or "shaky"), 45.0)
+    t["previous_score"] = round(float(old), 1)
     t["score"] = update_topic_score(float(old), latest)
+    # Signed quality change: weak work pulls progress DOWN (negative),
+    # strong work pushes it up. Quantity alone never raises it.
+    t["score_delta"] = round(float(t["score"]) - float(old), 1)
     t["answered"] = int(t.get("answered") or 0) + len(questions)
     t["correct"] = int(t.get("correct") or 0) + sum(1 for q in questions if q.get("correct"))
     t["last_attempt_score"] = latest
@@ -736,12 +806,25 @@ def apply_attempt(
     due = t.get("revision_due")
     was_due = bool(due and date.fromisoformat(str(due)) <= today)
     if kind == "revision" or was_due:
-        if latest >= 50:  # remembered: advance 1/3/7/16 ladder
+        if latest >= 50:  # remembered: advance 7/16/30/45 ladder
             step = int(t.get("revision_step") or 0) + 1
-        else:  # forgotten: restart ladder, revise tomorrow
+        else:  # forgotten: restart ladder, revise in 7 days
             step = 0
         t["revision_step"] = step
         t["revision_due"] = next_revision_date(today, step).isoformat()
+    # Additional weak update: any weak result (not only revision-kind)
+    # schedules homework tomorrow + revision in 7 days, restarts the
+    # ladder. A strong result clears the homework debt.
+    if latest < 50:
+        t["revision_step"] = 0
+        # Homework tomorrow, revision only after 7 days.
+        t["revision_due"] = (today + timedelta(days=REVISION_MIN_STUDY_DAYS)).isoformat()
+        t["homework_due"] = (today + timedelta(days=1)).isoformat()
+        t["homework_reason"] = "weak attempt: extra homework CQ"
+        t["mark"] = "shaky"
+    elif latest >= 75:
+        t.pop("homework_due", None)
+        t.pop("homework_reason", None)
     t["status"] = topic_status(float(t["score"]), int(t["answered"]))
     if t["status"] == "strong":
         # Measured strong clears the setup guess (shaky/not_started),
@@ -755,5 +838,5 @@ def mark_studied(topic: dict[str, Any], today: date) -> dict[str, Any]:
     t["mark"] = "done"
     t["last_studied"] = today.isoformat()
     t["revision_step"] = 0
-    t["revision_due"] = next_revision_date(today, 0).isoformat()  # +1 day
+    t["revision_due"] = next_revision_date(today, 0).isoformat()  # +7 days
     return t

@@ -56,8 +56,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Topper Parts"])
 STATE_KEY = "topper_parts_v1"
 # Spaced revision after studying a part: next day, then widening.
-# (Routine ladder 1/3/7/16 + final 30-day consolidation from demo.)
-REVISION_OFFSETS_DAYS = (1, 3, 7, 16, 30)
+# (Routine ladder 7/16/30/45 + final 60-day consolidation.)
+REVISION_OFFSETS_DAYS = (7, 16, 30, 45, 60)
 
 
 # ---------------------------------------------------------------------------

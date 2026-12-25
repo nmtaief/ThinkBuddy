@@ -414,6 +414,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const startItem = (item: any) => {
     if (useRoutine) {
       if (onNavigateTab && item.task_type === "revision") onNavigateTab("revision");
+      else if (item.task_type === "homework") {
+        try { localStorage.setItem("tb_practice_initial_mode", "written"); } catch {}
+        if (onNavigateTab) onNavigateTab("practice"); else setSelectedStudyTask(item);
+      }
       else if (item.task_type === "quiz") setQuizTask(item);
       else setSelectedStudyTask(item);
     } else {
@@ -769,7 +773,7 @@ const DailyQuizSheet: React.FC<{
       window.dispatchEvent(new Event("tb_performance_updated"));
       if (!studentId) return;
       const topics = JSON.parse(localStorage.getItem("tb_study_loop_topics") || "[]");
-      const loopId = task.id.startsWith("loop_") ? task.id.slice(5).replace(/^(study|revision|quiz)_/, "").replace(/_\d+$/, "") : "";
+      const loopId = task.id.startsWith("loop_") ? task.id.slice(5).replace(/^(study|revision|quiz|homework)_/, "").replace(/_\d+$/, "") : "";
       const norm = (x: any) => String(x || "").toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]+/g, " ").trim();
       const topic = topics.find((t: any) => t.id === loopId)
         || topics.find((t: any) => norm(task.title).includes(norm(t.title)) && norm(t.title).length > 2)

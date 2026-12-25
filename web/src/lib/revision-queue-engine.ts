@@ -19,7 +19,7 @@ export interface AuthenticRevisionItem {
   };
 }
 
-const LADDER = [1, 3, 7, 16];
+const LADDER = [7, 16, 30, 45];
 
 export function getActiveRevisionQueue(): AuthenticRevisionItem[] {
   // Real queue: topics scored in Syllabus & Routine / Quiz, with their
@@ -54,7 +54,7 @@ export function getActiveRevisionQueue(): AuthenticRevisionItem[] {
                 question_bn: `${t.title || ""} — score ${Math.round(t.score || 0)}, ${t.correct || 0}/${t.answered || 0} correct. Revise this chapter, then take its 5-question check in Syllabus & Routine.`,
                 options_bn: ["Revised", "Not yet"],
                 correctIndex: 0,
-                explanation_bn: "Revision ladder: 1, 3, 7, 16 days. Score = 70% old + 30% latest attempt.",
+                explanation_bn: "Revision ladder: 7, 16, 30, 45 days. Score = 70% old + 30% latest attempt.",
                 textbook_page: 1,
               },
             } as AuthenticRevisionItem;
@@ -71,9 +71,9 @@ export function enqueueCompletedStudySession(_payload: unknown): void {
 }
 
 export function recordRevisionReviewOutcome(id: string, isCorrect: boolean) {
-  // Ladder 1/3/7/16 days = Boxes 1-4. Correct advances, wrong resets to
+  // Ladder 7/16/30/45 days = Boxes 1-4. Correct advances, wrong resets to
   // Box 1 (+1 day). Persists to the same scored topics Progress reads.
-  const LADDER_DAYS = [1, 3, 7, 16];
+  const LADDER_DAYS = [7, 16, 30, 45];
   let oldBox = 1, newBox = 1;
   if (typeof window !== "undefined") {
     try {

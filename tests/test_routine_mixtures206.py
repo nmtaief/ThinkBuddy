@@ -137,9 +137,9 @@ def test_progress_bands_aligned_with_study_loop():
     assert mid.status == "in_progress"
     weak = compute_mastery([], initial_score=0.49, initial_confidence=0.9)
     assert weak.status == "needs_practice"
-    # Leitner ladder matches study-loop 1/3/7/16.
-    assert [LEITNER_INTERVALS[i].days for i in (1, 2, 3, 4)] == [1, 3, 7, 16]
-    assert LEITNER_INTERVALS[5] == timedelta(days=30)
+    # Leitner ladder matches study-loop 7/16/30/45 (revision after 7 days).
+    assert [LEITNER_INTERVALS[i].days for i in (1, 2, 3, 4)] == [7, 16, 30, 45]
+    assert LEITNER_INTERVALS[5] == timedelta(days=60)
 
 
 def test_payload_insights_weak_gaps_due_homework():

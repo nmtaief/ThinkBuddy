@@ -40,6 +40,7 @@ interface ChapterMastery {
   box: number;
   answered?: number;
   correct?: number;
+  score_delta?: number | null;
 }
 
 interface LastQuizResult {
@@ -151,6 +152,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
                 box: Math.min(4, (t.revision_step || 0) + 1),
                 answered: t.answered || 0,
                 correct: t.correct || 0,
+                score_delta: typeof t.score_delta === "number" ? t.score_delta : null,
               }))
           );
           const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
@@ -216,6 +218,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
   const overallMastery = scored.length
     ? Math.round(scored.reduce((a, m) => a + m.score, 0) / scored.length)
     : 0;
+  // Signed quality change (not quantity): weak attempts pull this
+  // negative, strong attempts push it positive/green.
+  const _deltas = scored.map((m) => m.score_delta).filter((d): d is number => typeof d === "number");
+  const qualityDelta = _deltas.length ? Math.round((_deltas.reduce((a, d) => a + d, 0) / _deltas.length) * 10) / 10 : null;
   const totalAnswered = masteryItems.reduce((a, m) => a + (m.answered || 0), 0);
   const totalCorrect = masteryItems.reduce((a, m) => a + (m.correct || 0), 0);
   const taskCompletionPct = Math.min(100, Math.round((tasksCompleted / Math.max(1, totalTasks)) * 100));
@@ -405,6 +411,11 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
               ? ` • কুইজে ${fmtNum(lang, totalCorrect)}/${fmtNum(lang, totalAnswered)} সঠিক`
               : ` • quiz ${totalCorrect}/${totalAnswered} correct`)}
           </p>
+          {qualityDelta !== null && (
+            <p className={`text-xs mt-1 font-bold ${qualityDelta > 0 ? "text-emerald-600 dark:text-emerald-400" : qualityDelta < 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-500"}`}>
+              {qualityDelta > 0 ? "▲ +" : qualityDelta < 0 ? "▼ " : ""}{lang === "bn" ? fmtNum(lang, qualityDelta) : qualityDelta}% {lang === "bn" ? "মান অনুযায়ী পরিবর্তন (পরিমাণ নয়)" : "quality change (not quantity)"}
+            </p>
+          )}
         </div>
       </div>
 
@@ -522,6 +533,11 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
                 </div>
 
                 <div className="flex items-center gap-2 self-start sm:self-auto">
+                  {typeof item.score_delta === "number" && item.score_delta !== 0 && (
+                    <span className={`text-xs font-extrabold ${item.score_delta > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                      {item.score_delta > 0 ? "▲ +" : "▼ "}{lang === "bn" ? fmtNum(lang, item.score_delta) : item.score_delta}%
+                    </span>
+                  )}
                   <span className={`px-3 py-1 rounded-full text-xs font-bold ${badgeClass}`}>
                     {label}
                   </span>

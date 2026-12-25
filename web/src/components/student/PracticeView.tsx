@@ -24,7 +24,17 @@ export const PracticeView: React.FC<{
   initialMode?: PracticeMode;
 }> = ({ lang, config, studentId, classLevel, initialMode = "quiz" }) => {
   const bn = lang === "bn";
-  const [mode, setMode] = useState<PracticeMode>(initialMode);
+  const [mode, setMode] = useState<PracticeMode>(() => {
+    // Routine homework task taps land directly on Homework CQ.
+    try {
+      const saved = localStorage.getItem("tb_practice_initial_mode");
+      if (saved === "written" || saved === "cq" || saved === "quiz") {
+        localStorage.removeItem("tb_practice_initial_mode");
+        return saved;
+      }
+    } catch {}
+    return initialMode;
+  });
 
   const choices: Array<{
     id: PracticeMode;

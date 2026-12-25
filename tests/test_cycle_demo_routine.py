@@ -29,7 +29,7 @@ def test_demo_sample_routine_is_multi_session_cycle():
     expected = study_minutes_for_day(state, today)
     assert len(tasks) >= 6
     assert len({t["subject"] for t in tasks}) >= 3
-    assert {t["kind"] for t in tasks} == {"study", "revision", "quiz"}
+    assert {"study", "revision", "quiz"} <= {t["kind"] for t in tasks}  # + homework for weak demo topics
     assert sum(t["minutes"] for t in tasks) == expected
     assert max(t["minutes"] for t in tasks) < expected
 
