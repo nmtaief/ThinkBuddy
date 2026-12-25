@@ -286,7 +286,7 @@ export default function PlanTimelineView({
         if (Array.isArray(topics)) {
           const markByKey = new Map<string, string>();
           withRemaining.forEach((sub) => sub.chapters.forEach((ch) =>
-            markByKey.set(`${sub.subject_slug}-${ch.number}`,
+            markByKey.set(ch.topic_id || `${sub.subject_slug}-${ch.number}`,
               ch.status === "covered" || ch.status === "done" ? "done" : ch.status === "partly" ? "shaky" : "not_started")));
           const synced = topics.map((t: any) => markByKey.has(t.id) ? { ...t, mark: markByKey.get(t.id) } : t);
           localStorage.setItem("tb_study_loop_topics", JSON.stringify(synced));
@@ -333,13 +333,13 @@ export default function PlanTimelineView({
 
   const handleUpdateChapterStatus = (
     subjectSlug: string,
-    chapterNumber: number,
+    chapterKey: string,
     newStatus: "covered" | "partly" | "left"
   ) => {
     const updated = syllabusList.map((s) => {
       if (s.subject_slug !== subjectSlug) return s;
       const updatedChapters = s.chapters.map((ch) =>
-        ch.number === chapterNumber ? { ...ch, status: newStatus } : ch
+        (ch.topic_id || String(ch.number)) === chapterKey ? { ...ch, status: newStatus } : ch
       );
       return { ...s, chapters: updatedChapters };
     });
@@ -1024,12 +1024,12 @@ export default function PlanTimelineView({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {sub.chapters.map((ch) => (
                     <div
-                      key={ch.number}
+                      key={ch.topic_id || ch.number || ch.title_bn}
                       className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex items-center justify-between gap-2"
                     >
                       <div>
                         <div className="text-xs font-bold text-slate-900 dark:text-white">
-                          {L(lang, "অধ্যায়", "Chapter")} {fmtNum(lang, ch.number)}: {lang === "bn" ? ch.title_bn : (ch.title_en || localizeText(lang, ch.title_bn))}
+                          {ch.number ? `${L(lang, "অধ্যায়", "Chapter")} ${fmtNum(lang, ch.number)}: ` : ""}{lang === "bn" ? ch.title_bn : (ch.title_en || localizeText(lang, ch.title_bn))}
                         </div>
                         <div className="text-[10px] text-slate-500 mt-0.5">
                           {L(lang, "প্রয়োজনীয় সময়:", "Time needed:")} ~{fmtNum(lang, ch.estimated_hours || 4)} {L(lang, "ঘণ্টা", "hours")}
@@ -1041,7 +1041,7 @@ export default function PlanTimelineView({
                         {(["covered", "partly", "left"] as const).map((st) => (
                           <button
                             key={st}
-                            onClick={() => handleUpdateChapterStatus(sub.subject_slug, ch.number, st)}
+                            onClick={() => handleUpdateChapterStatus(sub.subject_slug, ch.topic_id || String(ch.number), st)}
                             className={`px-2 py-1 rounded text-[10px] font-bold transition-all cursor-pointer ${
                               ch.status === st
                                 ? st === "covered"

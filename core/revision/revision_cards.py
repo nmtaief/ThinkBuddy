@@ -15,6 +15,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import uuid
 from datetime import date, datetime
 from pathlib import Path
@@ -45,6 +46,49 @@ _SUBJECT_ALIASES = {
 }
 
 
+_REREAD_RE = re.compile(r"আবার পড়ে|দেখে নাও|re-?read the (book|textbook)", re.I)
+_GENERIC_FRONT_RE = re.compile(r"মূল পয়েন্টগুলো মনে করো")
+_QA_BACK_RE = re.compile(r"^প্রশ্ন:\s*(.+?)\s*—\s*উত্তর:\s*(.+)$", re.S)
+
+
+def sanitize_card(row: dict[str, Any]) -> dict[str, Any] | None:
+    """Drop/repair weak cards at load (audit: backs that only say
+    re-read the book, internal file names as source, ধবনি typo).
+
+    A card survives only with at least one substantive back point.
+    Generic fronts backed by a real Q/A pair become that question.
+    Internal dataset paths never reach the student as a source.
+    """
+    card = dict(row)
+    for key in ("chapter", "topic", "front"):
+        if card.get(key):
+            card[key] = str(card[key]).replace("ধবনি", "ধ্বনি")
+    backs = [
+        str(b).replace("ধবনি", "ধ্বনি").strip()
+        for b in card.get("back_points") or []
+        if str(b).strip() and not _REREAD_RE.search(str(b))
+    ]
+    if not backs:
+        return None
+    front = str(card.get("front") or "").strip()
+    if _GENERIC_FRONT_RE.search(front):
+        qa = next((m for b in backs if (m := _QA_BACK_RE.match(b))), None)
+        if qa:
+            front = qa.group(1).strip()
+            backs = [qa.group(2).strip()] + [b for b in backs if not _QA_BACK_RE.match(b)]
+        elif sum(len(b) for b in backs) < 40:
+            return None  # generic front + thin back teaches nothing
+        else:
+            topic = str(card.get("topic") or card.get("chapter") or "").strip()
+            front = f"{topic} — মূল ধারণাটা নিজের ভাষায় বলো।" if topic else front
+    card["front"] = front
+    card["back_points"] = backs
+    source = str(card.get("source") or "")
+    if not source or ":" in source or ".json" in source or "graph-" in source:
+        card["source"] = "NCTB textbook"
+    return card
+
+
 def load_cards() -> list[dict[str, Any]]:
     """Load and cache the card dataset; empty list if the file is missing."""
     path = Path(os.getenv("REVISION_CARDS_PATH") or _DEFAULT_PATH)
@@ -57,7 +101,9 @@ def load_cards() -> list[dict[str, Any]]:
         rows = payload.get("cards") if isinstance(payload, dict) else payload
         for row in rows or []:
             if isinstance(row, dict) and row.get("id") and row.get("back_points"):
-                cards.append(row)
+                clean = sanitize_card(row)
+                if clean is not None:
+                    cards.append(clean)
     except Exception:
         logger.exception("revision cards dataset failed to load from %s", path)
     # HSC cards are NOT merged here: they live in subject shards and are
@@ -268,6 +314,10 @@ async def revision_cards_daily(
         effective_class = 8  # demo sample is Class 8 general, no group split
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
     allowed = allowed_subjects(state, effective_class)
+    if is_demo_sample:
+        # Demo routine covers six subjects; agriculture/arts/home
+        # science cards are outside it and must not fill the deck.
+        allowed = {"math", "science", "bangla", "english", "ict", "bgs"}
     if subject and not subject_allowed(subject, allowed):
         items = []  # e.g. Science student asking Accounting: honest empty
     elif state:

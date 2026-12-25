@@ -72,6 +72,31 @@ export const TodayView: React.FC<TodayViewProps> = ({
     });
   }, [todayData.tasks]);
 
+  // A revision finished on the Revision page ticks today's step in
+  // localStorage; re-read it when returning / on performance updates.
+  useEffect(() => {
+    const reload = () => {
+      try {
+        const d = new Date();
+        const key = `tb_completed_task_ids_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        const stored = JSON.parse(localStorage.getItem(key) || "[]");
+        if (Array.isArray(stored)) {
+          setCompletedTaskIds((prev) => {
+            const next = new Set([...prev, ...stored]);
+            return next.size === prev.size ? prev : next;
+          });
+        }
+      } catch {}
+    };
+    reload();
+    window.addEventListener("tb_performance_updated", reload);
+    window.addEventListener("tb_study_loop_updated", reload);
+    return () => {
+      window.removeEventListener("tb_performance_updated", reload);
+      window.removeEventListener("tb_study_loop_updated", reload);
+    };
+  }, []);
+
   const [selectedStudyTask, setSelectedStudyTask] = useState<StudyTask | null>(null);
   // Daily routine quiz opens a direct-start sheet for that exact topic
   // (never the generic Quiz practice panel).

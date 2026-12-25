@@ -61,6 +61,24 @@ export function storeLoopPayload(json: any): void {
     if (localStorage.getItem(k) !== v) { changed = true; v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }
   };
   try {
+    if (Array.isArray(json.topics) && json.is_demo_sample) {
+      // Demo attempts are not persisted server-side, so each sample
+      // payload restarts from the seed. Keep local revision
+      // transitions (later due date / higher step) instead of
+      // resurrecting finished reviews in the queue.
+      try {
+        const local = JSON.parse(localStorage.getItem("tb_study_loop_scores") || "[]");
+        const byId = new Map((Array.isArray(local) ? local : []).map((t: any) => [String(t.id), t]));
+        json = { ...json, topics: json.topics.map((t: any) => {
+          const l = byId.get(String(t.id));
+          if (l && String(l.revision_due || "") > String(t.revision_due || "")) {
+            return { ...t, revision_due: l.revision_due, revision_step: l.revision_step,
+                     score: l.score, answered: l.answered, correct: l.correct };
+          }
+          return t;
+        }) };
+      } catch {}
+    }
     if (Array.isArray(json.topics)) {
       // Selected subjects are the sync contract for Progress/Revision:
       // persist slugs + names so readers can drop unselected/stale rows.
@@ -115,7 +133,8 @@ export function isSelectedTopic(t: any): boolean {
 
 // Syllabus Status derives ONLY from first-login setup topics (mark
 // done/shaky/not_started) — never a hardcoded default list. Chapter
-// number comes from the topic id suffix (slug-N) when present.
+// number is the BOOK number from the backend (chapter_number); topic
+// id suffixes are sequence indexes and are never shown as chapters.
 export function syllabusFromTopics(topics: any[]): any[] {
   const by = new Map<string, any>();
   for (const t of Array.isArray(topics) ? topics : []) {
@@ -128,19 +147,20 @@ export function syllabusFromTopics(topics: any[]): any[] {
       has_remaining_syllabus: false, chapters: [],
     });
     const sub = by.get(slug);
-    const num = Number(String(t.id || "").match(/-(\d+)$/)?.[1]) || sub.chapters.length + 1;
+    const num = Number(t.chapter_number) || undefined;
     const status = t.mark === "done" ? "covered" : t.mark === "shaky" ? "partly" : "left";
     if (status !== "covered") sub.has_remaining_syllabus = true;
     const title = String(t.title || "");
     sub.chapters.push({
       number: num,
+      topic_id: String(t.id || ""),
       title_bn: t.title_bn || (/[\u0980-\u09FF]/.test(title) ? title : title),
       title_en: t.title_en || (!/[\u0980-\u09FF]/.test(title) ? title : undefined),
       status, estimated_hours: 2,
       mastery_score: Math.min(1, Math.max(0, (Number(t.score) || 0) / 100)),
     });
   }
-  for (const s of by.values()) s.chapters.sort((a: any, b: any) => a.number - b.number);
+  for (const s of by.values()) s.chapters.sort((a: any, b: any) => (a.number ?? 999) - (b.number ?? 999));
   return Array.from(by.values());
 }
 export function loadStoredSyllabus(): any[] {

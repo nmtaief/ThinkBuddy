@@ -925,6 +925,29 @@ def parse_chapter_number(topic_id: Any = None, title: Any = None, explicit: Any 
     return int(m.group(1)) if m else None
 
 
+def curriculum_chapter_number(class_level: Any, subject: Any, title: Any = None) -> int | None:
+    """Book chapter number for a chapter title, from the catalog.
+
+    Topic ids are not chapter numbers (demo/seed ids end in a sequence
+    index), so a title that matches a catalog chapter wins over any
+    id suffix. Returns None when the title is not a book chapter.
+    """
+    if not class_level or not title:
+        return None
+    want_subject = normalize_subject_slug(subject)
+    want_title = " ".join(str(title).lower().split())
+    classes = {int(class_level), 9} if int(class_level) in (9, 10) else {int(class_level)}
+    for subj in NCTB_SUBJECTS_CATALOG:
+        if subj.class_level not in classes:
+            continue
+        if want_subject and normalize_subject_slug(subj.slug) != want_subject:
+            continue
+        for ch in subj.chapters:
+            if want_title in (ch.title_bn.lower(), ch.title_en.lower()):
+                return ch.number
+    return None
+
+
 def curriculum_chapter_titles(
     class_level: Any, subject: Any, chapter_number: Any = None, title: Any = None
 ) -> list[str]:
@@ -1008,7 +1031,7 @@ def topic_title_candidates(topic: dict, class_level: Any) -> list[str]:
 
 def title_match_score(candidates: list[str], chapter: str, broad_points: Any = ()) -> int:
     """Exact/containment/token-overlap score of titles vs a note chapter."""
-    chapter_norm = " ".join(str(chapter or "").lower().split())
+    chapter_norm = " ".join(str(chapter or "").lower().replace("ধবনি", "ধ্বনি").split())
     if not chapter_norm:
         return 0
     # Whitespace tokens only: \w splits Bangla combining marks.
@@ -1017,7 +1040,7 @@ def title_match_score(candidates: list[str], chapter: str, broad_points: Any = (
     }
     best = 0
     for cand in candidates:
-        cand_norm = " ".join(str(cand or "").lower().split())
+        cand_norm = " ".join(str(cand or "").lower().replace("ধবনি", "ধ্বনি").split())
         if not cand_norm:
             continue
         if cand_norm == chapter_norm:

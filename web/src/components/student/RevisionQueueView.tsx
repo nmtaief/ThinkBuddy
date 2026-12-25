@@ -184,13 +184,13 @@ export default function RevisionQueueView({
           >
             <div className="flex items-center justify-between text-xs font-bold text-rose-700 dark:text-rose-300">
               <span>Box 1</span>
-              <span>{lang === "bn" ? "১ দিন" : "1 Day"}</span>
+              <span>{lang === "bn" ? "৭ দিন" : "7 Days"}</span>
             </div>
             <div className="text-2xl font-extrabold text-rose-900 dark:text-rose-100 mt-2">
               {lang === "bn" ? fmtNum(lang, boxCounts[1]) : boxCounts[1]}
             </div>
             <p className="text-[11px] text-rose-600 dark:text-rose-300 mt-1">
-              {lang === "bn" ? "প্রতিদিনের রিভিশন" : "Daily Review"}
+              {lang === "bn" ? "৭ দিন পর রিভিশন" : "Review in 7 days"}
             </p>
           </div>
 
@@ -205,7 +205,7 @@ export default function RevisionQueueView({
           >
             <div className="flex items-center justify-between text-xs font-bold text-amber-700 dark:text-amber-300">
               <span>Box 2</span>
-              <span>{lang === "bn" ? "৩ দিন" : "3 Days"}</span>
+              <span>{lang === "bn" ? "১৬ দিন" : "16 Days"}</span>
             </div>
             <div className="text-2xl font-extrabold text-amber-900 dark:text-amber-100 mt-2">
               {lang === "bn" ? fmtNum(lang, boxCounts[2]) : boxCounts[2]}
@@ -226,7 +226,7 @@ export default function RevisionQueueView({
           >
             <div className="flex items-center justify-between text-xs font-bold text-blue-700 dark:text-blue-300">
               <span>Box 3</span>
-              <span>{lang === "bn" ? "৭ দিন" : "7 Days"}</span>
+              <span>{lang === "bn" ? "৩০ দিন" : "30 Days"}</span>
             </div>
             <div className="text-2xl font-extrabold text-blue-900 dark:text-blue-100 mt-2">
               {lang === "bn" ? fmtNum(lang, boxCounts[3]) : boxCounts[3]}
@@ -247,7 +247,7 @@ export default function RevisionQueueView({
           >
             <div className="flex items-center justify-between text-xs font-bold text-purple-700 dark:text-purple-300">
               <span>Box 4</span>
-              <span>{lang === "bn" ? "১৬ দিন" : "16 Days"}</span>
+              <span>{lang === "bn" ? "৪৫ দিন" : "45 Days"}</span>
             </div>
             <div className="text-2xl font-extrabold text-purple-900 dark:text-purple-100 mt-2">
               {lang === "bn" ? fmtNum(lang, boxCounts[4]) : boxCounts[4]}

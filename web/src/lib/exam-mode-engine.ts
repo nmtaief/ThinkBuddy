@@ -36,7 +36,9 @@ export interface ExamTimetableEntry {
 }
 
 export interface SyllabusChapterInput {
-  number: number;
+  /** Book chapter number; absent when unknown (never a sequence index). */
+  number?: number;
+  topic_id?: string;
   title_bn: string;
   title_en?: string;
   status: "done" | "partly" | "left" | "covered";
@@ -506,7 +508,7 @@ export function generateExamModeDayPlan(params: {
       why_sheet_reason_en = "A quick revision to refresh what you studied.";
     }
     return {
-      id: `blk_${sub.subject_slug}_${ch.number}`,
+      id: `blk_${sub.subject_slug}_${ch.topic_id || ch.number || ch.title_bn}`,
       subject_slug: sub.subject_slug,
       subject_name_bn: subjectNameBn(sub.subject_slug),
       subject_name_en: subjectNameEn(sub.subject_slug),
@@ -520,7 +522,7 @@ export function generateExamModeDayPlan(params: {
       why_sheet_reason: ch.why_sheet_reason || why_sheet_reason,
       why_sheet_reason_en,
       math_exercise_label: sub.subject_slug.includes("math")
-        ? `অনুশীলনী (অধ্যায় ${ch.number})`
+        ? (ch.number ? `অনুশীলনী (অধ্যায় ${ch.number})` : "অনুশীলনী")
         : undefined,
     };
   };

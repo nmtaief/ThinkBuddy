@@ -351,6 +351,7 @@ def match_note_for_topic(
     )
     cls = shard_class(class_level)
     best: tuple[int, int, dict[str, Any]] | None = None
+    best_number_only: tuple[int, int, dict[str, Any]] | None = None
     for idx, s in enumerate(summaries()):
         if cls is not None and s.get("class") != cls:
             continue
@@ -358,18 +359,23 @@ def match_note_for_topic(
             continue
         if subject and not _subject_compat(s.get("subject"), subject):
             continue
-        score = title_match_score(candidates, str(s.get("chapter") or ""), [s.get("part")])
+        title_score = title_match_score(candidates, str(s.get("chapter") or ""), [s.get("part")])
         from core.curriculum.nctb_subjects import chapter_number_score
 
-        score += chapter_number_score(number, s.get("chapter_number"), s.get("chapter"))
-        if candidates and score == 0:
-            continue
-        if not s.get("thin"):
-            score += 1
-        cand = (score, -idx, s)
-        if best is None or cand[:2] > best[:2]:
-            best = cand
-    return best[2] if best and best[0] > 0 else None
+        number_score = chapter_number_score(number, s.get("chapter_number"), s.get("chapter"))
+        # Title match always wins; chapter number alone can point at a
+        # different chapter in the note book's numbering.
+        if title_score >= 6:  # exact/containment, not 1-token overlap
+            score = title_score + number_score + (0 if s.get("thin") else 1)
+            cand = (score, -idx, s)
+            if best is None or cand[:2] > best[:2]:
+                best = cand
+        elif number_score > 0:
+            cand = (number_score, -idx, s)
+            if best_number_only is None or cand[:2] > best_number_only[:2]:
+                best_number_only = cand
+    chosen = best or best_number_only
+    return chosen[2] if chosen and chosen[0] > 0 else None
 
 
 def matched_note_excerpts(
