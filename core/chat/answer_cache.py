@@ -30,7 +30,10 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-GRAPH_VERSION = os.getenv("GRAPH_KB_VERSION", "graph-v6+heading-v1")
+# Bump whenever graph/heading pages change: cached answers carry
+# citations, so a stale version keeps serving wrong pages for the
+# full TTL (Newton third law p.89 from the v6 heading index).
+GRAPH_VERSION = os.getenv("GRAPH_KB_VERSION", "graph-v11+heading-v2")
 TTL_SECONDS = int(os.getenv("BUDDY_CACHE_TTL_SECONDS", str(30 * 86400)))
 NEAR_DUP_JACCARD = 0.88
 MAX_INDEX_SCAN = 400

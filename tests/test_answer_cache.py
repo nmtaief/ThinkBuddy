@@ -23,6 +23,13 @@ def _run(coro):
     return asyncio.get_event_loop_policy().new_event_loop().run_until_complete(coro)
 
 
+def test_cache_scope_tracks_graph_and_heading_version():
+    # Cached citations must invalidate when graph/heading pages are
+    # corrected; the v6 default kept serving p.89 for Newton.
+    assert ac.GRAPH_VERSION == "graph-v11+heading-v2"
+    assert _scope()["graph"] == ac.GRAPH_VERSION
+
+
 def test_exact_hit_and_scope_misses():
     async def go():
         await ac.purge()
