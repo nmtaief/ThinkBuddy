@@ -720,7 +720,7 @@ class QuizService:
         ).first()
         next_item = next_row[0] if next_row else None
         next_item_public = None
-        if next_row:
+        if next_row and next_item is not None:
             next_item_public = AttemptItemPublic(
                 position=next_item.position,
                 nonce=next_item.nonce,

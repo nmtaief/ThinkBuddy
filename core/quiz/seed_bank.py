@@ -31,7 +31,7 @@ _seeded: set[str] = set()
 # Audit 2026-12-25 corrections to already-seeded rows (wrong key/typos).
 # Applied once per process by source_id; data files carry the same fixes
 # for fresh seeds.
-_QUESTION_CORRECTIONS = {
+_QUESTION_CORRECTIONS: dict[str, dict[str, Any]] = {
     "benqa-c8-math-bn-7cb41c3f": {
         "options": ["42", "47", "48.6", "49"],
         "correct_index": 2,

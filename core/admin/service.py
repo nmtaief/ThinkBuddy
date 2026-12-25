@@ -174,7 +174,7 @@ async def update_ai_tutor_config(
     if request.system_prompt is not None:
         _prompt = request.system_prompt.strip()
     if getattr(request, "buddy_controls", None):
-        _controls.update(request.buddy_controls)
+        _controls.update(request.buddy_controls or {})
     if request.is_enabled is not None:
         _controls["buddy_enabled"] = request.is_enabled
     config.system_prompt = pack_controls(_prompt, _controls)
