@@ -260,7 +260,10 @@ def _pick(
             hard_picked += 1
         slots_left = max(1, planned_slots - len(picked) + 1)
         mins = min(left, max(10, round(left / slots_left)))
-        if len(picked) == planned_slots:
+        # Cap a single block: one revision subject must not swallow
+        # the whole 36-min revision budget as one sitting.
+        mins = min(mins, per_task + 5)
+        if len(picked) == planned_slots and left - mins <= 5:
             mins = left
         left -= mins
         tasks.append(_task(t, kind, mins, today, focus))
@@ -344,8 +347,22 @@ def _sequence(
     pool = list(study)
     while pool:
         nxt = pool[0]
+        if arranged and _subject_key(nxt) == _subject_key(arranged[-1]):
+            swap = next(
+                (t for t in pool if _subject_key(t) != _subject_key(arranged[-1])),
+                None,
+            )
+            if swap is not None:
+                nxt = swap
         if arranged and arranged[-1].get("load") == "hard" and nxt.get("load") == "hard":
-            swap = next((t for t in pool if t.get("load") != "hard"), None)
+            swap = next(
+                (
+                    t
+                    for t in pool
+                    if t.get("load") != "hard" and _subject_key(t) != _subject_key(arranged[-1])
+                ),
+                None,
+            )
             if swap is not None:
                 nxt = swap
         pool.remove(nxt)
@@ -535,6 +552,21 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             exclude_ids={str(t.get("topic_id")) for t in study_tasks},
             day_order=list(reversed(day_order)) if day_order else None,
         )
+        if not revision_tasks and budget["revision"] > 0:
+            # Few selected subjects, all studied today: early-revise
+            # today's chapters in capped blocks instead of leaving the
+            # revision budget to duplicate study sessions.
+            revision_tasks = _pick(
+                weak_new,
+                budget["revision"],
+                "revision",
+                day,
+                focus,
+                used,
+                per_task=15,
+                subject_days=subject_days,
+                day_order=list(reversed(day_order)) if day_order else None,
+            )
         # Quiz is paired to today's study topics (same chapter/part),
         # split across them; only minutes beyond the per-quiz cap fall
         # back to the general quiz pool.
