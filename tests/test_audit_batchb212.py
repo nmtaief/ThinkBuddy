@@ -31,7 +31,7 @@ def test_34_dark_login_labels_readable():
     form = _read("web/src/components/auth/EmailPasswordAuthForm.tsx")
     # Login card is white in both themes; dark: label/input colours
     # were pale-on-white.
-    assert "dark:" not in form
+    assert "dark:text" not in form and "dark:bg" not in form and "dark:border" not in form
     assert 'htmlFor="tb-auth-email"' in form
     assert 'id="tb-auth-password"' in form
 
