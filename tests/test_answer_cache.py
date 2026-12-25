@@ -26,7 +26,7 @@ def _run(coro):
 def test_cache_scope_tracks_graph_and_heading_version():
     # Cached citations must invalidate when graph/heading pages are
     # corrected; the v6 default kept serving p.89 for Newton.
-    assert ac.GRAPH_VERSION == "graph-v11+heading-v2"
+    assert ac.GRAPH_VERSION == "graph-v11+heading-v3"
     assert _scope()["graph"] == ac.GRAPH_VERSION
 
 

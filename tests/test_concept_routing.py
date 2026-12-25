@@ -83,3 +83,61 @@ def test_newton_third_law_cites_corrected_page():
 def test_no_false_strong_match():
     matches = search_headings("capital of France", class_level=8)
     assert not any(m["strong"] for m in matches)
+
+
+def test_ordinal_rewrite_only_for_genuine_followups():
+    # Regression: the ordinal follow-up rewrite searched for
+    # "third" anywhere, so "Explain Newton's third law" became
+    # "Class 9 physics chapter 3 exercise ... question 3" and the
+    # heading index never produced the p.85 citation. Ordinal
+    # concept questions must pass through untouched, in English,
+    # Bangla (both য় spellings) and Banglish.
+    import asyncio
+
+    from core.chat.intent import rewrite_conversational_query
+
+    history = [
+        {"role": "user", "content": "Class 9 math chapter 3 exercise 3.1 question 1"}
+    ]
+    scope = {
+        "class_level": 9,
+        "subject": "math",
+        "chapter": 3,
+        "exercise_label": "অনুশীলনী ৩.১",
+    }
+
+    async def run(q, hist=history, sc=scope):
+        return await rewrite_conversational_query(
+            q, history_messages=hist, effective_scope=sc
+        )
+
+    for q in [
+        "Explain Newton's third law",
+        "What is Newton's third law?",
+        "নিউটনের তৃতীয় সূত্র ব্যাখ্যা করো",
+        "নিউটনের তৃতীয় সূত্র ব্যাখ্যা করো",
+        "newtoner tritiyo sutro bujhiye dao",
+        "Explain the second law of thermodynamics",
+        "third law of motion ki?",
+        "প্রথম সূত্রটা বুঝিয়ে দাও",
+    ]:
+        assert asyncio.run(run(q)) == q, q
+
+    # Genuine ordinal follow-ups still rewrite to the scoped exercise.
+    for q, n in [
+        ("and the second one?", 2),
+        ("explain the third one", 3),
+        ("and question 3?", 3),
+        ("দ্বিতীয়টি?", 2),
+        ("তৃতীয়টা বলো", 3),
+    ]:
+        out = asyncio.run(run(q))
+        assert out.endswith(f"question {n}"), (q, out)
+        assert "chapter 3" in out, (q, out)
+
+    # No history / no exercise scope: never fabricate a math exercise.
+    assert asyncio.run(run("and the second one?", hist=None)) == "and the second one?"
+    assert (
+        asyncio.run(run("and the second one?", sc={"class_level": 9}))
+        == "and the second one?"
+    )

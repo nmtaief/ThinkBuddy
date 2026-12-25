@@ -33,7 +33,10 @@ logger = logging.getLogger(__name__)
 # Bump whenever graph/heading pages change: cached answers carry
 # citations, so a stale version keeps serving wrong pages for the
 # full TTL (Newton third law p.89 from the v6 heading index).
-GRAPH_VERSION = os.getenv("GRAPH_KB_VERSION", "graph-v11+heading-v2")
+# v3: the ordinal follow-up rewrite turned "Newton's third law"
+# into a math exercise query, so v2 cached citation-less answers
+# for ordinal concept questions; expire them with the rewrite fix.
+GRAPH_VERSION = os.getenv("GRAPH_KB_VERSION", "graph-v11+heading-v3")
 TTL_SECONDS = int(os.getenv("BUDDY_CACHE_TTL_SECONDS", str(30 * 86400)))
 NEAR_DUP_JACCARD = 0.88
 MAX_INDEX_SCAN = 400
