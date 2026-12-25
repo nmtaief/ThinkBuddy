@@ -171,3 +171,9 @@ def test_few_subjects_no_giant_revision_or_duplicate_sequence():
         study_subjects = [t["subject"] for t in day["tasks"] if t["kind"] == "study"]
         for a, b in zip(study_subjects, study_subjects[1:], strict=False):
             assert a != b, (day["date"], study_subjects)
+
+
+def test_no_one_minute_sessions():
+    state = _subset_state({"math", "bangla", "ict", "religion"})
+    for day in build_routine(state, date(2026, 12, 27)):
+        assert all(t["minutes"] >= 5 for t in day["tasks"]), day["tasks"]
