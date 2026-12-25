@@ -198,11 +198,11 @@ def build_parts(class_level: int, subject: str | None = None) -> list[dict[str, 
                     "class_level": class_level,
                     "subject": subj,
                     "book_name": group[0].get("book_name"),
-                    "chapter": chapter,
+                    "chapter": chapter.replace("ধবনি", "ধ্বনি"),
                     "chapter_number": group[0].get("chapter_number"),
                     "part_index": idx + 1,
                     "part_count": len(_chunk(notes, prof["notes_per_part"])),
-                    "title": f"{chapter} — Part {idx + 1}",
+                    "title": f"{chapter.replace('ধবনি', 'ধ্বনি')} — Part {idx + 1}",
                     "broad_points": [n.get("part") or n.get("title") for n in group],
                     "note_ids": [n["id"] for n in group],
                     "source_pages": pages,
@@ -311,23 +311,36 @@ def match_part_for_topic(topic: dict[str, Any], class_level: int | None) -> dict
     parts = build_parts(class_level, subject_slug(subject) or None)
     if subject and not parts:  # subject slug unknown to dataset
         parts = build_parts(class_level)
-    best: tuple[int, dict[str, Any]] | None = None
-    for part in parts:
-        if subject and subject_slug(part["subject"]) != subject_slug(subject):
-            continue
-        score = title_match_score(candidates, part["chapter"], part.get("broad_points"))
-        # Chapter-number match: wizard id c9_physics-1 = catalog ch.1;
-        # some note books number that chapter 2 (front-matter offset),
-        # so n+1 counts too, below an exact-title match.
-        from core.curriculum.nctb_subjects import chapter_number_score
+    from core.curriculum.nctb_subjects import chapter_number_score
 
-        score += chapter_number_score(number, part.get("chapter_number"), part["chapter"])
-        if candidates and score == 0:
-            continue
-        cand = (score, part)
-        if best is None or cand[0] > best[0]:
-            best = cand
-    return best[1] if best and best[0] > 0 else None
+    best: tuple[int, dict[str, Any]] | None = None
+    best_number_only: tuple[int, dict[str, Any]] | None = None
+    for part in parts:
+        if subject:
+            part_slug, want_slug = subject_slug(part["subject"]), subject_slug(subject)
+            # bangla <-> bangla_grammar, english <-> english_grammar
+            if not (
+                part_slug == want_slug
+                or part_slug.startswith(want_slug + "_")
+                or want_slug.startswith(part_slug + "_")
+            ):
+                continue
+        title_score = title_match_score(candidates, part["chapter"], part.get("broad_points"))
+        # Chapter number is only a tie-break/fallback: note books can
+        # number a different chapter with the same number (ধ্বনি ও বর্ণ
+        # matched একুশের গান on number alone), so a title match always
+        # wins and number-only is used only when no title matches.
+        number_score = chapter_number_score(number, part.get("chapter_number"), part["chapter"])
+        if title_score >= 6:  # exact/containment, not 1-token overlap
+            cand = (title_score + number_score, part)
+            if best is None or cand[0] > best[0]:
+                best = cand
+        elif number_score > 0:
+            cand = (number_score, part)
+            if best_number_only is None or cand[0] > best_number_only[0]:
+                best_number_only = cand
+    chosen = best or best_number_only
+    return chosen[1] if chosen and chosen[0] > 0 else None
 
 
 def attach_parts_to_state(

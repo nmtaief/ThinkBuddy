@@ -347,13 +347,13 @@ def test_daily_note_is_beautiful_topic_note_not_report():
                       class_level=8, locale="en", today=date(2026, 12, 23),
                       state=None, progress=[], is_demo_sample=True)
     md = demo["markdown"]
-    for needle in ("Why these topics today", "Core concepts",
-                   "Definitions & formulas", "Worked example",
-                   "Common mistakes", "Quick revision",
-                   "Practice — try before you peek", "<details>"):
+    # Demo note follows the demo routine (প্যাটার্ন first), not a
+    # hardcoded off-routine sample.
+    for needle in ("Why these topics today", "প্যাটার্ন", "Definition",
+                   "Quick revision", "Check yourself", "<details>"):
         assert needle in md, needle
     assert "note_id:" not in md and "Progress" not in md
-    assert "Algebraic formulas" in md and "(a + b)²" in md
+    assert "Algebraic formulas" not in md and "Force and pressure" not in md
     short = build_note(student_id=_uuid.uuid4(), display_name="",
                        class_level=8, locale="en", today=date(2026, 12, 23),
                        state=None, progress=[], is_demo_sample=True,
@@ -373,23 +373,20 @@ def test_daily_note_teacher_depth_definitions_never_empty():
                       class_level=8, locale="en", today=date(2026, 12, 23),
                       state=None, progress=[], is_demo_sample=True)
     md = demo["markdown"]
-    # Proper definition, symbols, intuition, memory trick, step example.
-    assert "force acting on each unit area" in md
-    assert "Symbol: P = pressure (Pa)" in md
-    assert "Teacher's intuition" in md and "Memory trick" in md
-    assert "Step 1" in md and len(md) > 3800
+    # Routine part notes carry real definitions; no off-routine sample.
+    assert "Definition" in md and "প্যাটার্ন" in md and len(md) > 3800
+    assert "force acting on each unit area" not in md
     bn = build_note(student_id=_uuid.uuid4(), display_name="",
                     class_level=8, locale="bn", today=date(2026, 12, 23),
                     state=None, progress=[], is_demo_sample=True)
-    assert "প্রতি একক ক্ষেত্রফলের উপর" in bn["markdown"]
-    assert "মনে রাখার কৌশল" in bn["markdown"]
-    # Short style still keeps complete definitions for both topics.
+    assert "সংজ্ঞা" in bn["markdown"] and "প্যাটার্ন" in bn["markdown"]
+    # Short style is shorter and still on-routine.
     short = build_note(student_id=_uuid.uuid4(), display_name="",
                        class_level=8, locale="en", today=date(2026, 12, 23),
                        state=None, progress=[], is_demo_sample=True,
                        style="short")
-    assert "force acting on each unit area" in short["markdown"]
-    assert "Algebraic formulas" in short["markdown"]
+    assert "প্যাটার্ন" in short["markdown"]
+    assert len(short["markdown"]) < len(md)
     # Enrichment: definition section is never empty.
     sec = _teacher_enrich(
         {"core": [], "defs": ["P = F / A is the formula to use here."],

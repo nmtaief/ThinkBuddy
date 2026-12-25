@@ -109,18 +109,19 @@ export function normalizeCards(raw: unknown): RevisionCard[] {
       : rawSubject;
     const backRaw = r.back_points ?? r.backPoints ?? r.back ?? [];
     const back_points = (Array.isArray(backRaw) ? backRaw : [backRaw])
-      .map((p: unknown) => String(p ?? "").trim())
-      .filter(Boolean);
+      .map((p: unknown) => String(p ?? "").replace(/ধবনি/g, "ধ্বনি").trim())
+      .filter((p: string) => p && !/আবার পড়ে|দেখে নাও|re-?read the (book|textbook)/i.test(p));
+    if (back_points.length === 0) continue; // re-read-only back teaches nothing
     cards.push({
       id: String(r.id ?? `card_${cards.length}`),
       class_level: Number.isFinite(Number(r.class_level)) ? Number(r.class_level) : undefined,
       subject,
-      chapter: r.chapter ? String(r.chapter) : undefined,
-      topic: r.topic ? String(r.topic) : undefined,
-      front,
+      chapter: r.chapter ? String(r.chapter).replace(/ধবনি/g, "ধ্বনি") : undefined,
+      topic: r.topic ? String(r.topic).replace(/ধবনি/g, "ধ্বনি") : undefined,
+      front: front.replace(/ধবনি/g, "ধ্বনি"),
       back_points,
       colour: colourForSubject(subject, r.colour ?? r.color),
-      source: r.source ? String(r.source) : undefined,
+      source: r.source && !/[:]|\.json|graph-/.test(String(r.source)) ? String(r.source) : "NCTB textbook",
       topic_id: r.topic_id ? String(r.topic_id) : undefined,
     });
   }
@@ -185,14 +186,14 @@ export function fallbackCardsFromRoutine(
     const sample: Array<[string, string, string, string[]]> = [
       ["গণিত", "প্যাটার্ন", "প্যাটার্নের নিয়ম বের করার প্রথম ধাপ কী?",
        ["পদগুলোর পার্থক্য বের করো (পার্থক্য সারি)", "পার্থক্যের নিয়মটাই প্যাটার্নের নিয়ম", "নিয়ম দিয়ে পরের পদ মিলিয়ে যাচাই করো"]],
-      ["বিজ্ঞান", "বল ও চাপ", "চাপ কাকে বলে? সূত্রটা বলো।",
-       ["প্রতি একক ক্ষেত্রফলে ক্রিয়াশীল বলই চাপ", "P = F / A", "একক: প্যাসকেল (Pa)"]],
-      ["বাংলা", "সাধু ও চলিত রীতি", "সাধু ও চলিত রীতির একটা করে চেনার উপায় বলো।",
-       ["সাধু: ক্রিয়াপদ পূর্ণরূপ (করিয়াছে)", "চলিত: ক্রিয়াপদ সংক্ষিপ্ত (করেছে)", "এক লেখায় দুই রীতি মেশানো যাবে না"]],
+      ["বিজ্ঞান", "পৃথিবী ও মহাকর্ষ", "মহাকর্ষ বল কাকে বলে?",
+       ["দুটি বস্তুর মধ্যে পারস্পরিক আকর্ষণ বলই মহাকর্ষ", "ভর বাড়লে মহাকর্ষ বাড়ে", "দূরত্ব বাড়লে মহাকর্ষ কমে"]],
+      ["বাংলা", "ধ্বনি ও বর্ণ", "ধ্বনি আর বর্ণের পার্থক্য বলো।",
+       ["ধ্বনি হলো মুখের আওয়াজ", "বর্ণ হলো ধ্বনির লিখিত চিহ্ন", "স্বরধ্বনি ১১টি, ব্যঞ্জনধ্বনি ৩৯টি"]],
       ["English", "Tense", "Yesterday থাকলে কোন tense হবে?",
        ["Past Simple: S + V2", "I saw him yesterday ✓", "I have seen him yesterday ✗"]],
-      ["তথ্য ও যোগাযোগ প্রযুক্তি", "সংখ্যা পদ্ধতি", "দশমিক 10-এর বাইনারি কত?",
-       ["10 = 8 + 2", "বাইনারি: 1010", "ভাগশেষ উল্টো করে সাজাও"]],
+      ["তথ্য ও যোগাযোগ প্রযুক্তি", "কম্পিউটার নেটওয়ার্ক", "LAN আর WAN-এর পার্থক্য বলো।",
+       ["LAN: ছোট এলাকার নেটওয়ার্ক (বাসা/অফিস)", "WAN: বড় এলাকা জুড়ে নেটওয়ার্ক", "ইন্টারনেট সবচেয়ে বড় WAN"]],
       ["বাংলাদেশ ও বিশ্বপরিচয়", "মুক্তিযুদ্ধ", "মুক্তিযুদ্ধের সময়কাল ও বিজয় দিবস বলো।",
        ["২৬ মার্চ ১৯৭১ — স্বাধীনতার ঘোষণা", "১৬ ডিসেম্বর ১৯৭১ — বিজয় দিবস"]],
       ["গণিত", "মুনাফা", "সরল মুনাফার সূত্রটা বলো।",

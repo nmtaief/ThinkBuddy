@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   RotateCcw,
   CheckCircle2,
@@ -51,8 +51,81 @@ export default function RevisionSessionView({
     { id: string; oldBox: number; newBox: number; nextDueDate: string; isCorrect: boolean }[]
   >([]);
   const [isCompleted, setIsCompleted] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  // Real bank MCQ per due chapter (exact-chapter scope only), else a
+  // revision-card Q/A, else an honest recall self-check. Never the old
+  // "Revised / Not yet" pseudo-question.
+  const [realQuestions, setRealQuestions] = useState<Record<string, AuthenticRevisionItem["question"]>>({});
+  const [questionsLoading, setQuestionsLoading] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { apiClient } = await import("@/lib/api-client");
+        const entries = await Promise.all(items.map(async (item) => {
+          try {
+            const r = await apiClient.getTopicQuestions({
+              subject: item.subject_slug || item.subject,
+              chapter: item.chapter_title,
+              classLevel: item.class_level,
+              language: lang === "en" ? "en" : "bn",
+              limit: 10,
+            });
+            const pool = (Array.isArray(r?.items) ? r.items : []).filter(
+              (q: any) => Array.isArray(q.options) && q.options.length >= 3
+                && Number.isInteger(q.correct_index) && q.correct_index >= 0
+                && q.correct_index < q.options.length && q.question);
+            if (String(r?.matched_scope || "").startsWith("exact-chapter") && pool.length) {
+              const seed = `${item.id}-${new Date().toISOString().slice(0, 10)}`;
+              let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+              const q = pool[h % pool.length];
+              return [item.id, {
+                question_bn: String(q.question),
+                options_bn: q.options.map(String),
+                correctIndex: q.correct_index,
+                explanation_bn: String(q.explanation || ""),
+                textbook_page: 0,
+              }] as const;
+            }
+          } catch {}
+          try {
+            const r = await apiClient.listRevisionCards({
+              subject: item.subject_slug || item.subject,
+              chapter: item.chapter_title,
+              classLevel: item.class_level,
+              limit: 5,
+            });
+            const card = (Array.isArray(r?.items) ? r.items : []).find(
+              (c: any) => c.front && Array.isArray(c.back_points) && c.back_points.length
+                && !/মূল পয়েন্টগুলো মনে করো/.test(String(c.front)));
+            if (card) {
+              return [item.id, {
+                question_bn: String(card.front),
+                options_bn: [],
+                correctIndex: -1,
+                explanation_bn: card.back_points.map(String).join(" "),
+                textbook_page: 0,
+              }] as const;
+            }
+          } catch {}
+          return null;
+        }));
+        if (!cancelled) {
+          setRealQuestions(Object.fromEntries(entries.filter(Boolean) as any));
+        }
+      } finally {
+        if (!cancelled) setQuestionsLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const currentItem = items[currentIndex];
+  const currentQuestion = currentItem
+    ? realQuestions[currentItem.id] || currentItem.question
+    : null;
+  const isRecall = !!currentQuestion && currentQuestion.options_bn.length === 0;
   const voice = useVoiceBuddy({
     onTranscriptUpdate: () => {},
     lang: lang === "en" ? "en" : "bn",
@@ -63,9 +136,12 @@ export default function RevisionSessionView({
     setSelectedOption(idx);
   };
 
-  const handleSubmitAnswer = () => {
-    if (selectedOption === null || isSubmitted || !currentItem) return;
-    const isCorrect = selectedOption === currentItem.question.correctIndex;
+  const handleSubmitAnswer = (recallKnown?: boolean) => {
+    if (isSubmitted || !currentItem || !currentQuestion) return;
+    if (recallKnown === undefined && selectedOption === null) return;
+    const isCorrect = recallKnown !== undefined
+      ? recallKnown
+      : selectedOption === currentQuestion.correctIndex;
     setIsSubmitted(true);
 
     if (isCorrect) {
@@ -104,6 +180,7 @@ export default function RevisionSessionView({
       setCurrentIndex((prev) => prev + 1);
       setSelectedOption(null);
       setIsSubmitted(false);
+      setRevealed(false);
     } else {
       setIsCompleted(true);
     }
@@ -197,7 +274,7 @@ export default function RevisionSessionView({
                         {it?.subject}
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {it?.chapter_title} (পৃষ্ঠা {lang === "bn" ? fmtNum(lang, it?.question.textbook_page || 1) : it?.question.textbook_page})
+                        {it?.chapter_title}
                       </div>
                     </div>
                   </div>
@@ -273,19 +350,19 @@ export default function RevisionSessionView({
              {currentItem.book_title}{currentItem.printed_page_start > 1 ? ` (${lang === "bn" ? "পৃষ্ঠা" : "Page"} ${lang === "bn" ? fmtNum(lang, currentItem.printed_page_start) : currentItem.printed_page_start}–${lang === "bn" ? fmtNum(lang, currentItem.printed_page_end) : currentItem.printed_page_end})` : ""}
           </div>
           <h3 className="text-base font-bold text-slate-900 dark:text-white leading-relaxed">
-            {currentItem.question.question_bn}
+            {questionsLoading ? (lang === "bn" ? "প্রশ্ন লোড হচ্ছে…" : "Loading question…") : currentQuestion?.question_bn}
           </h3>
         </div>
 
         {/* Options */}
         <div className="space-y-2.5">
-          {currentItem.question.options_bn.map((opt, idx) => {
+          {(currentQuestion?.options_bn || []).map((opt, idx) => {
             let stateClass = "border-slate-200 dark:border-slate-800 hover:border-indigo-400";
             if (selectedOption === idx) {
               stateClass = "border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/20";
             }
             if (isSubmitted) {
-              if (idx === currentItem.question.correctIndex) {
+              if (idx === currentQuestion?.correctIndex) {
                 stateClass = "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-semibold";
               } else if (selectedOption === idx) {
                 stateClass = "border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 font-semibold";
@@ -301,10 +378,10 @@ export default function RevisionSessionView({
                 className={`w-full text-left p-3.5 rounded-xl border text-xs sm:text-sm transition-all flex items-center justify-between cursor-pointer ${stateClass}`}
               >
                 <span>{opt}</span>
-                {isSubmitted && idx === currentItem.question.correctIndex && (
+                {isSubmitted && idx === currentQuestion?.correctIndex && (
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
                 )}
-                {isSubmitted && selectedOption === idx && idx !== currentItem.question.correctIndex && (
+                {isSubmitted && selectedOption === idx && idx !== currentQuestion?.correctIndex && (
                   <XCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
                 )}
               </button>
@@ -312,19 +389,52 @@ export default function RevisionSessionView({
           })}
         </div>
 
+        {/* Recall self-check: reveal the answer, then self-report.
+            Self-report is never labelled "Incorrect". */}
+        {isRecall && !questionsLoading && (
+          <div className="space-y-3">
+            {!revealed && !isSubmitted ? (
+              <button type="button" onClick={() => setRevealed(true)}
+                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl cursor-pointer">
+                {lang === "bn" ? "উত্তর দেখো" : "Show answer"}
+              </button>
+            ) : (
+              <>
+                <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/30 p-4 text-sm leading-relaxed">
+                  {currentQuestion?.explanation_bn || (lang === "bn"
+                    ? "সংজ্ঞা, মূল সূত্র আর একটা উদাহরণ — এই তিনটা নিজের ভাষায় বলতে পারলেই জানা।"
+                    : "Definition, key formula and one example — if you can say all three, you know it.")}
+                </div>
+                {!isSubmitted && (
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => handleSubmitAnswer(false)}
+                      className="px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-semibold rounded-xl cursor-pointer">
+                      {lang === "bn" ? "এখনো কাঁচা" : "Still shaky"}
+                    </button>
+                    <button type="button" onClick={() => handleSubmitAnswer(true)}
+                      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl cursor-pointer">
+                      {lang === "bn" ? "মনে ছিল" : "I knew it"}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
         {/* Explanation & Textbook Evidence Citation */}
-        {isSubmitted && (() => {
+        {isSubmitted && !isRecall && currentQuestion && (() => {
           const deep = buildDeepQuestionExplanation({
-            questionText: currentItem.question.question_bn,
-            options: currentItem.question.options_bn,
+            questionText: currentQuestion.question_bn,
+            options: currentQuestion.options_bn,
             selectedIndex: selectedOption,
-            correctIndex: currentItem.question.correctIndex,
-            baseExplanation: currentItem.question.explanation_bn,
+            correctIndex: currentQuestion.correctIndex,
+            baseExplanation: currentQuestion.explanation_bn,
             subject: currentItem.subject,
-            pageRange: String(currentItem.question.textbook_page),
+            pageRange: String(currentQuestion.textbook_page || ""),
             lang: lang === "en" ? "en" : "bn",
           });
-          const correctOptText = currentItem.question.options_bn[currentItem.question.correctIndex];
+          const correctOptText = currentQuestion.options_bn[currentQuestion.correctIndex];
 
           return (
             <div
@@ -392,9 +502,11 @@ export default function RevisionSessionView({
                   </ul>
                 </div>
 
-                <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold flex items-center gap-1">
-                   এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? fmtNum(lang, currentItem.question.textbook_page) : currentItem.question.textbook_page}
-                </div>
+                {currentQuestion.textbook_page > 0 && (
+                  <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold flex items-center gap-1">
+                     এনসিটিবি পাঠ্যবই পৃষ্ঠা নং {lang === "bn" ? fmtNum(lang, currentQuestion.textbook_page) : currentQuestion.textbook_page}
+                  </div>
+                )}
               </div>
             </div>
           );
@@ -402,15 +514,15 @@ export default function RevisionSessionView({
 
         {/* Action Button */}
         <div className="pt-2 flex justify-end">
-          {!isSubmitted ? (
+          {!isSubmitted && !isRecall ? (
             <button
-              onClick={handleSubmitAnswer}
-              disabled={selectedOption === null}
+              onClick={() => handleSubmitAnswer()}
+              disabled={selectedOption === null || questionsLoading}
               className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold rounded-xl shadow-sm transition-all cursor-pointer"
             >
               {lang === "bn" ? "উত্তর যাচাই করো" : "Submit Answer"}
             </button>
-          ) : (
+          ) : isSubmitted ? (
             <button
               onClick={handleNext}
               className="flex items-center gap-1.5 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold rounded-xl shadow-sm transition-all cursor-pointer"
@@ -427,7 +539,7 @@ export default function RevisionSessionView({
                 </>
               )}
             </button>
-          )}
+          ) : null}
         </div>
       </div>
     </div>

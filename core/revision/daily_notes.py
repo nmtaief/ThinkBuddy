@@ -196,30 +196,57 @@ def personal_messages(signals: Any, base_excerpt: Any, style: Any, locale: Any) 
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 
-def demo_personal_sample(locale: Any, style: Any) -> Any:
-    """Labelled deterministic sample for the demo account (no AI spend)."""
-    if locale == "en" and style != "simple_bn":
+def demo_personal_sample(locale: Any, style: Any, state: Any = None) -> Any:
+    """Labelled deterministic sample for the demo account (no AI spend).
+
+    Built from the demo routine's own topics/scores: weak topics are
+    the focus, and nothing is called strong unless measured >=75.
+    """
+    topics = list((state or {}).get("topics") or [])
+    weak = [
+        t for t in topics if int(t.get("answered") or 0) >= 3 and float(t.get("score") or 0) < 60
+    ]
+    strong = _strong_topics(state)
+    en = locale == "en" and style != "simple_bn"
+    if en:
+        focus = (
+            "\n".join(
+                f"- **{t.get('title')}** is at {float(t.get('score') or 0):.0f}/100 "
+                "in this sample — fix this one first."
+                for t in weak[:2]
+            )
+            or "- Nothing measured weak yet in this sample."
+        )
+        lighten = (
+            "\n".join(
+                f"- **{t.get('title')}** is measured strong — light revision only."
+                for t in strong[:2]
+            )
+            or "- No topic is measured strong yet, so nothing is skipped today."
+        )
         md = (
-            "## Your focus today\n"
-            "- **Algebraic formulas** — the middle term 2ab is where "
-            "marks leak. Fix that one habit first.\n"
+            f"## Your focus today\n{focus}\n"
             "## One more practice\n"
-            "- Expand (4x − 3)², then check: 16x² − 24x + 9.\n"
-            "## Lighten today\n"
-            "- Pressure (P = F / A) is already solid in this sample — "
-            "one quick revision is enough.\n"
+            "- Re-do one question from today's weakest topic without looking, then check.\n"
+            f"## Lighten today\n{lighten}\n"
         )
     else:
+        focus = (
+            "\n".join(
+                f"- **{t.get('title')}** এই নমুনায় {float(t.get('score') or 0):.0f}/১০০-এ আছে — আগে এটাই ঠিক করো।"
+                for t in weak[:2]
+            )
+            or "- এই নমুনায় এখনো মাপা দুর্বল টপিক নেই।"
+        )
+        lighten = (
+            "\n".join(f"- **{t.get('title')}** মাপা শক্ত — হালকা রিভিশনই যথেষ্ট।" for t in strong[:2])
+            or "- এখনো কোনো টপিক মাপা শক্ত নয়, তাই আজ কিছু বাদ নয়।"
+        )
         md = (
-            "## আজ তোমার ফোকাস\n"
-            "- **বীজগণিতীয় সূত্র** — মাঝের পদ 2ab-তেই নম্বর ঝরে। "
-            "আগে এই একটা অভ্যাস ঠিক করো।\n"
+            f"## আজ তোমার ফোকাস\n{focus}\n"
             "## আরেকটা অনুশীলন\n"
-            "- (4x − 3)² বিস্তার করো, তারপর মিলিয়ে দেখো: "
-            "16x² − 24x + 9।\n"
-            "## আজ হালকা রাখো\n"
-            "- চাপ (P = F / A) এই নমুনায় ইতিমধ্যে শক্ত — একবার "
-            "রিভিশনই যথেষ্ট।\n"
+            "- আজকের সবচেয়ে দুর্বল টপিকের একটা প্রশ্ন না দেখে আবার করো, তারপর মিলিয়ে দেখো।\n"
+            f"## আজ হালকা রাখো\n{lighten}\n"
         )
     return {
         "markdown": md,
@@ -729,18 +756,9 @@ def _topic_notes(tasks: Any, weak: Any, class_level: Any, limit: Any) -> Any:
         }
         for t in tasks
     ]
-    topics += [
-        {
-            "id": t.get("id"),
-            "title": t.get("title"),
-            "subject": t.get("subject_slug") or t.get("subject"),
-            "subject_slug": t.get("subject_slug"),
-            "reason": None,
-            "kind": "weak",
-            "minutes": None,
-        }
-        for t in weak
-    ]
+    # Routine only: weak topics are woven into "why today"/practice,
+    # never added as note sections — Today's Note must follow today's
+    # routine, not a weak chapter scheduled another day.
     if class_level is not None and class_level >= 11:
         notes = _hsc_full_notes(topics, class_level, limit)
         if notes:
@@ -754,258 +772,37 @@ def _topic_notes(tasks: Any, weak: Any, class_level: Any, limit: Any) -> Any:
         return []
 
 
-def demo_sample_markdown(today: date, locale: str, style: str = "bullet") -> str:
-    """Hand-crafted demo note: genuinely good, sample topics, 0 tokens."""
-    en = locale == "en" and style != "simple_bn"
-    if en:
-        body = f"""# Today's Note — {today.isoformat()}
+def _style_part_markdown(markdown: str, style: str) -> str:
+    """Apply the chosen note style to a pre-made part note.
 
-> **Demo sample.** Sign in with your own account and this note is built
-> from *your* routine topics, weak spots and quiz mistakes.
-
-**Today's topics:** Mathematics · Algebraic formulas — Science · Force and pressure
-
-## Why these topics today
-Algebraic formulas unlock almost every Class 8 algebra chapter after this
-one, and force/pressure is where most students lose easy science marks.
-Master these two and tomorrow's sessions get much lighter.
-
-## 1. Mathematics — Algebraic formulas
-
-### Core concepts
-- A formula is a shortcut: it replaces a long multiplication with one
-  memorised pattern.
-- The three squares you must know cold: **(a + b)²**, **(a − b)²** and
-  **a² − b²**.
-- Every formula works both ways — expand with it, factorise with it.
-
-### Definitions & formulas
-- An **algebraic formula** is a memorised pattern that replaces a long
-  multiplication or factorisation with one short, reliable step.
-- **(a + b)² = a² + 2ab + b²**
-- **(a − b)² = a² − 2ab + b²**
-- **a² − b² = (a + b)(a − b)**
-- **(a + b)² + (a − b)² = 2(a² + b²)** and
-  **(a + b)² − (a − b)² = 4ab**
-- Symbol: a and b = the two terms being squared; 2ab = twice their
-  product (the middle term).
-
-### Teacher's intuition
-Like a shortcut road: (a + b)² looks long, but the pattern
-a² + 2ab + b² takes you there in seconds. Say it as a story — first
-term squared, twice the product, second term squared — and the formula
-stops being random symbols.
-
-### Memory trick
-Square, double-product, square. The middle 2ab is the bridge; never
-drop it.
-
-### Worked example
-**Simplify (3x + 2)².**
-Step 1: match the pattern — here a = 3x and b = 2.
-Step 2: write the pattern: (3x + 2)² = (3x)² + 2·(3x)(2) + 2².
-Step 3: simplify each part: 9x² + 12x + 4.
-Notice the middle term 2ab — it is the part students forget, and it
-carries easy marks.
-
-### Common mistakes
-- Writing (a + b)² = a² + b². The middle term **2ab** is never optional.
-- Squaring only the letter: (3x)² = 9x², not 3x².
-- Sign slip in (a − b)²: the last term is **+ b²**, always positive.
-
-### Quick revision
-- [ ] Say all three formulas out loud without looking.
-- [ ] Expand (2x − 5)² in under 30 seconds.
-
-## 2. Science — Force and pressure
-
-### Core concepts
-- **Force** is a push or pull; it can start, stop or bend motion.
-- **Pressure** is force spread over an area — same force, smaller area,
-  bigger pressure. That is why a knife cuts and a spoon does not.
-
-### Definitions & formulas
-- **Pressure** is the force acting on each unit area of a surface:
-  the same push spread over a smaller area gives more pressure.
-- **Force** is a push or pull, measured in newtons (N).
-- **Pressure = Force ÷ Area**, written **P = F / A**.
-- Symbol: P = pressure (Pa); F = force (N); A = area (m²).
-- Unit of pressure: **pascal (Pa)** = newton per square metre (N/m²).
-
-### Teacher's intuition
-Think of a knife and a spoon with the same push: the knife edge is
-tiny, so its pressure is huge and it cuts. A camel's wide feet spread
-its weight over more area, so pressure on sand stays low and it does
-not sink. Same force, different area, different pressure — that one
-sentence is the whole chapter.
-
-### Memory trick
-**P = F / A** — Pressure is Force shared by Area. Area down,
-pressure up; area up, pressure down.
-
-### Worked example
-**A box pushes down with 200 N on an area of 0.5 m². Find the pressure.**
-Step 1: write what is given — F = 200 N, A = 0.5 m².
-Step 2: choose the formula — P = F / A.
-Step 3: substitute and divide — P = 200 ÷ 0.5 = **400 Pa**.
-Check: halve the area and the pressure doubles, because area sits in
-the denominator.
-
-### Common mistakes
-- Mixing up force and pressure: force is the push, pressure is push
-  *per unit area*.
-- Forgetting to convert cm² to m² before dividing.
-
-### Quick revision
-- [ ] Explain in one line why a camel walks on sand easily.
-- [ ] Write P = F / A and name every symbol with its unit.
-
-## Practice — try before you peek
-1. Expand (x + 7)².
-2. Factorise 25x² − 9.
-3. A force of 60 N acts on 0.2 m². What is the pressure?
-
-<details>
-<summary>Answers</summary>
-
-1. x² + 14x + 49
-2. (5x + 3)(5x − 3)
-3. P = 60 ÷ 0.2 = 300 Pa
-
-</details>
-
----
-*Made for you by ThinkBuddy · base note 0 AI tokens*
-"""
-    else:
-        body = f"""# আজকের নোট — {today.isoformat()}
-
-> **ডেমো নমুনা।** নিজের অ্যাকাউন্টে সাইন ইন করলে এই নোট তৈরি হবে
-> *তোমার* রুটিনের টপিক, দুর্বল জায়গা আর কুইজের ভুল থেকে।
-
-**আজকের টপিক:** গণিত · বীজগণিতীয় সূত্র — বিজ্ঞান · বল ও চাপ
-
-## কেন আজ এই টপিক
-বীজগণিতীয় সূত্র জানলে পরের প্রায় সব বীজগণিত অধ্যায় সহজ হয়ে যায়,
-আর বল ও চাপে বেশিরভাগ শিক্ষার্থী সহজ নম্বর হারায়। এই দুটো আয়ত্ত
-করলে আগামীকালের পড়া অনেক হালকা লাগবে।
-
-## ১. গণিত — বীজগণিতীয় সূত্র
-
-### মূল ধারণা
-- সূত্র হলো শর্টকাট: লম্বা গুণের বদলে একটা মুখস্থ প্যাটার্ন।
-- তিনটা বর্গ মুখস্থ থাকতেই হবে: **(a + b)²**, **(a − b)²** আর
-  **a² − b²**।
-- প্রতিটা সূত্র দুই দিকেই কাজ করে — বিস্তারেও, উৎপাদকেও।
-
-### সংজ্ঞা ও সূত্র
-- **বীজগণিতীয় সূত্র** হলো মুখস্থ প্যাটার্ন, যা লম্বা গুণ বা
-  উৎপাদকের বদলে একটা ছোট নির্ভরযোগ্য ধাপ দেয়।
-- **(a + b)² = a² + 2ab + b²**
-- **(a − b)² = a² − 2ab + b²**
-- **a² − b² = (a + b)(a − b)**
-- **(a + b)² + (a − b)² = 2(a² + b²)** আর
-  **(a + b)² − (a − b)² = 4ab**
-- চিহ্ন: a ও b = বর্গ করা দুটি পদ; 2ab = তাদের গুণফলের দ্বিগুণ
-  (মাঝের পদ)।
-
-### শিক্ষকের মতো বুঝো
-শর্টকাট রাস্তার মতো: (a + b)² লম্বা দেখালেও a² + 2ab + b²
-প্যাটার্নে সেকেন্ডে পৌঁছে যাও। গল্পের মতো বলো — প্রথম পদের বর্গ,
-দ্বিগুণ গুণফল, দ্বিতীয় পদের বর্গ — তাহলেই সূত্রটা আর এলোমেলো
-চিহ্ন মনে হবে না।
-
-### মনে রাখার কৌশল
-বর্গ, দ্বিগুণ গুণফল, বর্গ। মাঝের 2ab হলো সেতু, কখনো বাদ নয়।
-
-### উদাহরণ
-**(3x + 2)² সরল করো।**
-ধাপ ১: প্যাটার্ন মেলাও — এখানে a = 3x, b = 2।
-ধাপ ২: সূত্র বসাও: (3x + 2)² = (3x)² + 2·(3x)(2) + 2²।
-ধাপ ৩: প্রতিটা অংশ সরল করো: 9x² + 12x + 4।
-মাঝের পদ 2ab — এটাই সবাই ভুলে যায়, আর এখানেই সহজ নম্বর।
-
-### সাধারণ ভুল
-- (a + b)² = a² + b² লেখা। মাঝের **2ab** কখনো বাদ দেওয়া যাবে না।
-- শুধু অক্ষরের বর্গ করা: (3x)² = 9x², 3x² নয়।
-
-### দ্রুত রিভিশন
-- [ ] না দেখে তিনটা সূত্র মুখে বলো।
-- [ ] ৩০ সেকেন্ডে (2x − 5)² বিস্তার করো।
-
-## ২. বিজ্ঞান — বল ও চাপ
-
-### মূল ধারণা
-- **বল** হলো ধাক্কা বা টান; এটি গতি শুরু, বন্ধ বা বাঁকাতে পারে।
-- **চাপ** হলো ক্ষেত্রফলের উপর ছড়িয়ে থাকা বল — একই বল, ছোট
-  ক্ষেত্রফল, বেশি চাপ। তাই ছুরি কাটে, চামচ কাটে না।
-
-### সংজ্ঞা ও সূত্র
-- **চাপ** হলো কোনো পৃষ্ঠের প্রতি একক ক্ষেত্রফলের উপর ক্রিয়াশীল
-  বল: একই ধাক্কা ছোট ক্ষেত্রফলে পড়লে চাপ বেশি হয়।
-- **বল** হলো ধাক্কা বা টান, একক নিউটন (N)।
-- **চাপ = বল ÷ ক্ষেত্রফল**, অর্থাৎ **P = F / A**।
-- চিহ্ন: P = চাপ (Pa); F = বল (N); A = ক্ষেত্রফল (m²)।
-- চাপের একক: **প্যাসকেল (Pa)** = নিউটন প্রতি বর্গমিটার (N/m²)।
-
-### শিক্ষকের মতো বুঝো
-ছুরি আর চামচে একই ধাক্কা দাও: ছুরির ধার খুব ছোট, তাই চাপ বিশাল,
-কেটে যায়। উটের চওড়া পা ওজন বেশি ক্ষেত্রফলে ছড়িয়ে দেয়, তাই
-বালিতে চাপ কম থাকে, ডোবে না। একই বল, ক্ষেত্রফল বদলালে চাপ
-বদলায় — এই এক লাইনই পুরো অধ্যায়।
-
-### মনে রাখার কৌশল
-**P = F / A** — চাপ হলো ক্ষেত্রফলে ভাগ করা বল। ক্ষেত্রফল কমলে
-চাপ বাড়ে, ক্ষেত্রফল বাড়লে চাপ কমে।
-
-### উদাহরণ
-**একটা বাক্স 0.5 m² ক্ষেত্রফলে 200 N বল দেয়। চাপ কত?**
-ধাপ ১: দেওয়া আছে লেখো — F = 200 N, A = 0.5 m²।
-ধাপ ২: সূত্র বেছে নাও — P = F / A।
-ধাপ ৩: মান বসিয়ে ভাগ করো — P = 200 ÷ 0.5 = **400 Pa**।
-যাচাই: ক্ষেত্রফল অর্ধেক হলে চাপ দ্বিগুণ, কারণ ক্ষেত্রফল হরে আছে।
-
-### সাধারণ ভুল
-- বল আর চাপ গুলিয়ে ফেলা: বল হলো ধাক্কা, চাপ হলো প্রতি একক
-  ক্ষেত্রফলে ধাক্কা।
-- cm² কে m²-এ বদলাতে ভুলে যাওয়া।
-
-### দ্রুত রিভিশন
-- [ ] এক লাইনে বলো উট বালিতে সহজে হাঁটে কেন।
-- [ ] P = F / A লিখে প্রতিটা চিহ্নের একক বলো।
-
-## অনুশীলন — আগে নিজে চেষ্টা করো
-1. (x + 7)² বিস্তার করো।
-2. 25x² − 9 উৎপাদকে বিশ্লেষণ করো।
-3. 0.2 m²-এ 60 N বল দিলে চাপ কত?
-
-<details>
-<summary>উত্তর</summary>
-
-1. x² + 14x + 49
-2. (5x + 3)(5x − 3)
-3. P = 60 ÷ 0.2 = 300 Pa
-
-</details>
-
----
-*ThinkBuddy তোমার জন্য বানিয়েছে · বেস নোটে ০ AI টোকেন*
-"""
-    if style == "short":
-        # Short still teaches: both topics and every definition stay;
-        # only the intro and practice are trimmed.
-        keep, out = True, []
-        for line in body.splitlines():
-            if line.startswith("## Why") or line.startswith("## কেন"):
-                keep = False
-            if line.startswith("## 1.") or line.startswith("## ১."):
-                keep = True
-            if line.startswith("## Practice") or line.startswith("## অনুশীলন"):
-                keep = False
-            if keep:
-                out.append(line)
-        body = "\n".join(out) + "\n"
-    return body
+    Part markdown was inserted verbatim, so Short/Bullet/Examples/
+    Simple Bangla all looked identical. Cap bullets per section by
+    style; Examples keeps worked-example/check sections fuller.
+    """
+    caps = {"short": 2, "bullet": 5, "example": 2, "simple_bn": 4}.get(style, 5)
+    out: list[str] = []
+    section = ""
+    count = 0
+    for line in (markdown or "").splitlines():
+        if line.startswith("#"):
+            section = line.lower()
+            count = 0
+            out.append(line)
+            continue
+        is_bullet = line.lstrip().startswith(("- ", "* ", "• ")) or bool(
+            re.match(r"^\d+[.)]\s", line.strip())
+        )
+        if is_bullet:
+            cap = caps
+            if style == "example" and any(
+                k in section for k in ("example", "উদাহরণ", "check", "যাচাই", "practice", "অনুশীলন")
+            ):
+                cap = 6
+            count += 1
+            if count > cap:
+                continue
+        out.append(line)
+    return "\n".join(out).strip() + "\n"
 
 
 def build_note(
@@ -1032,6 +829,10 @@ def build_note(
     excerpt blobs, no note_ids.
     """
     en = locale == "en" and style != "simple_bn"
+    if is_demo_sample and not (state or {}).get("topics"):
+        from core.planner.study_loop_router import _demo_sample_state
+
+        state = _demo_sample_state()
     weak = _weak_topics(state)
     due = _due_topics(state, today)
     # Routine class is authoritative: profile class can lag a re-setup,
@@ -1050,14 +851,14 @@ def build_note(
     # Today's Note = today's routine part notes (pre-made topper notes,
     # 0 tokens). Fall back to matched full notes only if no part matches.
     part_notes = []
-    if not is_demo_sample:
+    if True:  # demo too: read-only datasets, note follows demo routine
         try:
             from core.revision.topper_parts import todays_part_notes
 
             part_notes = todays_part_notes(tasks, class_level, "en" if en else "bn", limit)
         except Exception:
             logger.exception("daily notes: topper part notes failed")
-    notes = [] if is_demo_sample else _topic_notes(tasks, weak, class_level, limit)
+    notes = _topic_notes(tasks, weak, class_level, limit)
     # Practice cards only from TODAY'S routine subjects. Unfiltered
     # daily cards leaked random subjects (accounting/agriculture/arts
     # for a science student) as generic "recall the main points".
@@ -1077,33 +878,7 @@ def build_note(
         cards = [c for c in cards if "মূল পয়েন্টগুলো মনে করো" not in str(c.get("front"))]
         cards = cards[:4]
 
-    if is_demo_sample:
-        markdown = demo_sample_markdown(today, locale, style)
-        return {
-            "date": today.isoformat(),
-            "student_id": str(student_id),
-            "class_level": class_level,
-            "is_demo_sample": True,
-            "generated_by": "deterministic",
-            "ai_tokens": 0,
-            "cost_usd": 0.0,
-            "enabled": True,
-            "markdown": markdown,
-            "sections": {
-                "tasks": [],
-                "weak_topics": [],
-                "revision_due": [],
-                "card_ids": [],
-                "study_notes": [],
-                "quiz_mistakes": [],
-                "strong_topics": [],
-                "repeated_questions": [],
-                "days_to_exam": None,
-                "topics": ["Algebraic formulas", "Force and pressure"],
-            },
-        }
-
-    per_section = {"short": 5, "bullet": 8, "example": 6, "simple_bn": 6}.get(style, 8)
+    per_section = {"short": 3, "bullet": 6, "example": 2, "simple_bn": 4}.get(style, 6)
     topic_names = [f"{p['subject'].replace('_', ' ').title()} · {p['title']}" for p in part_notes]
     for note in [] if part_notes else notes:
         label = note.get("chapter") or note.get("title") or ""
@@ -1112,6 +887,17 @@ def build_note(
 
     lines: list[str] = []
     lines.append(f"# {"Today's Note" if en else 'আজকের নোট'} — {today.isoformat()}")
+    if is_demo_sample:
+        lines += [
+            "",
+            "> **Demo sample.** "
+            + (
+                "Built from the demo routine below; sign in with your own "
+                "account and it follows your routine."
+                if en
+                else "নিচের ডেমো রুটিন থেকে তৈরি; নিজের অ্যাকাউন্টে সাইন ইন করলে তোমার রুটিন অনুসরণ করবে।"
+            ),
+        ]
     if display_name:
         lines += ["", (f"Made for {display_name}." if en else f"{display_name}-এর জন্য তৈরি।")]
     if topic_names:
@@ -1166,7 +952,7 @@ def build_note(
         "revision": "Quick revision" if en else "দ্রুত রিভিশন",
     }
     for part in part_notes:
-        md = part.get("markdown", "")
+        md = _style_part_markdown(part.get("markdown", ""), style)
         # Demote part title to section level inside Today's Note.
         md = re.sub(r"^# ", "## ", md, count=1, flags=re.M)
         lines += ["", md.rstrip()]
@@ -1197,7 +983,7 @@ def build_note(
         for key in ("core", "defs", "intuition", "example", "memory", "mistakes", "revision"):
             bullets = sections.get(key) or []
             if key == "example":
-                bullets = bullets[: 4 if style == "example" else 3]
+                bullets = bullets[: 6 if style == "example" else 3]
             elif key in ("intuition", "memory"):
                 bullets = bullets[:2]
             else:
@@ -1250,12 +1036,11 @@ def build_note(
             "## " + ("Start here" if en else "এখান থেকে শুরু করো"),
             "- "
             + (
-                "Set up your syllabus in Syllabus & Routine and "
+                "Set up your syllabus in Plan and "
                 "tomorrow's note will be built on your real "
                 "topics."
                 if en
-                else "Syllabus & Routine-এ সিলেবাস সেট আপ করো, "
-                "কালকের নোট তোমার আসল টপিক দিয়ে তৈরি হবে।"
+                else "Plan-এ সিলেবাস সেট আপ করো, কালকের নোট তোমার আসল টপিক দিয়ে তৈরি হবে।"
             ),
         ]
     lines += [
@@ -1288,7 +1073,7 @@ def build_note(
         "date": today.isoformat(),
         "student_id": str(student_id),
         "class_level": class_level,
-        "is_demo_sample": False,
+        "is_demo_sample": is_demo_sample,
         "generated_by": "deterministic",
         "ai_tokens": 0,
         "cost_usd": 0.0,
@@ -1358,7 +1143,7 @@ async def _personal_layer(
     """
     locale = current_user.locale or "bn"
     if bool(getattr(current_user, "is_demo", False)) and target_id == current_user.id:
-        return demo_personal_sample(locale, style)
+        return demo_personal_sample(locale, style, state)
     signals = personal_signals(
         state=state,
         mistakes=mistakes,
@@ -1569,6 +1354,12 @@ async def _note_for(
     is_demo_sample = bool(getattr(current_user, "is_demo", False)) and student_id == current_user.id
     row = None if is_demo_sample else await _settings(db, student_id)
     state = (row.ai_adjustments or {}).get(STUDY_LOOP_KEY) if row is not None else None
+    if is_demo_sample:
+        # Demo note follows the demo routine (same topics Today shows),
+        # never a hardcoded off-routine sample.
+        from core.planner.study_loop_router import _demo_sample_state
+
+        state = _demo_sample_state()
     progress = [] if is_demo_sample else await _progress(db, student_id, today - timedelta(days=7))
     # Display name/class come from the signed-in user when it is their own
     # note; for a linked parent view we do not leak extra profile fields.

@@ -51,6 +51,7 @@ export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "study_loop_studied", pattern: /^students\/[^/]+\/study-loop\/studied$/, methods: ["POST"] },
   { name: "student_onboarding", pattern: /^students\/onboarding$/, methods: ["POST"] },
   { name: "revision_cards_daily", pattern: /^revision-cards\/daily$/, methods: ["GET"] },
+  { name: "revision_cards_list", pattern: /^revision-cards$/, methods: ["GET"] },
   { name: "revision_card_action", pattern: /^revision-cards\/[^/]+\/action$/, methods: ["POST"] },
   { name: "study_notes_meta", pattern: /^study-notes\/meta$/, methods: ["GET"] },
   { name: "study_notes_list", pattern: /^study-notes$/, methods: ["GET"] },

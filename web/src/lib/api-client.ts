@@ -380,6 +380,14 @@ export const apiClient = {
     q.set("limit", String(opts?.limit ?? 12));
     return proxyFetch<any>(`/v1/revision-cards/daily?${q.toString()}`);
   },
+  listRevisionCards: (opts?: { subject?: string; chapter?: string; classLevel?: number; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (opts?.subject) q.set("subject", opts.subject);
+    if (opts?.chapter) q.set("chapter", opts.chapter);
+    if (opts?.classLevel) q.set("class_level", String(opts.classLevel));
+    q.set("limit", String(opts?.limit ?? 5));
+    return proxyFetch<any>(`/v1/revision-cards?${q.toString()}`);
+  },
   postRevisionCardAction: (cardId: string, action: "know" | "shaky") =>
     proxyFetch<any>(`/v1/revision-cards/${encodeURIComponent(cardId)}/action`, {
       method: "POST",

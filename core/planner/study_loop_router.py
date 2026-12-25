@@ -203,6 +203,19 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
     for t in state.get("topics") or []:
         item = dict(t)
         item["status"] = loop.topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
+        # Book chapter number from the catalog title match; topic-id
+        # suffixes are sequence indexes (demo-math-1 is মুনাফা, book
+        # chapter 2), never display them as chapter numbers.
+        try:
+            from core.curriculum.nctb_subjects import curriculum_chapter_number
+
+            book_number = curriculum_chapter_number(
+                state.get("class_level"), t.get("subject_slug") or t.get("subject"), t.get("title")
+            )
+            if book_number is not None:
+                item["chapter_number"] = book_number
+        except Exception as _exc:
+            logging.getLogger(__name__).debug("suppressed: %s", _exc)
         item["priority"] = loop.priority(t, today, state.get("focus_subjects") or [])
         # Topics usually have no concept/chapter id: give the client the
         # exact subject+chapter+class params for topic-questions /
@@ -452,19 +465,23 @@ def _demo_sample_state() -> dict[str, Any]:
     subjects, study/revision/quiz nodes, part-matched minutes.
     """
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
+    # (slug, subject, title, mark, score, book chapter number) — every
+    # title is a real Class 8 NCTB chapter with its book number, so
+    # Syllabus Status, notes and quizzes all point at the same chapter.
     seed = [
-        ("math", "গণিত", "প্যাটার্ন", "shaky", 42.0),
-        ("math", "গণিত", "মুনাফা", "not_started", 30.0),
-        ("science", "বিজ্ঞান", "বল ও চাপ", "shaky", 45.0),
-        ("science", "বিজ্ঞান", "খাদ্য ও পুষ্টি", "done", 70.0),
-        ("bangla", "বাংলা", "সাধু ও চলিত রীতি", "done", 72.0),
-        ("english", "English", "Tense", "shaky", 44.0),
-        ("ict", "তথ্য ও যোগাযোগ প্রযুক্তি", "সংখ্যা পদ্ধতি", "not_started", 30.0),
-        ("bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "বাংলাদেশের মুক্তিযুদ্ধ", "done", 68.0),
+        ("math", "গণিত", "প্যাটার্ন", "shaky", 42.0, 1),
+        ("math", "গণিত", "মুনাফা", "not_started", 30.0, 2),
+        ("science", "বিজ্ঞান", "পৃথিবী ও মহাকর্ষ", "shaky", 45.0, 7),
+        ("science", "বিজ্ঞান", "খাদ্য ও পুষ্টি", "done", 70.0, 13),
+        ("bangla", "বাংলা", "বাংলা ব্যাকরণ: ধ্বনি ও বর্ণ", "done", 72.0, 10),
+        ("english", "English", "Grammar: Tenses & Voice", "shaky", 44.0, 8),
+        ("ict", "তথ্য ও যোগাযোগ প্রযুক্তি", "কম্পিউটার নেটওয়ার্ক", "not_started", 30.0, 2),
+        ("bgs", "বাংলাদেশ ও বিশ্বপরিচয়", "মুক্তিযুদ্ধ", "done", 68.0, 2),
     ]
     topics = [
         {
-            "id": f"demo-{slug}-{i}",
+            "id": f"demo-{slug}-{chapter_number}",
+            "chapter_number": chapter_number,
             "subject": subject,
             "subject_slug": slug,
             "title": title,
@@ -479,7 +496,7 @@ def _demo_sample_state() -> dict[str, Any]:
             "revision_step": 0,
             "last_studied": None,
         }
-        for i, (slug, subject, title, mark, score) in enumerate(seed)
+        for slug, subject, title, mark, score, chapter_number in seed
     ]
     return {
         "class_level": 8,
@@ -618,8 +635,31 @@ async def post_attempt(
         )
     today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
     if getattr(current_user, "is_demo", False):
-        # Demo sample: show the loop, never write scores or mistakes.
-        return {**_payload(state, _part_progress(row)), "is_demo_sample": True, "stored": False}
+        # Demo sample: apply the attempt to the sample state and return
+        # the rebuilt loop (finished revision leaves the due queue and
+        # moves box), but never write scores/mistakes to the shared
+        # account. Returning the unchanged state left finished reviews
+        # due forever in the demo.
+        demo_state = (
+            state if _is_setup(state) and not _is_thin_demo_state(state) else _demo_sample_state()
+        )
+        questions = [q.model_dump() for q in payload.questions]
+        topics = [
+            loop.apply_attempt(t, questions, payload.kind, today)
+            if t["id"] == payload.topic_id
+            else t
+            for t in demo_state.get("topics") or []
+        ]
+        if not any(t["id"] == payload.topic_id for t in topics):
+            raise HTTPException(
+                status_code=404,
+                detail={"code": "TOPIC_NOT_FOUND", "message": "Topic not in syllabus setup."},
+            )
+        return {
+            **_payload({**demo_state, "topics": topics}, {}),
+            "is_demo_sample": True,
+            "stored": False,
+        }
     if payload.attempt_id and payload.attempt_id in (state.get("processed_quiz_attempts") or []):
         return _payload(state, _part_progress(row))  # already counted (backend grading or retry)
     found = False

@@ -2,6 +2,9 @@ import { isSelectedTopic } from "@/lib/routine-sync";
 export interface AuthenticRevisionItem {
   id: string;
   subject: string;
+  subject_slug?: string;
+  class_level?: number;
+  chapter_number?: number;
   chapter_title: string;
   book_title: string;
   printed_page_start: number;
@@ -42,20 +45,29 @@ export function getActiveRevisionQueue(): AuthenticRevisionItem[] {
             return {
               id: String(t.id),
               subject: t.subject || "",
+              subject_slug: t.subject_slug || undefined,
+              class_level: Number(localStorage.getItem("tb_class_level")) || undefined,
+              chapter_number: t.chapter_number || undefined,
               chapter_title: t.title || "",
               book_title: t.subject || "",
-              printed_page_start: 1,
-              printed_page_end: 1,
+              // No invented pages: 0 hides the page citation.
+              printed_page_start: 0,
+              printed_page_end: 0,
               box: step + 1,
               interval_days: LADDER[step],
-              is_due: routineRevIds.has(String(t.id)) || (!!due && due <= today),
+              // A future revision_due wins over a stale routine task:
+              // a finished review must leave today's due queue even
+              // though today's routine still lists the revision step.
+              is_due: due ? due <= today : routineRevIds.has(String(t.id)),
               due_date: t.revision_due || undefined,
               question: {
-                question_bn: `${t.title || ""} — score ${Math.round(t.score || 0)}, ${t.correct || 0}/${t.answered || 0} correct. Revise this chapter, then take its 5-question check in Syllabus & Routine.`,
-                options_bn: ["Revised", "Not yet"],
-                correctIndex: 0,
-                explanation_bn: "Revision ladder: 7, 16, 30, 45 days. Score = 70% old + 30% latest attempt.",
-                textbook_page: 1,
+                // Recall prompt; RevisionSessionView replaces this with
+                // a real bank MCQ for the chapter when one exists.
+                question_bn: `${t.title || ""} — মূল সংজ্ঞা/সূত্রটা নিজের ভাষায় বলো, তারপর উত্তর মিলিয়ে দেখো।`,
+                options_bn: [],
+                correctIndex: -1,
+                explanation_bn: "Revision ladder: 7, 16, 30, 45 days.",
+                textbook_page: 0,
               },
             } as AuthenticRevisionItem;
           })
@@ -71,8 +83,9 @@ export function enqueueCompletedStudySession(_payload: unknown): void {
 }
 
 export function recordRevisionReviewOutcome(id: string, isCorrect: boolean) {
-  // Ladder 7/16/30/45 days = Boxes 1-4. Correct advances, wrong resets to
-  // Box 1 (+1 day). Persists to the same scored topics Progress reads.
+  // Ladder 7/16/30/45 days = Boxes 1-4. Correct advances, wrong resets
+  // to Box 1 (due in 7 days). Persists to the same scored topics
+  // Progress reads, and ticks today's revision step on Today.
   const LADDER_DAYS = [7, 16, 30, 45];
   let oldBox = 1, newBox = 1;
   if (typeof window !== "undefined") {
@@ -89,6 +102,21 @@ export function recordRevisionReviewOutcome(id: string, isCorrect: boolean) {
           newBox = step + 1;
           localStorage.setItem("tb_study_loop_scores", JSON.stringify(topics));
           localStorage.setItem("tb_study_loop_topics", JSON.stringify(topics));
+          // Tick today's revision task(s) for this topic on Today:
+          // task ids are loop_<kind>_<topic_id>_<index> in routine[0].
+          try {
+            const routine = JSON.parse(localStorage.getItem("tb_study_loop_routine") || "[]");
+            const day = new Date();
+            const key = `tb_completed_task_ids_${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+            const done = new Set<string>(JSON.parse(localStorage.getItem(key) || "[]"));
+            (routine?.[0]?.tasks || []).forEach((task: any, i: number) => {
+              if (task.kind === "revision" && String(task.topic_id) === id) {
+                done.add(`loop_revision_${id}_${i}`);
+              }
+            });
+            localStorage.setItem(key, JSON.stringify(Array.from(done)));
+            localStorage.setItem("tb_completed_tasks_count", String(done.size));
+          } catch {}
           window.dispatchEvent(new Event("tb_study_loop_updated"));
           window.dispatchEvent(new Event("tb_performance_updated"));
         }
