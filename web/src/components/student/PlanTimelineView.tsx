@@ -22,6 +22,7 @@ import { TodayPayload } from "@/lib/types";
 import { DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
 import { loadStoredNightly, loadStoredRoutine, loadStoredSyllabus, routineToSchedule, type LoopNightly } from "@/lib/routine-sync";
 import { examTimetableEntry } from "@/lib/exam-target";
+import { storedClassLevel } from "@/lib/qbank-subjects";
 import {
   ExamTimetableEntry,
   ExamSeriesType,
@@ -805,9 +806,11 @@ export default function PlanTimelineView({
 
               {/* Series Selector */}
               <div className="flex items-center gap-2">
-                {(["school_exam", "ssc_test", "ssc_board"] as ExamSeriesType[]).map((st) => (
+                {/* #37: SSC series only for Class 9-10; Class 8 (and HSC) students get School Exam only. */}
+                {((storedClassLevel() === 9 || storedClassLevel() === 10 ? ["school_exam", "ssc_test", "ssc_board"] : ["school_exam"]) as ExamSeriesType[]).map((st) => (
                   <button
                     key={st}
+                    aria-pressed={newSeries === st}
                     onClick={() => setNewSeries(st)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       newSeries === st
