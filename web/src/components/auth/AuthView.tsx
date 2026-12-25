@@ -49,7 +49,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ lang, onToggleLang, onGoogle
     [L(lang, "গণিত — মুনাফা", "Math — মুনাফা"), L(lang, "পড়া · ৪৫ মিনিট", "Study · 45 min")],
     [L(lang, "গণিত — মুনাফা", "Math — মুনাফা"), L(lang, "কুইজ · ১২ মিনিট", "Quiz · 12 min")],
     [L(lang, "বিজ্ঞান — খাদ্য ও পুষ্টি", "Science — খাদ্য ও পুষ্টি"), L(lang, "রিভিশন · ১৫ মিনিট", "Revision · 15 min")],
-    [L(lang, "ICT — সংখ্যা পদ্ধতি", "ICT — সংখ্যা পদ্ধতি"), L(lang, "পড়া · ১৫ মিনিট", "Study · 15 min")],
+    [L(lang, "ICT — সংখ্যা পদ্ধতি", "ICT — সংখ্যা পদ্ধতি"), L(lang, "পড়া · ২৫ মিনিট", "Study · 25 min")],
   ];
 
   const screens = [

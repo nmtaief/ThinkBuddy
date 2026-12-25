@@ -306,7 +306,13 @@ class QuizBuilderService:
                 # মুনাফা quiz had km/miles, circle, ages). Serve fewer.
                 if candidates and chapter_name and scope.startswith(("subject", "class")):
                     break
-                stmt = _stmt(**kw).order_by(func.random()).limit(300)
+                # #28: 300 full rows per tier made quiz start ~10s live;
+                # fetch only a small multiple of what is still needed
+                # (dedupe headroom), random order preserved.
+                _need = max(1, question_count - len(candidates))
+                stmt = (
+                    _stmt(**kw).order_by(func.random()).limit(min(300, max(_need * 3, _need + 10)))
+                )
                 _before = len(candidates)
                 for q in (await self.db.execute(stmt)).scalars().all():
                     stem = q.stem or {}
@@ -331,7 +337,9 @@ class QuizBuilderService:
         else:
             stmt = _stmt(use_chapter=True, use_class=True, use_language=True, use_level_board=True)
             if mode == "practice":
-                stmt = stmt.order_by(func.random()).limit(300)
+                stmt = stmt.order_by(func.random()).limit(
+                    min(300, max(question_count * 3, question_count + 10))
+                )
             candidates = list((await self.db.execute(stmt)).scalars().all())
             if candidates:
                 self.last_matched_scope = "exact" if (chapter_ids or concept_ids) else "any"

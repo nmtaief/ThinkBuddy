@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -167,10 +167,14 @@ function normalizeTodayPayload(raw: any, studentId: string, isDemo = false): Tod
   };
 }
 
-async function withStudyLoopTasks(td:any, sid:string){
+async function withStudyLoopTasks(td:any, sid:string, prefetched?:any){
   try{
-    const res=await fetch(`/api/proxy/students/${sid}/study-loop`,{credentials:"same-origin"});
-    if(!res.ok) return td; const json=await res.json(); storeLoopPayload(json); const day=json?.routine?.[0];
+    let json=prefetched;
+    if(json===undefined){
+      const res=await fetch(`/api/proxy/students/${sid}/study-loop`,{credentials:"same-origin"});
+      if(!res.ok) return td; json=await res.json();
+    }
+    if(!json) return td; storeLoopPayload(json); const day=json?.routine?.[0];
     if(!day?.tasks?.length) return td;
     const tasks=day.tasks.map((t:any,i:number)=>enrichStudyTaskWithCurriculumData({id:`loop_${t.kind}_${t.topic_id}_${i}`,subject:t.subject,title:`${t.subject} — ${t.title}`,task_type:t.kind==="revision"?"revision":t.kind==="quiz"?"quiz":t.kind==="homework"?"homework":"study",estimated_minutes:t.minutes,status:"pending",guidelines:t.reason} as StudyTask));
     return {...td,tasks,tasks_total_count:tasks.length,tasks_completed_count:0,remaining_minutes:tasks.reduce((a:number,t:any)=>a+(t.estimated_minutes||0),0),exam_countdown: syncedExamCountdown().exam_date ? syncedExamCountdown() : td.exam_countdown};
@@ -252,6 +256,35 @@ export default function Home() {
     setCurrentTab(tab);
   };
 
+  // #27 Refresh/Back keep your place: the tab lives in ?tab= (read on
+  // boot below). First sync replaces (no extra history entry), later
+  // tab changes push, and Back/Forward (popstate) restores the tab.
+  const tabUrlReadyRef = useRef(false);
+  useEffect(() => {
+    if (isBooting || !user) return;
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("tab") === currentTab) { tabUrlReadyRef.current = true; return; }
+      url.searchParams.set("tab", currentTab);
+      if (tabUrlReadyRef.current) window.history.pushState(null, "", url);
+      else { window.history.replaceState(null, "", url); tabUrlReadyRef.current = true; }
+    } catch {}
+  }, [currentTab, isBooting, user]);
+  useEffect(() => {
+    const onPop = () => {
+      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      if (!tabParam) return;
+      const mapped = LEGACY_STUDENT_TABS[tabParam] || tabParam;
+      if (STUDENT_TABS.includes(mapped) || PARENT_TABS.includes(mapped)) {
+        if (tabParam === "broad-answer") setPracticeMode("written");
+        if (tabParam === "quiz") setPracticeMode("quiz");
+        setCurrentTab(mapped);
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
   // Mock domain data
   const [todayData, setTodayData] = useState<TodayPayload | null>(null);
   const [childrenList, setChildrenList] = useState<ChildSummary[]>([]);
@@ -263,21 +296,14 @@ export default function Home() {
       // Config and auth are independent: a slow/failed config fetch (backend
       // cold start) must not skip the auth check and dump a logged-in user
       // back on the login screen after a reload.
-      try {
-        const cfg = await apiClient.getConfig();
-        setConfig(cfg);
-      } catch {
-        // Keep the built-in default config already in state.
-      }
-
-      let authStatus: { authenticated: boolean; user?: SessionUser } = {
-        authenticated: false,
-      };
-      try {
-        authStatus = await apiClient.getAuthStatus();
-      } catch {
-        authStatus = { authenticated: false };
-      }
+      // #28: config and auth are independent; fetching them in
+      // sequence added a full backend round trip to every boot.
+      const [cfg, authResult] = await Promise.all([
+        apiClient.getConfig().catch(() => null),
+        apiClient.getAuthStatus().catch(() => ({ authenticated: false })),
+      ]);
+      if (cfg) setConfig(cfg);
+      const authStatus: { authenticated: boolean; user?: SessionUser } = authResult;
 
       if (authStatus.authenticated && authStatus.user) {
         setUser(authStatus.user);
@@ -386,6 +412,10 @@ export default function Home() {
       if (user?.role === "student") {
         const sid = user.student_id || user.id;
         let td: TodayPayload | null = null;
+        // #28: Today (2.7-3.8s live) and study-loop (2.6s) used to
+        // run back-to-back; start both together.
+        const loopPromise = fetch(`/api/proxy/students/${sid}/study-loop`, { credentials: "same-origin" })
+          .then((r) => (r.ok ? r.json() : null)).catch(() => null);
         try {
           const rawToday = await apiClient.getToday(sid);
           td = normalizeTodayPayload(rawToday, sid, !!user.is_demo);
@@ -462,7 +492,7 @@ export default function Home() {
           }
         } catch {}
 
-        if (td) setTodayData(await withStudyLoopTasks(td, sid));
+        if (td) setTodayData(await withStudyLoopTasks(td, sid, await loopPromise));
       } else if (user?.role === "parent") {
         try {
           const kids = await apiClient.getChildren();

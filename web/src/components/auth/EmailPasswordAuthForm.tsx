@@ -90,10 +90,10 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess, initialMod
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4">{/* #34: login card stays white in both themes, so form colours are light-only; dark: variants made labels pale grey on white. */}
       <div className="flex rounded-xl bg-slate-100 p-1 text-base font-medium">
         <button
-          type="button"
+          type="button" aria-pressed={mode === "login"}
           onClick={() => {
             setMode("login");
             setError(null);
@@ -105,7 +105,7 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess, initialMod
           {L(lang, "লগইন", "Login")}
         </button>
         <button
-          type="button"
+          type="button" aria-pressed={mode === "register"}
           onClick={() => {
             setMode("register");
             setError(null);
@@ -118,10 +118,10 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess, initialMod
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-3 text-left">
+      <form onSubmit={handleSubmit} className="space-y-3 text-left" aria-label={mode === "login" ? L(lang, "লগইন", "Login") : L(lang, "নিবন্ধন", "Register")}>
         {mode === "register" && (
           <div>
-            <label htmlFor="tb-auth-name" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+            <label htmlFor="tb-auth-name" className="mb-1 block text-sm font-medium text-slate-700">
               {L(lang, "নাম", "Full Name")}
             </label>
             <input id="tb-auth-name" autoComplete="name"
@@ -130,13 +130,13 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess, initialMod
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={L(lang, "তোমার নাম লিখো", "Enter your name")}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-3 py-2.5 text-base focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-white text-slate-900 px-3 py-2.5 text-base focus:border-blue-500 focus:outline-none"
             />
           </div>
         )}
 
         <div>
-          <label htmlFor="tb-auth-email" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+          <label htmlFor="tb-auth-email" className="mb-1 block text-sm font-medium text-slate-700">
             {L(lang, "ইমেইল", "Email")}
           </label>
           <input id="tb-auth-email" autoComplete="email"
@@ -145,12 +145,12 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess, initialMod
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@example.com"
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-3 py-2.5 text-base focus:border-blue-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-white text-slate-900 px-3 py-2.5 text-base focus:border-blue-500 focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="tb-auth-password" className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">
+          <label htmlFor="tb-auth-password" className="mb-1 block text-sm font-medium text-slate-700">
             {L(lang, "পাসওয়ার্ড", "Password")}{mode === "register" ? L(lang, " — কমপক্ষে ১০ অক্ষর", " — min 10 chars") : ""}
           </label>
           <div className="relative">
@@ -160,10 +160,11 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess, initialMod
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••••"
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-3 py-2.5 pr-16 text-base focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-white text-slate-900 px-3 py-2.5 pr-16 text-base focus:border-blue-500 focus:outline-none"
             />
             <button
-              type="button"
+              type="button" aria-pressed={showPassword}
+              aria-label={showPassword ? L(lang, "পাসওয়ার্ড লুকাও", "Hide password") : L(lang, "পাসওয়ার্ড দেখো", "Show password")}
               onClick={() => setShowPassword((v) => !v)}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-500 hover:text-slate-800"
             >
@@ -173,7 +174,7 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess, initialMod
         </div>
 
         {mode === "login" && (
-          <button type="button" className="text-sm font-semibold text-blue-700 dark:text-blue-300 underline"
+          <button type="button" className="text-sm font-semibold text-blue-700 underline"
             onClick={async () => {
               if (!email.trim()) { setError(L(lang, "আগে ইমেইল লিখো, তারপর পাসওয়ার্ড রিসেট চাও।", "Enter your email first, then request a reset.")); return; }
               try {
@@ -185,13 +186,13 @@ export function EmailPasswordAuthForm({ lang = "bn", role, onSuccess, initialMod
           </button>
         )}
         {statusMessage && (
-          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p role="status" aria-live="polite" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
             {statusMessage}
           </p>
         )}
 
         {error && (
-          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
         )}
 
         <button
