@@ -340,13 +340,13 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
           which owns the three-way choice) */}
       {!hideModeSelector && (
       <div className="tb-quiz-modes" style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap" }}>
-        <button
+        <button aria-pressed={activeTab === "practice"}
           onClick={() => setActiveTab("practice")}
           className={activeTab === "practice" ? "btn-primary touch-target" : "btn-secondary touch-target"}
         >
           {t.student.practiceQuizTitle}
         </button>
-        <button
+        <button aria-pressed={activeTab === "cq_exam"}
           onClick={() => setActiveTab("cq_exam")}
           className={activeTab === "cq_exam" ? "btn-primary touch-target" : "btn-secondary touch-target"}
           style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
@@ -479,6 +479,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
                   {/* Student Answer Textarea */}
                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                     <textarea
+                      aria-label={lang === "bn" ? "তোমার উত্তর" : "Your answer"}
                       value={ans}
                       onChange={(e) => setCqAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
                       placeholder={lang === "bn" ? "খাতায় উত্তর যেভাবে লেখো, সেভাবে সংক্ষেপে তোমার উত্তরটি এখানে টাইপ করো..." : "Write your concise short answer here..."}
@@ -665,7 +666,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
               >
                 {t.student.practiceQuizNotice}
               </p>
-              {quizError && <p style={{color:"var(--tb-wrong)",fontSize:"var(--text-sm)",marginBottom:12}}>{quizError}</p>}
+              {quizError && <p role="alert" style={{color:"var(--tb-wrong)",fontSize:"var(--text-sm)",marginBottom:12}}>{quizError}</p>}
               <button onClick={startQuiz} disabled={loading} className="btn-primary touch-target">
                 {loading ? L(lang, "শুরু হচ্ছে...", "Starting...") : L(lang, "অনুশীলন শুরু করুন", "Start Practice")}
               </button>
@@ -738,13 +739,14 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
               </div>
 
               {/* Options */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+              <div role="radiogroup" aria-label={lang === "bn" ? "উত্তরের অপশন" : "Answer options"} style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
                 {attempt.current_item.options.map((opt) => {
                   const isSelected = selectedOption === opt.id;
                   return (
                     <button
                       key={opt.id}
-                      aria-pressed={isSelected}
+                      role="radio"
+                      aria-checked={isSelected}
                       disabled={!!pendingNext}
                       onClick={() => setSelectedOption(opt.id)}
                       className="touch-target tb-quiz-option"
@@ -767,6 +769,8 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
               {/* Immediate Feedback in Practice Mode */}
               {feedback && (
                 <div
+                  role="status"
+                  aria-live="polite"
                   style={{
                     padding: "var(--space-3)",
                     borderRadius: "var(--radius-md)",
