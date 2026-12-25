@@ -339,7 +339,9 @@ class QuizBuilderService:
         else:
             stmt = _stmt(use_chapter=True, use_class=True, use_language=True, use_level_board=True)
             if mode == "practice":
-                stmt = stmt.order_by(func.random()).limit(min(300, max(question_count * 3, question_count + 10)))
+                stmt = stmt.order_by(func.random()).limit(
+                    min(300, max(question_count * 3, question_count + 10))
+                )
             candidates = list((await self.db.execute(stmt)).scalars().all())
             if candidates:
                 self.last_matched_scope = "exact" if (chapter_ids or concept_ids) else "any"
