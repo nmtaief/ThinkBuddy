@@ -15,9 +15,12 @@ Routing:
 - textbook_topic: everything else -> existing flow.
 
 Heading index dataset: core/chat/data/heading_index.json.gz.b64,
-generated deterministically from graph v6 by
-scripts/build_heading_index.py (4,751 heading groups, 67 books,
+generated deterministically from graph v11 by
+scripts/build_heading_index.py (4,787 heading groups, 71 books,
 definition/formula/types/example/exercise kinds, page ranges).
+Regenerate it whenever the graph's printed pages change: the v6
+index kept pre-offset-fix pages (Newton's third law cited p.89
+instead of the corrected p.85).
 """
 
 from __future__ import annotations
@@ -39,6 +42,14 @@ _CACHE: dict[str, Any] = {}
 # Latin-script question can find the Bangla heading/page.
 ALIASES: dict[str, list[str]] = {
     "coulomb": ["কুলম্ব", "কুলম্বের"],
+    "newton": ["নিউটন", "নিউটনের"],
+    "newtons": ["নিউটন", "নিউটনের"],
+    "first": ["প্রথম"],
+    "second": ["দ্বিতীয়"],
+    "third": ["তৃতীয়"],
+    "motion": ["গতি"],
+    "inertia": ["জড়তা"],
+    "momentum": ["ভরবেগ"],
     "photosynthesis": ["সালোকসংশ্লেষণ"],
     "pythagoras": ["পিথাগোরাস", "পিথাগোরাসের"],
     "gravity": ["মহাকর্ষ", "অভিকর্ষ"],
@@ -77,6 +88,11 @@ ALIASES: dict[str, list[str]] = {
     "acid": ["অম্ল", "এসিড"],
     "base": ["ক্ষার"],
     "salt": ["লবণ"],
+    "newtoner": ["নিউটনের"],
+    "prothom": ["প্রথম"],
+    "dwitiyo": ["দ্বিতীয়"],
+    "tritiyo": ["তৃতীয়"],
+    "sutro": ["সূত্র"],
     "saloksongshleshon": ["সালোকসংশ্লেষণ"],
     "kulomb": ["কুলম্ব", "কুলম্বের"],
     "pithagoras": ["পিথাগোরাস"],
@@ -282,7 +298,14 @@ def search_headings(
             {
                 **e,
                 "score": round(score, 2),
-                "strong": bool(score >= 8.0 and e.get("_coverage", 0) > 0.5 and _same_class),
+                # p<=0 entries (HSC shard has no printed page) are
+                # context only: never cite a page we do not know.
+                "strong": bool(
+                    score >= 8.0
+                    and e.get("_coverage", 0) > 0.5
+                    and _same_class
+                    and int(e.get("p") or 0) > 0
+                ),
             }
         )
     return out
@@ -294,7 +317,10 @@ def heading_hint_text(matches: list[dict[str, Any]]) -> str:
     if not strong:
         return ""
     parts = []
-    for m in strong[:2]:
+    # One location only, matching the single citation chip: a second
+    # strong heading (e.g. general Science for Newton's laws) made
+    # the model cite the wrong book/page.
+    for m in strong[:1]:
         pages = f"p.{m['p']}" + (f"-{m['pe']}" if m.get("pe") and m["pe"] != m["p"] else "")
         parts.append(
             f"Class {m.get('c')} {m.get('b')} chapter {m.get('ch')} "
