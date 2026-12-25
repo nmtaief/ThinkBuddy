@@ -156,6 +156,44 @@ _STOP = {
 }
 
 
+# Instruction/filler words a student adds around the concept ("with a
+# simple example", "I am class 9", "আমি নবম শ্রেণির ছাত্র"). They must not
+# dilute heading-match coverage: live 2026-12-25, "Explain Newton's
+# third law of motion with a simple example. I am class 9." scored the
+# exact Class 9 Physics Ch.3 p.85 heading at 28.5 but coverage was
+# 0.38, so Buddy answered with no citation.
+_COVERAGE_FILLER = {
+    "with",
+    "and",
+    "for",
+    "simple",
+    "simply",
+    "example",
+    "examples",
+    "class",
+    "student",
+    "please",
+    "give",
+    "show",
+    "using",
+    "use",
+    "আমি",
+    "আমার",
+    "ছাত্র",
+    "ছাত্রী",
+    "শ্রেণির",
+    "শ্রেণীতে",
+    "নবম",
+    "দশম",
+    "একটা",
+    "একটি",
+    "সহজ",
+    "উদাহরণ",
+    "দিয়ে",
+    "দিয়ে",
+}
+
+
 def classify_buddy_query(content: str, intent: Any = None) -> str:
     """Route a Buddy question: textbook_explicit | concept_general | textbook_topic."""
     text = (content or "").strip()
@@ -239,7 +277,7 @@ def search_headings(
     _orig = [
         t
         for t in re.findall(r"[0-9a-z\u0980-\u09ff]+", (query or "").lower())
-        if t not in _STOP and len(t) >= 3
+        if t not in _STOP and t not in _COVERAGE_FILLER and len(t) >= 3
     ]
     scored: list[tuple[float, dict[str, Any]]] = []
     for e in load_index().get("entries", []):
@@ -280,7 +318,9 @@ def search_headings(
         if subject and e.get("s") == subject:
             score += 1.5
         _coverage = len(_matched_orig) / len(_orig) if _orig else 0.0
-        scored.append((score, {**e, "_coverage": round(_coverage, 2)}))
+        scored.append(
+            (score, {**e, "_coverage": round(_coverage, 2), "_matched": len(_matched_orig)})
+        )
     scored.sort(key=lambda x: -x[0])
     out = []
     for score, e in scored[:limit]:
@@ -300,9 +340,20 @@ def search_headings(
                 "score": round(score, 2),
                 # p<=0 entries (HSC shard has no printed page) are
                 # context only: never cite a page we do not know.
+                # Strong: majority coverage, or a very high score with
+                # at least two distinct concept words matched (natural
+                # phrasing around a short heading, e.g. Newton's third
+                # law of motion -> heading "নিউটনের" p.85).
                 "strong": bool(
                     score >= 8.0
-                    and e.get("_coverage", 0) > 0.5
+                    and (
+                        e.get("_coverage", 0) > 0.5
+                        or (
+                            score >= 16.0
+                            and e.get("_matched", 0) >= 2
+                            and e.get("_coverage", 0) >= 0.25
+                        )
+                    )
                     and _same_class
                     and int(e.get("p") or 0) > 0
                 ),

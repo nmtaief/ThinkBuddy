@@ -58,6 +58,88 @@ def _email_provider_configured() -> bool:
     )
 
 
+def _reset_link(raw_token: str) -> str:
+    base = (os.environ.get("APP_BASE_URL") or "https://thinkbuddy-web.vercel.app").rstrip("/")
+    return f"{base}/reset-password?token={raw_token}"
+
+
+async def _send_password_reset_email(email: str, raw_token: str) -> bool:
+    """Actually deliver the reset link via the configured provider.
+
+    Before this, reset-request created a token row and returned
+    "a reset link has been sent" without sending anything, and the
+    email_verified gate excluded every email-registered account
+    (registration sets email_verified=False and there is no
+    verification flow), so forgot-password could never work even
+    with a provider configured. Returns False on any failure; the
+    caller still answers generically to avoid account enumeration.
+    """
+    link = _reset_link(raw_token)
+    subject = "ThinkBuddy password reset / পাসওয়ার্ড রিসেট"
+    text = (
+        "Reset your ThinkBuddy password (link valid 30 minutes):\n"
+        f"{link}\n\n"
+        "তোমার ThinkBuddy পাসওয়ার্ড রিসেট করো (লিংক ৩০ মিনিট বৈধ):\n"
+        f"{link}\n\n"
+        "If you did not request this, ignore this email."
+    )
+    sender = os.environ.get("EMAIL_FROM") or "ThinkBuddy <onboarding@resend.dev>"
+    try:
+        if os.environ.get("RESEND_API_KEY"):
+            import httpx
+
+            async with httpx.AsyncClient(timeout=15.0, trust_env=False) as client:
+                res = await client.post(
+                    "https://api.resend.com/emails",
+                    headers={"Authorization": f"Bearer {os.environ['RESEND_API_KEY']}"},
+                    json={"from": sender, "to": [email], "subject": subject, "text": text},
+                )
+            return res.status_code < 300
+        if os.environ.get("BREVO_API_KEY"):
+            import httpx
+
+            from_addr = sender.split("<")[-1].strip(" >") if "<" in sender else sender
+            async with httpx.AsyncClient(timeout=15.0, trust_env=False) as client:
+                res = await client.post(
+                    "https://api.brevo.com/v3/smtp/email",
+                    headers={"api-key": os.environ["BREVO_API_KEY"]},
+                    json={
+                        "sender": {"email": from_addr, "name": "ThinkBuddy"},
+                        "to": [{"email": email}],
+                        "subject": subject,
+                        "textContent": text,
+                    },
+                )
+            return res.status_code < 300
+        if os.environ.get("SMTP_HOST"):
+            import asyncio
+            import smtplib
+            from email.message import EmailMessage
+
+            def _smtp_send() -> None:
+                msg = EmailMessage()
+                msg["From"] = sender
+                msg["To"] = email
+                msg["Subject"] = subject
+                msg.set_content(text)
+                port = int(os.environ.get("SMTP_PORT") or "587")
+                with smtplib.SMTP(os.environ["SMTP_HOST"], port, timeout=15) as smtp:
+                    if port != 465:
+                        smtp.starttls()
+                    if os.environ.get("SMTP_USER"):
+                        smtp.login(
+                            os.environ["SMTP_USER"],
+                            os.environ.get("SMTP_PASSWORD") or "",
+                        )
+                    smtp.send_message(msg)
+
+            await asyncio.to_thread(_smtp_send)
+            return True
+    except Exception:
+        logger.exception("password_reset_email_send_failed")
+    return False
+
+
 async def _issue_session_tokens(
     db: AsyncSession,
     user: User,
@@ -328,7 +410,9 @@ async def request_password_reset(
         await db.execute(select(User).where(func.lower(User.email) == email))
     ).scalar_one_or_none()
 
-    if user is not None and not user.is_demo and user.email_verified:
+    # No email_verified gate: email registration never verifies, and
+    # possession of the mailbox (the token) is the proof. Demo excluded.
+    if user is not None and not user.is_demo and user.password_hash:
         raw_token = generate_secure_token(32)
         reset_row = PasswordResetToken(
             user_id=user.id,
@@ -338,9 +422,13 @@ async def request_password_reset(
         )
         db.add(reset_row)
         await db.commit()
-        logger.info("password_reset_requested", extra={"user_id": str(user.id)})
+        sent = await _send_password_reset_email(email, raw_token)
+        logger.info(
+            "password_reset_requested",
+            extra={"user_id": str(user.id), "email_sent": sent},
+        )
 
-    return {"message": "If an account with that verified email exists, a reset link has been sent."}
+    return {"message": "If an account with that email exists, a reset link has been sent."}
 
 
 @router.post("/auth/password/reset-confirm")
