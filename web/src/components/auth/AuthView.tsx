@@ -109,8 +109,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ lang, onToggleLang, onGoogle
     },
     {
       name: "Pro",
-      price: "৳147",
-      tag: L(lang, "Basic-এর ৩ গুণ · বেশি Buddy, বেশি প্র্যাকটিস", "3× Basic · more Buddy, more practice"),
+      price: "৳149",
+      tag: L(lang, "বেশি Buddy, বেশি প্র্যাকটিস", "More Buddy, more practice"),
       featured: true,
       points: [
         L(lang, "Basic-এর সবকিছু", "Everything in Basic"),
@@ -121,8 +121,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ lang, onToggleLang, onGoogle
     },
     {
       name: "Plus",
-      price: "৳441",
-      tag: L(lang, "Pro-এর ৩ গুণ · পরীক্ষা ও ভর্তির জন্য সর্বোচ্চ", "3× Pro · maximum for exams and admission"),
+      price: "৳499",
+      tag: L(lang, "পরীক্ষা ও ভর্তির জন্য সর্বোচ্চ", "Maximum for exams and admission"),
       points: [
         L(lang, "Pro-এর সবকিছু", "Everything in Pro"),
         L(lang, "Buddy ব্যবহারের সীমা আরও ৩ গুণ", "Another 3× Buddy usage limit"),
