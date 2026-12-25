@@ -3,21 +3,34 @@
 Root cause was get_loop referencing undefined `row` (500), so the home
 path fell back to a stale one-item local schedule.
 """
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from core.planner import study_loop as loop
+from core.planner.calendar_bd import study_minutes_for_day
 from core.planner.study_loop_router import _demo_sample_state, _is_thin_demo_state
+
+
+def _today() -> date:
+    # Demo state is built on the Dhaka date; use the same day here so
+    # the test does not drift when CI (UTC) and Dhaka disagree.
+    return datetime.now(ZoneInfo("Asia/Dhaka")).date()
 
 
 def test_demo_sample_routine_is_multi_session_cycle():
     state = _demo_sample_state()
-    routine = loop.build_routine(state, date.today(), days=7)
+    today = _today()
+    routine = loop.build_routine(state, today, days=7)
     tasks = routine[0]["tasks"]
+    # Daily budget grows +50% on Fri/Sat weekends and BD holidays
+    # (calendar_bd.study_minutes_for_day, e.g. 2026-12-25 -> 180),
+    # so the total must equal that day's budget, not a fixed 120.
+    expected = study_minutes_for_day(state, today)
     assert len(tasks) >= 6
     assert len({t["subject"] for t in tasks}) >= 3
     assert {t["kind"] for t in tasks} == {"study", "revision", "quiz"}
-    assert sum(t["minutes"] for t in tasks) == 120
-    assert max(t["minutes"] for t in tasks) < 120
+    assert sum(t["minutes"] for t in tasks) == expected
+    assert max(t["minutes"] for t in tasks) < expected
 
 
 def test_thin_demo_state_detected():
@@ -32,9 +45,10 @@ def test_single_topic_day_still_splits_into_sessions():
         "topics": [{"id": "t1", "subject": "বাংলা", "title": "গদ্য",
                     "mark": "shaky", "score": 45, "answered": 0}],
     }
-    tasks = loop.build_routine(state, date.today(), days=1)[0]["tasks"]
+    today = _today()
+    tasks = loop.build_routine(state, today, days=1)[0]["tasks"]
     assert len(tasks) >= 4
-    assert sum(t["minutes"] for t in tasks) == 120
+    assert sum(t["minutes"] for t in tasks) == study_minutes_for_day(state, today)
 
 
 def test_routine_sequence_study_then_its_quiz():
@@ -72,9 +86,11 @@ def test_routine_sequence_study_then_its_quiz():
 
 
 def test_demo_routine_paired_sequence():
-    routine = loop.build_routine(_demo_sample_state(), date.today(), days=1)
+    state = _demo_sample_state()
+    today = _today()
+    routine = loop.build_routine(state, today, days=1)
     tasks = routine[0]["tasks"]
-    assert sum(t["minutes"] for t in tasks) == 120
+    assert sum(t["minutes"] for t in tasks) == study_minutes_for_day(state, today)
     for i, t in enumerate(tasks):
         if t["kind"] == "quiz":
             assert tasks[i - 1]["kind"] == "study"
