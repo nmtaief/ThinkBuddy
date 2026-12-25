@@ -311,9 +311,7 @@ class QuizBuilderService:
                 # (dedupe headroom), random order preserved.
                 _need = max(1, question_count - len(candidates))
                 stmt = (
-                    _stmt(**kw)
-                    .order_by(func.random())
-                    .limit(min(300, max(_need * 3, _need + 10)))
+                    _stmt(**kw).order_by(func.random()).limit(min(300, max(_need * 3, _need + 10)))
                 )
                 _before = len(candidates)
                 for q in (await self.db.execute(stmt)).scalars().all():
