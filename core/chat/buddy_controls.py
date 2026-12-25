@@ -15,7 +15,7 @@ from typing import Any
 
 DEFAULT_CONTROLS: dict[str, Any] = {
     "buddy_enabled": True,
-    "rate_limit_enabled": True,
+    "rate_limit_enabled": False,  # off for now (2026-12-25); admin can re-enable instantly at ৳5
     "monthly_limit_bdt": 5.0,
     "demo_limit_bdt": 15.0,
     "exploit_guard_enabled": True,
