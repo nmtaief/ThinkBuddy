@@ -367,7 +367,11 @@ class QuizService:
 
             attempt.state = "active"
             attempt.started_at = now
-            attempt.deadline_at = now + timedelta(seconds=max(quiz.time_limit_s, 3600) if quiz.mode == "practice" else quiz.time_limit_s)
+            attempt.deadline_at = now + timedelta(
+                seconds=max(quiz.time_limit_s, 3600)
+                if quiz.mode == "practice"
+                else quiz.time_limit_s
+            )
             attempt.integrity_score = init_integrity_score
             attempt.unverified_device = is_unverified
             attempt.nonce_hash = None  # Single-use nonce consumed upon activation
@@ -451,7 +455,9 @@ class QuizService:
                 init_event_type = "unverified_device_attestation"
                 is_unverified_device = True
 
-        deadline = now + timedelta(seconds=max(quiz.time_limit_s, 3600) if quiz.mode == "practice" else quiz.time_limit_s)
+        deadline = now + timedelta(
+            seconds=max(quiz.time_limit_s, 3600) if quiz.mode == "practice" else quiz.time_limit_s
+        )
         attempt_token = f"att_{secrets.token_hex(24)}"
 
         attempt = QuizAttempt(

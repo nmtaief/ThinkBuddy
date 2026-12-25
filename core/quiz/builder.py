@@ -304,11 +304,7 @@ class QuizBuilderService:
                 # Chapter named and chapter tiers found questions: never
                 # dilute with other chapters of the subject (audit:
                 # মুনাফা quiz had km/miles, circle, ages). Serve fewer.
-                if (
-                    candidates
-                    and chapter_name
-                    and scope.startswith(("subject", "class"))
-                ):
+                if candidates and chapter_name and scope.startswith(("subject", "class")):
                     break
                 stmt = _stmt(**kw).order_by(func.random()).limit(300)
                 _before = len(candidates)

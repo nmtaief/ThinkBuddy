@@ -36,9 +36,7 @@ _QUESTION_CORRECTIONS = {
         "options": ["42", "47", "48.6", "49"],
         "correct_index": 2,
     },
-    "benqa-c8-math-bn-4bb749d8": {
-        "stem": "12 সে.মি. ব্যাসের বৃত্তের পরিধি কত? (π = 3.14)"
-    },
+    "benqa-c8-math-bn-4bb749d8": {"stem": "12 সে.মি. ব্যাসের বৃত্তের পরিধি কত? (π = 3.14)"},
     "benqa-c8-math-bn-32011b68": {
         "stem": "একটি সমবৃত্তভূমিক বেলনের ব্যাসার্ধ 4 সে.মি. এবং উচ্চতা 6 সে.মি.। বেলনটির সমগ্র পৃষ্ঠের ক্ষেত্রফল কত? (π = 3.14)"
     },
@@ -54,23 +52,26 @@ async def apply_question_corrections(db: AsyncSession) -> None:
     if "question-corrections-v1" in _seeded:
         return
     rows = (
-        await db.execute(
-            select(Question).where(
-                Question.rubric["source_id"].astext.in_(list(_QUESTION_CORRECTIONS))
+        (
+            await db.execute(
+                select(Question).where(
+                    Question.rubric["source_id"].astext.in_(list(_QUESTION_CORRECTIONS))
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     for q in rows:
         fix = _QUESTION_CORRECTIONS.get(str((q.rubric or {}).get("source_id"))) or {}
         if fix.get("stem"):
             q.stem = {"text": fix["stem"]}
         if fix.get("options"):
-            q.options = [
-                {"id": f"opt_{j}", "text": t} for j, t in enumerate(fix["options"])
-            ]
+            q.options = [{"id": f"opt_{j}", "text": t} for j, t in enumerate(fix["options"])]
     if rows:
         await db.flush()
     _seeded.add("question-corrections-v1")
+
 
 # (concept, language, stem, options, correct_index, explanation)
 _BANK: list[tuple[str, str, str, list[str], int, str]] = [
