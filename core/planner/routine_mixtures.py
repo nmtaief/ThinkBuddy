@@ -204,7 +204,7 @@ def _candidate(
                         score -= 4.0
                 if not _order and k == _prev:
                     score -= 18.0  # don't open two days with same subject
-                return score
+                return float(score)
 
             nxt = max(remaining, key=desirability)
             remaining.remove(nxt)

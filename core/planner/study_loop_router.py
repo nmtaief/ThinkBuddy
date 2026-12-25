@@ -245,7 +245,9 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
     ]
     due_topics.sort(key=lambda t: str(t.get("revision_due")))
     # Homework target: weakest measured chapter first, else first gap.
-    homework_target = (weak_topics or gap_topics or [None])[0]
+    homework_target: dict[str, Any] | None = (
+        weak_topics[0] if weak_topics else gap_topics[0] if gap_topics else None
+    )
     insights = {
         "weak_topics": weak_topics[:10],
         "gap_topics": gap_topics[:10],
