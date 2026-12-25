@@ -1,13 +1,17 @@
-"""Build heading/definition index dataset from graph v6 export.
+"""Build heading/definition index dataset from a graph export.
 
-Usage: python scripts/build_heading_index.py <graph-export-core-v6.json> [out.b64]
+Usage: python scripts/build_heading_index.py <graph-export-core-v11.json> [out.b64]
 Deterministic, 0 AI tokens. Groups body chunks by book/chapter/subsection
 heading, tags definition/formula/types/example/exercise kinds, records
 printed-page ranges and salient keywords (named-law terms first).
+
+Regenerate whenever the graph's printed pages change. The index built
+from graph v6 kept pre-offset-fix pages, so general-concept citations
+were wrong by several pages (Newton's third law p.89 instead of p.85).
 """
 import json, re, gzip, base64, collections, pathlib
 import sys
-SRC=sys.argv[1] if len(sys.argv)>1 else 'graph-export-core-v6.json'
+SRC=sys.argv[1] if len(sys.argv)>1 else 'graph-export-core-v11.json'
 OUT=sys.argv[2] if len(sys.argv)>2 else 'core/chat/data/heading_index.json.gz.b64'
 d=json.load(open(SRC))
 def p(n,k):
@@ -18,6 +22,17 @@ DEF=re.compile(r'সংজ্ঞা|কাকে বলে|বলা হয়|�
 TYPES=re.compile(r'প্রকারভেদ|প্রকার|types of|শ্রেণিবিভাগ|ভাগ করা',re.I)
 FORM=re.compile(r'সূত্র|formula',re.I)
 formula_chunks=set(p(n,'chunk_id') for n in d['nodes'] if n['type']=='Formula')
+# Graph v8+ chunk text starts "[book p.N] page<spelled> page <words> ..."
+# (alpha-safe page tokens for the audit tokenizer). Strip that prefix so
+# page/class/number words never pollute keywords or kind detection.
+_NUMWORDS=set('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand'.split())
+def clean_text(text):
+    text=re.sub(r'^\[[^\]]*\]\s*','',text)
+    text=re.sub(r'^page[a-z]+\s+page\s+','',text)
+    words=text.split(' ')
+    while words and words[0].lower() in _NUMWORDS:
+        words.pop(0)
+    return ' '.join(words)
 groups={}
 for n in d['nodes']:
     if n['type']!='Chunk': continue
@@ -39,7 +54,7 @@ for n in d['nodes']:
     g['_n']+=1
     if page:
         g['p']=min(g['p'] or page,page); g['pe']=max(g['pe'],page)
-    text=p(n,'text')
+    text=clean_text(p(n,'text'))
     if DEF.search(text): g['k'].add('definition')
     if TYPES.search(text): g['k'].add('types')
     if FORM.search(text) or p(n,'chunk_id') in formula_chunks: g['k'].add('formula')
@@ -60,7 +75,7 @@ for g in groups.values():
     entries.append({'b':g['b'],'bk':g['bk'],'c':g['c'],'s':g['s'],'ch':g['ch'],'ct':g['ct'],'h':g['h'],
                     'p':g['p'],'pe':g['pe'],'k':sorted(g['k']),'kw':kw,'cid':g['cid'],'n':g['_n']})
 entries.sort(key=lambda e:(e['c'],e['s'],e['bk'],str(e['ch']),e['p']))
-meta={'version':1,'source':'graph-export-core-v6','entries':len(entries),
+meta={'version':2,'source':pathlib.Path(SRC).stem,'entries':len(entries),
  'books':len(set(e['bk'] for e in entries)),
  'by_class':dict(sorted(collections.Counter(str(e['c']) for e in entries).items())),
  'by_subject':dict(sorted(collections.Counter(e['s'] for e in entries).items())),
