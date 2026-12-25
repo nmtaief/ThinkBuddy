@@ -230,6 +230,8 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
             "status": t.get("status"),
             "mark": t.get("mark"),
             "revision_due": t.get("revision_due"),
+            "score_delta": t.get("score_delta"),
+            "homework_due": t.get("homework_due"),
         }
 
     weak_topics = [_brief(t) for t in topics if t.get("status") == "weak"]
@@ -248,7 +250,20 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
     homework_target: dict[str, Any] | None = (
         weak_topics[0] if weak_topics else gap_topics[0] if gap_topics else None
     )
+    scored_topics = [t for t in topics if int(t.get("answered") or 0) > 0]
+    # Progress = quality, signed: overall is the mean measured topic
+    # score; delta is the mean signed change from the latest attempts,
+    # so weak work shows negative and strong work shows positive.
+    overall_quality = (
+        round(sum(float(t.get("score") or 0) for t in scored_topics) / len(scored_topics), 1)
+        if scored_topics
+        else None
+    )
+    deltas = [float(t["score_delta"]) for t in scored_topics if t.get("score_delta") is not None]
     insights = {
+        "overall_quality": overall_quality,
+        "quality_delta": round(sum(deltas) / len(deltas), 1) if deltas else None,
+        "homework_due": [_brief(t) for t in topics if t.get("homework_due")][:10],
         "weak_topics": weak_topics[:10],
         "gap_topics": gap_topics[:10],
         "revision_due": due_topics[:20],
@@ -365,6 +380,10 @@ async def put_setup(
                 "last_attempt_date": prev.get("last_attempt_date"),
                 "last_attempt_score": prev.get("last_attempt_score"),
                 "last_attempt_kind": prev.get("last_attempt_kind"),
+                "previous_score": prev.get("previous_score"),
+                "score_delta": prev.get("score_delta"),
+                "homework_due": prev.get("homework_due"),
+                "homework_reason": prev.get("homework_reason"),
                 "status": prev.get("status"),
                 "chapter_id": t.chapter_id or prev.get("chapter_id"),
                 "concept_id": t.concept_id or prev.get("concept_id"),
@@ -644,7 +663,7 @@ async def post_studied(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> dict[str, Any]:
-    """Mark studied -> revision scheduled +1/+3/+7/+16, routine rebuilt."""
+    """Mark studied -> revision scheduled +7/+16/+30/+45, routine rebuilt."""
     await _guard(current_user, student_id, db)
     row = await _settings(db, student_id)
     state = _state(row)

@@ -275,7 +275,7 @@ def calculate_study_and_revision_dataset(
         sub_weak_min = max(0, daily_sub_total - sub_study_min - sub_rev_min)
 
         # Spaced repetition Leitner box intervals
-        box_intervals = [1, 3, 7, 16]
+        box_intervals = [7, 16, 30, 45]
         total_sub_hours = round((daily_sub_total * days_remaining) / 60.0, 1)
 
         alloc = SubjectTimeAllocation(

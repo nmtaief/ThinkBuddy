@@ -5,10 +5,9 @@ Physics. The student's own selected syllabus subjects (study-loop
 topics) are authoritative; without a setup, the group subject map for
 their class applies. Class 6-8 is general (no group split).
 
-Quick Revision / Study Notes ordering basis, strongest first:
-  revision due (spaced ladder) > studied today > studied yesterday /
-  yesterday's routine > today's routine > upcoming routine (7 days)
-  > shaky topics > rest of the student's own subjects.
+Study Notes ordering: revision due > studied today/yesterday >
+  routine > shaky. Quick Revision (revision_only): full revision
+  only 7+ days after studying; already-studied = light revision.
 Nothing outside the student's subjects is ever used as filler.
 """
 
@@ -111,7 +110,9 @@ def subject_allowed(subject: Any, allowed: set[str] | None) -> bool:
     return any(slug == a or slug.startswith(a + "_") or a.startswith(slug + "_") for a in allowed)
 
 
-def routine_targets(state: dict[str, Any] | None, today: date) -> list[dict[str, Any]]:
+def routine_targets(
+    state: dict[str, Any] | None, today: date, revision_only: bool = False
+) -> list[dict[str, Any]]:
     """Ordered match targets with basis + weight (strongest first)."""
     if not state:
         return []
@@ -126,7 +127,15 @@ def routine_targets(state: dict[str, Any] | None, today: date) -> list[dict[str,
     for t in topics:
         due = t.get("revision_due")
         if due and date.fromisoformat(str(due)) <= today:
+            if revision_only and not loop.revision_full_eligible(t, today):
+                continue
             add(t, "revision_due", 100)
+    if revision_only:
+        # Already studied before the 7-day mark: light revision only.
+        for t in topics:
+            if loop.already_studied(t) and not loop.revision_full_eligible(t, today):
+                add(t, "already_studied_light", 60)
+        return targets
     for t in topics:
         if str(t.get("last_studied") or "") == today.isoformat():
             add(t, "studied_today", 95)
@@ -208,10 +217,14 @@ def match_score(
 
 
 def order_personalized(
-    items: list[dict[str, Any]], state: dict[str, Any] | None, class_level: int | None, today: date
+    items: list[dict[str, Any]],
+    state: dict[str, Any] | None,
+    class_level: int | None,
+    today: date,
+    revision_only: bool = False,
 ) -> list[dict[str, Any]]:
     """Attach _match_score/_basis and sort strongest basis first."""
-    targets = routine_targets(state, today)
+    targets = routine_targets(state, today, revision_only=revision_only)
     if not targets:
         return items
     # Bucket targets by subject so big note lists stay fast.

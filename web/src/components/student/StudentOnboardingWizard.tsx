@@ -1769,7 +1769,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                   {fmtNum(lang, s.daily_total_minutes)} {L(lang, "মি", "min")}
                                 </td>
                                 <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                                  {fmtNum(lang, (s.revision_box_interval_days || [1, 3, 7, 16]).join("-"))} {L(lang, "দিন", "days")}
+                                  {fmtNum(lang, (s.revision_box_interval_days || [7, 16, 30, 45]).join("-"))} {L(lang, "দিন", "days")}
                                 </td>
                               </tr>
                             );

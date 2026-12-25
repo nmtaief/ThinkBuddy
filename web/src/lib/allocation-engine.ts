@@ -14,6 +14,7 @@ export interface DayScheduleItem {
   study_minutes: number;
   revision_minutes: number;
   quiz_minutes?: number;
+  homework_minutes?: number;
   is_weak?: boolean;
   is_focus?: boolean;
   load?: string;
@@ -32,6 +33,7 @@ export interface DayPlan {
   daily_study_minutes: number;
   daily_revision_minutes: number;
   daily_quiz_minutes?: number;
+  daily_homework_minutes?: number;
   items: DayScheduleItem[];
 }
 
@@ -165,7 +167,7 @@ export function computeClientAllocation(params: {
       daily_total_minutes: dailyTotal,
       total_estimated_hours_to_exam: Math.round(((dailyTotal * daysRemaining) / 60) * 10) / 10,
       recommended_sessions_per_week: 7,
-      revision_box_interval_days: [1, 3, 7, 16],
+      revision_box_interval_days: [7, 16, 30, 45],
       sessions_per_week: 7,
       session_duration_minutes: dailyTotal,
       days_schedule_label: "প্রতিদিন (রোজ)",

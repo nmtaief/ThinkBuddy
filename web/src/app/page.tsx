@@ -172,7 +172,7 @@ async function withStudyLoopTasks(td:any, sid:string){
     const res=await fetch(`/api/proxy/students/${sid}/study-loop`,{credentials:"same-origin"});
     if(!res.ok) return td; const json=await res.json(); storeLoopPayload(json); const day=json?.routine?.[0];
     if(!day?.tasks?.length) return td;
-    const tasks=day.tasks.map((t:any,i:number)=>enrichStudyTaskWithCurriculumData({id:`loop_${t.kind}_${t.topic_id}_${i}`,subject:t.subject,title:`${t.subject} — ${t.title}`,task_type:t.kind==="revision"?"revision":t.kind==="quiz"?"quiz":"study",estimated_minutes:t.minutes,status:"pending",guidelines:t.reason} as StudyTask));
+    const tasks=day.tasks.map((t:any,i:number)=>enrichStudyTaskWithCurriculumData({id:`loop_${t.kind}_${t.topic_id}_${i}`,subject:t.subject,title:`${t.subject} — ${t.title}`,task_type:t.kind==="revision"?"revision":t.kind==="quiz"?"quiz":t.kind==="homework"?"homework":"study",estimated_minutes:t.minutes,status:"pending",guidelines:t.reason} as StudyTask));
     return {...td,tasks,tasks_total_count:tasks.length,tasks_completed_count:0,remaining_minutes:tasks.reduce((a:number,t:any)=>a+(t.estimated_minutes||0),0),exam_countdown: syncedExamCountdown().exam_date ? syncedExamCountdown() : td.exam_countdown};
   }catch{return td;}
 }
@@ -588,7 +588,7 @@ export default function Home() {
 
   const handleToggleTask = async (taskId: string, newStatus: "completed" | "pending") => {
     // Routine tasks from topic scores: completing one records "studied",
-    // which advances the 1/3/7/16 revision ladder and rebuilds the routine.
+    // which advances the 7/16/30/45 revision ladder and rebuilds the routine.
     if (taskId.startsWith("loop_") && user) {
       if (newStatus !== "completed") return; // no backend undo; never PATCH synthetic id
       const rest = taskId.slice(5).replace(/_\d+$/, "");

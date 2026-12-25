@@ -587,12 +587,15 @@ async def written_questions(
 
     _FORMAT_GROUPS: dict[str, tuple[list[str], list[str]]] = {
         # requested -> (exact formats, disclosed top-up formats).
-        # creative_part (CQ) is exact-only: serving broad/homework as
-        # CQ was the audit bug -- real CQ or an honest empty result.
+        # creative_part (CQ) exact first; subjects with no exact CQ in
+        # the bank (Accounting/Civics, live 2026-12-25) top up from
+        # same subject+class homework/broad/short, disclosed via
+        # matched_scope/formats_served + exact_total -- never empty
+        # Practice, never another subject/class.
         "short": (["short", "short_answer"], ["numerical"]),
         "homework": (["homework"], ["creative_part", "broad"]),
-        "creative_part": (["creative_part"], []),
-        "cq": (["creative_part"], []),
+        "creative_part": (["creative_part"], ["homework", "broad", "short", "short_answer"]),
+        "cq": (["creative_part"], ["homework", "broad", "short", "short_answer"]),
         "broad": (["broad"], ["creative_part", "homework"]),
         "numerical": (["numerical"], ["short_answer", "short"]),
     }

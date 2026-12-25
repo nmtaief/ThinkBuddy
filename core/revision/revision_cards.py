@@ -281,10 +281,16 @@ async def revision_cards_daily(
             today,
             allowed=allowed,
         )
-        ordered = order_personalized(pool, state, effective_class, today)
+        ordered = order_personalized(pool, state, effective_class, today, revision_only=True)
+        # Revision gate: only due (7+ days studied) or already-studied
+        # light cards; light deck is capped small. New material gets
+        # no revision cards yet (honest empty, study first).
+        eligible = [c for c in ordered if c.get("_basis")]
+        has_full = any(c.get("_basis") == "revision_due" for c in eligible)
+        deck_limit = limit if has_full else min(limit, 6)
         items = [
             {**c, "basis": c.get("_basis"), "match_score": c.get("_match_score", 0)}
-            for c in _mixed_deck(ordered, limit)
+            for c in _mixed_deck(eligible, deck_limit)
         ]
         for c in items:
             c.pop("_basis", None)
@@ -513,13 +519,13 @@ def nudge_topic(topic: dict[str, Any], action: str, today: date) -> dict[str, An
             step = int(t.get("revision_step") or 0) + 1
             t["revision_step"] = step
             t["revision_due"] = next_revision_date(today, step).isoformat()
-    else:  # shaky: mark weak, revise again tomorrow (keep earlier overdue)
+    else:  # shaky: mark weak; revision only after 7 days (keep overdue)
         t["score"] = round(clamp(score + SHAKY_SCORE_NUDGE), 1)
         t["mark"] = "shaky"
         t["revision_step"] = 0
-        tomorrow = (today + timedelta(days=1)).isoformat()
+        in_seven = (today + timedelta(days=7)).isoformat()
         due = str(t.get("revision_due") or "")
-        t["revision_due"] = due if due and due < tomorrow else tomorrow
+        t["revision_due"] = due if due and due <= today.isoformat() else in_seven
     t["last_card_action"] = action
     t["last_card_action_date"] = today.isoformat()
     return t
