@@ -11,6 +11,11 @@ export interface EndpointRule {
 // Permitted upstream endpoint patterns strictly anchored with explicit methods allowed
 export const ALLOWED_ENDPOINT_RULES: EndpointRule[] = [
   { name: "client_config", pattern: /^client\/config$/, methods: ["GET"] },
+  // Forgot-password: the login form calls these while signed out.
+  // They were missing, so the link always got 403 ENDPOINT_NOT_ALLOWED
+  // and never reached the backend (live 2026-12-25).
+  { name: "password_reset_request", pattern: /^auth\/password\/reset-request$/, methods: ["POST"] },
+  { name: "password_reset_confirm", pattern: /^auth\/password\/reset-confirm$/, methods: ["POST"] },
   { name: "quiz_attempts", pattern: /^quizzes\/[^/]+\/attempts$/, methods: ["POST"] },
   { name: "student_quizzes", pattern: /^students\/[^/]+\/quizzes$/, methods: ["POST"] },
   { name: "attempt_answer", pattern: /^attempts\/[^/]+\/items\/[^/]+\/answer$/, methods: ["POST"] },
@@ -155,7 +160,12 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
   // No session: never forward unauthenticated (upstream replies with the
   // raw "Valid Bearer token is required" shown to students). Friendly 401
   // lets the client send the user back to login.
-  if (!session?.accessToken && endpoint !== "client/config" && endpoint !== "curriculum/subjects") {
+  const publicEndpoint =
+    endpoint === "client/config" ||
+    endpoint === "curriculum/subjects" ||
+    endpoint === "auth/password/reset-request" ||
+    endpoint === "auth/password/reset-confirm";
+  if (!session?.accessToken && !publicEndpoint) {
     return NextResponse.json(
       { error: { code: "SESSION_EXPIRED", message: "Your session expired. Please log in again." } },
       { status: 401 }
@@ -194,7 +204,7 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
       );
     }
 
-    if (session) {
+    if (session && !publicEndpoint) {
       const csrfHeader = req.headers.get(CSRF_HEADER_NAME);
       if (!csrfHeader || csrfHeader !== session.csrfToken) {
         return NextResponse.json(

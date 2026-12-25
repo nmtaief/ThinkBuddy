@@ -80,6 +80,20 @@ def test_newton_third_law_cites_corrected_page():
     assert heading_hint_text(younger) == ""
 
 
+def test_newton_natural_phrasing_still_cites():
+    # Live 2026-12-25 batch-C verify: filler around the concept
+    # ("with a simple example. I am class 9.") diluted coverage to
+    # 0.38 and Buddy answered uncited despite the exact p.85 heading
+    # scoring 28.5. Natural student phrasing must cite.
+    for q in [
+        "Explain Newton's third law of motion with a simple example. I am class 9.",
+        "নিউটনের তৃতীয় সূত্রটা বুঝিয়ে দাও, আমি নবম শ্রেণির ছাত্র।",
+    ]:
+        matches = search_headings(q, class_level=9)
+        assert matches and matches[0]["strong"], q
+        assert matches[0]["s"] == "physics" and matches[0]["p"] == 85, q
+
+
 def test_no_false_strong_match():
     matches = search_headings("capital of France", class_level=8)
     assert not any(m["strong"] for m in matches)
