@@ -2423,3 +2423,10 @@ html{scroll-padding-top:88px}
 .tb-night :focus-visible{outline:3px solid #9fe8bb;outline-offset:3px}
 @media(max-width:820px){.tb-night-nav nav{display:none}.tb-night-tonight,.tb-night-screens{grid-template-columns:1fr}.tb-night-stats{grid-template-columns:1fr 1fr}.tb-night-rows{grid-template-columns:1fr}.tb-night-hero{padding-top:36px}}
 @media(max-width:440px){.tb-night .tb-poster-lang span{display:none}.tb-night-brand{font-size:19px}}
+
+/* Separate /login page + landing Start/Login CTA (2026-12-25) */
+.tb-night-start{text-align:center}
+.tb-login-page{min-height:100dvh}
+.tb-login-main{max-width:480px;margin:0 auto;padding:36px 0 72px}
+.tb-login-main .tb-login-card{width:100%;box-sizing:border-box}
+@media(max-width:520px){.tb-login-main{padding:20px 0 56px}.tb-night-nav .tb-night-btn{padding:11px 16px}}
