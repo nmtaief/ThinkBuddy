@@ -232,7 +232,12 @@ async def send_chat_message(
     await orchestrator.assert_no_active_assessed_quiz(current_user.id)
     await orchestrator.check_quota(current_user.id)
 
-    # Resolve student profile to enforce class_level, medium, and subject scoping
+    # Resolve student profile to enforce class_level, medium, and subject scoping.
+    # Class source order (user bug 2026-12-25: set Class 9-10 in setup,
+    # Buddy still answered Class 8): the study-loop setup the student
+    # just saved wins, then the user row, then the family profile.
+    # Reading only StudentProfile left Buddy on the stale register-time
+    # class whenever setup updated the other two stores.
     student_profile = None
     try:
         from core.families.models import StudentProfile
@@ -240,11 +245,27 @@ async def send_chat_message(
         stmt = select(StudentProfile).where(StudentProfile.user_id == current_user.id)
         res = await db.execute(stmt)
         prof = res.scalar_one_or_none()
-        if prof:
+        loop_class = None
+        loop_group = None
+        try:
+            from core.revision.personalization import load_state
+
+            _state = await load_state(db, current_user.id)
+            if _state:
+                loop_class = _state.get("class_level")
+                loop_group = _state.get("group")
+        except Exception:
+            await db.rollback()
+        effective_class = (
+            loop_class
+            or getattr(current_user, "class_level", None)
+            or (prof.class_level if prof else None)
+        )
+        if prof or effective_class:
             student_profile = {
-                "class_level": prof.class_level,
-                "medium": prof.medium,
-                "group": prof.group,
+                "class_level": effective_class,
+                "medium": prof.medium if prof else "bn",
+                "group": loop_group or (prof.group if prof else None),
             }
     except Exception as exc:
         logger.warning("Error fetching student profile for chat turn: %s", exc)

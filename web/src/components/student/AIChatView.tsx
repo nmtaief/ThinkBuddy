@@ -153,9 +153,17 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass, isDe
   }, []);
 
   useEffect(() => {
-    if (initialClass && initialClass >= 6 && initialClass <= 13 && !classTouchedRef.current) {
+    if (classTouchedRef.current) return;
+    if (initialClass && initialClass >= 6 && initialClass <= 13) {
       setSelectedClass(initialClass);
+      return;
     }
+    // Session user may lack class_level (register-time snapshot);
+    // the saved setup class wins over the hard Class 8 default.
+    try {
+      const saved = parseInt(localStorage.getItem("tb_class_level") || "", 10);
+      if (saved >= 6 && saved <= 13) setSelectedClass(saved);
+    } catch {}
   }, [initialClass]);
 
 

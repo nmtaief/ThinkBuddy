@@ -138,6 +138,11 @@ def daily_cards(
         except Exception as _exc:
             logging.getLogger(__name__).debug("suppressed: %s", _exc)
     pool = _filter(base, class_level, subject, None, None)
+    if class_level == 10:
+        # SSC books are Class 9-10 combined: a Class 10 student must
+        # revise the Class 9 chapters too, not only the thin Class 10
+        # slice of the dataset.
+        pool = pool + _filter(base, 9, subject, None, None)
     if allowed is not None:
         from core.revision.personalization import subject_allowed
 
@@ -162,6 +167,48 @@ def daily_cards(
                 picked.append(by_subject[slug].pop(0))
             if not by_subject[slug]:
                 del by_subject[slug]
+    return picked
+
+
+def _mixed_deck(ordered: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    """Subject-mixed Quick Revision deck from personalized order.
+
+    Personalized sorting alone stacked the deck with near-duplicate
+    cards from the same chapter/subject (user: Quick Revision panel
+    not right). Round-robin by subject, one card per chapter first,
+    keeping each subject's strongest card first; fill from the rest
+    only when the mixed pass cannot reach the limit."""
+    by_subject: dict[str, list[dict[str, Any]]] = collections.defaultdict(list)
+    for c in ordered:
+        by_subject[str(c.get("subject") or "")].append(c)
+    picked: list[dict[str, Any]] = []
+    seen_chapters: set[tuple[str, str]] = set()
+    # Subjects ordered by their strongest card (personalized order).
+    subject_order = list(by_subject.keys())
+    while len(picked) < limit:
+        progressed = False
+        for slug in subject_order:
+            if len(picked) >= limit:
+                break
+            queue = by_subject[slug]
+            while queue:
+                card = queue.pop(0)
+                chapter_key = (slug, str(card.get("chapter") or card.get("topic") or ""))
+                if chapter_key in seen_chapters:
+                    continue
+                seen_chapters.add(chapter_key)
+                picked.append(card)
+                progressed = True
+                break
+        if not progressed:
+            break
+    if len(picked) < limit:
+        picked_ids = {c.get("id") for c in picked}
+        for c in ordered:
+            if len(picked) >= limit:
+                break
+            if c.get("id") not in picked_ids:
+                picked.append(c)
     return picked
 
 
@@ -237,7 +284,7 @@ async def revision_cards_daily(
         ordered = order_personalized(pool, state, effective_class, today)
         items = [
             {**c, "basis": c.get("_basis"), "match_score": c.get("_match_score", 0)}
-            for c in ordered[:limit]
+            for c in _mixed_deck(ordered, limit)
         ]
         for c in items:
             c.pop("_basis", None)

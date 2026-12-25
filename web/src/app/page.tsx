@@ -327,6 +327,18 @@ export default function Home() {
 
   useEffect(() => {
     const syncExam = () => {
+      // Class sync (user bug 2026-12-25): setup saved Class 9-10 but
+      // the session user still carried the register-time class, so
+      // Buddy/Revision/Practice kept answering Class 8. The wizard
+      // mirrors the saved class to tb_class_level; adopt it live.
+      try {
+        const savedClass = parseInt(localStorage.getItem("tb_class_level") || "", 10);
+        if (savedClass >= 6 && savedClass <= 13) {
+          setUser((u) => (u && u.role === "student" && !u.is_demo && u.class_level !== savedClass
+            ? { ...u, class_level: savedClass, onboarding_completed: true }
+            : u));
+        }
+      } catch {}
       setTodayData((td:any)=> td ? {...td, exam_countdown: syncedExamCountdown().exam_date ? syncedExamCountdown() : td.exam_countdown} : td);
       if (user?.role === "student") {
         const sid = user.student_id || user.id;
@@ -743,6 +755,10 @@ export default function Home() {
                         try {
                           localStorage.setItem(`tb_setup_seen_${user.student_id || user.id}`, "1");
                           localStorage.setItem("tb_student_onboarding_done", "true");
+                          const savedClass = parseInt(localStorage.getItem("tb_class_level") || "", 10);
+                          if (savedClass >= 6 && savedClass <= 13) {
+                            setUser((u) => (u ? { ...u, class_level: savedClass, onboarding_completed: true } : u));
+                          }
                         } catch {}
                         setShowSetup(false);
                         setCurrentTab("today");
@@ -772,7 +788,7 @@ export default function Home() {
               )}
               {currentTab === "practice" && (
                 <PracticeView key={practiceMode} lang={lang} config={config}
-                  studentId={user.student_id || user.id} initialMode={practiceMode} />
+                  studentId={user.student_id || user.id} classLevel={user.class_level} initialMode={practiceMode} />
               )}
               {currentTab === "chat" && (user.is_demo ? (
                 <section className="app-card" style={{ maxWidth: 560, margin: "48px auto", padding: 32, textAlign: "center" }}>

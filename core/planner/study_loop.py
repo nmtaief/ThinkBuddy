@@ -152,6 +152,31 @@ def _task(t: dict[str, Any], kind: str, mins: int, day: date, focus: list[str]) 
     }
 
 
+def _subject_key(t: dict[str, Any]) -> str:
+    return str(t.get("subject_slug") or t.get("subject") or "")
+
+
+def _current_per_subject(
+    topics: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """One current chapter per subject, in syllabus order.
+
+    Topics arrive in catalog (chapter) order. A subject's current
+    chapter is its earliest unfinished one; later chapters of the same
+    subject never enter the routine until the current one is studied /
+    measured strong, so Physics ch.1, Motion and Force can no longer
+    run in parallel in the same week (user bug 2026-12-25)."""
+    seen: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for t in topics:
+        key = _subject_key(t)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(t)
+    return out
+
+
 def _pick(
     topics: list[dict[str, Any]],
     minutes: int,
@@ -161,35 +186,65 @@ def _pick(
     used: set[str],
     per_task: int = 25,
     scheduled: dict[str, int] | None = None,
+    subject_days: dict[str, int] | None = None,
+    avoid_subjects: set[str] | None = None,
+    exclude_ids: set[str] | None = None,
 ) -> list[dict[str, Any]]:
-    tasks, left = [], minutes
-    ranked = sorted(
-        topics,
-        key=lambda t: (
-            -(priority(t, today, focus) - 35 * (scheduled or {}).get(str(t.get("id")), 0))
-        ),
-    )
-    picked_subjects: dict[str, int] = {}
-    while ranked and left > 0:
-        ranked.sort(
-            key=lambda t: (
-                -(
-                    priority(t, today, focus)
-                    - 35 * (scheduled or {}).get(str(t.get("id")), 0)
-                    - 30 * picked_subjects.get(str(t.get("subject")), 0)
-                )
-            )
+    """Pick tasks with real subject rotation.
+
+    Hard rules (user bug 2026-12-25: every day was only Math+Physics
+    and most selected subjects never appeared in the week):
+    - at most ONE chapter per subject in a single pick (day);
+    - subjects already scheduled on earlier days this week are demoted
+      hard (70 pts/day) so unscheduled selected subjects come first;
+    - subjects already studied today are demoted for revision picks,
+      so the day mixes more subjects instead of repeating two.
+    Focus/weak priority still decides day 1 and ties."""
+    tasks: list[dict[str, Any]] = []
+    left = minutes
+    days_seen = subject_days or {}
+    avoid = avoid_subjects or set()
+    excluded = exclude_ids or set()
+
+    def rank(t: dict[str, Any]) -> float:
+        return (
+            priority(t, today, focus)
+            - 70.0 * days_seen.get(_subject_key(t), 0)
+            - (25.0 if _subject_key(t) in avoid else 0.0)
         )
-        t = ranked.pop(0)
+
+    ranked = sorted(
+        [t for t in topics if str(t.get("id")) not in excluded],
+        key=lambda t: -rank(t),
+    )
+    picked: list[dict[str, Any]] = []
+    picked_subjects: set[str] = set()
+    for t in ranked:
+        if left <= 0:
+            break
         key = f"{kind}:{t.get('id')}"
-        if key in used:
+        subj = _subject_key(t)
+        if key in used or subj in picked_subjects:
             continue
         used.add(key)
-        picked_subjects[str(t.get("subject"))] = picked_subjects.get(str(t.get("subject")), 0) + 1
+        picked_subjects.add(subj)
+        picked.append(t)
         want = int(t.get("part_minutes") or per_task) if kind == "study" else per_task
         mins = min(max(per_task, want), left) if kind == "study" else min(per_task, left)
         left -= mins
         tasks.append(_task(t, kind, mins, today, focus))
+    # Budget left but every subject is capped (few subjects/topics):
+    # continue the SAME current chapters in extra capped sessions,
+    # round-robin — never pull in the next chapter of a subject.
+    idx = 0
+    while left > 0 and picked:
+        t = picked[idx % len(picked)]
+        idx += 1
+        mins = min(per_task, left)
+        left -= mins
+        task = _task(t, kind, mins, today, focus)
+        task["reason"] = str(task.get("reason") or "") + " (continued session)"
+        tasks.append(task)
     return tasks
 
 
@@ -291,7 +346,9 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
     if exam_date:
         total_days = max(1, min(days, (exam_date - today).days or 1))
     strong_given_week_slot: set[str] = set()
-    scheduled_count: dict[str, int] = {}  # rotate: later days pick fresher topics
+    # Days each subject has already appeared this week: rotation input
+    # so every selected subject reaches the weekly routine.
+    subject_days: dict[str, int] = {}
     for offset in range(days):
         day = today + timedelta(days=offset)
         if exam_date and day >= exam_date and offset > 0:
@@ -330,45 +387,55 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                 "shaky",
             )
 
-        weak_new = [t for t in topics if _needs_study(t)]
-        revision = [t for t in topics if due_on(t)]
+        # One current chapter per subject (syllabus order): later
+        # chapters wait until the current one is done.
+        weak_new = _current_per_subject([t for t in topics if _needs_study(t)])
+        revision = _current_per_subject(
+            sorted(
+                [t for t in topics if due_on(t)],
+                key=lambda t: str(
+                    spread_due.get(str(t.get("id"))) or t.get("revision_due") or "9999-12-31"
+                ),
+            )
+        )
         if not revision:
             # Nothing due (new student): revision share must not collapse into
             # study (80/0/20). Early-revise weak/done topics instead.
-            revision = [
+            revision = _current_per_subject(
+                [
+                    t
+                    for t in topics
+                    if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
+                    != "strong"
+                    and (
+                        t.get("mark") in ("done", "shaky")
+                        or topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
+                        in ("weak", "improving")
+                    )
+                ]
+            ) or _current_per_subject(
+                [
+                    t
+                    for t in topics
+                    if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
+                    != "strong"
+                ]
+            )
+        quiz_pool = _current_per_subject(
+            [
                 t
                 for t in topics
-                if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)) != "strong"
-                and (
-                    t.get("mark") in ("done", "shaky")
-                    or topic_status(float(t.get("score") or 0), int(t.get("answered") or 0))
-                    in ("weak", "improving")
-                )
-            ] or [
-                t
-                for t in topics
-                if topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)) != "strong"
+                if int(t.get("answered") or 0) < MIN_QUESTIONS_FOR_SCORE
+                or topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)) != "strong"
             ]
-        quiz_pool = [
-            t
-            for t in topics
-            if int(t.get("answered") or 0) < MIN_QUESTIONS_FOR_SCORE
-            or topic_status(float(t.get("score") or 0), int(t.get("answered") or 0)) != "strong"
-        ]
+        )
         used: set[str] = set()
 
-        # Demote topics already scheduled earlier this week so the 7 days
-        # are not identical copies of day 1.
-        def _rot(pool: Any) -> Any:
-            def _key(item: Any, _c: Any = scheduled_count) -> Any:
-                return _c.get(str(item.get("id")), 0)
-
-            return sorted(pool, key=_key)
-
-        weak_new, revision, quiz_pool = _rot(weak_new), _rot(revision), _rot(quiz_pool)
         study_tasks = _pick(
-            weak_new, budget["study"], "study", day, focus, used, scheduled=scheduled_count
+            weak_new, budget["study"], "study", day, focus, used, subject_days=subject_days
         )
+        # Revision mixes OTHER subjects in: never the chapter just
+        # studied today, and subjects not studied today come first.
         revision_tasks = _pick(
             revision,
             budget["revision"],
@@ -377,7 +444,9 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             focus,
             used,
             per_task=15,
-            scheduled=scheduled_count,
+            subject_days=subject_days,
+            avoid_subjects={_subject_key(t) for t in study_tasks},
+            exclude_ids={str(t.get("topic_id")) for t in study_tasks},
         )
         # Quiz is paired to today's study topics (same chapter/part),
         # split across them; only minutes beyond the per-quiz cap fall
@@ -395,7 +464,8 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                 focus,
                 used,
                 per_task=15,
-                scheduled=scheduled_count,
+                subject_days=subject_days,
+                exclude_ids={str(t.get("topic_id")) for t in study_tasks},
             )
         tasks = study_tasks + revision_tasks + quiz_tasks
         # Totals must equal the student's daily budget: unused revision/quiz
@@ -413,19 +483,36 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                 if leftover <= 0:
                     break
                 extra = _pick(
-                    pool, leftover, kind, day, focus, used, per_task=per, scheduled=scheduled_count
+                    pool,
+                    leftover,
+                    kind,
+                    day,
+                    focus,
+                    used,
+                    per_task=per,
+                    subject_days=subject_days,
+                    exclude_ids=(
+                        {str(t.get("topic_id")) for t in study_tasks}
+                        if kind == "revision"
+                        else None
+                    ),
                 )
                 tasks += extra
                 leftover -= sum(t["minutes"] for t in extra)
-            while leftover > 0 and tasks:
-                # Few topics: repeat top topic as separate capped sessions,
-                # never one giant 180-min block.
+            _cont = [t for t in tasks if t["kind"] == "study"] or tasks
+            _ci = 0
+            while leftover > 0 and _cont:
+                # Few topics: continued capped sessions of today's own
+                # chapters, round-robin, never one giant block and
+                # never the next chapter of a subject.
                 block = min(25, leftover)
+                base_task = _cont[_ci % len(_cont)]
+                _ci += 1
                 tasks.append(
                     {
-                        **tasks[0],
+                        **base_task,
                         "minutes": block,
-                        "reason": str(tasks[0].get("reason") or "") + " (continued session)",
+                        "reason": str(base_task.get("reason") or "") + " (continued session)",
                     }
                 )
                 leftover -= block
@@ -466,8 +553,8 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             [t for t in tasks if t["kind"] == "revision"],
             [t for t in tasks if t["kind"] == "quiz"],
         )
-        for topic_id in {str(t["topic_id"]) for t in tasks}:
-            scheduled_count[topic_id] = scheduled_count.get(topic_id, 0) + 1
+        for subj_key in {_subject_key(t) for t in tasks if _subject_key(t)}:
+            subject_days[subj_key] = subject_days.get(subj_key, 0) + 1
         actual_split = {
             k: sum(t["minutes"] for t in tasks if t["kind"] == k)
             for k in ("study", "revision", "quiz")

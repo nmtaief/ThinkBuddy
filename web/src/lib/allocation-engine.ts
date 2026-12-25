@@ -180,8 +180,12 @@ export function computeClientAllocation(params: {
   const weekly_schedule: DayPlan[] = days.map((d, idx) => {
     const picks: typeof ranked = [];
     const used = new Set<string>();
-    for (let k = 0; picks.length < Math.min(3, ranked.length); k++) {
-      const cand = ranked[(idx + k) % ranked.length];
+    // Stride by the daily pick count so every selected subject enters
+    // the week before any repeats (idx+k missed the last subjects and
+    // repeated the top-ranked Math/Physics almost daily).
+    const perDay = Math.min(3, ranked.length);
+    for (let k = 0; picks.length < perDay; k++) {
+      const cand = ranked[(idx * perDay + k) % ranked.length];
       if (!used.has(cand.slug)) { used.add(cand.slug); picks.push(cand); }
     }
     const specRev = d.weekend ? budgetRevision : 0; // inside revision share, never on top

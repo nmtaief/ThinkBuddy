@@ -348,6 +348,21 @@ async def put_setup(
     if current_user.id == student_id:
         current_user.class_level = payload.class_level
         current_user.onboarding_completed = True
+    # Keep the family StudentProfile in sync too: Buddy/parent/planner
+    # read class+group from it, and a stale register-time class there
+    # made Buddy answer Class 8 after a Class 9-10 setup.
+    try:
+        from core.families.models import StudentProfile
+
+        prof = (
+            await db.execute(select(StudentProfile).where(StudentProfile.user_id == student_id))
+        ).scalar_one_or_none()
+        if prof is not None:
+            prof.class_level = payload.class_level
+            if payload.group:
+                prof.group = payload.group
+    except Exception as _exc:
+        logging.getLogger(__name__).debug("profile class sync skipped: %s", _exc)
     await _save(db, row, state)
     return _payload(state, _part_progress(row))
 
