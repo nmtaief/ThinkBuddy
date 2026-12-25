@@ -1,7 +1,8 @@
 """Spaced revision scheduler using Leitner 5-box system.
 
 Deliverable 3 & Requirement 4:
-- Leitner boxes 1 to 5 with configured intervals (1, 3, 7, 14, 30 days).
+- Leitner boxes 1 to 5 with intervals (1, 3, 7, 16, 30 days) —
+the same 1/3/7/16 ladder the study loop uses.
 - Promote on correct (box + 1), demote on wrong (box = 1).
 - Cap revision queue by available daily minutes.
 - Exclude subjects in blackout on the target date or past their exam date.
@@ -26,7 +27,7 @@ LEITNER_INTERVALS = {
     1: timedelta(days=1),
     2: timedelta(days=3),
     3: timedelta(days=7),
-    4: timedelta(days=14),
+    4: timedelta(days=16),
     5: timedelta(days=30),
 }
 

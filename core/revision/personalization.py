@@ -80,9 +80,15 @@ def allowed_subjects(
 ) -> set[str] | None:
     """Selected syllabus subjects win; else group map; else None."""
     if state:
-        selected = {
-            norm_slug(t.get("subject_slug") or t.get("subject")) for t in state.get("topics") or []
-        }
+        # Saved selection (written on every study-loop save) is the
+        # single source routine/revision/practice share; topics are
+        # the fallback for states saved before it existed.
+        selected = {norm_slug(x) for x in state.get("selected_subject_slugs") or []}
+        if not selected:
+            selected = {
+                norm_slug(t.get("subject_slug") or t.get("subject"))
+                for t in state.get("topics") or []
+            }
         selected.discard("")
         # Only trust the selection when it covers the student's class;
         # browsing another class falls back to the group map.

@@ -149,6 +149,7 @@ def _task(t: dict[str, Any], kind: str, mins: int, day: date, focus: list[str]) 
         "note_ids": t.get("note_ids") or [],
         "part_minutes": t.get("part_minutes"),
         "broad_points": t.get("broad_points") or [],
+        "load": t.get("load"),
     }
 
 
@@ -189,6 +190,7 @@ def _pick(
     subject_days: dict[str, int] | None = None,
     avoid_subjects: set[str] | None = None,
     exclude_ids: set[str] | None = None,
+    day_order: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Pick tasks with real subject rotation.
 
@@ -205,12 +207,16 @@ def _pick(
     days_seen = subject_days or {}
     avoid = avoid_subjects or set()
     excluded = exclude_ids or set()
+    # Saved hard/easy mixture: today's subject order for the SELECTED
+    # subjects. Earlier in the order = scheduled earlier today.
+    order_rank = {k: len(day_order or []) - i for i, k in enumerate(day_order or [])}
 
     def rank(t: dict[str, Any]) -> float:
         return (
             priority(t, today, focus)
-            - 70.0 * days_seen.get(_subject_key(t), 0)
+            - 40.0 * days_seen.get(_subject_key(t), 0)
             - (25.0 if _subject_key(t) in avoid else 0.0)
+            + 28.0 * order_rank.get(_subject_key(t), 0)
         )
 
     ranked = sorted(
@@ -219,9 +225,30 @@ def _pick(
     )
     picked: list[dict[str, Any]] = []
     picked_subjects: set[str] = set()
-    for t in ranked:
-        if left <= 0:
-            break
+    # Balanced blocks: 60 study minutes over 3 subjects is 20+20+20,
+    # never 25+25+10 (the third subject starved). Slots are planned
+    # up front from the budget, then split evenly.
+    eligible_subjects = {
+        _subject_key(t)
+        for t in ranked
+        if f"{kind}:{t.get('id')}" not in used and _subject_key(t) not in picked_subjects
+    }
+    planned_slots = max(1, min(len(eligible_subjects), -(-minutes // per_task)))
+    hard_picked = 0
+    # Re-rank greedily so a third hard subject in one pick yields to an
+    # easy/medium selected subject (hard/easy mixture within the day).
+    pool = list(ranked)
+    while pool and left > 0 and len(picked) < planned_slots:
+        pool.sort(
+            key=lambda t: (
+                -(
+                    rank(t)
+                    - (55.0 if hard_picked >= 2 and t.get("load") == "hard" else 0.0)
+                    + (18.0 if hard_picked >= 1 and t.get("load") == "easy" else 0.0)
+                )
+            )
+        )
+        t = pool.pop(0)
         key = f"{kind}:{t.get('id')}"
         subj = _subject_key(t)
         if key in used or subj in picked_subjects:
@@ -229,8 +256,12 @@ def _pick(
         used.add(key)
         picked_subjects.add(subj)
         picked.append(t)
-        want = int(t.get("part_minutes") or per_task) if kind == "study" else per_task
-        mins = min(max(per_task, want), left) if kind == "study" else min(per_task, left)
+        if t.get("load") == "hard":
+            hard_picked += 1
+        slots_left = max(1, planned_slots - len(picked) + 1)
+        mins = min(left, max(10, round(left / slots_left)))
+        if len(picked) == planned_slots:
+            mins = left
         left -= mins
         tasks.append(_task(t, kind, mins, today, focus))
     # Budget left but every subject is capped (few subjects/topics):
@@ -286,7 +317,10 @@ def _paired_quiz(
 
 
 def _sequence(
-    study: list[dict[str, Any]], revision: list[dict[str, Any]], quiz: list[dict[str, Any]]
+    study: list[dict[str, Any]],
+    revision: list[dict[str, Any]],
+    quiz: list[dict[str, Any]],
+    day_order: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Order the day as study → its quiz → revision break → next pair.
 
@@ -298,6 +332,25 @@ def _sequence(
     for q in quiz:
         quiz_by_topic.setdefault(str(q.get("topic_id")), []).append(q)
     rev = list(revision)
+    if day_order:
+        # Follow the saved mixture order (hard -> easy -> hard ...),
+        # not raw priority order (which put Math+Physics back to back).
+        idx = {k: i for i, k in enumerate(day_order)}
+        study = sorted(study, key=lambda t: idx.get(_subject_key(t), len(idx)))
+    # Final hard/easy guard: if today's picks still place two hard
+    # studies back to back (the easy subject went to revision),
+    # swap a later easy/medium study between them.
+    arranged: list[dict[str, Any]] = []
+    pool = list(study)
+    while pool:
+        nxt = pool[0]
+        if arranged and arranged[-1].get("load") == "hard" and nxt.get("load") == "hard":
+            swap = next((t for t in pool if t.get("load") != "hard"), None)
+            if swap is not None:
+                nxt = swap
+        pool.remove(nxt)
+        arranged.append(nxt)
+    study = arranged
     out: list[dict[str, Any]] = []
     for st in study:
         out.append(st)
@@ -305,6 +358,14 @@ def _sequence(
         if paired:
             out.append(paired.pop(0))
         if rev:
+            # Revision breather: after a hard study pick an easy/medium
+            # revision, after an easy study a harder revision is fine.
+            def _rev_rank(r: dict[str, Any], _st: dict[str, Any] = st) -> int:
+                if _st.get("load") == "hard":
+                    return {"easy": 0, "medium": 1, "hard": 2}.get(str(r.get("load")), 1)
+                return {"hard": 0, "medium": 1, "easy": 2}.get(str(r.get("load")), 1)
+
+            rev.sort(key=_rev_rank)
             out.append(rev.pop(0))
     extra_quiz = [q for qs in quiz_by_topic.values() for q in qs]
     # Leftover quiz/revision alternate so neither bunches at the end.
@@ -320,7 +381,20 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
     """Rebuild the next `days` routine from current scores. Pure function:
     same state + same date -> same routine (auditable, no AI)."""
     topics: list[dict[str, Any]] = list(state.get("topics") or [])
+    # ONLY the subjects the student selected: if a saved selection
+    # exists, topics outside it never enter routine/revision/quiz.
+    selected = {str(x) for x in state.get("selected_subject_slugs") or []}
+    if selected:
+        topics = [t for t in topics if _subject_key(t) in selected] or topics
     focus: list[str] = list(state.get("focus_subjects") or [])[:2]
+    # Saved hard/easy mixture (best of 2,000 candidates; regenerated
+    # here only if the saved one is stale for this selection).
+    from core.planner.routine_mixtures import mixture_for_state
+
+    mixture = mixture_for_state({**state, "topics": topics}, today, days=days)
+    if mixture:
+        loads = mixture.get("subject_load") or {}
+        topics = [{**t, "load": loads.get(_subject_key(t))} for t in topics]
     from core.planner.calendar_bd import day_info, study_minutes_for_day
 
     daily_minutes = study_minutes_for_day(state, today)
@@ -430,9 +504,21 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             ]
         )
         used: set[str] = set()
+        day_order = (
+            list(mixture["days"][offset])
+            if mixture and offset < len(mixture.get("days") or [])
+            else None
+        )
 
         study_tasks = _pick(
-            weak_new, budget["study"], "study", day, focus, used, subject_days=subject_days
+            weak_new,
+            budget["study"],
+            "study",
+            day,
+            focus,
+            used,
+            subject_days=subject_days,
+            day_order=day_order,
         )
         # Revision mixes OTHER subjects in: never the chapter just
         # studied today, and subjects not studied today come first.
@@ -447,6 +533,7 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             subject_days=subject_days,
             avoid_subjects={_subject_key(t) for t in study_tasks},
             exclude_ids={str(t.get("topic_id")) for t in study_tasks},
+            day_order=list(reversed(day_order)) if day_order else None,
         )
         # Quiz is paired to today's study topics (same chapter/part),
         # split across them; only minutes beyond the per-quiz cap fall
@@ -466,6 +553,7 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                 per_task=15,
                 subject_days=subject_days,
                 exclude_ids={str(t.get("topic_id")) for t in study_tasks},
+                day_order=day_order,
             )
         tasks = study_tasks + revision_tasks + quiz_tasks
         # Totals must equal the student's daily budget: unused revision/quiz
@@ -496,6 +584,7 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                         if kind == "revision"
                         else None
                     ),
+                    day_order=day_order,
                 )
                 tasks += extra
                 leftover -= sum(t["minutes"] for t in extra)
@@ -536,6 +625,8 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                         {
                             "topic_id": t.get("id"),
                             "subject": t.get("subject"),
+                            "subject_slug": t.get("subject_slug"),
+                            "load": t.get("load"),
                             "title": t.get("title"),
                             "kind": "revision",
                             "minutes": slot,
@@ -552,6 +643,7 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
             [t for t in tasks if t["kind"] == "study"],
             [t for t in tasks if t["kind"] == "revision"],
             [t for t in tasks if t["kind"] == "quiz"],
+            day_order=day_order,
         )
         for subj_key in {_subject_key(t) for t in tasks if _subject_key(t)}:
             subject_days[subj_key] = subject_days.get(subj_key, 0) + 1
@@ -575,6 +667,12 @@ def build_routine(state: dict[str, Any], today: date, days: int = 7) -> list[dic
                 "institution_open": info["institution_open"],
                 "day_status_en": info["day_status_en"],
                 "day_status_bn": info["day_status_bn"],
+                "mixture_id": mixture.get("id") if mixture else None,
+                "load_mix": {
+                    load: sum(1 for t in tasks if t.get("load") == load)
+                    for load in ("hard", "medium", "easy")
+                },
+                "subjects": sorted({str(t.get("subject")) for t in tasks if t.get("subject")}),
             }
         )
     return routine

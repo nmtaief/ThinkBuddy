@@ -38,6 +38,7 @@ export const BroadAnswerView: React.FC<{ lang: Language; studentId?: string; cla
   const [dynSubject, setDynSubject] = useState<string>("");
   const [dynSet, setDynSet] = useState<BroadQuestionSet | null>(null);
   const [dynLoading, setDynLoading] = useState(false);
+  const [dynTopics, setDynTopics] = useState<any[]>([]);
 
   useEffect(() => {
     if (!studentId) return;
@@ -48,13 +49,17 @@ export const BroadAnswerView: React.FC<{ lang: Language; studentId?: string; cla
         if (cancelled || !j) return;
         const cls = j?.setup?.class_level;
         if (cls >= 6 && cls <= 13) setDynClass(cls);
+        const topics = Array.isArray(j?.topics) ? j.topics : [];
+        setDynTopics(topics);
         const map = new Map<string, string>();
-        for (const t of Array.isArray(j?.topics) ? j.topics : []) {
+        for (const t of topics) {
           const slug = String(t.subject_slug || t.subject || "");
           if (slug && !map.has(slug)) map.set(slug, String(t.subject || slug));
         }
-        for (const sub of QBANK_SUBJECTS) {
-          if (!map.has(sub.slug)) map.set(sub.slug, bn ? sub.bn : sub.en);
+        // Selected subjects ONLY when a setup exists; the full bank
+        // list is fallback for no-setup/demo, never mixed in.
+        if (map.size === 0) {
+          for (const sub of QBANK_SUBJECTS) map.set(sub.slug, bn ? sub.bn : sub.en);
         }
         const opts = Array.from(map.entries()).map(([slug, label]) => ({ slug, label }));
         setDynSubjects(opts);
@@ -70,10 +75,20 @@ export const BroadAnswerView: React.FC<{ lang: Language; studentId?: string; cla
     if (!dynSubject) return;
     let cancelled = false;
     setDynLoading(true);
+    // Homework chapter = weakest measured chapter of this subject,
+    // else first not-started gap chapter (topics arrive priority-sorted).
+    const subjTopics = dynTopics.filter(
+      (t: any) => String(t.subject_slug || t.subject || "") === dynSubject
+    );
+    const hwChapter =
+      subjTopics.find((t: any) => t.status === "weak")?.title ||
+      subjTopics.find((t: any) => t.mark === "not_started")?.title ||
+      subjTopics[0]?.title;
     apiClient.getWrittenQuestions({
       subject: dynSubject,
       classLevel: effectiveClass,
       format: "homework",
+      chapter: hwChapter ? String(hwChapter) : undefined,
       limit: 4,
     }).then((r: any) => {
       if (cancelled) return;
@@ -109,7 +124,7 @@ export const BroadAnswerView: React.FC<{ lang: Language; studentId?: string; cla
       .finally(() => { if (!cancelled) setDynLoading(false); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dynSubject, effectiveClass]);
+  }, [dynSubject, effectiveClass, dynTopics]);
 
   useEffect(() => {
     try {

@@ -3,6 +3,7 @@
 Root cause was get_loop referencing undefined `row` (500), so the home
 path fell back to a stale one-item local schedule.
 """
+
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -41,9 +42,18 @@ def test_thin_demo_state_detected():
 
 def test_single_topic_day_still_splits_into_sessions():
     state = {
-        "daily_hours": 2, "focus_subjects": [],
-        "topics": [{"id": "t1", "subject": "বাংলা", "title": "গদ্য",
-                    "mark": "shaky", "score": 45, "answered": 0}],
+        "daily_hours": 2,
+        "focus_subjects": [],
+        "topics": [
+            {
+                "id": "t1",
+                "subject": "বাংলা",
+                "title": "গদ্য",
+                "mark": "shaky",
+                "score": 45,
+                "answered": 0,
+            }
+        ],
     }
     today = _today()
     tasks = loop.build_routine(state, today, days=1)[0]["tasks"]
@@ -54,26 +64,36 @@ def test_single_topic_day_still_splits_into_sessions():
 def test_routine_sequence_study_then_its_quiz():
     """পড়বো → কুইজ দিব: quiz immediately after its study chapter."""
     topics = []
-    for i, (subj, title, mark, score) in enumerate([
-        ("বাংলা", "Chapter 1", "not_started", 30),
-        ("English", "Chapter 2", "not_started", 30),
-        ("গণিত", "Sets and Functions", "shaky", 45),
-        ("পদার্থবিজ্ঞান", "Physical Quantities", "not_started", 30),
-        ("রসায়ন", "Concept of Chemistry", "shaky", 45),
-        ("জীববিজ্ঞান", "Cells", "done", 70),
-        ("বাংলা", "Chapter 3", "done", 70),
-        ("English", "Chapter 4", "done", 70),
-    ]):
-        topics.append({"id": f"t{i}", "subject": subj, "title": title,
-                       "mark": mark, "score": score, "answered": 0,
-                       "revision_due": "2026-12-23" if mark == "done" else None})
-    state = {"daily_hours": 4, "focus_subjects": [],
-             "exam_date": "2027-02-20", "topics": topics}
+    for i, (subj, title, mark, score) in enumerate(
+        [
+            ("বাংলা", "Chapter 1", "not_started", 30),
+            ("English", "Chapter 2", "not_started", 30),
+            ("গণিত", "Sets and Functions", "shaky", 45),
+            ("পদার্থবিজ্ঞান", "Physical Quantities", "not_started", 30),
+            ("রসায়ন", "Concept of Chemistry", "shaky", 45),
+            ("জীববিজ্ঞান", "Cells", "done", 70),
+            ("বাংলা", "Chapter 3", "done", 70),
+            ("English", "Chapter 4", "done", 70),
+        ]
+    ):
+        topics.append(
+            {
+                "id": f"t{i}",
+                "subject": subj,
+                "title": title,
+                "mark": mark,
+                "score": score,
+                "answered": 0,
+                "revision_due": "2026-12-23" if mark == "done" else None,
+            }
+        )
+    state = {"daily_hours": 4, "focus_subjects": [], "exam_date": "2027-02-20", "topics": topics}
     day = loop.build_routine(state, date(2026, 12, 23), days=1)[0]
     tasks = day["tasks"]
     assert day["planned_minutes"] == 240
-    # First pair: Bangla study, then Bangla quiz on the same chapter.
-    assert tasks[0]["kind"] == "study" and tasks[0]["subject"] == "বাংলা"
+    # First pair: a study (saved hard/easy mixture order decides which
+    # subject opens), then its quiz on the same chapter.
+    assert tasks[0]["kind"] == "study"
     assert tasks[1]["kind"] == "quiz"
     assert tasks[1]["topic_id"] == tasks[0]["topic_id"]
     # Every quiz that has a study task today sits right after it.

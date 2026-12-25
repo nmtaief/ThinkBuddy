@@ -16,6 +16,7 @@ export interface DayScheduleItem {
   quiz_minutes?: number;
   is_weak?: boolean;
   is_focus?: boolean;
+  load?: string;
 }
 
 export interface DayPlan {
@@ -85,23 +86,29 @@ export function computeClientAllocation(params: {
     : 60;
 
   const catalog = params.catalogSubjects?.length ? params.catalogSubjects : params.subjects || [];
-  const selected = new Set(params.selected_subject_slugs || []);
-  const weak = new Set(params.weak_subject_slugs || []);
-  const focus = new Set((params.focus_subject_slugs || []).slice(0, 2));
+  // Selection arrives as catalog slugs (c9_physics) or plain slugs
+  // (physics): normalize both sides, otherwise the filter matched
+  // nothing and unselected subjects entered the routine.
+  const norm = (v: string) =>
+    v.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^c\d+_/, "").replace(/_(sci|bus|hum)$/, "")
+      .replace(/^general_math$/, "math").replace(/^religion$/, "islam");
+  const selected = new Set((params.selected_subject_slugs || []).map(norm));
+  const weak = new Set((params.weak_subject_slugs || []).map(norm));
+  const focus = new Set((params.focus_subject_slugs || []).slice(0, 2).map(norm));
   const seenSlug = new Set<string>();
   let active = catalog.filter((s) => {
     if (!s?.slug || seenSlug.has(s.slug)) return false; // dedupe subjects
     seenSlug.add(s.slug);
-    return selected.size === 0 || selected.has(s.slug);
+    return selected.size === 0 || selected.has(norm(s.slug));
   });
-  if (active.length === 0) {
+  if (active.length === 0 && selected.size === 0) {
     active = [{ slug: "math", name_bn: "সাধারণ গণিত", name_en: "General Math", total_chapters: 1, chapters: [{ number: 1 }] }];
   }
 
   const weights = active.map((s) => {
     let w = s.is_stem ? 1.3 : 1.0;
-    if (weak.has(s.slug)) w *= 1.4;
-    if (focus.has(s.slug)) w *= 1.2;
+    if (weak.has(norm(s.slug))) w *= 1.4;
+    if (focus.has(norm(s.slug))) w *= 1.2;
     if (params.subject_priorities?.[s.slug] === "main") w *= 1.15;
     return w;
   });
@@ -131,7 +138,7 @@ export function computeClientAllocation(params: {
         title_bn: ch.title_bn || "",
         title_en: ch.title_en || "",
         status: st === "completed" ? "completed" : st === "excluded" ? "excluded" : "new",
-        is_weak: weak.has(s.slug) || st === "weak",
+        is_weak: weak.has(norm(s.slug)) || st === "weak",
       };
     });
     if (chapters.length === 0) fresh = s.total_chapters || 0;
@@ -149,8 +156,8 @@ export function computeClientAllocation(params: {
       new_chapters_count: fresh,
       weak_chapters_count: breakdown.filter((c) => c.is_weak).length,
       is_stem: !!s.is_stem,
-      is_weak: weak.has(s.slug),
-      is_focus: focus.has(s.slug),
+      is_weak: weak.has(norm(s.slug)),
+      is_focus: focus.has(norm(s.slug)),
       priority: params.subject_priorities?.[s.slug] || (s.is_stem ? "main" : "normal"),
       daily_study_minutes: study,
       daily_revision_minutes: revision,
@@ -184,9 +191,23 @@ export function computeClientAllocation(params: {
     // the week before any repeats (idx+k missed the last subjects and
     // repeated the top-ranked Math/Physics almost daily).
     const perDay = Math.min(3, ranked.length);
-    for (let k = 0; picks.length < perDay; k++) {
+    for (let k = 0; picks.length < perDay && ranked.length; k++) {
       const cand = ranked[(idx * perDay + k) % ranked.length];
       if (!used.has(cand.slug)) { used.add(cand.slug); picks.push(cand); }
+    }
+    // Hard/easy mixture within the day: never hard-hard-hard.
+    const loadOf = (slug: string) => {
+      const n = norm(slug);
+      if (["math", "higher_math", "physics", "chemistry", "accounting", "finance"].includes(n)) return "hard";
+      if (["bgs", "islam", "agriculture", "home_science", "career"].includes(n)) return "easy";
+      return "medium";
+    };
+    picks.sort((a, b) => {
+      const rank = (x: typeof a) => ({ hard: 0, easy: 1, medium: 2 })[loadOf(x.slug)];
+      return rank(a) - rank(b);
+    });
+    if (picks.length === 3 && loadOf(picks[0].slug) === "hard" && loadOf(picks[1].slug) === "hard") {
+      [picks[1], picks[2]] = [picks[2], picks[1]];
     }
     const specRev = d.weekend ? budgetRevision : 0; // inside revision share, never on top
     const avail = Math.max(0, totalDaily - specRev);
@@ -204,11 +225,12 @@ export function computeClientAllocation(params: {
       studyTotal += study; revTotal += rev; quizTotal += quiz;
       return {
         subject_slug: s.slug, subject_name_bn: s.name_bn, subject_name_en: s.name_en,
+        load: (["math", "higher_math", "physics", "chemistry", "accounting", "finance"].includes(norm(s.slug)) ? "hard" : ["bgs", "islam", "agriculture", "home_science", "career"].includes(norm(s.slug)) ? "easy" : "medium"),
         is_weak: s.is_weak, is_focus: s.is_focus,
         total_minutes: total, study_minutes: study, revision_minutes: rev, quiz_minutes: quiz,
       };
     });
-    if (specRev > 0) items.push({ subject_slug: "__revision__", subject_name_bn: "স্পেসড রিভিশন", subject_name_en: "Spaced revision", is_weak: false, is_focus: false, total_minutes: specRev, study_minutes: 0, revision_minutes: specRev, quiz_minutes: 0 });
+    if (specRev > 0) items.push({ subject_slug: "__revision__", subject_name_bn: "স্পেসড রিভিশন", subject_name_en: "Spaced revision", load: "easy", is_weak: false, is_focus: false, total_minutes: specRev, study_minutes: 0, revision_minutes: specRev, quiz_minutes: 0 });
     return {
       day_id: d.id,
       day_label_bn: d.bn,

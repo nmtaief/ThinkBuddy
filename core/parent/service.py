@@ -395,7 +395,7 @@ class ParentService:
         subjects_mastery: list[ParentMasterySubjectSummary] = []
         for subj, scores in subject_scores.items():
             avg_m = round(sum(scores) / len(scores), 2) if scores else 0.5
-            if avg_m < 0.6:
+            if avg_m < 0.5:
                 m_status = "needs_practice"
                 m_status_bn = "অনুশীলন প্রয়োজন"
             elif avg_m < 0.8:

@@ -183,7 +183,7 @@ async def get_weakness_strength_overview(
         # Classify according to standard adaptive rules
         if m.confidence < DEFAULT_MASTERY_CONFIG.min_confidence_threshold:
             status_str = "not_enough_data"
-        elif m.score >= DEFAULT_MASTERY_CONFIG.mastery_threshold:
+        elif m.score > DEFAULT_MASTERY_CONFIG.mastery_threshold:
             status_str = "mastered"
         else:
             status_str = "needs_practice"
@@ -265,8 +265,8 @@ async def get_weakness_strength_overview(
         avg_chap_score = round(sum(c["scores"]) / max(1, len(c["scores"])), 4)
         status_text = (
             "needs_practice"
-            if avg_chap_score < 0.6
-            else ("mastered" if avg_chap_score >= 0.8 else "in_progress")
+            if avg_chap_score < 0.5
+            else ("mastered" if avg_chap_score > 0.75 else "in_progress")
         )
         top_chapters.append(
             StrugglingChapterSummary(
@@ -344,7 +344,7 @@ async def list_students_analytics(
 
         if avg_conf < DEFAULT_MASTERY_CONFIG.min_confidence_threshold:
             status_text = "not_enough_data"
-        elif avg_score >= DEFAULT_MASTERY_CONFIG.mastery_threshold:
+        elif avg_score > DEFAULT_MASTERY_CONFIG.mastery_threshold:
             status_text = "mastered"
         else:
             status_text = "needs_practice"
@@ -433,19 +433,19 @@ async def get_student_detail_analytics(
             "score": round(m.score, 4),
             "confidence": round(m.confidence, 4),
             "status": "mastered"
-            if m.score >= 0.8
-            else ("needs_practice" if m.score < 0.6 else "in_progress"),
+            if m.score > 0.75
+            else ("needs_practice" if m.score < 0.5 else "in_progress"),
             "last_seen_at": m.last_seen_at.isoformat() if m.last_seen_at else None,
         }
         chapters_data.append(item)
 
-        if m.score < 0.6 and len(top_weak) < 5:
+        if m.score < 0.5 and len(top_weak) < 5:
             top_weak.append(item)
 
     # Sort descending for top strengths
     strong_candidates = sorted(masteries, key=lambda x: x.score, reverse=True)
     for m in strong_candidates:
-        if m.score >= 0.75 and len(top_strong) < 5:
+        if m.score > 0.75 and len(top_strong) < 5:
             c = m.chapter
             top_strong.append(
                 {

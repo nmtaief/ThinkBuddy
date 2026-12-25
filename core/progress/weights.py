@@ -34,7 +34,7 @@ class MasteryWeightsConfig:
 
     # Categorization thresholds (Requirement 7: never label as 'weak')
     min_confidence_threshold: float = 0.35  # Below this -> "not_enough_data"
-    mastery_threshold: float = 0.80  # At or above -> "mastered"
+    mastery_threshold: float = 0.75  # Above -> "mastered" (study-loop band >75)
     needs_practice_threshold: float = 0.50  # Below this -> "needs_practice"
 
 
