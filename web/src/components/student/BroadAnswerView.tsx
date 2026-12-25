@@ -10,6 +10,8 @@ import {
   evaluateCQHomeworkSubmission,
 } from "@/lib/broad-questions-data";
 import { Camera, Check, Plus, X } from "lucide-react";
+import { apiClient } from "@/lib/api-client";
+import { QBANK_SUBJECTS, storedClassLevel } from "@/lib/qbank-subjects";
 
 const LETTERS = ["ক", "খ", "গ", "ঘ"];
 
@@ -19,7 +21,7 @@ const LETTERS = ["ক", "খ", "গ", "ঘ"];
  * upload a picture beside each question, submit, see model answer.
  * "+ Additional CQ" adds another chapter's CQ below.
  */
-export const BroadAnswerView: React.FC<{ lang: Language }> = ({ lang }) => {
+export const BroadAnswerView: React.FC<{ lang: Language; studentId?: string; classLevel?: number }> = ({ lang, studentId, classLevel }) => {
   const bn = lang === "bn";
   // Instances so the same chapter can be practised again as additional CQ.
   const [instances, setInstances] = useState<Array<{ key: string; setId: string }>>([
@@ -28,6 +30,86 @@ export const BroadAnswerView: React.FC<{ lang: Language }> = ({ lang }) => {
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState<Record<string, boolean>>({});
   const [showModel, setShowModel] = useState<Record<string, boolean>>({});
+  // Dynamic Homework CQ (user bug 2026-12-25): subjects/class from the
+  // saved setup, questions from the written-question bank for that
+  // class+subject. Static Class 8 sets remain only as fallback.
+  const [dynSubjects, setDynSubjects] = useState<Array<{ slug: string; label: string }>>([]);
+  const [dynClass, setDynClass] = useState<number | undefined>(undefined);
+  const [dynSubject, setDynSubject] = useState<string>("");
+  const [dynSet, setDynSet] = useState<BroadQuestionSet | null>(null);
+  const [dynLoading, setDynLoading] = useState(false);
+
+  useEffect(() => {
+    if (!studentId) return;
+    let cancelled = false;
+    fetch(`/api/proxy/students/${studentId}/study-loop`, { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (cancelled || !j) return;
+        const cls = j?.setup?.class_level;
+        if (cls >= 6 && cls <= 13) setDynClass(cls);
+        const map = new Map<string, string>();
+        for (const t of Array.isArray(j?.topics) ? j.topics : []) {
+          const slug = String(t.subject_slug || t.subject || "");
+          if (slug && !map.has(slug)) map.set(slug, String(t.subject || slug));
+        }
+        for (const sub of QBANK_SUBJECTS) {
+          if (!map.has(sub.slug)) map.set(sub.slug, bn ? sub.bn : sub.en);
+        }
+        const opts = Array.from(map.entries()).map(([slug, label]) => ({ slug, label }));
+        setDynSubjects(opts);
+        setDynSubject((cur) => cur || opts[0]?.slug || "");
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentId]);
+
+  const effectiveClass = dynClass || classLevel || storedClassLevel();
+  useEffect(() => {
+    if (!dynSubject) return;
+    let cancelled = false;
+    setDynLoading(true);
+    apiClient.getWrittenQuestions({
+      subject: dynSubject,
+      classLevel: effectiveClass,
+      format: "homework",
+      limit: 4,
+    }).then((r: any) => {
+      if (cancelled) return;
+      const items = (Array.isArray(r?.items) ? r.items : []).filter((q: any) => (q.question || "").trim());
+      if (!items.length) { setDynSet(null); return; }
+      const label = dynSubjects.find((x) => x.slug === dynSubject)?.label || dynSubject;
+      const types = ["ka_knowledge", "kha_comprehension", "ga_application", "gha_higher_order"] as const;
+      setDynSet({
+        id: `api-${dynSubject}`,
+        subject: label,
+        subject_slug: dynSubject,
+        chapter_number: 0,
+        chapter_title: String(items[0].chapter || label),
+        printed_page: 0,
+        title_bn: label,
+        stimulus_stem_bn: "",
+        homework_tasks: items.slice(0, 4).map((q: any, i: number) => ({
+          id: `api-hw-${q.id}`,
+          hw_number: i + 1,
+          type: types[i] || "ga_application",
+          type_label_bn: LETTERS[i] || "",
+          title_bn: String(q.question),
+          marks: i + 1,
+          printed_pages: "",
+          instruction_bn: "",
+          key_rubric_points: [],
+          model_solution_bn: String(q.model_answer || q.explanation || ""),
+        })),
+        sub_questions: [],
+      });
+      setInstances((prev) => prev.map((inst, i) => (i === 0 ? { ...inst, setId: `api-${dynSubject}` } : inst)));
+    }).catch(() => { if (!cancelled) setDynSet(null); })
+      .finally(() => { if (!cancelled) setDynLoading(false); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dynSubject, effectiveClass]);
 
   useEffect(() => {
     try {
@@ -37,6 +119,7 @@ export const BroadAnswerView: React.FC<{ lang: Language }> = ({ lang }) => {
   }, []);
 
   const setFor = (id: string): BroadQuestionSet =>
+    (dynSet && dynSet.id === id ? dynSet : undefined) ||
     BROAD_QUESTIONS_BANK.find((s) => s.id === id) || BROAD_QUESTIONS_BANK[0];
 
   const addAdditional = () => {
@@ -85,6 +168,29 @@ export const BroadAnswerView: React.FC<{ lang: Language }> = ({ lang }) => {
         </button>
       </header>
 
+      {dynSubjects.length > 0 && (
+        <div className="card tb-homework-cq-set">
+          <div className="tb-homework-cq-picker">
+            <label>
+              <span>{bn ? "বিষয়" : "Subject"}{effectiveClass ? ` · ${bn ? "শ্রেণি" : "Class"} ${fmtNum(lang, effectiveClass)}` : ""}</span>
+              <select
+                value={dynSubject}
+                aria-label={bn ? "বিষয় বেছে নাও" : "Choose subject"}
+                onChange={(e) => setDynSubject(e.target.value)}
+              >
+                {dynSubjects.map((sub) => (
+                  <option key={sub.slug} value={sub.slug}>{sub.label}</option>
+                ))}
+              </select>
+            </label>
+            {dynLoading && <span>{bn ? "প্রশ্ন লোড হচ্ছে..." : "Loading questions..."}</span>}
+            {!dynLoading && !dynSet && (
+              <span>{bn ? "এই বিষয়ে ব্যাংকে প্রশ্ন নেই — নিচের সেট থেকে বেছে নাও।" : "No bank questions for this subject — pick a set below."}</span>
+            )}
+          </div>
+        </div>
+      )}
+
       {instances.map((inst, instIdx) => {
         const set = setFor(inst.setId);
         const tasks = [...set.homework_tasks]
@@ -104,6 +210,11 @@ export const BroadAnswerView: React.FC<{ lang: Language }> = ({ lang }) => {
                     )
                   }
                 >
+                  {dynSet && (
+                    <option value={dynSet.id}>
+                      {dynSet.subject} — {dynSet.chapter_title}
+                    </option>
+                  )}
                   {BROAD_QUESTIONS_BANK.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.subject} — {L(lang, "অধ্যায়", "Chapter")} {fmtNum(lang, s.chapter_number)}: {s.chapter_title}

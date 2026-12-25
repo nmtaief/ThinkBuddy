@@ -18,11 +18,12 @@ interface PracticeQuizRunnerProps {
   lang: Language;
   config?: ClientConfig;
   studentId?: string;
+  classLevel?: number;
   initialTab?: "practice" | "cq_exam";
   hideModeSelector?: boolean;
 }
 
-export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, studentId, initialTab = "practice", hideModeSelector = false }) => {
+export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, studentId, classLevel, initialTab = "practice", hideModeSelector = false }) => {
   const t = translations[lang];
 
   const [activeTab, setActiveTab] = useState<"practice" | "cq_exam">(initialTab);
@@ -65,7 +66,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
   const [cqPhotos, setCqPhotos] = useState<Record<string, string>>({});
   const [cqPhotoSubmitted, setCqPhotoSubmitted] = useState<Record<string, boolean>>({});
 
-  const [quizTopics] = useState<any[]>(() => {
+  const [quizTopics, setQuizTopics] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     try {
       const saved = JSON.parse(localStorage.getItem("tb_study_loop_topics") || "[]");
@@ -78,11 +79,48 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
       });
     } catch { return []; }
   });
+  const [setupClass, setSetupClass] = useState<number | undefined>(undefined);
   const [selectedTopicId, setSelectedTopicId] = useState<string>("");
   const [qSubject, setQSubject] = useState<string>("");
   const [qLevel, setQLevel] = useState<string>("");
   const [qBoard, setQBoard] = useState<boolean>(false);
   const [qClass, setQClass] = useState<string>("");
+  const [apiCq, setApiCq] = useState<any[] | null>(null);
+  const [cqLoading, setCqLoading] = useState(false);
+
+  // Dynamic Practice (user bug 2026-12-25): subjects/chapters/class
+  // come from the saved study-loop setup on the server, not only a
+  // possibly stale localStorage mirror from an older setup/class.
+  useEffect(() => {
+    if (!studentId) return;
+    let cancelled = false;
+    fetch(`/api/proxy/students/${studentId}/study-loop`, { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (cancelled || !j) return;
+        const cls = j?.setup?.class_level;
+        if (cls >= 6 && cls <= 13) {
+          setSetupClass(cls);
+          try { localStorage.setItem("tb_class_level", String(cls)); } catch {}
+        }
+        const topics = Array.isArray(j?.topics) ? j.topics : [];
+        if (topics.length) {
+          const seen = new Set<string>();
+          setQuizTopics(topics.filter((t: any) => {
+            const key = `${t.subject}|${t.title}`.toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          }));
+          try { localStorage.setItem("tb_study_loop_topics", JSON.stringify(topics)); } catch {}
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [studentId]);
+
+  const effectiveClass = qClass ? parseInt(qClass, 10)
+    : setupClass || classLevel || storedClassLevel();
 
   const startQuiz = async () => {
     setLoading(true); setQuizError("");
@@ -94,7 +132,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
         // class (topic id is not a bank concept, so never send it as one).
         subject: qSubject || topic?.subject_slug || topic?.subject || undefined,
         chapter: topic?.title || undefined,
-        classLevel: qClass ? parseInt(qClass, 10) : storedClassLevel(),
+        classLevel: effectiveClass,
         level: qLevel || undefined, board: qBoard || undefined,
       });
       setAttempt(att);
@@ -183,6 +221,9 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
           } catch {}
         }
       }
+    } catch (e: any) {
+      // Never strand the student on question 1 with no message.
+      setQuizError(e?.message || (lang === "bn" ? "উত্তর জমা হয়নি। আবার চেষ্টা করো।" : "Answer was not submitted. Try again."));
     } finally {
       setLoading(false);
     }
@@ -232,17 +273,50 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
 
   // Simple flow: subject -> chapter -> start. Class/level/board/type
   // stay hidden under "More options" with sensible defaults.
-  const cqAll = getCQQuestions({ language: lang === "en" ? "en" : "bn" });
-  const cqSubjects = Array.from(new Set(cqAll.map((q) => q.subject)));
-  const cqSubject = cqSubjectFilter || cqSubjects[0] || "";
-  const cqChapters = Array.from(new Set(cqAll.filter((q) => q.subject === cqSubject).map((q) => q.chapter_number))).sort((a, b) => a - b);
-  const cqChapter = cqChapterFilter && cqChapters.includes(Number(cqChapterFilter)) ? cqChapterFilter : String(cqChapters[0] ?? "");
-  const quizSubjectOptions = quizTopics.length
-    ? Array.from(new Map(quizTopics.map((t: any) => [t.subject_slug || t.subject, t.subject])).entries()).map(([slug, label]) => ({ slug: String(slug), label: String(label) }))
-    : QBANK_SUBJECTS.map((s) => ({ slug: s.slug, label: lang === "bn" ? s.bn : s.en }));
+  // Selected subjects first, then every question-bank subject: the
+  // picker must never hide a subject the student selected in setup.
+  const quizSubjectOptions = (() => {
+    const map = new Map<string, string>();
+    for (const t of quizTopics) {
+      const slug = String(t.subject_slug || t.subject || "");
+      if (slug && !map.has(slug)) map.set(slug, String(t.subject || slug));
+    }
+    for (const s of QBANK_SUBJECTS) {
+      if (!map.has(s.slug)) map.set(s.slug, lang === "bn" ? s.bn : s.en);
+    }
+    return Array.from(map.entries()).map(([slug, label]) => ({ slug, label }));
+  })();
   const quizChapterTopics = quizTopics.filter((t: any) => !qSubject || (t.subject_slug || t.subject) === qSubject);
+  const cqAll = getCQQuestions({ language: lang === "en" ? "en" : "bn" });
+  const cqSubject = cqSubjectFilter || quizSubjectOptions[0]?.slug || "";
+  const cqSubjectLabel = quizSubjectOptions.find((s) => s.slug === cqSubject)?.label || cqSubject;
+  const cqChapterTopics = quizTopics.filter((t: any) => (t.subject_slug || t.subject) === cqSubject);
+  const cqChapter = cqChapterFilter;
   const selectStyle: React.CSSProperties = { width: "100%", minHeight: 48, padding: "10px 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", fontSize: "var(--text-sm)", fontWeight: 600 };
   const stepLabel: React.CSSProperties = { display: "block", fontSize: "var(--text-xs)", fontWeight: 700, marginBottom: 6, color: "var(--color-text-secondary)" };
+
+  // CQ ক & খ from the real written-question bank for the student's
+  // own class/subject/chapter; static bank only as offline fallback.
+  useEffect(() => {
+    if (activeTab !== "cq_exam" || !cqSubject) return;
+    let cancelled = false;
+    setCqLoading(true);
+    const chapterTitle = cqChapterTopics.find((t: any) => t.id === cqChapter)?.title;
+    apiClient.getWrittenQuestions({
+      subject: cqSubject,
+      chapter: chapterTitle || undefined,
+      classLevel: effectiveClass,
+      format: "creative_part",
+      limit: 10,
+    }).then((r: any) => {
+      if (cancelled) return;
+      const items = (Array.isArray(r?.items) ? r.items : []).filter((q: any) => (q.question || "").trim());
+      setApiCq(items.length ? items : null);
+    }).catch(() => { if (!cancelled) setApiCq(null); })
+      .finally(() => { if (!cancelled) setCqLoading(false); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, cqSubject, cqChapter, effectiveClass]);
 
   return (
     <div className="tb-quiz-page" style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
@@ -286,13 +360,14 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
                 <div>
                   <label className="tb-step-label" style={stepLabel}>{lang === "bn" ? "১. বিষয়" : "1. Subject"}</label>
                   <select value={cqSubject} aria-label={lang === "bn" ? "বিষয়" : "Subject"} onChange={(e) => { setCqSubjectFilter(e.target.value); setCqChapterFilter(""); }} style={selectStyle}>
-                    {cqSubjects.map((sub) => <option key={sub} value={sub}>{sub}</option>)}
+                    {quizSubjectOptions.map((sub) => <option key={sub.slug} value={sub.slug}>{sub.label}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="tb-step-label" style={stepLabel}>{lang === "bn" ? "২. অধ্যায়" : "2. Chapter"}</label>
                   <select value={cqChapter} aria-label={lang === "bn" ? "অধ্যায়" : "Chapter"} onChange={(e) => setCqChapterFilter(e.target.value)} style={selectStyle}>
-                    {cqChapters.map((c) => <option key={c} value={c}>{lang === "bn" ? `অধ্যায় ${fmtNum(lang, c)}` : `Chapter ${c}`}</option>)}
+                    <option value="">{lang === "bn" ? "সব অধ্যায়" : "All chapters"}</option>
+                    {cqChapterTopics.map((t: any) => <option key={t.id} value={t.id}>{t.title}</option>)}
                   </select>
                 </div>
                 <details style={{ alignSelf: "end" }}>
@@ -309,9 +384,27 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
 
           {/* Questions List */}
           {(() => {
-            const questions = getCQQuestions({
-              subject: cqSubject || undefined,
-              chapterNumber: cqChapter ? Number(cqChapter) : undefined,
+            const apiQuestions = (apiCq || []).flatMap((q: any) => {
+              const parts = Array.isArray(q.parts) && q.parts.length
+                ? q.parts.filter((pt: any) => pt.part === "ক" || pt.part === "খ")
+                : [{ part: "ক", marks: 1, text: q.question }];
+              return parts.map((pt: any, pi: number) => ({
+                id: `api-${q.id}-${pi}`,
+                subject: cqSubjectLabel,
+                chapter_number: 0,
+                subtopic_tag: String(q.chapter || cqSubjectLabel),
+                printed_page: 0,
+                type: pt.part === "খ" ? "kha_comprehension" as const : "ka_knowledge" as const,
+                type_label_bn: pt.part === "খ" ? "খ (অনুধাবন)" : "ক (জ্ঞান)",
+                marks: pt.marks || (pt.part === "খ" ? 2 : 1),
+                question_bn: pt.text,
+                keywords: [] as string[],
+                key_rubric_points: [] as string[],
+                model_answer_bn: String(q.model_answer || q.explanation || ""),
+              }));
+            }).filter((q: any) => cqTypeFilter === "all" || q.type === cqTypeFilter);
+            const questions = apiQuestions.length ? apiQuestions : getCQQuestions({
+              subject: cqSubjectLabel || undefined,
               type: cqTypeFilter !== "all" ? (cqTypeFilter as any) : undefined,
               language: lang === "en" ? "en" : "bn",
             });
@@ -320,7 +413,9 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
               return (
                 <div className="card" style={{ textAlign: "center", padding: "var(--space-8)" }}>
                   <p style={{ color: "var(--color-text-muted)" }}>
-                    {lang === "bn" ? "এই অধ্যায়ে প্রশ্ন নেই। অন্য অধ্যায় বেছে নাও।" : "No questions in this chapter. Pick another chapter."}
+                    {cqLoading
+                      ? (lang === "bn" ? "প্রশ্ন লোড হচ্ছে..." : "Loading questions...")
+                      : (lang === "bn" ? "এই অধ্যায়ে প্রশ্ন নেই। অন্য অধ্যায় বেছে নাও।" : "No questions in this chapter. Pick another chapter.")}
                   </p>
                 </div>
               );
@@ -670,6 +765,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
                 </div>
               )}
 
+              {quizError && <p role="alert" style={{ color: "var(--tb-wrong)", fontSize: "var(--text-sm)", margin: 0 }}>{quizError}</p>}
               {/* Submit / Next Button */}
               <div style={{ display: "flex", justifyContent: "flex-end" }}>
                 <button

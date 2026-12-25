@@ -379,50 +379,43 @@ def calculate_study_and_revision_dataset(
             total_completed_chapters=0,
             weekly_schedule=[],
         )
-    core_subs = [s for s in allocated_list if s.is_weak or s.is_focus or s.is_stem]
-    sec_subs = [s for s in allocated_list if not (s.is_weak or s.is_focus or s.is_stem)]
-    if not core_subs:
-        core_subs = allocated_list[:2]
-    if not sec_subs:
-        sec_subs = allocated_list[2:]
+
+    # Least-scheduled-first rotation (user bug 2026-12-25: weekly
+    # routine missed selected subjects and repeated Math/Physics).
+    # Weak/focus/stem subjects win ties, but every selected subject
+    # is scheduled before any subject repeats, so the week always
+    # covers the full selection with a mixed day.
+    def _weight(sub: Any) -> float:
+        return (
+            (2.0 if sub.is_weak else 0.0)
+            + (1.5 if sub.is_focus else 0.0)
+            + (1.0 if sub.is_stem else 0.0)
+        )
+
+    _times_scheduled: dict[str, int] = {}
+
+    def _pick_day(count: int) -> list[Any]:
+        ranked = sorted(
+            allocated_list,
+            key=lambda sub: (
+                _times_scheduled.get(sub.slug, 0),
+                -_weight(sub),
+                sub.slug,
+            ),
+        )
+        picks = ranked[:count]
+        for sub in picks:
+            _times_scheduled[sub.slug] = _times_scheduled.get(sub.slug, 0) + 1
+        return picks
 
     weekly_schedule: list[dict[str, Any]] = []
     weekday_target_mins = total_daily_mins
 
-    for d_idx, d in enumerate(days_meta):
+    for d in days_meta:
         is_wk = d["is_weekend"]
         spec_rev = min(120, int(round(total_daily_mins * 0.30))) if is_wk else 0
-
-        if is_wk:
-            # Weekend (Sat & Fri): 2 subjects + 2 hr revision
-            c = core_subs[d_idx % len(core_subs)]
-            sec_sub = (
-                sec_subs[d_idx % len(sec_subs)]
-                if sec_subs
-                else core_subs[(d_idx + 1) % len(core_subs)]
-            )
-            day_subs = [c, sec_sub]
-        else:
-            # Weekday: Exactly 3 subjects (NEVER all subjects!)
-            c1 = core_subs[d_idx % len(core_subs)]
-            c2 = core_subs[(d_idx + 1) % len(core_subs)]
-            s1 = (
-                sec_subs[d_idx % len(sec_subs)]
-                if sec_subs
-                else core_subs[(d_idx + 2) % len(core_subs)]
-            )
-            seen = set()
-            day_subs = []
-            for sub in [c1, s1, c2]:
-                if sub.slug not in seen:
-                    seen.add(sub.slug)
-                    day_subs.append(sub)
-            for sub in allocated_list:
-                if len(day_subs) >= 3:
-                    break
-                if sub.slug not in seen:
-                    seen.add(sub.slug)
-                    day_subs.append(sub)
+        # Weekend: 2 subjects + revision block. Weekday: 3 mixed subjects.
+        day_subs = _pick_day(2 if is_wk else 3)
 
         # Weekend mega-revision is part of the daily budget, not on top.
         avail_mins = max(0, weekday_target_mins - spec_rev)

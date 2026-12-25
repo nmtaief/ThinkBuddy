@@ -675,7 +675,7 @@ def resolve_effective_scope(
     if class_override is not None:
         try:
             _co = int(class_override)
-            if 6 <= _co <= 10:
+            if 6 <= _co <= 13:
                 effective_class = _co
         except (TypeError, ValueError) as _exc:
             logging.getLogger(__name__).debug("suppressed: %s", _exc)

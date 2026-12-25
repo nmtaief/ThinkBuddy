@@ -20,8 +20,9 @@ export const PracticeView: React.FC<{
   lang: Language;
   config?: ClientConfig;
   studentId?: string;
+  classLevel?: number;
   initialMode?: PracticeMode;
-}> = ({ lang, config, studentId, initialMode = "quiz" }) => {
+}> = ({ lang, config, studentId, classLevel, initialMode = "quiz" }) => {
   const bn = lang === "bn";
   const [mode, setMode] = useState<PracticeMode>(initialMode);
 
@@ -86,12 +87,13 @@ export const PracticeView: React.FC<{
 
       <div className="tb-practice-body" key={mode}>
         {mode === "written" ? (
-          <BroadAnswerView lang={lang} />
+          <BroadAnswerView lang={lang} studentId={studentId} classLevel={classLevel} />
         ) : (
           <PracticeQuizRunner
             lang={lang}
             config={config}
             studentId={studentId}
+            classLevel={classLevel}
             initialTab={mode === "cq" ? "cq_exam" : "practice"}
             hideModeSelector
           />
