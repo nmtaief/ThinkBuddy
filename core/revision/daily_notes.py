@@ -829,6 +829,10 @@ def build_note(
     excerpt blobs, no note_ids.
     """
     en = locale == "en" and style != "simple_bn"
+    if is_demo_sample and not (state or {}).get("topics"):
+        from core.planner.study_loop_router import _demo_sample_state
+
+        state = _demo_sample_state()
     weak = _weak_topics(state)
     due = _due_topics(state, today)
     # Routine class is authoritative: profile class can lag a re-setup,
