@@ -2483,3 +2483,10 @@ html{scroll-padding-top:88px}
 [data-theme="dark"] .tb-login-page .tb-login-card p { color: #b9c9bf !important; }
 [data-theme="dark"] .tb-login-page .tb-login-card a { color: #9fe8bb !important; }
 [data-theme="dark"] .tb-login-page .tb-demo-box { background: #243528; border-color: #34463a; }
+
+/* Duolingo feeling: chunky 3D press buttons + quiz as its own page */
+.tb-quizsheet.is-fullscreen .tb-quizsheet-intro{max-width:860px;margin:0 auto;width:100%;padding-top:28px}
+.tb-quizsheet-start{box-shadow:0 4px 0 rgb(0 0 0/.28);transition:transform .08s ease,box-shadow .08s ease}
+.tb-quizsheet-start:active{transform:translateY(3px);box-shadow:0 1px 0 rgb(0 0 0/.28)}
+.tb-quizsheet-opt{box-shadow:0 3px 0 var(--tb-line-strong);transition:transform .08s ease,box-shadow .08s ease}
+.tb-quizsheet-opt:active{transform:translateY(2px);box-shadow:0 1px 0 var(--tb-line-strong)}

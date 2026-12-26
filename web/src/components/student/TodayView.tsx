@@ -882,8 +882,8 @@ const DailyQuizSheet: React.FC<{
   }, [phase]);
 
   const sheet = (
-    <div className={`tb-quizsheet-backdrop${phase !== "intro" ? " is-fullscreen" : ""}`} role="dialog" aria-modal="true" aria-label={topicLabel} onClick={phase === "intro" ? close : undefined}>
-      <div className={`tb-quizsheet${phase !== "intro" ? " is-fullscreen" : ""}`} onClick={(e) => e.stopPropagation()}>
+    <div className="tb-quizsheet-backdrop is-fullscreen" role="dialog" aria-modal="true" aria-label={topicLabel} onClick={phase === "intro" ? close : undefined}>
+      <div className="tb-quizsheet is-fullscreen" onClick={(e) => e.stopPropagation()}>
         <div className="tb-quizsheet-head">
           {phase !== "intro" && (
             <div className="tb-quizsheet-buddy" aria-hidden="true">

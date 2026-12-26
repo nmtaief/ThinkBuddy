@@ -20,7 +20,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Crown,
-  X,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -33,7 +32,6 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab, lang }) => {
   const t = translations[lang];
   const [collapsed, setCollapsed] = useState(false);
-  const [showPackages, setShowPackages] = useState(false);
   useEffect(() => {
     try { setCollapsed(localStorage.getItem("tb_sidebar_collapsed") === "1"); } catch {}
   }, []);
@@ -127,7 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
       <button
         type="button"
         data-testid="nav-subscription"
-        onClick={() => setShowPackages(true)}
+        onClick={() => onSelectTab("subscription")}
         title={lang === "bn" ? "সাবস্ক্রিপশন প্যাকেজ" : "Subscription packages"}
         aria-label={lang === "bn" ? "সাবস্ক্রিপশন প্যাকেজ" : "Subscription packages"}
         className="touch-target"
@@ -153,85 +151,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
         <Crown size={18} />
         {!collapsed && <span>{lang === "bn" ? "সাবস্ক্রিপশন প্যাকেজ" : "Subscription"}</span>}
       </button>
-      {showPackages && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={lang === "bn" ? "সাবস্ক্রিপশন প্যাকেজ" : "Subscription packages"}
-          onClick={() => setShowPackages(false)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            backgroundColor: "rgba(0,0,0,0.45)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 1000,
-            padding: 16,
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              backgroundColor: "var(--color-surface)",
-              color: "var(--tb-ink)",
-              border: "1px solid var(--color-border)",
-              borderRadius: 16,
-              padding: 24,
-              maxWidth: 560,
-              width: "100%",
-              maxHeight: "90vh",
-              overflowY: "auto",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-              <h2 style={{ margin: 0, fontSize: 20 }}>
-                {lang === "bn" ? "সাবস্ক্রিপশন প্যাকেজ" : "Subscription packages"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowPackages(false)}
-                aria-label={lang === "bn" ? "বন্ধ করো" : "Close"}
-                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--tb-muted)", display: "flex" }}
-              >
-                <X size={20} />
-              </button>
-            </div>
-            {[
-              { name: "Basic", price: "৳49", bn: "সব strength/weakness ফিচার, অল্প AI ক্রেডিট", en: "All strength/weakness features, a little AI credit" },
-              { name: "Pro", price: "৳149", bn: "AI দিয়ে আপলোড করা হোমওয়ার্ক রিচেক", en: "AI rechecks uploaded homework" },
-              { name: "Plus", price: "৳499", bn: "আরও প্রাণবন্ত কথা বলা AI", en: "A livelier talking AI" },
-            ].map((tier) => (
-              <div
-                key={tier.name}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  gap: 16,
-                  padding: "14px 0",
-                  borderTop: "1px solid var(--color-border)",
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 600 }}>{tier.name}</div>
-                  <div style={{ color: "var(--tb-muted)", fontSize: 14 }}>{lang === "bn" ? tier.bn : tier.en}</div>
-                </div>
-                <div style={{ fontWeight: 700, whiteSpace: "nowrap" }}>
-                  {tier.price}
-                  <span style={{ color: "var(--tb-muted)", fontWeight: 400, fontSize: 13 }}>
-                    {lang === "bn" ? "/মাস" : "/month"}
-                  </span>
-                </div>
-              </div>
-            ))}
-            <p style={{ color: "var(--tb-muted)", fontSize: 14, marginBottom: 0 }}>
-              {lang === "bn"
-                ? "পেইড সাবস্ক্রিপশন এখনো চালু হয়নি—শীঘ্রই আসছে। ডেমো ও ফ্রি অ্যাকাউন্ট এখনই খোলা আছে।"
-                : "Paid subscription is not available yet—coming soon. The demo and free account are open now."}
-            </p>
-          </div>
-        </div>
-      )}
     </aside>
   );
 };

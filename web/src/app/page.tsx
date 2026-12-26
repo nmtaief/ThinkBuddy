@@ -17,6 +17,7 @@ import { ParentSuggestionsView } from "@/components/parent/ParentSuggestionsView
 import { ParentOnboardingView } from "@/components/parent/ParentOnboardingView";
 import { NotificationPreferencesView } from "@/components/parent/NotificationPreferencesView";
 import { ProfileView } from "@/components/student/ProfileView";
+import { SubscriptionView } from "@/components/student/SubscriptionView";
 import { ParentView } from "@/components/parent/ParentView";
 import { StudentOnboardingWizard } from "@/components/student/StudentOnboardingWizard";
 import { FirebaseSignInModal } from "@/components/auth/FirebaseSignInModal";
@@ -205,7 +206,7 @@ function HomeSkeleton({ lang }: { lang: string }) {
 // Setup wizard is not a tab/panel: first-login onboarding + Plan -> Replan.
 // Quiz + Written Answer merged into the one Practice panel.
 const STUDENT_TABS = ["today", "plan", "revision", "practice",
-  "chat", "progress", "profile", "parent", "change-request"];
+  "chat", "progress", "profile", "parent", "change-request", "subscription"];
 const LEGACY_STUDENT_TABS: Record<string, string> = {
   quiz: "practice", "broad-answer": "practice", onboarding: "plan",
 };
@@ -860,6 +861,7 @@ export default function Home() {
                   onToggleLang={toggleLang} onToggleTheme={() => toggleTheme()}
                   onNavigateTab={handleSelectTab} onLogout={handleLogout} />
               )}
+              {currentTab === "subscription" && <SubscriptionView lang={lang} />}
               {currentTab === "change-request" && (
                 <StudentChangeRequestView
                   studentId={user.student_id || user.id}
