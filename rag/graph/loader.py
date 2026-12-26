@@ -71,6 +71,8 @@ _KEEP_PROPS = {
     "unit_number",
     "stream",
     "language",
+    "medium",
+    "version",
 }
 
 

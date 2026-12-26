@@ -178,7 +178,15 @@ class ChatRetriever:
         student_profile: dict[str, Any] | None = None,
         document_context: DocumentContext | None = None,
         limit: int = 4,
+        language: str | None = None,
+        medium: str | None = None,
     ) -> tuple[list[RetrievedChunk], float]:
+        # Book language (BV/EV): explicit caller value wins, then
+        # the profile's language/medium. Retrieval hard-filters to
+        # it within the subject pool, with pool-existence fallback
+        # (English ask on a BV-only subject still searches BV).
+        language = language or (student_profile or {}).get("language")
+        medium = medium or (student_profile or {}).get("medium")
         if self.mock_chunks is not None:
             return await self._process_candidates(
                 query, list(self.mock_chunks), document_context, limit
@@ -193,7 +201,10 @@ class ChatRetriever:
                 chapter_number = int(chapter) if chapter else None
             except (TypeError, ValueError):
                 chapter_number = None
-        _cache_key = f"{query.strip().lower()}|{sorted((student_profile or {}).items())}|{document_context}|{limit}"
+        _cache_key = (
+            f"{query.strip().lower()}|{sorted((student_profile or {}).items())}"
+            f"|{document_context}|{limit}|lang={language}|medium={medium}"
+        )
         _hit = _RETRIEVAL_CACHE.get(_cache_key)
         if _hit and _time.monotonic() - _hit[0] < _CACHE_TTL:
             return cast(tuple[list[RetrievedChunk], float], _copy.deepcopy(_hit[1]))
@@ -211,6 +222,8 @@ class ChatRetriever:
                 class_level,
                 subject,
                 chapter_number,
+                language,
+                medium,
             )
             if len(_RETRIEVAL_CACHE) >= _CACHE_MAX:
                 _RETRIEVAL_CACHE.pop(next(iter(_RETRIEVAL_CACHE)), None)
@@ -234,6 +247,8 @@ class ChatRetriever:
         class_level: Any,
         subject: Any,
         chapter_number: Any,
+        language: Any = None,
+        medium: Any = None,
     ) -> tuple[list[RetrievedChunk], float]:
         intent = parse_structured_intent(query)
         if intent is not None:
@@ -257,6 +272,8 @@ class ChatRetriever:
                             class_level=class_level,
                             subject=subject,
                             chapter_number=chapter_number,
+                            language=language,
+                            medium=medium,
                         )
                     )
                 )
