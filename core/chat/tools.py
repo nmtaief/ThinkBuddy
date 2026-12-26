@@ -687,6 +687,11 @@ class ToolExecutor:
                 class_level=class_level,
                 subject=subject,
                 chapter_number=chapter_number,
+                # Student's book version (BV/EV); retrieval falls
+                # back to the other language when the subject pool
+                # has no book in the student's medium.
+                language=medium,
+                medium=medium,
             )
         except Exception as ex:
             logger.warning("Graph textbook search failed: %s", ex)

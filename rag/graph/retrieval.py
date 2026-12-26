@@ -661,6 +661,78 @@ def detect_subject_with_strength(query: str) -> tuple[str | None, str]:
 _LAST_SUBJECT_STRENGTH = ["none"]
 
 
+# --- Book language (Bangla version BV / English version EV) ---
+# Graph v12 adds EV books beside the BV ones (book_key ..._ev).
+# Language is a hard filter within the asked subject's pool, with
+# pool-existence fallback: an English ask on a BV-only subject
+# (graph v11 physics) still searches BV, and a Bangla ask on the
+# English subject still searches EN. Without a subject there is no
+# pool to judge existence against, so no filter is applied (an
+# English Newton ask must still find the BV physics chunks).
+_EN_SUBJECTS = {"english", "english_grammar"}
+_VERSION_PHRASE_RE = re.compile(
+    r"\b(english|bangla|bengali)\s+version\b"
+    r"|(ইংরেজি|ইংরেজী|বাংলা)\s*(?:ভার্সন|সংস্করণ)"
+    r"|\b(ingreji|ingrezi)\s+version\b",
+    re.I,
+)
+
+
+def normalize_language(value: Any) -> str | None:
+    """'bn' | 'en' | None from language/medium/version spellings."""
+    v = str(value or "").strip().lower().replace("-", "_").replace(" ", "_")
+    if v in ("bn", "bangla", "bengali", "bv", "bangla_version", "banglish"):
+        return "bn"
+    if v in ("en", "english", "ev", "english_version"):
+        return "en"
+    return None
+
+
+def explicit_version_language(query: str) -> str | None:
+    """Book version named in the query, last mention wins.
+
+    "english version physics chapter 3" -> en,
+    "বাংলা ভার্সন পদার্থবিজ্ঞান" -> bn. A bare subject mention
+    ("english grammar") is not a version phrase.
+    """
+    hits = list(_VERSION_PHRASE_RE.finditer(query or ""))
+    if not hits:
+        return None
+    word = next(g for g in hits[-1].groups() if g).lower()
+    return "en" if word in ("english", "ingreji", "ingrezi", "ইংরেজি", "ইংরেজী") else "bn"
+
+
+def node_language(props: dict[str, Any]) -> str:
+    """Book language of a graph node: explicit prop, then the
+    _ev book_key suffix (graph v12 EV books), then subject
+    (English subjects are EN, everything else defaults BV)."""
+    for key in ("language", "medium", "version"):
+        lang = normalize_language(props.get(key))
+        if lang:
+            return lang
+    if re.search(r"(?:^|_)ev(?:_|$)", str(props.get("book_key") or "").lower()):
+        return "en"
+    if str(props.get("subject") or "").lower() in _EN_SUBJECTS:
+        return "en"
+    return "bn"
+
+
+def effective_pool_language(requested: str | None, pool_languages: Any) -> str | None:
+    """Hard-filter language for a subject pool, with fallback.
+
+    Requested language present in the pool -> filter to it.
+    Absent but the other language exists -> filter to the other
+    (BV-only subject + English ask searches BV). Empty pool or no
+    request -> None (no language filter)."""
+    if not requested:
+        return None
+    langs = set(pool_languages or ())
+    if requested in langs:
+        return requested
+    other = "bn" if requested == "en" else "en"
+    return other if other in langs else None
+
+
 def detect_subject(query: str) -> str | None:
     """Subject named/hinted in any query (structured or not).
 
@@ -674,6 +746,10 @@ def detect_subject(query: str) -> str | None:
 
 def _detect_subject_impl(query: str) -> str | None:
     q = _ascii(query)
+    # Book-version phrase is not a subject: "english version
+    # physics" is Physics (EV), "bangla version physics" is
+    # Physics (BV) -- neither is the English/Bangla subject.
+    q = _VERSION_PHRASE_RE.sub(" ", q)
     # Stream/group names are not subjects: "science group physics" is
     # Physics (not general বিজ্ঞান), "humanities group history" is
     # History, "বিজ্ঞান বিভাগের পদার্থবিজ্ঞান" is Physics. Strip the
@@ -1418,7 +1494,10 @@ def _in_scope(
     subject: str | None,
     book_name: str | None,
     chapter_number: int | None = None,
+    language: str | None = None,
 ) -> bool:
+    if language and node_language(props) != language:
+        return False  # hard filter: BV ask never cites EV book (or reverse)
     if class_level is not None:
         node_class = _as_int(props.get("class_level"))
         want = 9 if class_level == 10 else class_level  # NCTB 9-10 stored as 9
@@ -1520,6 +1599,8 @@ def _clean_hit(props: dict[str, Any], score: float, source: str) -> dict[str, An
         "subsection_id": props.get("subsection_id", ""),
         "exercise_id": props.get("exercise_id", ""),
         "exercise_kind": props.get("exercise_kind", ""),
+        "language": node_language(props),
+        "book_key": str(props.get("book_key") or ""),
     }
 
 
@@ -1943,6 +2024,7 @@ class HybridGraphRetriever:
         subject: str | None,
         book_name: str | None,
         chapter_number: int | None,
+        language: str | None = None,
     ) -> list[tuple[Node, float]]:
         self._ensure_index()
         from rag.query_normalizer import normalize_query
@@ -2008,7 +2090,9 @@ class HybridGraphRetriever:
         scored = []
         for doc_idx in sorted(candidates):
             node, _counts, length = self._index[doc_idx]
-            if not _in_scope(node.properties, class_level, subject, book_name, chapter_number):
+            if not _in_scope(
+                node.properties, class_level, subject, book_name, chapter_number, language
+            ):
                 continue
             score = 0.0
             for token in q_tokens:
@@ -2087,8 +2171,27 @@ class HybridGraphRetriever:
         scored.sort(key=lambda item: -item[1])
         return scored
 
+    def _pool_language(self, requested: str | None, class_level: Any, subject: Any) -> str | None:
+        """Effective hard-filter language for the (class, subject)
+        chunk pool, pool-existence fallback included. No subject
+        -> no filter (see module note above)."""
+        if not requested or not subject:
+            return None
+        self._ensure_index()
+        cls = 9 if class_level == 10 else class_level
+        pool = self._scope_pool(cls, subject)
+        if not pool and cls is not None:
+            pool = self._scope_pool(None, subject)
+        return effective_pool_language(requested, {node_language(n.properties) for n in pool})
+
     def _structured_search(
-        self, intent: Any, class_level: Any, subject: Any, top_k: Any, query: str = ""
+        self,
+        intent: Any,
+        class_level: Any,
+        subject: Any,
+        top_k: Any,
+        query: str = "",
+        language: str | None = None,
     ) -> Any:
         """Deterministic exercise/page lookup over Chunk nodes.
 
@@ -2111,6 +2214,18 @@ class HybridGraphRetriever:
         chunks = self._scope_pool(cls, subj)
         if not chunks:
             return []
+        # Language hard filter with pool-existence fallback. The
+        # page-neighbour expansion below is built from this filtered
+        # pool, so neighbours stay in the same book language.
+        _lang = (
+            effective_pool_language(language, {node_language(n.properties) for n in chunks})
+            if subj
+            else None
+        )
+        if _lang:
+            chunks = [n for n in chunks if node_language(n.properties) == _lang]
+            if not chunks:
+                return []
         # "example/exercise/formula on page N": the typed node's
         # linked chunk, not any chunk that happens to share the page.
         _want_type = _wanted_node_type(query)
@@ -2712,6 +2827,8 @@ class HybridGraphRetriever:
         book_name: str | None = None,
         chapter_number: int | None = None,
         content_types: set[str] | None = None,
+        language: str | None = None,
+        medium: str | None = None,
         **_ignored: Any,
     ) -> list[dict[str, Any]]:
         if not self.enabled or self.store.is_empty():
@@ -2738,9 +2855,20 @@ class HybridGraphRetriever:
             subject, class_level = resolve_scope(subject, class_level)
         if subject in ("english", "english_grammar"):
             chapter_number = None  # sequence id, not a unit/chapter
+        # Requested book language: explicit caller language/medium,
+        # else a version phrase in the query itself. Effective
+        # filter applies pool-existence fallback within the subject.
+        requested_language = (
+            normalize_language(language)
+            or normalize_language(medium)
+            or explicit_version_language(query)
+        )
+        pool_language = self._pool_language(requested_language, class_level, subject)
         structured_miss = False
         if intent is not None:
-            hits = self._structured_search(intent, class_level, subject, top_k, query=query)
+            hits = self._structured_search(
+                intent, class_level, subject, top_k, query=query, language=requested_language
+            )
             if hits:
                 if intent.kind in ("page", "exercise", "subsection", "chapter") and not any(
                     h.get("exact_match") for h in hits
@@ -2754,11 +2882,17 @@ class HybridGraphRetriever:
             # help the answer, but must not produce citation chips
             # presenting a different question/page as the requested one.
             structured_miss = intent.kind in ("exercise", "page", "subsection", "chapter")
-        seeds = self._seed_scores(query, class_level, subject, book_name, chapter_number)
+        seeds = self._seed_scores(
+            query, class_level, subject, book_name, chapter_number, pool_language
+        )
         if not seeds and subject and detect_subject_with_strength(query)[1] == "topic":
             # Topic hint guessed wrong book -> empty pool. Relax subject,
             # suppress citation chips (structured_miss) on relaxed pass.
-            seeds = self._seed_scores(query, class_level, None, book_name, chapter_number)
+            # Keep the language filter: rescue stays in the same book
+            # language (BV fallback included).
+            seeds = self._seed_scores(
+                query, class_level, None, book_name, chapter_number, pool_language
+            )
             if seeds:
                 subject = None
                 structured_miss = True
@@ -2804,7 +2938,7 @@ class HybridGraphRetriever:
                 and node.type.lower() not in content_types
             ):
                 continue
-            if not _in_scope(props, class_level, subject, book_name, chapter_number):
+            if not _in_scope(props, class_level, subject, book_name, chapter_number, pool_language):
                 continue
             score = base * 0.7 * HOP_DECAY.get(hop, 0.5)  # neighbours never outrank top seed
             if score < self.relevance_floor:

@@ -1,6 +1,6 @@
 """Build heading/definition index dataset from a graph export.
 
-Usage: python scripts/build_heading_index.py <graph-export-core-v11.json> [out.b64]
+Usage: python scripts/build_heading_index.py <graph-export-core-v12.json> [out.b64]
 Deterministic, 0 AI tokens. Groups body chunks by book/chapter/subsection
 heading, tags definition/formula/types/example/exercise kinds, records
 printed-page ranges and salient keywords (named-law terms first).
@@ -11,7 +11,7 @@ were wrong by several pages (Newton's third law p.89 instead of p.85).
 """
 import json, re, gzip, base64, collections, pathlib
 import sys
-SRC=sys.argv[1] if len(sys.argv)>1 else 'graph-export-core-v11.json'
+SRC=sys.argv[1] if len(sys.argv)>1 else 'graph-export-core-v12.json'
 OUT=sys.argv[2] if len(sys.argv)>2 else 'core/chat/data/heading_index.json.gz.b64'
 d=json.load(open(SRC))
 def p(n,k):
@@ -47,7 +47,11 @@ for n in d['nodes']:
     try: page=int(float(p(n,'printed_page') or 0))
     except: page=0
     if g is None:
-        g={'b':p(n,'book_name'),'bk':p(n,'book_key'),'c':int(p(n,'class_level') or 0),'s':p(n,'subject'),
+        _lang=p(n,'language').lower() or p(n,'medium').lower()
+        if _lang not in ('bn','en'):
+            _lang='en' if (re.search(r'(?:^|_)ev(?:_|$)',p(n,'book_key').lower())
+                           or p(n,'subject') in ('english','english_grammar')) else 'bn'
+        g={'b':p(n,'book_name'),'bk':p(n,'book_key'),'lang':_lang,'c':int(p(n,'class_level') or 0),'s':p(n,'subject'),
            'ch':p(n,'effective_chapter') or p(n,'chapter_number'),'ct':chapter_title,'h':heading,
            'p':page,'pe':page,'k':set(),'cid':p(n,'chunk_id'),'_tok':collections.Counter(),'_n':0,'_named':[]}
         groups[key]=g
@@ -72,10 +76,11 @@ for n in d['nodes']:
 entries=[]
 for g in groups.values():
     kw=list(dict.fromkeys(g['_named']+[w for w,c in g['_tok'].most_common(60) if w not in STOP]))[:18]
-    entries.append({'b':g['b'],'bk':g['bk'],'c':g['c'],'s':g['s'],'ch':g['ch'],'ct':g['ct'],'h':g['h'],
+    entries.append({'b':g['b'],'bk':g['bk'],'lang':g['lang'],'c':g['c'],'s':g['s'],'ch':g['ch'],'ct':g['ct'],'h':g['h'],
                     'p':g['p'],'pe':g['pe'],'k':sorted(g['k']),'kw':kw,'cid':g['cid'],'n':g['_n']})
 entries.sort(key=lambda e:(e['c'],e['s'],e['bk'],str(e['ch']),e['p']))
-meta={'version':2,'source':pathlib.Path(SRC).stem,'entries':len(entries),
+meta={'version':4,'source':pathlib.Path(SRC).stem,'entries':len(entries),
+ 'by_language':dict(sorted(collections.Counter(e['lang'] for e in entries).items())),
  'books':len(set(e['bk'] for e in entries)),
  'by_class':dict(sorted(collections.Counter(str(e['c']) for e in entries).items())),
  'by_subject':dict(sorted(collections.Counter(e['s'] for e in entries).items())),

@@ -21,6 +21,13 @@ definition/formula/types/example/exercise kinds, page ranges).
 Regenerate it whenever the graph's printed pages change: the v6
 index kept pre-offset-fix pages (Newton's third law cited p.89
 instead of the corrected p.85).
+
+Graph v12 adds English-version (EV) books. Entries carry a
+language ("lang", heading-v4 data); the shipped v11 data has no
+lang field, so language is derived from the book_key (_ev -> en,
+English subjects -> en, else bn) and filtering falls back to the
+language that exists in the subject pool -- an English Newton ask
+on v11 data still cites the BV Physics heading.
 """
 
 from __future__ import annotations
@@ -262,15 +269,58 @@ def index_meta() -> dict[str, Any]:
     return cast(dict[str, Any], load_index().get("meta", {}))
 
 
+def entry_language(entry: dict[str, Any]) -> str:
+    """Heading entry book language: lang field (heading-v4 data),
+    else _ev book_key, else English subject -> en, else bn."""
+    v = str(entry.get("lang") or entry.get("language") or "").strip().lower()
+    if v in ("en", "english", "ev"):
+        return "en"
+    if v in ("bn", "bangla", "bengali", "bv"):
+        return "bn"
+    if re.search(r"(?:^|_)ev(?:_|$)", str(entry.get("bk") or "").lower()):
+        return "en"
+    if str(entry.get("s") or "").lower() in ("english", "english_grammar"):
+        return "en"
+    return "bn"
+
+
+def _effective_language(
+    language: str | None, subject: str | None, entries: list[dict[str, Any]]
+) -> str | None:
+    """Hard-filter language within the subject pool, with
+    pool-existence fallback. No subject -> no filter: there is no
+    pool to judge existence against, and an English concept ask
+    must still find the BV heading on v11 data."""
+    v = str(language or "").strip().lower()
+    requested = (
+        "en"
+        if v in ("en", "english", "ev")
+        else "bn"
+        if v in ("bn", "bangla", "bengali", "bv", "banglish")
+        else None
+    )
+    if not requested or not subject:
+        return None
+    pool = {entry_language(e) for e in entries if e.get("s") == subject}
+    if requested in pool:
+        return requested
+    other = "bn" if requested == "en" else "en"
+    return other if other in pool else None
+
+
 def search_headings(
     query: str,
     class_level: int | None = None,
     subject: str | None = None,
     limit: int = 3,
+    language: str | None = None,
 ) -> list[dict[str, Any]]:
     """Find heading/page matches for a concept. Class/subject boost,
     never hard-filter: Coulomb lives in Class 9 Physics even when a
-    Class 8 student asks, and the page data should still be found."""
+    Class 8 student asks, and the page data should still be found.
+    Book language hard-filters within the subject pool when a
+    subject is known, with pool-existence fallback (v11 BV-only
+    Physics + English ask still finds the BV heading)."""
     qtokens = _tokens(query)
     if not qtokens:
         return []
@@ -279,8 +329,12 @@ def search_headings(
         for t in re.findall(r"[0-9a-z\u0980-\u09ff]+", (query or "").lower())
         if t not in _STOP and t not in _COVERAGE_FILLER and len(t) >= 3
     ]
+    _entries = load_index().get("entries", [])
+    _lang = _effective_language(language, subject, _entries)
     scored: list[tuple[float, dict[str, Any]]] = []
-    for e in load_index().get("entries", []):
+    for e in _entries:
+        if _lang and entry_language(e) != _lang:
+            continue
         heading = str(e.get("h", ""))
         chapter = str(e.get("ct", ""))
         kw = [str(k) for k in e.get("kw", [])]
@@ -380,7 +434,12 @@ def heading_hint_text(matches: list[dict[str, Any]]) -> str:
     return "; ".join(parts)
 
 
-def chapter_hint(class_level: int | None, subject: str | None, chapter: Any) -> str:
+def chapter_hint(
+    class_level: int | None,
+    subject: str | None,
+    chapter: Any,
+    language: str | None = None,
+) -> str:
     """Chapter title/headings/pages from the index for explicit asks
     whose exact exercise/page retrieval was weak, so the fallback
     never guesses the wrong chapter topic."""
@@ -399,6 +458,14 @@ def chapter_hint(class_level: int | None, subject: str | None, chapter: Any) -> 
     ]
     if not rows:
         return ""
+    # Same language rule as search_headings: filter when the
+    # chapter pool has the requested language, else fall back to
+    # the language that exists (v11 BV-only data keeps working).
+    _lang = _effective_language(language, subject, rows)
+    if _lang:
+        _filtered = [e for e in rows if entry_language(e) == _lang]
+        if _filtered:
+            rows = _filtered
     rows.sort(key=lambda e: e.get("p") or 0)
     first = rows[0]
     heads = ", ".join(dict.fromkeys(str(e.get("h")) for e in rows[:4]))

@@ -36,7 +36,10 @@ logger = logging.getLogger(__name__)
 # v3: the ordinal follow-up rewrite turned "Newton's third law"
 # into a math exercise query, so v2 cached citation-less answers
 # for ordinal concept questions; expire them with the rewrite fix.
-GRAPH_VERSION = os.getenv("GRAPH_KB_VERSION", "graph-v11+heading-v3")
+# graph-v12 adds English-version (EV) books + language hard filter;
+# heading-v4 carries a per-entry language. Bump expires BV-only
+# cached citations before EV answers can be served from them.
+GRAPH_VERSION = os.getenv("GRAPH_KB_VERSION", "graph-v12+heading-v4")
 TTL_SECONDS = int(os.getenv("BUDDY_CACHE_TTL_SECONDS", str(30 * 86400)))
 NEAR_DUP_JACCARD = 0.88
 MAX_INDEX_SCAN = 400
@@ -182,13 +185,32 @@ def answer_is_cacheable(answer: str, confidence: float) -> bool:
     return not any(m.lower() in low for m in _REFUSAL_MARKERS)
 
 
+def _norm_medium(value: Any, language: str) -> str:
+    v = str(value or "").strip().lower()
+    if v in ("en", "english", "ev", "english_version", "english version"):
+        return "en"
+    if v in ("bn", "bangla", "bengali", "bv", "bangla_version", "bangla version", "banglish"):
+        return "bn"
+    # No medium given: derive from answer language so BV and EV
+    # answers never share a cache entry by default.
+    return "en" if str(language or "").lower() == "en" else "bn"
+
+
 def make_scope(
-    *, class_level: Any, subject: Any, language: str, register: str, length: str, intent: str
+    *,
+    class_level: Any,
+    subject: Any,
+    language: str,
+    register: str,
+    length: str,
+    intent: str,
+    medium: Any = None,
 ) -> dict[str, Any]:
     return {
         "class": int(class_level) if str(class_level or "").isdigit() else None,
         "subject": (str(subject).strip().lower() if subject else "auto"),
         "language": language or "bn",
+        "medium": _norm_medium(medium, language),
         "register": register or "friendly",
         "length": length or "standard",
         "intent": intent or "textbook_topic",

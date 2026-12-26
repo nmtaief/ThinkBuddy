@@ -833,6 +833,36 @@ def _mirror_language(content: str, fallback: str = "bn") -> str:
     return fallback or "bn"
 
 
+def _retrieval_language(
+    content: str, medium: Any = None, followup_content: str | None = None
+) -> str:
+    """Book language to retrieve from (BV "bn" / EV "en").
+
+    Precedence: explicit version phrase ("english version
+    physics", "বাংলা ভার্সন ...") > query language (Bangla script
+    or Banglish -> bn, English -> en) > student medium. This is
+    the book language, not the answer language: retrieval
+    hard-filters to it within the subject pool and falls back to
+    the other language when that subject has no such book yet
+    (graph v11 BV-only subjects, English subject for BN asks).
+    """
+    from rag.graph.retrieval import explicit_version_language, normalize_language
+
+    explicit = explicit_version_language(followup_content or "") or explicit_version_language(
+        content or ""
+    )
+    if explicit:
+        return explicit
+    if not re.search(r"[A-Za-z\u0980-\u09ff]", content or ""):
+        return normalize_language(medium) or "bn"  # no query language to vote
+    query_lang = _mirror_language(content or "", fallback="")
+    if query_lang == "banglish":
+        return "bn"
+    if query_lang in ("bn", "en"):
+        return query_lang
+    return normalize_language(medium) or "bn"
+
+
 _FOLLOWUP_PATTERNS = (
     # Language switch alone / with a redo verb: same topic, new language.
     r"(?:please\s+)?(?:in\s+)?(?:bangla|english|banglish)(?:\s*(?:te|tay|y|e))?"
@@ -1380,6 +1410,7 @@ class ChatOrchestrator:
         extracted_intent: Any,
         effective_scope: Any,
         is_followup: bool = False,
+        medium: Any = None,
     ) -> Any:
         # Follow-ups (incl. "bujhlam na") never read or write the
         # answer cache: a fresh explanation must be generated, and
@@ -1402,6 +1433,9 @@ class ChatOrchestrator:
             register=_cache_register(effective_content),
             length=_cache_length_bucket(effective_content),
             intent=classify_buddy_query(effective_content, extracted_intent),
+            # Book version the answer was retrieved from (BV/EV):
+            # a BV-cited answer must never serve an EV ask.
+            medium=medium,
         )
 
     async def _answer_cache_lookup(
@@ -1946,6 +1980,10 @@ class ChatOrchestrator:
             or (student_profile.get("medium") if student_profile else "bn")
             or "bn",
         )
+        _medium = (student_profile or {}).get("medium")
+        _retrieval_lang = _retrieval_language(
+            effective_content, medium=_medium, followup_content=payload.content
+        )
 
         # 3.5. Demo AI call cap (judges cannot burn API quota): fixed 2h window per demo user,
         # aligned with the short-lived demo session. Fails open if Redis is unavailable.
@@ -2452,6 +2490,7 @@ class ChatOrchestrator:
             extracted_intent,
             effective_scope,
             is_followup=_is_followup,
+            medium=_retrieval_lang,
         )
         _hit = await self._answer_cache_lookup(_cache_scope, effective_content, _is_followup)
         if _hit:
@@ -2498,6 +2537,7 @@ class ChatOrchestrator:
                     effective_query,
                     class_level=effective_scope.get("class_level"),
                     subject=effective_scope.get("subject") or extracted_intent.subject,
+                    language=_retrieval_lang,
                 )
             )
             _cits = _concept_citations(_matches)
@@ -2569,8 +2609,12 @@ class ChatOrchestrator:
                     else (student_profile or {}).get("subject")
                 ),
                 "chapter": effective_scope.get("chapter"),
+                "language": _retrieval_lang,
+                "medium": _medium,
             },
             document_context=payload.document_context,
+            language=_retrieval_lang,
+            medium=_medium,
         )
 
         # 5c. Exact math exercise index: chapter/exercise question
@@ -2607,6 +2651,7 @@ class ChatOrchestrator:
                             effective_scope.get("class_level"),
                             effective_scope.get("subject") or extracted_intent.subject,
                             effective_scope.get("chapter"),
+                            language=_retrieval_lang,
                         ),
                         class_level=effective_scope.get("class_level"),
                         subject=effective_scope.get("subject") or extracted_intent.subject,
@@ -2920,6 +2965,10 @@ class ChatOrchestrator:
             payload.language
             or (student_profile.get("medium") if student_profile else "bn")
             or "bn",
+        )
+        _medium = (student_profile or {}).get("medium")
+        _retrieval_lang = _retrieval_language(
+            effective_content, medium=_medium, followup_content=payload.content
         )
 
         # 2. Classification
@@ -3275,6 +3324,7 @@ class ChatOrchestrator:
             extracted_intent,
             effective_scope,
             is_followup=_is_followup,
+            medium=_retrieval_lang,
         )
         _hit = await self._answer_cache_lookup(_cache_scope, effective_content, _is_followup)
         if _hit:
@@ -3353,6 +3403,7 @@ class ChatOrchestrator:
                     effective_query,
                     class_level=effective_scope.get("class_level"),
                     subject=effective_scope.get("subject") or extracted_intent.subject,
+                    language=_retrieval_lang,
                 )
             )
             _cits = _concept_citations(_matches)
@@ -3441,8 +3492,12 @@ class ChatOrchestrator:
                     else (student_profile or {}).get("subject")
                 ),
                 "chapter": effective_scope.get("chapter"),
+                "language": _retrieval_lang,
+                "medium": _medium,
             },
             document_context=payload.document_context,
+            language=_retrieval_lang,
+            medium=_medium,
         )
 
         # Exact math exercise index hit (see streaming path 5c).
@@ -3477,6 +3532,7 @@ class ChatOrchestrator:
                             effective_scope.get("class_level"),
                             effective_scope.get("subject") or extracted_intent.subject,
                             effective_scope.get("chapter"),
+                            language=_retrieval_lang,
                         ),
                         class_level=effective_scope.get("class_level"),
                         subject=effective_scope.get("subject") or extracted_intent.subject,
