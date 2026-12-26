@@ -51,6 +51,41 @@ _GENERIC_FRONT_RE = re.compile(r"মূল পয়েন্টগুলো ম
 _QA_BACK_RE = re.compile(r"^প্রশ্ন:\s*(.+?)\s*—\s*উত্তর:\s*(.+)$", re.S)
 
 
+def _is_garbled(text: str) -> bool:
+    """OCR-garbled fragment (audit 2026-12-26: Quick Revision cards
+    2-4 had garbled backs). Conservative: replacement chars, symbol
+    soup, or Bangla mixed with many short Latin gibberish tokens.
+    Legit English/math backs (incl. ___ blanks) must survive."""
+    t = str(text or "").strip()
+    if not t:
+        return True
+    if "�" in t or "□" in t:
+        return True
+    # Stray underscore = OCR break (___ blank and S_n math are fine).
+    if re.search(r"[\u0980-\u09ff]_|(?<=\s)_(?=\s)|_(?=\s|$)", t.replace("___", " ")):
+        return True
+    # ASCII symbol soup only: Bangla combining marks are not symbols.
+    symbols = sum(
+        1 for c in t
+        if ord(c) < 128 and not c.isalnum() and not c.isspace()
+        and c not in ".,;:!?()[]'\"%+-=*/<>°-"
+    )
+    if symbols / max(len(t), 1) > 0.12:
+        return True
+    has_bangla = bool(re.search(r"[\u0980-\u09ff]", t))
+    latin_tokens = re.findall(r"[A-Za-z]+", t)
+    if has_bangla and len(latin_tokens) >= 6 and "=" not in t:
+        short = [w for w in latin_tokens if len(w) <= 3]
+        # e.g. "হল ies নু] ep gee te FE eed) Eide ed PE eed eee a"
+        if len(short) / len(latin_tokens) >= 0.6:
+            return True
+    # Repeated-token soup.
+    words = t.split()
+    if len(words) >= 8 and len(set(words)) / len(words) < 0.45:
+        return True
+    return False
+
+
 def sanitize_card(row: dict[str, Any]) -> dict[str, Any] | None:
     """Drop/repair weak cards at load (audit: backs that only say
     re-read the book, internal file names as source, ধবনি typo).
@@ -63,14 +98,23 @@ def sanitize_card(row: dict[str, Any]) -> dict[str, Any] | None:
     for key in ("chapter", "topic", "front"):
         if card.get(key):
             card[key] = str(card[key]).replace("ধবনি", "ধ্বনি")
+    if card.get("chapter") and _is_garbled(str(card["chapter"])):
+        return None
     backs = [
         str(b).replace("ধবনি", "ধ্বনি").strip()
         for b in card.get("back_points") or []
-        if str(b).strip() and not _REREAD_RE.search(str(b))
+        if str(b).strip()
+        and not _REREAD_RE.search(str(b))
+        and not _is_garbled(str(b))
     ]
     if not backs:
         return None
     front = str(card.get("front") or "").strip()
+    if _is_garbled(front):
+        topic = str(card.get("topic") or card.get("chapter") or "").strip()
+        if not topic or _is_garbled(topic):
+            return None
+        front = f"{topic} — মূল ধারণাটা নিজের ভাষায় বলো।"
     if _GENERIC_FRONT_RE.search(front):
         qa = next((m for b in backs if (m := _QA_BACK_RE.match(b))), None)
         if qa:
@@ -565,25 +609,31 @@ def match_study_topic(state: dict[str, Any] | None, card: dict[str, Any]) -> dic
 
 
 def nudge_topic(topic: dict[str, Any], action: str, today: date) -> dict[str, Any]:
-    """Small guarded score/revision-due nudge from a self-reported mark."""
+    """Score nudge + Leitner box move from a self-reported mark.
+
+    Audit 2026-12-26: Quick Revision ratings did not update Leitner
+    boxes (know only advanced when already due; no due = no move).
+    Leitner: know promotes one box (step 0-3 = Box 1-4, ladder
+    7/16/30/45d), shaky demotes to Box 1 due in 7 days — same
+    ladder the Revision Queue reads (revision_step/revision_due).
+    """
     from core.planner.study_loop import clamp, next_revision_date
 
     t = dict(topic)
     score = float(cast(Any, t.get("score")) if t.get("score") is not None else 45.0)
     if action == "know":
         t["score"] = round(clamp(score + KNOW_SCORE_NUDGE), 1)
-        due = t.get("revision_due")
-        if due and date.fromisoformat(str(due)) <= today:
-            step = int(t.get("revision_step") or 0) + 1
-            t["revision_step"] = step
-            t["revision_due"] = next_revision_date(today, step).isoformat()
-    else:  # shaky: mark weak; revision only after 7 days (keep overdue)
+        step = min(3, int(t.get("revision_step") or 0) + 1)
+        t["revision_step"] = step
+        t["revision_due"] = next_revision_date(today, step).isoformat()
+        if t.get("mark") == "shaky":
+            t["mark"] = "improving"
+    else:  # shaky: demote to Box 1, due in 7 days
         t["score"] = round(clamp(score + SHAKY_SCORE_NUDGE), 1)
         t["mark"] = "shaky"
         t["revision_step"] = 0
-        in_seven = (today + timedelta(days=7)).isoformat()
-        due = str(t.get("revision_due") or "")
-        t["revision_due"] = due if due and due <= today.isoformat() else in_seven
+        t["revision_due"] = next_revision_date(today, 0).isoformat()
+    t["leitner_box"] = int(t["revision_step"]) + 1
     t["last_card_action"] = action
     t["last_card_action_date"] = today.isoformat()
     return t
@@ -651,10 +701,16 @@ async def revision_card_action(
     adjustments[MARKS_KEY] = marks
 
     topic_id = None
+    leitner_box = None
+    revision_due = None
     state = adjustments.get(STUDY_LOOP_KEY)
     matched = match_study_topic(state, card)
     if matched is not None:
         topic_id = matched.get("id")
+        # Box after this rating (repeat = already moved today).
+        current = matched if repeat else nudge_topic(matched, payload.action, today)
+        leitner_box = int(current.get("revision_step") or 0) + 1
+        revision_due = current.get("revision_due")
     if not repeat:
         if matched is not None:
             state = {
@@ -676,4 +732,6 @@ async def revision_card_action(
         "is_demo_sample": False,
         "topic_matched": topic_id is not None,
         "topic_id": topic_id,
+        "leitner_box": leitner_box,
+        "revision_due": revision_due,
     }

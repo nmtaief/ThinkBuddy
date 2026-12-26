@@ -36,12 +36,23 @@ export const BroadAnswerView: React.FC<{ lang: Language; studentId?: string; cla
   const [dynSubjects, setDynSubjects] = useState<Array<{ slug: string; label: string }>>([]);
   const [dynClass, setDynClass] = useState<number | undefined>(undefined);
   const [dynSubject, setDynSubject] = useState<string>("");
-  const [dynSet, setDynSet] = useState<BroadQuestionSet | null>(null);
+  const [dynChapter, setDynChapter] = useState<string>("");
+  // Every fetched chapter set, keyed `dyn|<subject>|<chapter title>`,
+  // so Homework CQ offers ALL setup chapters (audit 2026-12-26: only
+  // the 4 fixed static chapters were reachable), not one per subject.
+  const [dynSets, setDynSets] = useState<Record<string, BroadQuestionSet>>({});
   const [dynLoading, setDynLoading] = useState(false);
   const [dynTopics, setDynTopics] = useState<any[]>([]);
 
   useEffect(() => {
-    if (!studentId) return;
+    if (!studentId) {
+      // No setup/demo: full bank subject list (incl. the 5 subjects
+      // Practice omitted) so chapters can still be picked by subject.
+      const opts = QBANK_SUBJECTS.map((sub) => ({ slug: sub.slug, label: bn ? sub.bn : sub.en }));
+      setDynSubjects(opts);
+      setDynSubject((cur) => cur || opts[0]?.slug || "");
+      return;
+    }
     let cancelled = false;
     fetch(`/api/proxy/students/${studentId}/study-loop`, { credentials: "same-origin" })
       .then((r) => (r.ok ? r.json() : null))
@@ -71,60 +82,95 @@ export const BroadAnswerView: React.FC<{ lang: Language; studentId?: string; cla
   }, [studentId]);
 
   const effectiveClass = dynClass || classLevel || storedClassLevel();
-  useEffect(() => {
-    if (!dynSubject) return;
-    let cancelled = false;
-    setDynLoading(true);
-    // Homework chapter = weakest measured chapter of this subject,
-    // else first not-started gap chapter (topics arrive priority-sorted).
-    const subjTopics = dynTopics.filter(
-      (t: any) => String(t.subject_slug || t.subject || "") === dynSubject
-    );
-    const hwChapter =
-      subjTopics.find((t: any) => t.status === "weak")?.title ||
-      subjTopics.find((t: any) => t.mark === "not_started")?.title ||
-      subjTopics[0]?.title;
-    apiClient.getWrittenQuestions({
-      subject: dynSubject,
+  const chaptersFor = (slug: string) => {
+    const seen = new Set<string>();
+    return dynTopics.filter((t: any) => {
+      if (String(t.subject_slug || t.subject || "") !== slug) return false;
+      const title = String(t.title || "");
+      if (!title || seen.has(title)) return false;
+      seen.add(title);
+      return true;
+    });
+  };
+  const dynId = (slug: string, chapter: string) => `dyn|${slug}|${chapter}`;
+
+  const fetchSet = async (slug: string, chapterTitle: string): Promise<BroadQuestionSet | null> => {
+    const id = dynId(slug, chapterTitle);
+    if (dynSets[id]) return dynSets[id];
+    const r: any = await apiClient.getWrittenQuestions({
+      subject: slug,
       classLevel: effectiveClass,
       format: "homework",
-      chapter: hwChapter ? String(hwChapter) : undefined,
+      chapter: chapterTitle || undefined,
       limit: 4,
-    }).then((r: any) => {
-      if (cancelled) return;
-      const items = (Array.isArray(r?.items) ? r.items : []).filter((q: any) => (q.question || "").trim());
-      if (!items.length) { setDynSet(null); return; }
-      const label = dynSubjects.find((x) => x.slug === dynSubject)?.label || dynSubject;
-      const types = ["ka_knowledge", "kha_comprehension", "ga_application", "gha_higher_order"] as const;
-      setDynSet({
-        id: `api-${dynSubject}`,
-        subject: label,
-        subject_slug: dynSubject,
-        chapter_number: 0,
-        chapter_title: String(items[0].chapter || label),
-        printed_page: 0,
-        title_bn: label,
-        stimulus_stem_bn: "",
-        homework_tasks: items.slice(0, 4).map((q: any, i: number) => ({
-          id: `api-hw-${q.id}`,
-          hw_number: i + 1,
-          type: types[i] || "ga_application",
-          type_label_bn: LETTERS[i] || "",
-          title_bn: String(q.question),
-          marks: i + 1,
-          printed_pages: "",
-          instruction_bn: "",
-          key_rubric_points: [],
-          model_solution_bn: String(q.model_answer || q.explanation || ""),
-        })),
-        sub_questions: [],
-      });
-      setInstances((prev) => prev.map((inst, i) => (i === 0 ? { ...inst, setId: `api-${dynSubject}` } : inst)));
-    }).catch(() => { if (!cancelled) setDynSet(null); })
-      .finally(() => { if (!cancelled) setDynLoading(false); });
+    }).catch(() => null);
+    const items = (Array.isArray(r?.items) ? r.items : []).filter((q: any) => (q.question || "").trim());
+    if (!items.length) return null;
+    const label =
+      dynSubjects.find((x) => x.slug === slug)?.label ||
+      QBANK_SUBJECTS.find((x) => x.slug === slug)?.[bn ? "bn" : "en"] ||
+      slug;
+    const topic = dynTopics.find(
+      (t: any) => String(t.subject_slug || t.subject || "") === slug && String(t.title || "") === chapterTitle
+    );
+    const types = ["ka_knowledge", "kha_comprehension", "ga_application", "gha_higher_order"] as const;
+    const set: BroadQuestionSet = {
+      id,
+      subject: label,
+      subject_slug: slug,
+      // Real chapter number/page only; 0 = unknown and never printed.
+      chapter_number: Number(topic?.chapter_number || items[0].chapter_number || 0) || 0,
+      chapter_title: String(chapterTitle || items[0].chapter || label),
+      printed_page: Number(items[0].printed_page || 0) || 0,
+      title_bn: label,
+      stimulus_stem_bn: "",
+      homework_tasks: items.slice(0, 4).map((q: any, i: number) => ({
+        id: `api-hw-${q.id}`,
+        hw_number: i + 1,
+        type: types[i] || "ga_application",
+        type_label_bn: LETTERS[i] || "",
+        title_bn: String(q.question),
+        marks: i + 1,
+        printed_pages: q.printed_page ? String(q.printed_page) : "",
+        instruction_bn: "",
+        key_rubric_points: [],
+        model_solution_bn: String(q.model_answer || q.explanation || ""),
+      })),
+      sub_questions: [],
+    };
+    setDynSets((prev) => ({ ...prev, [id]: set }));
+    return set;
+  };
+
+  // Default chapter per subject: weakest measured, else first
+  // not-started, else first chapter. Student can pick any other.
+  useEffect(() => {
+    if (!dynSubject) return;
+    const chapters = chaptersFor(dynSubject);
+    if (chapters.length && !chapters.some((t: any) => String(t.title) === dynChapter)) {
+      const pick =
+        chapters.find((t: any) => t.status === "weak")?.title ||
+        chapters.find((t: any) => t.mark === "not_started")?.title ||
+        chapters[0]?.title;
+      if (pick) setDynChapter(String(pick));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dynSubject, dynTopics]);
+
+  useEffect(() => {
+    if (!dynSubject) return;
+    // Wait for the default chapter pick instead of racing a
+    // subject-level fetch against the chapter fetch.
+    if (!dynChapter && chaptersFor(dynSubject).length) return;
+    let cancelled = false;
+    setDynLoading(true);
+    fetchSet(dynSubject, dynChapter).then((set) => {
+      if (cancelled || !set) return;
+      setInstances((prev) => prev.map((inst, i) => (i === 0 ? { ...inst, setId: set.id } : inst)));
+    }).finally(() => { if (!cancelled) setDynLoading(false); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dynSubject, effectiveClass, dynTopics]);
+  }, [dynSubject, dynChapter, effectiveClass]);
 
   useEffect(() => {
     try {
@@ -134,13 +180,44 @@ export const BroadAnswerView: React.FC<{ lang: Language; studentId?: string; cla
   }, []);
 
   const setFor = (id: string): BroadQuestionSet =>
-    (dynSet && dynSet.id === id ? dynSet : undefined) ||
+    dynSets[id] ||
     BROAD_QUESTIONS_BANK.find((s) => s.id === id) || BROAD_QUESTIONS_BANK[0];
 
-  const addAdditional = () => {
-    const used = instances.map((i) => i.setId);
+  const pickInstanceSet = async (key: string, setId: string) => {
+    setInstances((prev) => prev.map((p) => (p.key === key ? { ...p, setId } : p)));
+    if (setId.startsWith("dyn|")) {
+      const [, slug, ...rest] = setId.split("|");
+      const set = await fetchSet(slug, rest.join("|"));
+      if (!set) {
+        // Honest fallback: static set, never another chapter's CQ
+        // relabelled as the picked chapter.
+        setInstances((prev) =>
+          prev.map((p) => (p.key === key ? { ...p, setId: BROAD_QUESTIONS_BANK[0].id } : p))
+        );
+      }
+    }
+  };
+
+  const addAdditional = async () => {
+    const used = new Set(instances.map((i) => i.setId));
+    // Next unused chapter: same subject first, then other subjects.
+    const ordered = [
+      ...chaptersFor(dynSubject).map((t: any) => ({ slug: dynSubject, title: String(t.title) })),
+      ...dynSubjects
+        .filter((s) => s.slug !== dynSubject)
+        .flatMap((s) => chaptersFor(s.slug).map((t: any) => ({ slug: s.slug, title: String(t.title) }))),
+    ];
+    for (const cand of ordered) {
+      const id = dynId(cand.slug, cand.title);
+      if (used.has(id)) continue;
+      const set = await fetchSet(cand.slug, cand.title);
+      if (set) {
+        setInstances((prev) => [...prev, { key: `cq-${prev.length}-${Date.now()}`, setId: set.id }]);
+        return;
+      }
+    }
     const next =
-      BROAD_QUESTIONS_BANK.find((s) => !used.includes(s.id)) ||
+      BROAD_QUESTIONS_BANK.find((s) => !used.has(s.id)) ||
       BROAD_QUESTIONS_BANK[instances.length % BROAD_QUESTIONS_BANK.length];
     setInstances((prev) => [...prev, { key: `cq-${prev.length}-${Date.now()}`, setId: next.id }]);
   };
@@ -191,16 +268,32 @@ export const BroadAnswerView: React.FC<{ lang: Language; studentId?: string; cla
               <select
                 value={dynSubject}
                 aria-label={bn ? "বিষয় বেছে নাও" : "Choose subject"}
-                onChange={(e) => setDynSubject(e.target.value)}
+                onChange={(e) => { setDynSubject(e.target.value); setDynChapter(""); }}
               >
                 {dynSubjects.map((sub) => (
                   <option key={sub.slug} value={sub.slug}>{sub.label}</option>
                 ))}
               </select>
             </label>
+            {chaptersFor(dynSubject).length > 0 && (
+              <label>
+                <span>{bn ? "অধ্যায়" : "Chapter"}</span>
+                <select
+                  value={dynChapter}
+                  aria-label={bn ? "অধ্যায় বেছে নাও" : "Choose chapter"}
+                  onChange={(e) => setDynChapter(e.target.value)}
+                >
+                  {chaptersFor(dynSubject).map((t: any) => (
+                    <option key={String(t.id || t.title)} value={String(t.title)}>
+                      {t.chapter_number ? `${L(lang, "অধ্যায়", "Chapter")} ${fmtNum(lang, t.chapter_number)}: ` : ""}{t.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {dynLoading && <span>{bn ? "প্রশ্ন লোড হচ্ছে..." : "Loading questions..."}</span>}
-            {!dynLoading && !dynSet && (
-              <span>{bn ? "এই বিষয়ে ব্যাংকে প্রশ্ন নেই — নিচের সেট থেকে বেছে নাও।" : "No bank questions for this subject — pick a set below."}</span>
+            {!dynLoading && dynSubject && !dynSets[dynId(dynSubject, dynChapter)] && (
+              <span>{bn ? "এই অধ্যায়ে ব্যাংকে প্রশ্ন নেই — অন্য অধ্যায় বা নিচের সেট বেছে নাও।" : "No bank questions for this chapter — pick another chapter or a set below."}</span>
             )}
           </div>
         </div>
@@ -219,22 +312,28 @@ export const BroadAnswerView: React.FC<{ lang: Language; studentId?: string; cla
                 <select
                   value={inst.setId}
                   aria-label={bn ? "বিষয় ও অধ্যায় বেছে নাও" : "Choose subject and chapter"}
-                  onChange={(e) =>
-                    setInstances((prev) =>
-                      prev.map((p) => (p.key === inst.key ? { ...p, setId: e.target.value } : p)),
-                    )
-                  }
+                  onChange={(e) => void pickInstanceSet(inst.key, e.target.value)}
                 >
-                  {dynSet && (
-                    <option value={dynSet.id}>
-                      {dynSet.subject} — {dynSet.chapter_title}
-                    </option>
-                  )}
-                  {BROAD_QUESTIONS_BANK.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.subject} — {L(lang, "অধ্যায়", "Chapter")} {fmtNum(lang, s.chapter_number)}: {s.chapter_title}
-                    </option>
-                  ))}
+                  {dynSubjects.map((sub) => {
+                    const chapters = chaptersFor(sub.slug);
+                    if (!chapters.length) return null;
+                    return (
+                      <optgroup key={sub.slug} label={sub.label}>
+                        {chapters.map((t: any) => (
+                          <option key={dynId(sub.slug, String(t.title))} value={dynId(sub.slug, String(t.title))}>
+                            {sub.label} — {t.chapter_number ? `${L(lang, "অধ্যায়", "Chapter")} ${fmtNum(lang, t.chapter_number)}: ` : ""}{t.title}
+                          </option>
+                        ))}
+                      </optgroup>
+                    );
+                  })}
+                  <optgroup label={bn ? "নমুনা সেট" : "Sample sets"}>
+                    {BROAD_QUESTIONS_BANK.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.subject} — {L(lang, "অধ্যায়", "Chapter")} {fmtNum(lang, s.chapter_number)}: {s.chapter_title}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
               </label>
               {instIdx > 0 && (

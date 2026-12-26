@@ -58,6 +58,12 @@ export default function RootLayout({
       <head>
         <style dangerouslySetInnerHTML={{ __html: "html{background:#f4f7f2}html[data-theme='dark']{background:#111613;color-scheme:dark}" }} />
         <link rel="manifest" href="/manifest.json" />
+        {/* Bangla webfont in <head>: the old CSS @import could be dropped/
+            reordered by the CSS pipeline, leaving Bangla tofu (boxes) on
+            devices without a system Bengali font. */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Libre+Franklin:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
         {/* Light is the default; only an explicit saved choice enables dark. */}
         <script dangerouslySetInnerHTML={{ __html: "try{if(!localStorage.getItem('tb_theme_v2')){localStorage.setItem('tb_theme_v2','1');localStorage.setItem('tb_theme','light');}var t=localStorage.getItem('tb_theme');t=t==='dark'?'dark':'light';document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.style.colorScheme=t;var l=localStorage.getItem('tb_lang');document.documentElement.lang=(l==='en'||l==='bn')?l:'bn';}catch(e){document.documentElement.setAttribute('data-theme','light');}" }} />
       </head>

@@ -10,21 +10,27 @@ export function useProgressData(studentId?: string) {
   const [loop, setLoop] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
   useEffect(() => {
     if (!studentId) { setLoaded(true); return; }
     let live = true;
+    setLoaded(false); setError(false);
+    // Hard timeout: a hung proxy/backend must surface an error + retry,
+    // never an indefinite Loading… (audit P0, /parent).
+    const timed = (url: string) => fetch(url, { credentials: "same-origin", signal: AbortSignal.timeout(20000) });
     Promise.allSettled([
-      fetch(`/api/proxy/students/${studentId}/study-loop`).then(r => r.ok ? r.json() : null),
-      fetch(`/api/proxy/progress/history?student_id=${studentId}&days=30`).then(r => r.ok ? r.json() : []),
+      timed(`/api/proxy/students/${studentId}/study-loop`).then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status)))),
+      timed(`/api/proxy/progress/history?student_id=${studentId}&days=30`).then(r => r.ok ? r.json() : []),
     ]).then(([a, b]) => {
       if (!live) return;
-      if (a.status === "fulfilled") setLoop(a.value);
+      if (a.status === "fulfilled") setLoop(a.value); else setError(true);
       if (b.status === "fulfilled" && Array.isArray(b.value)) setHistory([...b.value].reverse());
       setLoaded(true);
     });
     return () => { live = false; };
-  }, [studentId]);
-  return { loop, history, loaded };
+  }, [studentId, retryTick]);
+  return { loop, history, loaded, error, retry: () => setRetryTick(t => t + 1) };
 }
 
 const card: React.CSSProperties = { background: "var(--color-surface)", border: "1px solid var(--color-border)", borderRadius: 18, padding: 22 };
@@ -32,7 +38,7 @@ const pct = (c: number, a: number) => a > 0 ? Math.round(100 * c / a) : null;
 
 export const ProgressCharts: React.FC<{ lang: Language; studentId?: string; accent?: string }> = ({ lang, studentId, accent = "#15803d" }) => {
   const bn = lang === "bn";
-  const { loop, history, loaded } = useProgressData(studentId);
+  const { loop, history, loaded, error, retry } = useProgressData(studentId);
   const [openSubject, setOpenSubject] = useState<string | null>(null);
   const topics: any[] = loop?.topics || [];
   const measuredTopics = topics.filter(t => (t.answered || 0) > 0);
@@ -53,6 +59,11 @@ export const ProgressCharts: React.FC<{ lang: Language; studentId?: string; acce
     <div className="tb-skeleton-home" role="status" aria-busy="true" aria-label={bn ? "লোড হচ্ছে" : "Loading"}>
       <div className="tb-skeleton-box"><div className="tb-skeleton-line w40" /><div className="tb-skeleton-line tall w80" /><div className="tb-skeleton-line w60" /></div>
       <div className="tb-skeleton-box"><div className="tb-skeleton-line w40" /><div className="tb-skeleton-line" /><div className="tb-skeleton-line w80" /></div>
+    </div>);
+  if (error && !topics.length) return (
+    <div style={card} role="alert">
+      <p style={{ margin: "0 0 10px" }}>{bn ? "অগ্রগতি লোড করা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করো।" : "Progress could not be loaded. Check the connection and try again."}</p>
+      <button type="button" className="btn-secondary touch-target" onClick={retry}>{bn ? "আবার চেষ্টা করো" : "Retry"}</button>
     </div>);
   if (!topics.length && !history.length) return <div style={card}>{bn ? "এখনো কোনো মাপা ডেটা নেই — কুইজ দিলে এখানে আসল অগ্রগতি দেখা যাবে।" : "No measured data yet — real progress appears here after quizzes."}</div>;
 

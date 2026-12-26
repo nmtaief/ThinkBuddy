@@ -81,6 +81,14 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
     return 0;
   });
   const [totalTasks, setTotalTasks] = useState(() => loadStoredRoutine()[0]?.tasks?.length || 0);
+  const [dailyGoalMin, setDailyGoalMin] = useState<number | null>(() => {
+    if (typeof window === "undefined") return null;
+    const h = parseFloat(localStorage.getItem("tb_daily_hours") || "");
+    if (h > 0) return Math.round(h * 60);
+    return loadStoredRoutine()[0]?.planned_minutes || null;
+  });
+  const [routineTotalMin, setRoutineTotalMin] = useState(() =>
+    (loadStoredRoutine()[0]?.tasks || []).reduce((a, t) => a + (t.minutes || 0), 0));
   const [lastQuizResult, setLastQuizResult] = useState<LastQuizResult | null>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -114,10 +122,18 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
       if (savedMins !== null) setStudyMinutesToday(parseInt(savedMins, 10) || 0);
       const savedTasks = localStorage.getItem("tb_completed_tasks_count");
       if (savedTasks !== null) setTasksCompleted(parseInt(savedTasks, 10) || 0);
+      const savedHours = parseFloat(localStorage.getItem("tb_daily_hours") || "");
+      const routineToday0 = loadStoredRoutine()[0];
+      if (savedHours > 0) setDailyGoalMin(Math.round(savedHours * 60));
+      else if (routineToday0?.planned_minutes) setDailyGoalMin(routineToday0.planned_minutes);
+      setRoutineTotalMin((routineToday0?.tasks || []).reduce((a, t) => a + (t.minutes || 0), 0));
       try {
         const done = JSON.parse(localStorage.getItem(`tb_completed_task_ids_${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`) || "[]");
         const routineToday = loadStoredRoutine()[0];
-        if (Array.isArray(done)) { const total = routineToday?.tasks?.length || 0; setTotalTasks(total); setTasksCompleted(total ? Math.min(done.length, total) : 0); }
+        if (Array.isArray(done)) { const total = routineToday?.tasks?.length || 0; setTotalTasks(total);
+          const validIds = new Set((routineToday?.tasks || []).map((t: any, i: number) => `loop_${t.kind}_${t.topic_id}_${i}`));
+          const doneToday = done.filter((id: string) => validIds.has(id)).length;
+          setTasksCompleted(total ? Math.min(doneToday, total) : 0); }
       } catch {}
       try {
         const rawQuiz = localStorage.getItem("tb_last_quiz_result");
@@ -225,7 +241,11 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
   const qualityDelta = _deltas.length ? Math.round((_deltas.reduce((a, d) => a + d, 0) / _deltas.length) * 10) / 10 : null;
   const totalAnswered = masteryItems.reduce((a, m) => a + (m.answered || 0), 0);
   const totalCorrect = masteryItems.reduce((a, m) => a + (m.correct || 0), 0);
-  const taskCompletionPct = Math.min(100, Math.round((tasksCompleted / Math.max(1, totalTasks)) * 100));
+  // Same formula as Today (actual studied minutes / today's routine
+  // minutes), not task-count %, which disagreed with the home ring.
+  const taskCompletionPct = routineTotalMin > 0
+    ? Math.min(100, Math.round((Math.min(studyMinutesToday, routineTotalMin) / routineTotalMin) * 100))
+    : Math.min(100, Math.round((tasksCompleted / Math.max(1, totalTasks)) * 100));
 
   // Derive Buddy's dynamic performance & results reaction
   const buddyState: MascotState =
@@ -356,7 +376,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
             <Flame className="w-5 h-5 text-amber-500 fill-amber-500 animate-pulse" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-amber-700 dark:text-amber-300 mt-2">
-            {lang === "bn" ? fmtNum(lang, streakDays) : streakDays} {lang === "bn" ? "দিন" : "Days"}
+            {lang === "bn" ? fmtNum(lang, streakDays) : streakDays} {lang === "bn" ? "দিন" : streakDays === 1 ? "Day" : "Days"}
           </div>
           <p className="text-xs text-amber-800 dark:text-amber-200/90 mt-1.5 font-medium">
             {lang === "bn" ? "দারুণ ধারাবাহিকতা! প্রতিদিন পড়লে স্মৃতিশক্তি বাড়ে।" : "Keep it up! Daily study strengthens long-term memory."}
@@ -375,7 +395,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
             {lang === "bn" ? fmtNum(lang, studyMinutesToday) : studyMinutesToday} {lang === "bn" ? "মিনিট" : "min"}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 font-medium">
-            {lang === "bn" ? `দৈনিক লক্ষ্য: ${fmtNum(lang, Math.round((parseFloat(localStorage.getItem("tb_daily_hours") || "3") || 3) * 60))} মিনিট` : `Daily goal: ${Math.round((parseFloat(localStorage.getItem("tb_daily_hours") || "3") || 3) * 60)} min`}
+            {dailyGoalMin ? (lang === "bn" ? `দৈনিক লক্ষ্য: ${fmtNum(lang, dailyGoalMin)} মিনিট` : `Daily goal: ${dailyGoalMin} min`) : (lang === "bn" ? "দৈনিক লক্ষ্য সেট করা হয়নি" : "Daily goal not set yet")}
           </p>
         </div>
 

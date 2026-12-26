@@ -7,15 +7,19 @@ import { Language } from "@/lib/i18n";
  * email + password as the student account, straight to the blueish
  * parent dashboard. Not a student sidebar panel. */
 export default function ParentPage() {
-  const [lang] = useState<Language>(() =>
+  const [lang, setLang] = useState<Language>(() =>
     typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "bn");
+  const logout = async () => {
+    try { await fetch("/api/auth", { method: "DELETE", credentials: "same-origin" }); } catch {}
+    setUser(null);
+  };
   const bn = lang === "bn";
   const [user, setUser] = useState<any>(null);
   const [checked, setChecked] = useState(false);
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   useEffect(() => {
-    fetch("/api/auth", { credentials: "same-origin", cache: "no-store" })
+    fetch("/api/auth", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15000) })
       .then(r => r.ok ? r.json() : null)
       .then(j => { if (j?.authenticated && j.user) setUser(j.user); })
       .catch(() => {}).finally(() => setChecked(true));
@@ -40,7 +44,12 @@ export default function ParentPage() {
       <div style={{ maxWidth: 980, margin: "0 auto", display: "grid", gap: 16 }}>
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <strong style={{ fontSize: 20 }}>ThinkBuddy<span style={{ color: "var(--tb-highlight)" }}>.</span> {bn ? "অভিভাবক" : "Parent"}</strong>
-          <a href="/" style={{ fontSize: 14 }}>{bn ? "শিক্ষার্থী সাইট" : "Student site"}</a>
+          <nav style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <button type="button" className="btn-secondary touch-target" aria-label={bn ? "Switch to English" : "বাংলায় যান"}
+              onClick={() => setLang(bn ? "en" : "bn")}>{bn ? "English" : "বাংলা"}</button>
+            <a href="/" style={{ fontSize: 14 }}>{bn ? "শিক্ষার্থী সাইট" : "Student site"}</a>
+            {user && <button type="button" className="btn-secondary touch-target" onClick={logout}>{bn ? "লগআউট" : "Log out"}</button>}
+          </nav>
         </header>
         {!checked ? (
           <div className="tb-skeleton-home" role="status" aria-busy="true" aria-label={bn ? "লোড হচ্ছে" : "Loading"}>

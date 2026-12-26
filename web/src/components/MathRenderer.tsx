@@ -153,9 +153,16 @@ function parseMarkdownToHtml(text: string): string {
   html = html.replace(/(?<!\*)\*([^*]+?)\*(?!\*)/g, "<em>$1</em>");
   // Inline code: `code`
   html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
-  // Raw powers/subscripts from question banks: p^3, x_2, C_10H_8
-  html = html.replace(/\^\{?([0-9a-zA-Z+-]+)\}?/g, "<sup>$1</sup>");
-  html = html.replace(/_\{?([0-9]+)\}?/g, "<sub>$1</sub>");
+  // Raw powers/subscripts from question banks: C=P(1+r)^n, p^3,
+  // x^(n+1), x^{n+1}, 2^-3, C_10H_8, a_n. A bare exponent is one
+  // letter or a number (x^2y keeps y on the baseline); a bare
+  // subscript is digits or one letter not followed by another letter
+  // (study_loop must not become study<sub>l</sub>oop).
+  html = html.replace(/\^\{([^}]+)\}/g, "<sup>$1</sup>");
+  html = html.replace(/\^\(([^)]+)\)/g, "<sup>$1</sup>");
+  html = html.replace(/\^([+-]?[0-9]+(?:\.[0-9]+)?|[a-zA-Z])/g, "<sup>$1</sup>");
+  html = html.replace(/_\{([^}]+)\}/g, "<sub>$1</sub>");
+  html = html.replace(/_([0-9]+|[a-zA-Z](?![a-zA-Z]))/g, "<sub>$1</sub>");
 
   return html;
 }
@@ -175,7 +182,7 @@ export const MathRenderer: React.FC<MathRendererProps> = ({ content, className =
     let placeholderCount = 0;
 
     let preprocessed = safeContent.replace(/\$\$([\s\S]+?)\$\$/g, (_, math) => {
-      const key = `___MATH_DISP_${placeholderCount++}___`;
+      const key = `tbmathdisp${placeholderCount++}end`;
       const trimmed = math.trim();
       let rendered: string;
       if (trimmed.length > MAX_KATEX_EXPR_LENGTH) {
@@ -194,7 +201,7 @@ export const MathRenderer: React.FC<MathRendererProps> = ({ content, className =
     // 2. Extract Inline Math $...$ into placeholders
     const inlineMathMap: Map<string, string> = new Map();
     preprocessed = preprocessed.replace(/\$([^\$\n]+?)\$/g, (_, math) => {
-      const key = `___MATH_INL_${placeholderCount++}___`;
+      const key = `tbmathinl${placeholderCount++}end`;
       const trimmed = math.trim();
       let rendered: string;
       if (trimmed.length > MAX_KATEX_EXPR_LENGTH) {
@@ -225,7 +232,7 @@ export const MathRenderer: React.FC<MathRendererProps> = ({ content, className =
     // otherwise server-rendered HTML would reach the browser unsanitized)
     const clean = DOMPurify.sanitize(parsedHtml, {
         ALLOWED_TAGS: [
-          "span", "div", "p", "a", "strong", "em", "code", "pre", "br",
+          "span", "div", "p", "a", "strong", "em", "code", "pre", "br", "sup", "sub",
           "ul", "ol", "li", "h2", "h3", "h4",
           "table", "thead", "tbody", "tr", "th", "td",
           "svg", "path", "line", "rect", "circle", "g", "annotation", "math", "semantics", "mrow"

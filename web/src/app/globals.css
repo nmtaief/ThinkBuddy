@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Libre+Franklin:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap");
+/* Webfonts load via <link> in app/layout.tsx (CSS @import dropped -> Bangla tofu). */
 @import "tailwindcss";
 @import "../styles/tokens.css";
 
@@ -2469,3 +2469,17 @@ html{scroll-padding-top:88px}
 .tb-khan-tier .tb-night-check li{justify-content:flex-start}
 .tb-khan-tier .tb-night-btn{width:100%}
 @media(max-width:820px){.tb-khan-tiers{grid-template-columns:1fr}}
+
+
+/* Bangla must never tofu: Bengali faces first for bn content, with
+   system Bengali fallbacks if the webfont is unreachable. */
+:lang(bn), [lang="bn"] { font-family: "Hind Siliguri", "Noto Sans Bengali", "Nirmala UI", "Baloo Da 2", system-ui, sans-serif; }
+
+/* Dark login card: global dark overrides darken the auth form's inputs/
+   labels, but the card stayed white -> pale text on white. Make the
+   whole card dark in dark theme (inline heading colours overridden). */
+[data-theme="dark"] .tb-login-page .tb-login-card { background: #1d2b22; color: #e9f0eb; border: 1px solid #34463a; }
+[data-theme="dark"] .tb-login-page .tb-login-card h1 { color: #f2f6f3 !important; }
+[data-theme="dark"] .tb-login-page .tb-login-card p { color: #b9c9bf !important; }
+[data-theme="dark"] .tb-login-page .tb-login-card a { color: #9fe8bb !important; }
+[data-theme="dark"] .tb-login-page .tb-demo-box { background: #243528; border-color: #34463a; }

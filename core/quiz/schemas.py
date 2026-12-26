@@ -110,6 +110,12 @@ class AnswerItemResponse(BaseModel):
     is_correct: bool | None = None  # None in assessed mode until finalized!
     next_item: AttemptItemPublic | None = None
     has_more: bool = False
+    # Practice only, and only AFTER this item was answered: the correct
+    # option + explanation so a wrong answer teaches immediately instead
+    # of at the end-of-quiz review. Always None in assessed mode.
+    correct_option_id: str | None = None
+    correct_answer_text: str | None = None
+    explanation: str | None = None
 
 
 class SubmitAttemptResponse(BaseModel):

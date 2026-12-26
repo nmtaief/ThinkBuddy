@@ -103,6 +103,11 @@ export function computeClientAllocation(params: {
     seenSlug.add(s.slug);
     return selected.size === 0 || selected.has(norm(s.slug));
   });
+  if (active.length === 0 && selected.size > 0 && catalog.length > 0) {
+    // Stale/foreign slugs matched nothing: never emit a 0-subject plan.
+    const seen2 = new Set<string>();
+    active = catalog.filter((x) => x?.slug && !seen2.has(x.slug) && (seen2.add(x.slug), true));
+  }
   if (active.length === 0 && selected.size === 0) {
     active = [{ slug: "math", name_bn: "সাধারণ গণিত", name_en: "General Math", total_chapters: 1, chapters: [{ number: 1 }] }];
   }

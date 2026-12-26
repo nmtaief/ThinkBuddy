@@ -257,7 +257,10 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         if (res.ok) {
           const data: SubjectItem[] = await res.json();
           if (Array.isArray(data) && data.length > 0) {
-            setCatalogSubjects(data);
+            // Adopt only if slugs overlap the local catalog/selection;
+            // foreign slugs left every subject unselected (0 subjects).
+            const localSlugs = new Set(subjects.map((x) => x.slug));
+            if (data.some((x) => localSlugs.has(x.slug))) setCatalogSubjects(data);
           }
         }
       } catch {}
@@ -312,7 +315,14 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   };
   useEffect(() => { loopCall("", "GET").then((json:any) => {
     const slugs = json?.setup?.selected_subject_slugs;
-    if (Array.isArray(slugs) && slugs.length) { setSelectedSubjects(slugs); hydratedRef.current = true; }
+    if (Array.isArray(slugs) && slugs.length) {
+      const valid = slugs.filter((x: string) => catalogSubjects.some((c) => c.slug === x));
+      if (valid.length) { setSelectedSubjects(valid); hydratedRef.current = true; }
+    }
+    // Saved daily hours win over the 3.5h slider default, otherwise
+    // Step 5 silently re-synced a different budget (goal 180 vs 120).
+    const savedHours = Number(json?.setup?.daily_hours);
+    if (savedHours > 0) setDailyHours(savedHours);
   }).catch(() => {}); }, [studentId]);
   const loopStudied = (topic_id: string) =>
     loopCall("/studied", "POST", { topic_id }).catch((e: any) => setErrorMsg(e.message));
@@ -618,7 +628,16 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     });
   };
 
+  const matchedSubjects = catalogSubjects.filter((c) => selectedSubjects.includes(c.slug));
+  const needsMoreTime = aiReview?.ai_review_status === "needs_more_time";
+  const canActivate = !needsMoreTime && matchedSubjects.length > 0 && !!allocation && !isCalculating;
   const handleFinishOnboarding = async () => {
+    if (!canActivate) {
+      setErrorMsg(needsMoreTime
+        ? L(lang, "এই সময়ে সিলেবাস শেষ হবে না — দৈনিক সময় বাড়াও বা বিষয় কমাও, তারপর আবার চেষ্টা করো।", "This budget cannot finish the syllabus — increase daily hours or drop subjects, then try again.")
+        : L(lang, "কমপক্ষে একটি বিষয় বেছে নাও।", "Choose at least one subject."));
+      return;
+    }
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
@@ -978,7 +997,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                               <span className="font-bold text-sm text-slate-900 dark:text-white break-words">
                                 {lang === "bn" ? sub.name_bn : (sub.name_en || localizeText(lang, sub.name_bn))}
                               </span>
-                              <span className="text-xs text-slate-500 dark:text-slate-400">({lang === "bn" ? sub.name_en : sub.name_bn})</span>
+                              {(() => { const alt = (lang === "bn" ? sub.name_en : sub.name_bn) || ""; const main = lang === "bn" ? sub.name_bn : sub.name_en; return alt && alt !== main ? <span className="text-xs text-slate-500 dark:text-slate-400">({alt.replace(/[()]/g, "").trim()})</span> : null; })()}
                               {sub.is_stem && (
                                 <span className="px-2 py-0.5 rounded text-xs font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                                   STEM
@@ -1244,7 +1263,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                     {lang === "bn" ? "দৈনিক পড়ার সময়:" : "Daily Study Budget:"}
                   </span>
                   <span className="text-base font-black text-blue-600 dark:text-blue-400">
-                    {dailyHours} {lang === "bn" ? "ঘণ্টা" : "hours"} ({Math.round(dailyHours * 60)} {lang === "bn" ? "মিনিট" : "min"})
+                    {fmtNum(lang, dailyHours)} {lang === "bn" ? "ঘণ্টা" : dailyHours === 1 ? "hour" : "hours"} ({fmtNum(lang, Math.round(dailyHours * 60))} {lang === "bn" ? "মিনিট" : "min"})
                   </span>
                 </div>
                 <input
@@ -1438,7 +1457,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                       {lang === "bn" ? "৫. তোমার ব্যক্তিগত স্টাডি প্ল্যান পর্যালোচনা" : "5. Plan Review & Allocation Summary"}
                     </h3>
                     <p className="text-xs text-slate-500 mt-1">
-                      {fmtNum(lang, allocation.days_remaining)} {lang === "bn" ? "দিন বাকি" : "days left"} •{" "}
+                      {fmtNum(lang, allocation.days_remaining)} {lang === "bn" ? "দিন বাকি" : allocation.days_remaining === 1 ? "day left" : "days left"} •{" "}
                       {fmtNum(lang, allocation.total_unread_chapters)} {lang === "bn" ? "টি অধ্যায় নতুন পড়া" : "new chapters"} •{" "}
                       {fmtNum(lang, allocation.total_completed_chapters)} {lang === "bn" ? "টি অধ্যায় রিভিশন" : "revision chapters"}
                     </p>
@@ -1543,7 +1562,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-700">
                               <div className="flex items-center gap-2">
                                 <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                                  {lang === "bn" ? day.day_name_bn : localizeText(lang, day.day_name_en || day.day_name_bn)} ({day.day_name_en})
+                                  {lang === "bn" ? `${day.day_name_bn} (${day.day_name_en})` : localizeText(lang, day.day_name_en || day.day_name_bn)}
                                 </h4>
                                 <span
                                   className={`px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider ${
@@ -1642,6 +1661,11 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                       <span className="text-rose-600 dark:text-rose-400">
                                          {L(lang, "কুইজ", "Quiz")}: {fmtNum(lang, item.quiz_minutes||0)} {L(lang, "মি", "min")} ({item.total_minutes ? Math.round((item.quiz_minutes||0)/item.total_minutes*100) : 0}%)
                                       </span>
+                                      {!!item.homework_minutes && (
+                                        <span className="text-amber-600 dark:text-amber-400">
+                                           {L(lang, "বাড়ির কাজ", "Homework")}: {fmtNum(lang, item.homework_minutes)} {L(lang, "মি", "min")} ({item.total_minutes ? Math.round(item.homework_minutes/item.total_minutes*100) : 0}%)
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
                                 ))}
@@ -1826,7 +1850,8 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
               <button
                 type="button"
                 onClick={handleFinishOnboarding}
-                disabled={isSubmitting}
+                disabled={isSubmitting || !canActivate}
+                title={!canActivate ? L(lang, "আগে দৈনিক সময় বাড়াও বা বিষয় কমাও", "Increase daily hours or drop subjects first") : undefined}
                 className="px-6 py-2.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white flex items-center gap-1.5 shadow-md transition-all"
               >
                 {isSubmitting ? (
@@ -1847,6 +1872,11 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         </>
       )}
 
+      {currentStep === 5 && needsMoreTime && (
+        <p role="alert" className="p-3 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold">
+          {L(lang, "রুটিন চালু করা যাচ্ছে না: এই দৈনিক সময়ে সিলেবাস শেষ হবে না। আগের ধাপে গিয়ে সময় বাড়াও বা বিষয় কমাও।", "Plan cannot be activated yet: this daily budget cannot finish the syllabus. Go back and increase hours or drop subjects.")}
+        </p>
+      )}
       {errorMsg && (
         <div className="p-3 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 flex-shrink-0" />

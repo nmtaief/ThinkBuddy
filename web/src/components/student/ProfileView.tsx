@@ -21,6 +21,7 @@ export const ProfileView: React.FC<{
   const [group, setGroup] = useState("not_applicable");
   const [examDate, setExamDate] = useState("");
   const [focus, setFocus] = useState("");
+  const [focusMsg, setFocusMsg] = useState("");
   const saveProfile = async (patch: any) => {
     try {
       const r = await fetch(`/api/proxy/students/${sid}/profile`, {
@@ -88,7 +89,7 @@ export const ProfileView: React.FC<{
             <option value="not_applicable">{bn ? "প্রযোজ্য নয়" : "Not applicable"}</option>
           </select></div>
         <div style={row}><span>{bn ? "প্রতিদিন পড়া" : "Daily study"}</span><strong>{profileHours ? `${fmtNum(lang, profileHours)} ${bn ? "ঘণ্টা" : "hours"}` : "—"}</strong></div>
-        <div style={{ ...row, borderBottom: "none" }}><span style={{ display: "flex", gap: 6, alignItems: "center" }}><Flame size={15} />{bn ? "স্ট্রিক" : "Streak"}</span><strong>{fmtNum(lang, streak)} {bn ? "দিন" : "days"}</strong></div>
+        <div style={{ ...row, borderBottom: "none" }}><span style={{ display: "flex", gap: 6, alignItems: "center" }}><Flame size={15} />{bn ? "স্ট্রিক" : "Streak"}</span><strong>{fmtNum(lang, streak)} {bn ? "দিন" : streak === 1 ? "day" : "days"}</strong></div>
         <button className="btn-secondary touch-target" style={{ marginTop: 12 }} onClick={() => onNavigateTab("onboarding")}>
           <GraduationCap size={16} /> {bn ? "শ্রেণি/বিষয়/রুটিন বদলাও" : "Edit class / subjects / routine"}
         </button>
@@ -103,9 +104,10 @@ export const ProfileView: React.FC<{
           </span></div>
         <div style={row}><span>{bn ? "ফোকাস বিষয় (সর্বোচ্চ ২)" : "Focus subjects (max 2)"}</span>
           <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input value={focus} onChange={e => setFocus(e.target.value)} placeholder={bn ? "গণিত, বিজ্ঞান" : "Math, Science"} style={{ padding: "8px 10px", borderRadius: 10, border: "1px solid var(--color-border)", fontSize: 15, background: "var(--color-surface)" }} />
-            <button className="btn-secondary touch-target" onClick={() => { const known = ["গণিত","বিজ্ঞান","পদার্থ","রসায়ন","জীববিজ্ঞান","ইংরেজি","বাংলা","হিসাববিজ্ঞান","ফিন্যান্স","math","science","physics","chemistry","biology","english","bangla","accounting","finance"]; const vals = focus.split(",").map(x => x.trim()).filter(Boolean).slice(0, 2); if (vals.some(v => !known.some(k => v.toLowerCase().includes(k)))) { setMsg(bn ? "ফোকাস বিষয় হিসেবে আসল বিষয়ের নাম দাও (যেমন গণিত, বিজ্ঞান)।" : "Use real subject names for focus (e.g. Math, Science)."); return; } saveProfile({ focus_subjects: vals }); }}>{bn ? "বদলাও" : "Edit"}</button>
+            <input value={focus} onChange={e => { setFocus(e.target.value); setFocusMsg(""); }} aria-describedby={focusMsg ? "tb-focus-error" : undefined} aria-invalid={!!focusMsg} placeholder={bn ? "গণিত, বিজ্ঞান" : "Math, Science"} style={{ padding: "8px 10px", borderRadius: 10, border: "1px solid var(--color-border)", fontSize: 15, background: "var(--color-surface)" }} />
+            <button className="btn-secondary touch-target" onClick={() => { const known = ["গণিত","বিজ্ঞান","পদার্থ","রসায়ন","জীববিজ্ঞান","ইংরেজি","বাংলা","হিসাববিজ্ঞান","ফিন্যান্স","math","science","physics","chemistry","biology","english","bangla","accounting","finance"]; const vals = focus.split(",").map(x => x.trim()).filter(Boolean); if (vals.length > 2) { setFocusMsg(bn ? "সর্বোচ্চ ২টি ফোকাস বিষয় দাও।" : "Choose at most 2 focus subjects."); return; } if (vals.some(v => !known.some(k => v.toLowerCase().includes(k)))) { setFocusMsg(bn ? "ফোকাস বিষয় হিসেবে আসল বিষয়ের নাম দাও (যেমন গণিত, বিজ্ঞান)।" : "Use real subject names for focus (e.g. Math, Science)."); return; } setFocusMsg(""); saveProfile({ focus_subjects: vals }); }}>{bn ? "বদলাও" : "Edit"}</button>
           </span></div>
+        {focusMsg && <p id="tb-focus-error" role="alert" style={{ fontSize: 13, fontWeight: 700, color: "#dc2626", margin: "6px 0 0" }}>{focusMsg}</p>}
         {setup.admission_candidate && <>
           <div style={row}><span>{bn ? "ভর্তি ট্র্যাক" : "Admission track"}</span><strong>{setup.target_track || "—"}</strong></div>
           <div style={{ ...row, borderBottom: "none" }}><span>{bn ? "লক্ষ্য বিশ্ববিদ্যালয়" : "Target university"}</span><strong>{setup.target_university || "—"}</strong></div>

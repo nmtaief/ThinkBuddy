@@ -3,7 +3,7 @@ import type { DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
 // ONE routine source: backend study-loop routine (scored topics, fixed
 // formulas). Today (routine[0]), Plan (7 days) and wizard Step 5 all render
 // this same routine — never a separately computed allocation schedule.
-export interface LoopTask { topic_id: string; subject: string; title: string; kind: string; minutes: number; score?: number; status?: string; reason?: string; part_id?: string | null; part_title?: string | null; part_index?: number | null; part_count?: number | null; note_ids?: string[]; part_minutes?: number | null; broad_points?: string[] }
+export interface LoopTask { topic_id: string; subject: string; subject_slug?: string; title: string; kind: string; minutes: number; score?: number; status?: string; reason?: string; part_id?: string | null; part_title?: string | null; part_index?: number | null; part_count?: number | null; note_ids?: string[]; part_minutes?: number | null; broad_points?: string[] }
 export interface LoopDay { date: string; planned_minutes: number; exam_fortnight?: boolean; split_minutes?: Record<string, number>; tasks: LoopTask[] }
 // Nightly AI review from the same study-loop payload (backend `nightly`).
 export interface LoopNightly { last_run_date?: string | null; recommendation?: string | null; weak_subjects?: string[]; focus_subjects?: string[]; cost_bdt?: number | null }
@@ -22,7 +22,7 @@ export function routineToSchedule(routine: LoopDay[] | undefined | null): DayPla
     const meta = DAYS[d.getDay()] || DAYS[0];
     const bySubject = new Map<string, DayScheduleItem>();
     for (const t of day.tasks || []) {
-      const slug = String(t.subject || "study").toLowerCase().replace(/\s+/g, "-");
+      const slug = String(t.subject_slug || t.subject || "study").toLowerCase().replace(/\s+/g, "-");
       const item = bySubject.get(slug) || {
         subject_slug: slug, subject_name_bn: t.subject, subject_name_en: t.subject,
         total_minutes: 0, study_minutes: 0, revision_minutes: 0,
@@ -42,11 +42,11 @@ export function routineToSchedule(routine: LoopDay[] | undefined | null): DayPla
       is_weekend: weekend, is_school_day: !weekend,
       school_status_label_bn: weekend ? "স্কুল বন্ধ (ছুটির দিন)" : "স্কুল দিন",
       special_revision_block_minutes: 0,
-      daily_total_minutes: day.planned_minutes || items.reduce((a, i) => a + i.total_minutes, 0),
-      daily_study_minutes: day.split_minutes?.study ?? items.reduce((a, i) => a + i.study_minutes, 0),
-      daily_revision_minutes: day.split_minutes?.revision ?? items.reduce((a, i) => a + i.revision_minutes, 0),
-      daily_quiz_minutes: day.split_minutes?.quiz ?? items.reduce((a, i) => a + (i.quiz_minutes || 0), 0),
-      daily_homework_minutes: day.split_minutes?.homework ?? items.reduce((a, i) => a + (i.homework_minutes || 0), 0),
+      daily_total_minutes: items.length ? items.reduce((a, i) => a + i.total_minutes, 0) : (day.planned_minutes || 0),
+      daily_study_minutes: items.reduce((a, i) => a + i.study_minutes, 0),
+      daily_revision_minutes: items.reduce((a, i) => a + i.revision_minutes, 0),
+      daily_quiz_minutes: items.reduce((a, i) => a + (i.quiz_minutes || 0), 0),
+      daily_homework_minutes: items.reduce((a, i) => a + (i.homework_minutes || 0), 0),
       items,
     };
   });

@@ -64,21 +64,51 @@ class QuizGradingService:
         item.response = response
         item.time_spent_ms = time_spent_ms
 
-        # Fetch isolated key + question type in one round trip.
+        # Fetch isolated key + question in one round trip (the question
+        # row also carries options/explanation/rubric for the practice
+        # feedback below, so showing the correct option costs no extra
+        # Neon round trip on the answer path).
         row = (
             await self.db.execute(
-                select(QuestionKey, Question.type)
+                select(QuestionKey, Question)
                 .join(Question, Question.id == QuestionKey.question_id, isouter=True)
                 .where(QuestionKey.question_id == item.question_id)
             )
         ).first()
         q_key = row[0] if row else None
+        question = row[1] if row else None
         if not q_key:
             logger.warning("No question key found for question %s", item.question_id)
             item.is_correct = False
             item.points = 0.0
+            item._feedback = {}  # type: ignore[attr-defined]
             return False
-        q_type = (row[1] if row else None) or "mcq"
+        q_type = (question.type if question else None) or "mcq"
+        # Transient (never persisted): service surfaces this only in
+        # practice mode, only after the item is answered.
+        correct_text = next(
+            (
+                o.get("text")
+                for o in (question.options or [])
+                if question and o.get("id") == q_key.correct_option_id
+            ),
+            None,
+        ) or q_key.correct_text
+        raw_expl = q_key.explanation or (question.explanation if question else None) or {}
+        rubric = (question.rubric or {}) if question else {}
+        from core.quiz.topic_bank import generic_explanation
+
+        item._feedback = {  # type: ignore[attr-defined]
+            "correct_option_id": q_key.correct_option_id,
+            "correct_answer_text": correct_text,
+            "explanation": generic_explanation(
+                raw_expl.get("text") if isinstance(raw_expl, dict) else str(raw_expl),
+                correct_answer=correct_text,
+                chapter=rubric.get("chapter"),
+                subject=rubric.get("subject"),
+                language=question.language if question else None,
+            ),
+        }
 
         is_correct = False
         if q_type == "mcq":

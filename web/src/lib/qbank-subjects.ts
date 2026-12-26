@@ -27,6 +27,14 @@ export const QBANK_SUBJECTS: { slug: string; bn: string; en: string }[] = [
   { slug: "aptitude", bn: "বিশ্লেষণী দক্ষতা", en: "Analytical Aptitude" },
   { slug: "logic", bn: "যুক্তিবিদ্যা", en: "Logic" },
   { slug: "sociology", bn: "সমাজবিজ্ঞান", en: "Sociology" },
+  // Class 6-8 subjects the audit found missing from Practice
+  // (2026-12-26): setup/routine carry them, so the picker must too.
+  // Grammar slugs map to the Bangla/English bank server-side.
+  { slug: "bangla_grammar", bn: "বাংলা ব্যাকরণ", en: "Bangla Grammar" },
+  { slug: "english_grammar", bn: "ইংরেজি ব্যাকরণ", en: "English Grammar" },
+  { slug: "arts", bn: "চারু ও কারুকলা", en: "Arts & Crafts" },
+  { slug: "career", bn: "জীবন ও জীবিকা", en: "Life & Livelihood" },
+  { slug: "physical_education", bn: "শারীরিক শিক্ষা", en: "Physical Education" },
 ];
 
 export function storedClassLevel(): number | undefined {

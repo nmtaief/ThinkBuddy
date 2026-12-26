@@ -700,19 +700,66 @@ async def topper_meta(
     }
 
 
+def filter_parts(
+    parts: list[dict[str, Any]],
+    subject: str | None = None,
+    chapter: str | None = None,
+    q: str | None = None,
+) -> list[dict[str, Any]]:
+    """Subject/chapter/search filter over one class's parts.
+
+    Search tokens must all appear in title/chapter/subject/book/
+    broad points, so Islam/ICT parts are reachable without paging
+    through the first 50 (audit 2026-12-26: 460 parts, UI capped).
+    """
+    out = parts
+    if subject:
+        want = subject_slug(subject)
+        out = [
+            p
+            for p in out
+            if (slug := subject_slug(p.get("subject")))
+            and (slug == want or slug.startswith(want + "_") or want.startswith(slug + "_"))
+        ]
+    if chapter:
+        needle = chapter.lower()
+        out = [p for p in out if needle in str(p.get("chapter") or "").lower()]
+    tokens = " ".join(str(q or "").lower().split()).split()
+    if tokens:
+        def haystack(p: dict[str, Any]) -> str:
+            points = " ".join(str(b or "") for b in p.get("broad_points") or [])
+            return " ".join(
+                str(p.get(k) or "").lower()
+                for k in ("title", "chapter", "subject", "book_name")
+            ) + " " + points.lower()
+
+        out = [p for p in out if all(t in haystack(p) for t in tokens)]
+    return out
+
+
 @router.get("/topper-parts", response_model=dict[str, Any])
 async def list_parts(
     current_user: Annotated[User, Depends(get_current_user)],
     class_level: int = Query(..., ge=6, le=13),
     subject: str | None = None,
     chapter: str | None = None,
+    q: str | None = None,
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     db: Annotated[AsyncSession, Depends(get_db_session)] = cast(Any, None),
 ) -> dict[str, Any]:
-    parts = await run_in_threadpool(build_parts, class_level, subject)
-    if chapter:
-        parts = [p for p in parts if chapter.lower() in p["chapter"].lower()]
+    # One full-class build: subject facets for the filter dropdown
+    # plus the filtered page, so every part is reachable by filter,
+    # search or pagination instead of only the first 50.
+    all_parts = await run_in_threadpool(build_parts, class_level)
+    by_subject: dict[str, int] = {}
+    for p in all_parts:
+        by_subject[str(p["subject"])] = by_subject.get(str(p["subject"]), 0) + 1
+    subjects = [
+        {"subject": slug, "count": count}
+        for slug, count in sorted(by_subject.items())
+    ]
+    parts = filter_parts(all_parts, subject=subject, chapter=chapter, q=q)
     progress: dict[str, Any] = {}
     if db is not None and not getattr(current_user, "is_demo", False):
         progress = part_progress(await _settings(db, current_user.id))
@@ -723,6 +770,8 @@ async def list_parts(
         "limit": limit,
         "offset": offset,
         "class_level": class_level,
+        "subjects": subjects,
+        "class_total": len(all_parts),
     }
 
 

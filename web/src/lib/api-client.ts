@@ -236,18 +236,31 @@ export const apiClient = {
     studentId: string,
     opts?: { language?: string; topicId?: string; conceptIds?: string[]; chapterIds?: string[]; subject?: string; level?: string; board?: boolean; classLevel?: number; chapter?: string }
   ): Promise<QuizAttempt> => {
-    const quiz = await proxyFetch<any>(`/v1/students/${encodeURIComponent(studentId)}/quizzes`, {
-      method: "POST",
-      body: JSON.stringify({
-        title: "Practice Quiz",
-        kind: "practice",
-        mode: "practice",
-        question_count: 20,
-        concept_ids: opts?.conceptIds,
-        chapter_ids: opts?.chapterIds,
-      }),
-    });
-    const started = await proxyFetch<any>(`/v1/quizzes/${quiz.id}/attempts`, {
+    // Latency: creating the quiz record was a whole extra sequential
+    // proxy->backend round trip before every start, yet the record is
+    // generic (title/kind/mode/count) -- subject/chapter/class travel
+    // with the attempt start. Reuse one practice quiz per student
+    // (cached locally); recreate only if it is gone/rejected.
+    const cacheKey = `tb_practice_quiz_id:${studentId}`;
+    const createQuiz = async () => {
+      const quiz = await proxyFetch<any>(`/v1/students/${encodeURIComponent(studentId)}/quizzes`, {
+        method: "POST",
+        body: JSON.stringify({
+          title: "Practice Quiz",
+          kind: "practice",
+          mode: "practice",
+          question_count: 20,
+          concept_ids: opts?.conceptIds,
+          chapter_ids: opts?.chapterIds,
+        }),
+      });
+      try { localStorage.setItem(cacheKey, String(quiz.id)); } catch {}
+      return String(quiz.id);
+    };
+    let quizId = "";
+    try { quizId = localStorage.getItem(cacheKey) || ""; } catch {}
+    if (!quizId) quizId = await createQuiz();
+    const startAttempt = (id: string) => proxyFetch<any>(`/v1/quizzes/${id}/attempts`, {
       method: "POST",
       body: JSON.stringify({
         language: opts?.language,
@@ -261,6 +274,15 @@ export const apiClient = {
         chapter: opts?.chapter || undefined,
       }),
     });
+    let started: any;
+    try {
+      started = await startAttempt(quizId);
+    } catch (e: any) {
+      // Cached quiz deleted / belongs to a stale session: recreate once.
+      if (!/not found|HTTP 404|HTTP 403/i.test(String(e?.message || ""))) throw e;
+      try { localStorage.removeItem(cacheKey); } catch {}
+      started = await startAttempt(await createQuiz());
+    }
     if (!started.current_item || !started.total_items) {
       throw new Error("No practice questions available yet. Try another topic/language.");
     }
@@ -303,6 +325,10 @@ export const apiClient = {
     }).then((res: any) => ({
       is_correct: !!res.is_correct,
       has_more: !!res.has_more,
+      // Practice post-answer feedback (correct option + explanation).
+      correct_option_id: res.correct_option_id || null,
+      correct_answer_text: res.correct_answer_text || null,
+      explanation: res.explanation || null,
       next_item: res.next_item
         ? {
             position: res.next_item.position,
@@ -423,11 +449,12 @@ export const apiClient = {
   getDailyNotes: (style?: string) => proxyFetch<any>(`/v1/daily-notes/today${style ? `?style=${encodeURIComponent(style)}` : ""}`),
   // Topper parts (one-day broad-point parts + pre-made notes, 0 tokens).
   getTopperPartsMeta: () => proxyFetch<any>("/v1/topper-parts/meta"),
-  getTopperParts: (opts: { classLevel: number; subject?: string; chapter?: string; limit?: number; offset?: number }) => {
+  getTopperParts: (opts: { classLevel: number; subject?: string; chapter?: string; search?: string; limit?: number; offset?: number }) => {
     const q = new URLSearchParams();
     q.set("class_level", String(opts.classLevel));
     if (opts.subject) q.set("subject", opts.subject);
     if (opts.chapter) q.set("chapter", opts.chapter);
+    if (opts.search?.trim()) q.set("q", opts.search.trim());
     q.set("limit", String(Math.min(200, opts.limit ?? 50)));
     q.set("offset", String(opts.offset ?? 0));
     return proxyFetch<any>(`/v1/topper-parts?${q.toString()}`);

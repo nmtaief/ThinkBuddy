@@ -427,12 +427,12 @@ def _good_bullet(text: str) -> bool:
     if _JUNK_RE.search(text):
         return False
     # OCR garbage: mixed-script tokens, random latin caps inside Bangla,
-    # fragments like "kG -৯পরিফেরা ... ARCHES!" / "Fc পথ =".
-    tokens = text.split()
-    mixed = [t for t in tokens if re.search(r"[A-Za-z]", t) and re.search(r"[\u0980-\u09FF]", t)]
-    caps = [t for t in tokens if re.fullmatch(r"[A-Z]{3,}[!.,]?", t.strip("-•*"))]
-    camel = [t for t in tokens if re.fullmatch(r"[a-z][A-Z][A-Za-z]*", t.strip("-•*.,"))]
-    if mixed or caps or len(camel) >= 2:
+    # fragments like "kG -৯পরিফেরা ... ARCHES!" / "Fc পথ =". Real
+    # acronyms (NCTB/DNA/SSC) are not garbage -- the old caps rule
+    # dropped legit bullets and thinned Today's Note.
+    from core.revision.study_notes import _is_ocr_noise
+
+    if _is_ocr_noise(text):
         return False
     if re.search(r"\s=\s*$", text) or text.count("!") >= 2:
         return False
@@ -718,7 +718,9 @@ def _hsc_full_notes(topics: Any, class_level: Any, limit: Any) -> Any:
             score = sum(1 for w in title.split() if len(w) > 3 and w in hay)
             if best is None or score > best[0]:
                 best = (score, row)
-        if best is None:
+        if best is None or best[0] == 0:
+            # No title overlap at all: serving the first row of the
+            # subject is a wrong-chapter note. Omit honestly instead.
             continue
         row = best[1]
         used.add(row.get("id"))
@@ -847,7 +849,9 @@ def build_note(
             days_to_exam = (date.fromisoformat(str(exam_date)) - today).days
         except ValueError:
             days_to_exam = None
-    limit = 2 if style == "short" else 3
+    # Cover every routine task (up to 6 sections): the old cap of 3
+    # silently omitted the 4th+ topic from Today's Note.
+    limit = 3 if style == "short" else 6
     # Today's Note = today's routine part notes (pre-made topper notes,
     # 0 tokens). Fall back to matched full notes only if no part matches.
     part_notes = []
@@ -858,7 +862,12 @@ def build_note(
             part_notes = todays_part_notes(tasks, class_level, "en" if en else "bn", limit)
         except Exception:
             logger.exception("daily notes: topper part notes failed")
-    notes = _topic_notes(tasks, weak, class_level, limit)
+    # Part notes may cover only some tasks; supplement the rest with
+    # matched study notes instead of dropping those topics entirely
+    # (old code suppressed ALL matched notes when any part matched).
+    covered = {str(part.get("task_title") or "") for part in part_notes}
+    uncovered = [t for t in tasks if str(t.get("title") or "") not in covered]
+    notes = _topic_notes(uncovered, weak, class_level, limit) if uncovered else []
     # Practice cards only from TODAY'S routine subjects. Unfiltered
     # daily cards leaked random subjects (accounting/agriculture/arts
     # for a science student) as generic "recall the main points".
@@ -880,7 +889,7 @@ def build_note(
 
     per_section = {"short": 3, "bullet": 6, "example": 2, "simple_bn": 4}.get(style, 6)
     topic_names = [f"{p['subject'].replace('_', ' ').title()} · {p['title']}" for p in part_notes]
-    for note in [] if part_notes else notes:
+    for note in notes:
         label = note.get("chapter") or note.get("title") or ""
         subject = str(note.get("subject") or "").replace("_", " ").title()
         topic_names.append(f"{subject} · {label}" if subject else label)
@@ -914,7 +923,7 @@ def build_note(
 
     # Why today: reasons + weakness, in plain words.
     why: list[str] = []
-    for task in tasks[:3]:
+    for task in tasks[:6]:
         if task.get("reason"):
             why.append(f"**{task.get('title')}** — {task['reason']}")
     for topic in weak[:2]:
@@ -939,7 +948,7 @@ def build_note(
         )
     if why:
         lines += ["", "## " + ("Why these topics today" if en else "কেন আজ এই টপিক")]
-        lines += [f"- {w}" for w in why[:5]]
+        lines += [f"- {w}" for w in why[:8]]
 
     practice: list[tuple[str, str]] = []
     headings = {
@@ -956,7 +965,7 @@ def build_note(
         # Demote part title to section level inside Today's Note.
         md = re.sub(r"^# ", "## ", md, count=1, flags=re.M)
         lines += ["", md.rstrip()]
-    for idx, note in enumerate([] if part_notes else notes, 1):
+    for idx, note in enumerate(notes, len(part_notes) + 1):
         subject = str(note.get("subject") or "").replace("_", " ").title()
         chapter = str(note.get("chapter") or note.get("title") or "")
         part_name = str(note.get("part") or "")
@@ -1055,6 +1064,26 @@ def build_note(
         + "*",
     ]
 
+    # Sections payload keeps matched study-note excerpts for every
+    # task, including ones rendered from part notes above.
+    excerpt_notes = notes
+    if part_notes and tasks:
+        try:
+            from core.revision.study_notes import matched_note_excerpts
+
+            excerpt_notes = matched_note_excerpts(
+                [
+                    {
+                        "title": t.get("title"),
+                        "subject": t.get("subject_slug") or t.get("subject"),
+                    }
+                    for t in tasks
+                ],
+                class_level,
+                limit,
+            ) or notes
+        except Exception:
+            logger.exception("daily notes: excerpt matching failed")
     study_excerpts = [
         {
             "note_id": n.get("note_id"),
@@ -1067,7 +1096,7 @@ def build_note(
             "source_pages": n.get("source_pages") or [],
             "excerpt": n.get("excerpt", ""),
         }
-        for n in notes
+        for n in excerpt_notes
     ]
     return {
         "date": today.isoformat(),
