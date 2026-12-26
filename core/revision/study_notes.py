@@ -195,8 +195,23 @@ _EXERCISE_PART_RE = __import__("re").compile(
     __import__("re").I,
 )
 _KNOWN_ACRONYMS = {
-    "NCTB", "DNA", "RNA", "SSC", "HSC", "MCQ", "ICT", "ATP", "PH",
-    "CO2", "H2O", "UNESCO", "WHO", "GDP", "CPU", "RAM", "USB",
+    "NCTB",
+    "DNA",
+    "RNA",
+    "SSC",
+    "HSC",
+    "MCQ",
+    "ICT",
+    "ATP",
+    "PH",
+    "CO2",
+    "H2O",
+    "UNESCO",
+    "WHO",
+    "GDP",
+    "CPU",
+    "RAM",
+    "USB",
 }
 
 
@@ -222,8 +237,11 @@ def note_quality_penalty(summary: dict[str, Any]) -> int:
     if summary.get("thin"):
         penalty += 2
     pages = summary.get("source_pages") or []
-    if pages and max(int(x) for x in pages if str(x).isdigit() or isinstance(x, int)) <= 2 \
-            and penalty:
+    if (
+        pages
+        and max(int(x) for x in pages if str(x).isdigit() or isinstance(x, int)) <= 2
+        and penalty
+    ):
         penalty += 2  # book front pages, not chapter content
     return penalty
 
@@ -243,22 +261,24 @@ def _is_ocr_noise(text: str) -> bool:
         return True
     tokens = t.split()
     # Mixed-script token (latin glued to Bangla): "kG-৯পরিফেরা" style.
-    if any(re.search(r"[A-Za-z]", tok) and re.search(r"[\u0980-\u09FF]", tok)
-           for tok in tokens):
+    if any(re.search(r"[A-Za-z]", tok) and re.search(r"[\u0980-\u09FF]", tok) for tok in tokens):
         return True
     # Random latin caps inside Bangla, but keep real acronyms
     # (NCTB/DNA/SSC...): the old rule dropped those legit lines.
     has_bangla = bool(re.search(r"[\u0980-\u09FF]", t))
-    caps = [tok.strip("!.,;:()") for tok in tokens
-            if re.fullmatch(r"[A-Z]{3,}[!.,]?", tok.strip("-•*"))]
+    caps = [
+        tok.strip("!.,;:()") for tok in tokens if re.fullmatch(r"[A-Z]{3,}[!.,]?", tok.strip("-•*"))
+    ]
     if has_bangla and any(c not in _KNOWN_ACRONYMS for c in caps):
         return True
     if any(re.fullmatch(r"[A-Z]{3,}!", tok) for tok in tokens):
         return True  # "ARCHES!" fragment, Bangla or not
     # Camel gibberish tokens (kG, xYz); pH is real chemistry.
-    camel = [tok for tok in tokens
-             if re.fullmatch(r"[a-z][A-Z][A-Za-z]*", tok.strip("-•*.,"))
-             and tok.strip("-•*.,") != "pH"]
+    camel = [
+        tok
+        for tok in tokens
+        if re.fullmatch(r"[a-z][A-Z][A-Za-z]*", tok.strip("-•*.,")) and tok.strip("-•*.,") != "pH"
+    ]
     if len(camel) >= 2 or (camel and has_bangla and len(tokens) <= 6):
         return True
     if t.endswith("=") and len(tokens) <= 4:
@@ -364,11 +384,13 @@ def filter_summaries(
         # thin/exercise parts; browse (no q/chapter) keeps book order.
         query = " ".join(tokens) or chapter_norm
         indexed = list(enumerate(out))
-        indexed.sort(key=lambda pair: (
-            0 if _norm(pair[1].get("chapter")) == query else 1,
-            note_quality_penalty(pair[1]),
-            pair[0],
-        ))
+        indexed.sort(
+            key=lambda pair: (
+                0 if _norm(pair[1].get("chapter")) == query else 1,
+                note_quality_penalty(pair[1]),
+                pair[0],
+            )
+        )
         out = [row for _idx, row in indexed]
     return out
 
@@ -423,8 +445,7 @@ def excerpt_from_markdown(markdown: str, max_chars: int = 600) -> str:
         bullets = [
             ln.strip()[2:].strip()
             for ln in markdown.splitlines()
-            if ln.strip().startswith("- ")
-            and not _GENERIC_BULLET_RE.search(ln)
+            if ln.strip().startswith("- ") and not _GENERIC_BULLET_RE.search(ln)
         ][:3]
     text = " • ".join(b for b in bullets if b)
     if len(text) > max_chars:

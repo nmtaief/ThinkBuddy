@@ -726,12 +726,17 @@ def filter_parts(
         out = [p for p in out if needle in str(p.get("chapter") or "").lower()]
     tokens = " ".join(str(q or "").lower().split()).split()
     if tokens:
+
         def haystack(p: dict[str, Any]) -> str:
             points = " ".join(str(b or "") for b in p.get("broad_points") or [])
-            return " ".join(
-                str(p.get(k) or "").lower()
-                for k in ("title", "chapter", "subject", "book_name")
-            ) + " " + points.lower()
+            return (
+                " ".join(
+                    str(p.get(k) or "").lower()
+                    for k in ("title", "chapter", "subject", "book_name")
+                )
+                + " "
+                + points.lower()
+            )
 
         out = [p for p in out if all(t in haystack(p) for t in tokens)]
     return out
@@ -755,10 +760,7 @@ async def list_parts(
     by_subject: dict[str, int] = {}
     for p in all_parts:
         by_subject[str(p["subject"])] = by_subject.get(str(p["subject"]), 0) + 1
-    subjects = [
-        {"subject": slug, "count": count}
-        for slug, count in sorted(by_subject.items())
-    ]
+    subjects = [{"subject": slug, "count": count} for slug, count in sorted(by_subject.items())]
     parts = filter_parts(all_parts, subject=subject, chapter=chapter, q=q)
     progress: dict[str, Any] = {}
     if db is not None and not getattr(current_user, "is_demo", False):

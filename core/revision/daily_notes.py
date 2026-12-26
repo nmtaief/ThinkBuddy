@@ -1071,17 +1071,20 @@ def build_note(
         try:
             from core.revision.study_notes import matched_note_excerpts
 
-            excerpt_notes = matched_note_excerpts(
-                [
-                    {
-                        "title": t.get("title"),
-                        "subject": t.get("subject_slug") or t.get("subject"),
-                    }
-                    for t in tasks
-                ],
-                class_level,
-                limit,
-            ) or notes
+            excerpt_notes = (
+                matched_note_excerpts(
+                    [
+                        {
+                            "title": t.get("title"),
+                            "subject": t.get("subject_slug") or t.get("subject"),
+                        }
+                        for t in tasks
+                    ],
+                    class_level,
+                    limit,
+                )
+                or notes
+            )
         except Exception:
             logger.exception("daily notes: excerpt matching failed")
     study_excerpts = [

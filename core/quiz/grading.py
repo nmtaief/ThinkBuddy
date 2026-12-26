@@ -86,14 +86,17 @@ class QuizGradingService:
         q_type = (question.type if question else None) or "mcq"
         # Transient (never persisted): service surfaces this only in
         # practice mode, only after the item is answered.
-        correct_text = next(
-            (
-                o.get("text")
-                for o in (question.options or [])
-                if question and o.get("id") == q_key.correct_option_id
-            ),
-            None,
-        ) or q_key.correct_text
+        correct_text = (
+            next(
+                (
+                    o.get("text")
+                    for o in ((question.options if question else None) or [])
+                    if question and o.get("id") == q_key.correct_option_id
+                ),
+                None,
+            )
+            or q_key.correct_text
+        )
         raw_expl = q_key.explanation or (question.explanation if question else None) or {}
         rubric = (question.rubric or {}) if question else {}
         from core.quiz.topic_bank import generic_explanation

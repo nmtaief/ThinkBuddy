@@ -571,8 +571,7 @@ class QuizService:
             select(QuizAttempt, AttemptItem)
             .outerjoin(
                 AttemptItem,
-                (AttemptItem.attempt_id == QuizAttempt.id)
-                & (AttemptItem.position == position),
+                (AttemptItem.attempt_id == QuizAttempt.id) & (AttemptItem.position == position),
             )
             .where(QuizAttempt.id == attempt_id)
             .with_for_update(of=AttemptItem)
@@ -678,7 +677,7 @@ class QuizService:
                 if attempt.mode == "practice" and not getattr(item, "_feedback", None):
                     # Retry of an already-answered item: one query for
                     # the same feedback the first answer returned.
-                    row = (
+                    fb_row = (
                         await self.db.execute(
                             select(QuestionKey, Question)
                             .join(
@@ -689,20 +688,21 @@ class QuizService:
                             .where(QuestionKey.question_id == item.question_id)
                         )
                     ).first()
-                    if row and row[0]:
-                        q_key, question = row[0], row[1]
-                        correct_text = next(
-                            (
-                                o.get("text")
-                                for o in (question.options or [])
-                                if question and o.get("id") == q_key.correct_option_id
-                            ),
-                            None,
-                        ) or q_key.correct_text
+                    if fb_row and fb_row[0]:
+                        q_key, question = fb_row[0], fb_row[1]
+                        correct_text = (
+                            next(
+                                (
+                                    o.get("text")
+                                    for o in ((question.options if question else None) or [])
+                                    if question and o.get("id") == q_key.correct_option_id
+                                ),
+                                None,
+                            )
+                            or q_key.correct_text
+                        )
                         raw_expl = (
-                            q_key.explanation
-                            or (question.explanation if question else None)
-                            or {}
+                            q_key.explanation or (question.explanation if question else None) or {}
                         )
                         rubric = (question.rubric or {}) if question else {}
                         from core.quiz.topic_bank import generic_explanation

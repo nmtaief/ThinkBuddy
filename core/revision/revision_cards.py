@@ -66,8 +66,11 @@ def _is_garbled(text: str) -> bool:
         return True
     # ASCII symbol soup only: Bangla combining marks are not symbols.
     symbols = sum(
-        1 for c in t
-        if ord(c) < 128 and not c.isalnum() and not c.isspace()
+        1
+        for c in t
+        if ord(c) < 128
+        and not c.isalnum()
+        and not c.isspace()
         and c not in ".,;:!?()[]'\"%+-=*/<>°-"
     )
     if symbols / max(len(t), 1) > 0.12:
@@ -103,9 +106,7 @@ def sanitize_card(row: dict[str, Any]) -> dict[str, Any] | None:
     backs = [
         str(b).replace("ধবনি", "ধ্বনি").strip()
         for b in card.get("back_points") or []
-        if str(b).strip()
-        and not _REREAD_RE.search(str(b))
-        and not _is_garbled(str(b))
+        if str(b).strip() and not _REREAD_RE.search(str(b)) and not _is_garbled(str(b))
     ]
     if not backs:
         return None
@@ -492,7 +493,6 @@ async def get_revision_card(
 # is self-report, not a quiz, so answered/correct counts are untouched.
 # Demo account: ok sample response, never writes.
 # ---------------------------------------------------------------------------
-from datetime import timedelta  # noqa: E402
 from typing import Literal  # noqa: E402
 
 from pydantic import BaseModel  # noqa: E402
