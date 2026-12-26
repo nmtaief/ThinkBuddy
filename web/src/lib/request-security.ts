@@ -6,6 +6,7 @@ import { NextRequest } from "next/server";
 const ALLOWED_HOSTS = new Set([
   "thinkbuddy-web.vercel.app",
   "thinkbuddy-web-nmtaief.vercel.app",
+  "thinkbuddy-bd.vercel.app",
   "thinkbuddy-web-git-main-nmtaief.vercel.app",
 ]);
 
