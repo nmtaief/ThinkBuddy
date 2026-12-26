@@ -7,6 +7,8 @@ const ALLOWED_HOSTS = new Set([
   "thinkbuddy-web.vercel.app",
   "thinkbuddy-web-nmtaief.vercel.app",
   "thinkbuddy-bd.vercel.app",
+  "thinkbuddy-live.vercel.app",
+  "thinkbuddy-study.vercel.app",
   "thinkbuddy-web-git-main-nmtaief.vercel.app",
 ]);
 
