@@ -50,6 +50,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
     { id: "practice", label: lang === "bn" ? "অনুশীলন" : "Practice", icon: HelpCircle },
     { id: "chat", label: t.nav.chat, icon: MessageSquare },
     { id: "progress", label: t.nav.progress, icon: BarChart2 },
+    { id: "subscription", label: lang === "bn" ? "সাবস্ক্রিপশন প্যাকেজ" : "Subscription", icon: Crown },
   ];
 
   const parentLinks = [
@@ -122,35 +123,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ role, currentTab, onSelectTab,
           );
         })}
       </nav>
-      <button
-        type="button"
-        data-testid="nav-subscription"
-        onClick={() => onSelectTab("subscription")}
-        title={lang === "bn" ? "সাবস্ক্রিপশন প্যাকেজ" : "Subscription packages"}
-        aria-label={lang === "bn" ? "সাবস্ক্রিপশন প্যাকেজ" : "Subscription packages"}
-        className="touch-target"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "var(--space-3)",
-          padding: "var(--space-3) var(--space-4)",
-          borderRadius: 10,
-          backgroundColor: "transparent",
-          border: "none",
-          borderLeft: "2px solid transparent",
-          color: "var(--tb-muted)",
-          fontWeight: 400,
-          fontSize: 14.5,
-          textAlign: "left",
-          width: "100%",
-          justifyContent: collapsed ? "center" : "flex-start",
-          marginTop: "auto",
-          cursor: "pointer",
-        }}
-      >
-        <Crown size={18} />
-        {!collapsed && <span>{lang === "bn" ? "সাবস্ক্রিপশন প্যাকেজ" : "Subscription"}</span>}
-      </button>
     </aside>
   );
 };

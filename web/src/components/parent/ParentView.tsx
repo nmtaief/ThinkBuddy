@@ -110,7 +110,7 @@ export const ParentView: React.FC<{
         <section style={card}>
           <h3 style={{ margin: "0 0 8px", fontSize: 14, display: "flex", gap: 6, alignItems: "center" }}><BookOpen size={15} color={BLUE} />{bn ? "আজকের নোট" : "Today's note"}</h3>
           <p style={{ fontSize: 13, color: "var(--color-text-muted)", margin: 0 }}>
-            {note?.title || note?.date
+            {note?.title || note?.date || note?.markdown
               ? `${note.title || (bn ? "দৈনিক নোট" : "Daily note")} · ${note.date || ""}${note.is_demo_sample ? (bn ? " · ডেমো নমুনা" : " · demo sample") : ""}`
               : (bn ? "আজকের নোট এখনো তৈরি হয়নি।" : "Today's note is not ready yet.")}
           </p>

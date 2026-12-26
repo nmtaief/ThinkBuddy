@@ -587,8 +587,10 @@ def _demo_sample_state() -> dict[str, Any]:
             "answered": 5 if mark != "not_started" else 0,
             "correct": 2 if mark == "shaky" else 4 if mark == "done" else 0,
             "revision_due": today.isoformat() if mark == "done" else None,
-            "revision_step": 0,
-            "last_studied": None,
+            "revision_step": 1 if mark == "done" else 0,
+            "last_studied": (today - timedelta(days=7)).isoformat() if mark == "done" else None,
+            "score_delta": 6.5 if mark == "done" else -4.0 if mark == "shaky" else None,
+            "homework_due": (today + timedelta(days=1)).isoformat() if mark == "shaky" else None,
         }
         for slug, subject, title, mark, score, chapter_number in seed
     ]
@@ -603,6 +605,29 @@ def _demo_sample_state() -> dict[str, Any]:
         "target_university": None,
         "topics": topics,
         "pending_checks": [],
+        # Demo-only completion ledger so Parent/Today show a realistic
+        # sample (labelled demo, never stored, no real user data):
+        # 3 sessions done today, 5-day streak.
+        "completed_tasks": [
+            {
+                "date": (today - timedelta(days=offset)).isoformat(),
+                "kind": kind,
+                "topic_id": topic_id,
+                "subject": subject,
+                "subject_slug": slug,
+                "title": title,
+                "minutes": minutes,
+            }
+            for offset, kind, topic_id, subject, slug, title, minutes in [
+                (0, "study", "demo-science-13", "বিজ্ঞান", "science", "খাদ্য ও পুষ্টি", 30),
+                (0, "quiz", "demo-bangla-10", "বাংলা", "bangla", "বাংলা ব্যাকরণ: ধ্বনি ও বর্ণ", 15),
+                (0, "revision", "demo-bgs-2", "বাংলাদেশ ও বিশ্বপরিচয়", "bgs", "মুক্তিযুদ্ধ", 15),
+                (1, "study", "demo-math-1", "গণিত", "math", "প্যাটার্ন", 45),
+                (2, "study", "demo-science-7", "বিজ্ঞান", "science", "পৃথিবী ও মহাকর্ষ", 40),
+                (3, "quiz", "demo-english-8", "English", "english", "Grammar: Tenses & Voice", 20),
+                (4, "study", "demo-bangla-10", "বাংলা", "bangla", "বাংলা ব্যাকরণ: ধ্বনি ও বর্ণ", 35),
+            ]
+        ],
     }
 
 
