@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession, refreshSessionTokens, BACKEND_GATEWAY_URL, StoredSession } from "@/lib/session";
 import { GATEWAY_WAKEUP_MESSAGE_BN } from "@/lib/upstream";
 
-export const maxDuration = 60;
+// Buddy answers take 15-25s normally and longer under load/queueing.
+// The old 60s cap (with a 55s upstream abort) killed slow answers
+// mid-stream, which the UI showed as "Something went wrong".
+// Hobby Fluid compute allows up to 300s.
+export const maxDuration = 300;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -198,10 +202,23 @@ export async function POST(req: NextRequest) {
           retry_message_id: retry_message_id || undefined,
           provider: provider || undefined,
         }),
-        signal: AbortSignal.any([req.signal, AbortSignal.timeout(55000)]),
+        signal: AbortSignal.any([req.signal, AbortSignal.timeout(240000)]),
       });
 
-    let backendRes = await sendMessage();
+    let backendRes: Response;
+    try {
+      backendRes = await sendMessage();
+    } catch (err) {
+      if (req.signal.aborted) throw err;
+      // Network blip to the gateway: one retry on a fresh session.
+      console.error("Chat send failed, retrying once:", err);
+      await new Promise((r) => setTimeout(r, 3000));
+      ensured = await ensureChatSession(undefined);
+      if (ensured.id && UUID_RE.test(ensured.id)) {
+        effectiveSessionId = ensured.id;
+      }
+      backendRes = await sendMessage();
+    }
 
     // Access token expired mid-session: refresh once and retry.
     if ((backendRes.status === 401 || backendRes.status === 403) && (await refreshAccessToken())) {
@@ -209,6 +226,19 @@ export async function POST(req: NextRequest) {
     }
     // Stale chat-session id (e.g. from before a reset): create a fresh one.
     if (backendRes.status === 404) {
+      ensured = await ensureChatSession(undefined);
+      if (ensured.id && UUID_RE.test(ensured.id)) {
+        effectiveSessionId = ensured.id;
+        backendRes = await sendMessage();
+      }
+    }
+
+    // Transient upstream failure (Core restart / gateway 5xx): retry
+    // once on a fresh chat session instead of surfacing
+    // "Something went wrong" for a recoverable blip.
+    if ([502, 503, 504].includes(backendRes.status)) {
+      await backendRes.body?.cancel().catch(() => undefined);
+      await new Promise((r) => setTimeout(r, 3000));
       ensured = await ensureChatSession(undefined);
       if (ensured.id && UUID_RE.test(ensured.id)) {
         effectiveSessionId = ensured.id;
