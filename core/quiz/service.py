@@ -567,9 +567,13 @@ class QuizService:
         # 1. Fetch attempt + this item (row-locked) in ONE round trip:
         # answer latency is sequential Neon round trips, and the old
         # attempt-then-item pair cost two before grading even started.
+        # Inner join: Postgres rejects FOR UPDATE on the nullable side
+        # of an outer join. The no-row path (bad attempt id or bad
+        # position) falls back to an attempt-only fetch so the error
+        # codes below stay exactly as before; happy path is 1 trip.
         stmt = (
             select(QuizAttempt, AttemptItem)
-            .outerjoin(
+            .join(
                 AttemptItem,
                 (AttemptItem.attempt_id == QuizAttempt.id) & (AttemptItem.position == position),
             )
@@ -579,6 +583,10 @@ class QuizService:
         row = (await self.db.execute(stmt)).first()
         attempt = row[0] if row else None
         item = row[1] if row else None
+        if attempt is None:
+            attempt = (
+                await self.db.execute(select(QuizAttempt).where(QuizAttempt.id == attempt_id))
+            ).scalar_one_or_none()
         if not attempt:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
