@@ -257,10 +257,19 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
         if (res.ok) {
           const data: SubjectItem[] = await res.json();
           if (Array.isArray(data) && data.length > 0) {
-            // Adopt only if slugs overlap the local catalog/selection;
-            // foreign slugs left every subject unselected (0 subjects).
-            const localSlugs = new Set(subjects.map((x) => x.slug));
-            if (data.some((x) => localSlugs.has(x.slug))) setCatalogSubjects(data);
+            // Backend slugs are c8_math/c8_english, local stub math/
+            // english: normalize before comparing, else the stub always
+            // won and Step 2 showed 3/0 + blank hours (audit P1-6).
+            const normSlug = (s: string) => s.replace(/^c\d+_/, "").replace(/_(sci|bus|hum)$/, "");
+            const byNorm = new Map(data.map((x) => [normSlug(x.slug), x.slug]));
+            const remap = (slugs: string[]) => slugs.map((s) => byNorm.get(normSlug(s)) || s);
+            if (data.some((x) => subjects.some((y) => normSlug(y.slug) === normSlug(x.slug)))) {
+              setCatalogSubjects(data);
+              setSelectedSubjects((prev) => remap(prev));
+              setWeakSubjects((prev) => remap(prev));
+              setFocusSubjects((prev) => remap(prev));
+              setExpandedSubject((prev) => (prev ? byNorm.get(normSlug(prev)) || prev : prev));
+            }
           }
         }
       } catch {}
