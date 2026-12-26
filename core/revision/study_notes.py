@@ -347,7 +347,13 @@ def filter_summaries(
     slug = _norm_subject(subject)
     chapter_norm = _norm(chapter)
     part_norm = _norm(part)
-    tokens = _norm(q).split()
+    # Drop punctuation/stopword tokens ("Grammar & Writing" -> grammar,
+    # writing); requiring "&" in the haystack matched nothing.
+    tokens = [
+        tok
+        for tok in _norm(q).split()
+        if any(c.isalnum() for c in tok) and tok not in {"&", "and", "the", "of"}
+    ]
     out = []
     for s in summaries():
         if cls is not None and s.get("class") != cls:

@@ -310,8 +310,15 @@ class QuizBuilderService:
                 # fetch only a small multiple of what is still needed
                 # (dedupe headroom), random order preserved.
                 _need = max(1, question_count - len(candidates))
+                # Worked explanations first (bank rows with only
+                # "সঠিক উত্তর: X" served the generic template ~80%).
                 stmt = (
-                    _stmt(**kw).order_by(func.random()).limit(min(300, max(_need * 3, _need + 10)))
+                    _stmt(**kw)
+                    .order_by(
+                        func.coalesce(func.length(Question.explanation["text"].astext), 0).desc(),
+                        func.random(),
+                    )
+                    .limit(min(300, max(_need * 3, _need + 10)))
                 )
                 _before = len(candidates)
                 for q in (await self.db.execute(stmt)).scalars().all():

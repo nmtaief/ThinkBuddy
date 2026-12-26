@@ -206,7 +206,9 @@ export function L(lang: Language, bn: string, en: string): string {
 
 /** Numbers follow the UI language (Bangla digits only in Bangla mode). */
 export function fmtNum(lang: Language, input: string | number): string {
-  return lang === "bn" ? toBengaliDigits(input) : String(input);
+  if (lang === "bn") return toBengaliDigits(input);
+  // English UI must not show Bangla digits (mixed numerals audit).
+  return String(input).replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
 }
 
 const BN_TO_EN_EXACT: Record<string, string> = {
