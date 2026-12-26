@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_serializer
 
 # ---------------------------------------------------------------------------
 # Public Question Schemas (Zero Leakage)
@@ -116,6 +116,16 @@ class AnswerItemResponse(BaseModel):
     correct_option_id: str | None = None
     correct_answer_text: str | None = None
     explanation: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_feedback(self, handler):  # type: ignore[no-untyped-def]
+        # Assessed mode: feedback keys must be ABSENT, not null
+        # (zero-leakage contract). is_correct/next_item stay as null.
+        data = handler(self)
+        for key in ("correct_option_id", "correct_answer_text", "explanation"):
+            if data.get(key) is None:
+                data.pop(key, None)
+        return data
 
 
 class SubmitAttemptResponse(BaseModel):
