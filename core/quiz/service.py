@@ -62,6 +62,22 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+def _practice_feedback(attempt: QuizAttempt, item: AttemptItem) -> dict[str, Any]:
+    """Correct option + explanation, practice mode only, post-answer.
+
+    Assessed mode must withhold keys until submit (Rule 6), so it gets
+    empty fields; practice gets the feedback grading already fetched.
+    """
+    if attempt.mode != "practice":
+        return {}
+    fb = getattr(item, "_feedback", None) or {}
+    return {
+        "correct_option_id": fb.get("correct_option_id"),
+        "correct_answer_text": fb.get("correct_answer_text"),
+        "explanation": fb.get("explanation"),
+    }
+
+
 def _format_attempt_question_public(q: Question, attempt_id: uuid.UUID) -> QuestionPublic:
     """Format a question for public serving with per-attempt option shuffling and zero key leakage."""
     opts = list(q.options)
@@ -211,7 +227,7 @@ class QuizService:
             concept_ids=concept_ids,
             chapter_ids=chapter_ids,
         )
-        await self.builder.initialize_attempt_items(attempt, questions)
+        await self.builder.initialize_attempt_items(attempt, questions, flush=False)
         await self.db.commit()
         return attempt
 
@@ -473,18 +489,11 @@ class QuizService:
             integrity_score=init_integrity_score,
             unverified_device=is_unverified_device,
         )
-        try:
-            self.db.add(attempt)
-            await self.db.flush()
-        except IntegrityError:
-            await self.db.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "code": "ACTIVE_ATTEMPT_ALREADY_EXISTS",
-                    "message": "You already have an active assessed attempt in progress.",
-                },
-            ) from None
+        # No flush here: attempt id is pre-generated and autoflush is
+        # off, so attempt+event+items insert in the one commit below
+        # (the old flush was a separate Neon round trip on quiz start;
+        # the commit's IntegrityError handler covers the same conflict).
+        self.db.add(attempt)
 
         if init_event_type:
             event = AttemptEvent(
@@ -508,7 +517,7 @@ class QuizService:
             class_level=class_level,
             chapter=chapter,
         )
-        items = await self.builder.initialize_attempt_items(attempt, questions)
+        items = await self.builder.initialize_attempt_items(attempt, questions, flush=False)
         try:
             await self.db.commit()
         except IntegrityError:
@@ -555,14 +564,29 @@ class QuizService:
         token: str,
     ) -> AnswerItemResponse:
         """Submit one answer in sequence with nonce & server deadline enforcement."""
-        # 1. Fetch attempt and check ownership
+        # 1. Fetch attempt + this item (row-locked) in ONE round trip:
+        # answer latency is sequential Neon round trips, and the old
+        # attempt-then-item pair cost two before grading even started.
+        # Inner join: Postgres rejects FOR UPDATE on the nullable side
+        # of an outer join. The no-row path (bad attempt id or bad
+        # position) falls back to an attempt-only fetch so the error
+        # codes below stay exactly as before; happy path is 1 trip.
         stmt = (
-            select(QuizAttempt)
-            .join(Quiz, Quiz.id == QuizAttempt.quiz_id)
+            select(QuizAttempt, AttemptItem)
+            .join(
+                AttemptItem,
+                (AttemptItem.attempt_id == QuizAttempt.id) & (AttemptItem.position == position),
+            )
             .where(QuizAttempt.id == attempt_id)
+            .with_for_update(of=AttemptItem)
         )
-        res = await self.db.execute(stmt)
-        attempt = res.scalar_one_or_none()
+        row = (await self.db.execute(stmt)).first()
+        attempt = row[0] if row else None
+        item = row[1] if row else None
+        if attempt is None:
+            attempt = (
+                await self.db.execute(select(QuizAttempt).where(QuizAttempt.id == attempt_id))
+            ).scalar_one_or_none()
         if not attempt:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -621,17 +645,7 @@ class QuizService:
                 detail={"code": "ATTEMPT_NOT_ACTIVE", "message": f"Attempt is {attempt.state}."},
             )
 
-        # 3. Fetch item by position with row-level lock
-        item_stmt = (
-            select(AttemptItem)
-            .where(
-                AttemptItem.attempt_id == attempt.id,
-                AttemptItem.position == position,
-            )
-            .with_for_update()
-        )
-        item_res = await self.db.execute(item_stmt)
-        item = item_res.scalar_one_or_none()
+        # 3. Item was fetched (and locked) with the attempt above.
         if not item:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -668,12 +682,59 @@ class QuizService:
                         question=_format_attempt_question_public(q_next, attempt.id),
                     )
                 feedback_correct = item.is_correct if attempt.mode == "practice" else None
+                if attempt.mode == "practice" and not getattr(item, "_feedback", None):
+                    # Retry of an already-answered item: one query for
+                    # the same feedback the first answer returned.
+                    fb_row = (
+                        await self.db.execute(
+                            select(QuestionKey, Question)
+                            .join(
+                                Question,
+                                Question.id == QuestionKey.question_id,
+                                isouter=True,
+                            )
+                            .where(QuestionKey.question_id == item.question_id)
+                        )
+                    ).first()
+                    if fb_row and fb_row[0]:
+                        q_key, question = fb_row[0], fb_row[1]
+                        correct_text = (
+                            next(
+                                (
+                                    o.get("text")
+                                    for o in ((question.options if question else None) or [])
+                                    if question and o.get("id") == q_key.correct_option_id
+                                ),
+                                None,
+                            )
+                            or q_key.correct_text
+                        )
+                        raw_expl = (
+                            q_key.explanation or (question.explanation if question else None) or {}
+                        )
+                        rubric = (question.rubric or {}) if question else {}
+                        from core.quiz.topic_bank import generic_explanation
+
+                        item._feedback = {  # type: ignore[attr-defined]
+                            "correct_option_id": q_key.correct_option_id,
+                            "correct_answer_text": correct_text,
+                            "explanation": generic_explanation(
+                                raw_expl.get("text")
+                                if isinstance(raw_expl, dict)
+                                else str(raw_expl),
+                                correct_answer=correct_text,
+                                chapter=rubric.get("chapter"),
+                                subject=rubric.get("subject"),
+                                language=question.language if question else None,
+                            ),
+                        }
                 return AnswerItemResponse(
                     position=position,
                     answered=True,
                     is_correct=feedback_correct,
                     next_item=next_item_public,
                     has_more=next_item is not None,
+                    **_practice_feedback(attempt, item),
                 )
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -738,6 +799,7 @@ class QuizService:
             is_correct=feedback_correct,
             next_item=next_item_public,
             has_more=next_item is not None,
+            **_practice_feedback(attempt, item),
         )
 
     async def record_event(

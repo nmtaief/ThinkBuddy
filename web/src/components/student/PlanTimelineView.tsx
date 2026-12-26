@@ -448,7 +448,7 @@ export default function PlanTimelineView({
               {daysLeft === null ? "—" : lang === "bn" ? fmtNum(lang, daysLeft) : daysLeft}
             </span>
             <span className="text-sm text-indigo-100 font-semibold">
-              {lang === "bn" ? "দিন বাকি" : "Days Left"}
+              {lang === "bn" ? "দিন বাকি" : daysLeft === 1 ? "Day Left" : "Days Left"}
             </span>
           </div>
           <div className="w-full bg-white/20 h-1.5 rounded-full overflow-hidden mt-2">
@@ -652,7 +652,7 @@ export default function PlanTimelineView({
                       {Math.floor(currentDayPlan.daily_total_minutes / 60)} ঘণ্টা{" "}
                       {currentDayPlan.daily_total_minutes % 60} মিনিট
                     </strong>{" "}
-                    • {lang === "bn" ? `পড়া ${currentDayPlan.daily_study_minutes ?? 0} মি + রিভিশন ${currentDayPlan.daily_revision_minutes ?? 0} মি + কুইজ ${currentDayPlan.daily_quiz_minutes ?? Math.max(0, currentDayPlan.daily_total_minutes - (currentDayPlan.daily_study_minutes||0) - (currentDayPlan.daily_revision_minutes||0))} মি` : `Study ${currentDayPlan.daily_study_minutes ?? 0}m + Revision ${currentDayPlan.daily_revision_minutes ?? 0}m + Quiz ${currentDayPlan.daily_quiz_minutes ?? Math.max(0, currentDayPlan.daily_total_minutes - (currentDayPlan.daily_study_minutes||0) - (currentDayPlan.daily_revision_minutes||0))}m`}
+                    • {lang === "bn" ? `পড়া ${fmtNum(lang, currentDayPlan.daily_study_minutes ?? 0)} মি + রিভিশন ${fmtNum(lang, currentDayPlan.daily_revision_minutes ?? 0)} মি + কুইজ ${fmtNum(lang, currentDayPlan.daily_quiz_minutes ?? 0)} মি${currentDayPlan.daily_homework_minutes ? ` + বাড়ির কাজ ${fmtNum(lang, currentDayPlan.daily_homework_minutes)} মি` : ""}` : `Study ${currentDayPlan.daily_study_minutes ?? 0}m + Revision ${currentDayPlan.daily_revision_minutes ?? 0}m + Quiz ${currentDayPlan.daily_quiz_minutes ?? 0}m${currentDayPlan.daily_homework_minutes ? ` + Homework ${currentDayPlan.daily_homework_minutes}m` : ""}`}
                   </div>
                 </div>
 
@@ -725,6 +725,13 @@ export default function PlanTimelineView({
                             ? `কুইজ: ${fmtNum(lang, item.quiz_minutes||0)} মি (${item.total_minutes ? Math.round((item.quiz_minutes||0)/item.total_minutes*100) : 0}%)`
                             : `Quiz: ${item.quiz_minutes||0}m (${item.total_minutes ? Math.round((item.quiz_minutes||0)/item.total_minutes*100) : 0}%)`}
                         </span>
+                        {!!item.homework_minutes && (
+                          <span className="flex items-center gap-1">
+                            {lang === "bn"
+                              ? `বাড়ির কাজ: ${fmtNum(lang, item.homework_minutes)} মি (${item.total_minutes ? Math.round(item.homework_minutes/item.total_minutes*100) : 0}%)`
+                              : `Homework: ${item.homework_minutes}m (${item.total_minutes ? Math.round(item.homework_minutes/item.total_minutes*100) : 0}%)`}
+                          </span>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -749,8 +756,9 @@ export default function PlanTimelineView({
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
                 {syllabusList.map((sub) => {
-                  const days = schedule.filter((d) => d.items.some((i) => i.subject_slug === sub.subject_slug || i.subject_name_bn === sub.subject_name_bn || i.subject_name_en === sub.subject_name_en));
-                  const mins = days.flatMap((d) => d.items.filter((i) => i.subject_slug === sub.subject_slug)).map((i) => i.total_minutes);
+                  const matchItem = (i: any) => i.subject_slug === sub.subject_slug || (!!sub.subject_name_bn && i.subject_name_bn === sub.subject_name_bn) || (!!sub.subject_name_en && i.subject_name_en === sub.subject_name_en);
+                  const days = schedule.filter((d) => d.items.some(matchItem));
+                  const mins = days.flatMap((d) => d.items.filter(matchItem)).map((i) => i.total_minutes);
                   return {
                     name: lang === "bn" ? (sub.subject_name_bn || localizeText("bn", sub.subject_name_en) || sub.subject_slug) : (sub.subject_name_en || localizeText(lang, sub.subject_name_bn) || sub.subject_slug),
                     unread: sub.chapters.filter((ch) => ch.status === "left" || ch.status === "partly").length,
@@ -774,7 +782,7 @@ export default function PlanTimelineView({
                       <span className="text-emerald-600 font-bold">{fmtNum(lang, s.done)}{L(lang, "টি শেষ", " done")}</span>
                     </td>
                     <td className="py-3.5 px-4 font-medium">
-                      {lang === "bn" ? `সপ্তাহে ${fmtNum(lang, s.days)} দিন` : `${s.days} days/week`}
+                      {lang === "bn" ? `সপ্তাহে ${fmtNum(lang, s.days)} দিন` : `${s.days} ${s.days === 1 ? "day" : "days"}/week`}
                     </td>
                     <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white">
                       {lang === "bn" ? fmtNum(lang, s.time) : s.time} {lang === "bn" ? "মিনিট" : "min"}
@@ -829,7 +837,7 @@ export default function PlanTimelineView({
             </div>
 
             {/* Quick Add Form */}
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
               <div className="space-y-1 sm:col-span-2">
                 <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{L(lang, "বিষয় ও পত্র", "Subject & Paper")}</label>
                 <input
@@ -856,18 +864,20 @@ export default function PlanTimelineView({
 
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{L(lang, "শুরু ও শেষ সময়", "Start & End Time")}</label>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <input
                     type="time"
+                    aria-label={L(lang, "শুরুর সময়", "Start time")}
                     value={newStartTime}
                     onChange={(e) => setNewStartTime(e.target.value)}
-                    className="w-1/2 text-xs font-semibold px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    className="flex-1 min-w-[118px] text-xs font-semibold px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
                   />
                   <input
                     type="time"
+                    aria-label={L(lang, "শেষের সময়", "End time")}
                     value={newEndTime}
                     onChange={(e) => setNewEndTime(e.target.value)}
-                    className="w-1/2 text-xs font-semibold px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    className="flex-1 min-w-[118px] text-xs font-semibold px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
                   />
                 </div>
               </div>

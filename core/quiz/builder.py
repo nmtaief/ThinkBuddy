@@ -529,6 +529,7 @@ class QuizBuilderService:
         questions: list[Question],
         seed: int | None = None,
         recycled_ids: set[uuid.UUID] | None = None,
+        flush: bool = True,
     ) -> list[AttemptItem]:
         """Create sequential AttemptItems with randomized opaque options, server nonces, and recycling flags."""
         items: list[AttemptItem] = []
@@ -552,5 +553,8 @@ class QuizBuilderService:
             self.db.add(item)
             items.append(item)
 
-        await self.db.flush()
+        # Callers that commit immediately pass flush=False: flush+commit
+        # was two sequential Neon round trips on quiz start.
+        if flush:
+            await self.db.flush()
         return items

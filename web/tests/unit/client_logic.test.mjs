@@ -110,3 +110,23 @@ test("Session timeouts enforce 30m idle and 7d absolute ceilings", () => {
   // Expired by absolute
   assert.equal(isAbsoluteExpired(now - 1000), true);
 });
+
+test("MathRenderer keeps sup/sub and math placeholders unmangled", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../../src/components/MathRenderer.tsx", import.meta.url), "utf8");
+  // DOMPurify must allow sup/sub or C=P(1+r)^n renders flat.
+  assert.match(src, /"sup", "sub"/);
+  // Placeholders must not contain _<digit> (subscript rule ate them).
+  assert.doesNotMatch(src, /___MATH_(DISP|INL)_/);
+  // Bare-exponent rule: ^n and ^2 superscript, following letter stays.
+  const sup = (t) => t
+    .replace(/\^\{([^}]+)\}/g, "<sup>$1</sup>")
+    .replace(/\^\(([^)]+)\)/g, "<sup>$1</sup>")
+    .replace(/\^([+-]?[0-9]+(?:\.[0-9]+)?|[a-zA-Z])/g, "<sup>$1</sup>")
+    .replace(/_\{([^}]+)\}/g, "<sub>$1</sub>")
+    .replace(/_([0-9]+|[a-zA-Z](?![a-zA-Z]))/g, "<sub>$1</sub>");
+  assert.equal(sup("C=P(1+r)^n"), "C=P(1+r)<sup>n</sup>");
+  assert.equal(sup("x^(n+1)"), "x<sup>n+1</sup>");
+  assert.equal(sup("C_10H_8"), "C<sub>10</sub>H<sub>8</sub>");
+  assert.equal(sup("study_loop"), "study_loop");
+});

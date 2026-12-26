@@ -682,12 +682,26 @@ async def written_questions(
     for q, k in rows[:want]:
         rubric = q.rubric or {}
         model_answer = (k.correct_text if k else None) or (q.explanation or {}).get("text", "")
+        # Real chapter number / printed page when the bank carries
+        # them (audit 2026-12-26: CQ showed Chapter 0 / page 0).
+        # Unknown stays null so the UI omits it instead of printing 0.
+        from core.curriculum.nctb_subjects import parse_chapter_number
+
+        _page = rubric.get("printed_page") or rubric.get("page") or rubric.get("source_page")
+        try:
+            _page = int(_page) if _page else None
+        except (TypeError, ValueError):
+            _page = None
         items.append(
             {
                 "id": str(q.id),
                 "question": (q.stem or {}).get("text", ""),
                 "subject": rubric.get("subject"),
                 "chapter": rubric.get("chapter"),
+                "chapter_number": parse_chapter_number(
+                    None, rubric.get("chapter"), rubric.get("chapter_number")
+                ),
+                "printed_page": _page or None,
                 "level": rubric.get("level"),
                 "board": bool(rubric.get("board")),
                 "format": rubric.get("format"),

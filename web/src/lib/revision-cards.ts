@@ -57,10 +57,34 @@ export interface DailyNotes {
 }
 
 export interface RoutineTopicLike {
+  id?: string;
   subject?: string;
+  subject_slug?: string;
   title?: string;
   guidelines?: string;
   task_type?: string;
+}
+
+/** OCR-garbled fragment check, mirrors backend sanitize_card
+ * (audit 2026-12-26: Quick Revision cards 2-4 garbled backs).
+ * Legit English/math backs incl. ___ blanks survive. */
+export function isGarbledText(text: string): boolean {
+  const t = String(text || "").trim();
+  if (!t) return true;
+  if (t.includes("�") || t.includes("□")) return true;
+  if (/[\u0980-\u09ff]_|(?<=\s)_(?=\s)|_(?=\s|$)/.test(t.replace(/___/g, " "))) return true;
+  const symbols = [...t].filter(
+    (c) => c.charCodeAt(0) < 128 && !/[A-Za-z0-9\s.,;:!?()[\]'%+\-=*/<>°-]/.test(c),
+  ).length;
+  if (symbols / Math.max(t.length, 1) > 0.12) return true;
+  const latin = t.match(/[A-Za-z]+/g) || [];
+  if (/[\u0980-\u09ff]/.test(t) && latin.length >= 6 && !t.includes("=")) {
+    const short = latin.filter((w) => w.length <= 3);
+    if (short.length / latin.length >= 0.6) return true;
+  }
+  const words = t.split(/\s+/);
+  if (words.length >= 8 && new Set(words).size / words.length < 0.45) return true;
+  return false;
 }
 
 /** Muted, calm per-subject colours (Style A — colour as a small signal). */
@@ -110,8 +134,15 @@ export function normalizeCards(raw: unknown): RevisionCard[] {
     const backRaw = r.back_points ?? r.backPoints ?? r.back ?? [];
     const back_points = (Array.isArray(backRaw) ? backRaw : [backRaw])
       .map((p: unknown) => String(p ?? "").replace(/ধবনি/g, "ধ্বনি").trim())
-      .filter((p: string) => p && !/আবার পড়ে|দেখে নাও|re-?read the (book|textbook)/i.test(p));
-    if (back_points.length === 0) continue; // re-read-only back teaches nothing
+      .filter(
+        (p: string) =>
+          p &&
+          !/আবার পড়ে|দেখে নাও|re-?read the (book|textbook)/i.test(p) &&
+          !isGarbledText(p),
+      );
+    if (back_points.length === 0) continue; // re-read/garbled-only back teaches nothing
+    if (isGarbledText(front)) continue;
+    if (r.chapter && isGarbledText(String(r.chapter))) continue;
     cards.push({
       id: String(r.id ?? `card_${cards.length}`),
       class_level: Number.isFinite(Number(r.class_level)) ? Number(r.class_level) : undefined,
@@ -157,6 +188,7 @@ export function fallbackCardsFromRoutine(
     const points = task?.guidelines ? splitPoints(String(task.guidelines)) : [];
     cards.push({
       id: `fallback_${cards.length}_${title.slice(0, 24)}`,
+      topic_id: task?.id ? String(task.id) : undefined,
       subject,
       chapter: subject || undefined,
       topic: title,

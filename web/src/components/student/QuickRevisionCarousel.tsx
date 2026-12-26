@@ -125,13 +125,64 @@ export function QuickRevisionRail({
     [cards.length],
   );
 
+  // Leitner move in the local scored topics the Revision Queue
+  // reads (audit 2026-12-26: ratings did not update boxes; demo
+  // and fallback cards never reach a stored server topic).
+  // know = promote one box, shaky = Box 1; ladder 7/16/30/45d.
+  const applyLocalLeitner = useCallback(
+    (c: RevisionCard, action: "know" | "shaky", topicId?: string | null, serverBox?: number | null, serverDue?: string | null) => {
+      try {
+        const LADDER = [7, 16, 30, 45];
+        const norm = (v: unknown) =>
+          String(v || "").toLowerCase().replace(/[^0-9a-z\u0980-\u09ff]+/g, " ").trim();
+        for (const key of ["tb_study_loop_scores", "tb_study_loop_topics"]) {
+          const topics = JSON.parse(localStorage.getItem(key) || "[]");
+          if (!Array.isArray(topics) || !topics.length) continue;
+          const wantId = topicId || c.topic_id;
+          const topic =
+            topics.find((t: any) => wantId && String(t.id) === String(wantId)) ||
+            topics.find(
+              (t: any) =>
+                norm(t.title) &&
+                (norm(t.title) === norm(c.chapter) || norm(t.title) === norm(c.topic)),
+            );
+          if (!topic) continue;
+          const step =
+            serverBox && serverBox >= 1 && serverBox <= 4
+              ? serverBox - 1
+              : action === "know"
+                ? Math.min(3, (topic.revision_step || 0) + 1)
+                : 0;
+          topic.revision_step = step;
+          topic.leitner_box = step + 1;
+          if (serverDue) {
+            topic.revision_due = String(serverDue).slice(0, 10);
+          } else {
+            const due = new Date();
+            due.setDate(due.getDate() + LADDER[step]);
+            topic.revision_due = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, "0")}-${String(due.getDate()).padStart(2, "0")}`;
+          }
+          topic.last_card_action = action;
+          localStorage.setItem(key, JSON.stringify(topics));
+        }
+        window.dispatchEvent(new Event("tb_study_loop_updated"));
+        window.dispatchEvent(new Event("tb_performance_updated"));
+      } catch {
+        /* local queue mirror unavailable */
+      }
+    },
+    [],
+  );
+
   const recordMark = useCallback(
     async (c: RevisionCard, action: "know" | "shaky") => {
       try {
-        await apiClient.postRevisionCardAction(c.id, action);
+        const res: any = await apiClient.postRevisionCardAction(c.id, action);
+        applyLocalLeitner(c, action, res?.topic_id, res?.leitner_box, res?.revision_due);
         return;
       } catch {
-        /* Endpoint absent / failed: local mark already applied. */
+        applyLocalLeitner(c, action);
+        /* Endpoint absent / failed: local Leitner move applied. */
       }
       // Existing study-loop attempt call, when the card knows its topic.
       if (studentId && c.topic_id) {
@@ -152,7 +203,7 @@ export function QuickRevisionRail({
         }
       }
     },
-    [studentId],
+    [studentId, applyLocalLeitner],
   );
 
   const mark = (action: "know" | "shaky") => {

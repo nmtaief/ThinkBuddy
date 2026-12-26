@@ -78,6 +78,20 @@ SUBJECT_ALIASES: dict[str, list[str]] = {
     "business_ent": ["business"],
     "english_grammar": ["english"],
     "bangla_grammar": ["bangla"],
+    "বাংলা ব্যাকরণ": ["bangla"],
+    "ইংরেজি ব্যাকরণ": ["english"],
+    # Class 6-8 subjects Practice omitted (audit 2026-12-26). Bank rows
+    # for these carry the plain slug when present; an empty pool stays
+    # an honest empty result for that subject, never another subject.
+    "arts": ["arts"],
+    "arts and crafts": ["arts"],
+    "চারু ও কারুকলা": ["arts"],
+    "career": ["career"],
+    "life and livelihood": ["career"],
+    "জীবন ও জীবিকা": ["career"],
+    "physical_education": ["physical_education"],
+    "physical education": ["physical_education"],
+    "শারীরিক শিক্ষা": ["physical_education"],
     "sociology": ["sociology"],
     "সমাজবিজ্ঞান": ["sociology"],
     "যুক্তিবিদ্যা": ["logic"],

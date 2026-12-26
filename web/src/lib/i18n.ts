@@ -320,18 +320,36 @@ const BN_TO_EN_PHRASES: Array<[string, string]> = [
  * fallback tasks) that arrive in Bangla regardless of the UI language.
  * Textbook chapter/question content itself is left as-is.
  */
+/** Drop dangling/unbalanced parenthesis fragments from data labels
+ * ("Half-Yearly Exam)", "পরীক্ষা (Half-Yearly") so they never render. */
+export function cleanParens(text: string): string {
+  let out = text.replace(/\(\s*\)/g, " ").trim();
+  // Unmatched trailing "(..." with no close.
+  if ((out.match(/\(/g) || []).length > (out.match(/\)/g) || []).length) {
+    out = out.replace(/\s*\([^()]*$/, "").trim();
+  }
+  // Unmatched leading/trailing ")" fragments.
+  while ((out.match(/\)/g) || []).length > (out.match(/\(/g) || []).length) {
+    const i = out.lastIndexOf(")");
+    out = (out.slice(0, i) + out.slice(i + 1)).trim();
+  }
+  return out.replace(/\s{2,}/g, " ").trim() || text;
+}
+
 export function localizeText(lang: Language, text: unknown): string {
   if (typeof text !== "string" || !text) return "";
+  const input: string = cleanParens(text);
+  text = input;
   if (lang === "bn") {
     // "অর্ধবার্ষিক পরীক্ষা (Half-Yearly Exam)" -> Bangla only in Bangla UI.
-    return text.replace(/\s*\([A-Za-z][^)]*\)\s*$/, "").trim() || text;
+    return cleanParens(input.replace(/\s*\((?=[^)]*[A-Za-z])[^)]*\)\s*$/, "").trim()) || input;
   }
-  const trimmed = text.trim();
+  const trimmed = input.trim();
   if (BN_TO_EN_EXACT[trimmed]) return BN_TO_EN_EXACT[trimmed];
   // "অর্ধবার্ষিক পরীক্ষা (Half-Yearly Exam)" -> "Half-Yearly Exam"
   const paren = trimmed.match(/^[\u0980-\u09FF\s/–-]+?\(([A-Za-z][^)]*)\)$/);
   if (paren) return paren[1].trim();
-  let out = text;
+  let out: string = input;
   // Boundary-safe: never replace inside a Bangla word
   // (বীজগণিতীয় must not become বীজMathণীয় via গণিত -> Math).
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

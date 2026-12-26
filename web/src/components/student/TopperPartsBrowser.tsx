@@ -11,9 +11,10 @@ import { Layers, X, CheckCircle2 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { MathRenderer } from "@/components/MathRenderer";
 import { fmtNum, Language } from "@/lib/i18n";
-import { storedClassLevel } from "@/lib/qbank-subjects";
+import { QBANK_SUBJECTS, storedClassLevel } from "@/lib/qbank-subjects";
 
 const CLASS_OPTIONS = [6, 7, 8, 9, 10, 11, 12, 13];
+const PAGE_SIZE = 25;
 
 export default function TopperPartsBrowser({
   lang = "bn",
@@ -32,25 +33,47 @@ export default function TopperPartsBrowser({
   const [detail, setDetail] = useState<any | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [doneIds, setDoneIds] = useState<Record<string, boolean>>({});
+  // Filter/search/pagination (audit 2026-12-26: 460 parts capped at
+  // the first 50, Islam/ICT unreachable). Subject facets come from
+  // the API response; search is debounced server-side `q`.
+  const [subject, setSubject] = useState("");
+  const [subjects, setSubjects] = useState<Array<{ subject: string; count: number }>>([]);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
 
   useEffect(() => {
     if (classLevel) setCls(classLevel);
   }, [classLevel]);
 
+  useEffect(() => {
+    const id = setTimeout(() => { setSearch(searchInput.trim()); setPage(0); }, 350);
+    return () => clearTimeout(id);
+  }, [searchInput]);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const raw = await apiClient.getTopperParts({ classLevel: cls, limit: 50 });
+      const raw = await apiClient.getTopperParts({
+        classLevel: cls,
+        subject: subject || undefined,
+        search: search || undefined,
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
+      });
       setItems(Array.isArray(raw?.items) ? raw.items : []);
       setTotal(Number(raw?.total) || 0);
+      if (Array.isArray(raw?.subjects) && raw.subjects.length) {
+        setSubjects(raw.subjects);
+      }
     } catch (e: any) {
       setItems([]);
       setError(e?.message || (bn ? "টপার পার্ট লোড হয়নি।" : "Topper parts did not load."));
     } finally {
       setLoading(false);
     }
-  }, [cls, bn]);
+  }, [cls, bn, subject, search, page]);
 
   useEffect(() => {
     if (open) load();
@@ -77,6 +100,13 @@ export default function TopperPartsBrowser({
 
   const selectClass =
     "rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 max-w-full";
+  const subjectLabel = (slug: string) => {
+    const known = QBANK_SUBJECTS.find((s) => s.slug === slug);
+    return known ? (bn ? known.bn : known.en) : slug.replace(/_/g, " ");
+  };
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const rangeStart = total === 0 ? 0 : page * PAGE_SIZE + 1;
+  const rangeEnd = Math.min(total, page * PAGE_SIZE + items.length);
 
   return (
     <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
@@ -110,7 +140,7 @@ export default function TopperPartsBrowser({
               aria-label={bn ? "শ্রেণি" : "Class"}
               className={selectClass}
               value={cls}
-              onChange={(e) => setCls(parseInt(e.target.value, 10))}
+              onChange={(e) => { setCls(parseInt(e.target.value, 10)); setSubject(""); setPage(0); }}
             >
               {CLASS_OPTIONS.map((c) => (
                 <option key={c} value={c}>
@@ -118,6 +148,27 @@ export default function TopperPartsBrowser({
                 </option>
               ))}
             </select>
+            <select
+              aria-label={bn ? "বিষয়" : "Subject"}
+              className={selectClass}
+              value={subject}
+              onChange={(e) => { setSubject(e.target.value); setPage(0); }}
+            >
+              <option value="">{bn ? "সব বিষয়" : "All subjects"}</option>
+              {subjects.map((s) => (
+                <option key={s.subject} value={s.subject}>
+                  {subjectLabel(s.subject)} ({fmtNum(lang, s.count)})
+                </option>
+              ))}
+            </select>
+            <input
+              type="search"
+              aria-label={bn ? "পার্ট খোঁজো" : "Search parts"}
+              placeholder={bn ? "অধ্যায় / টপিক খোঁজো…" : "Search chapter / topic…"}
+              className={selectClass}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+            />
             <span className="text-[11px] font-bold px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
               {bn ? `${fmtNum(lang, total)}টি পার্ট` : `${total.toLocaleString()} parts`}
             </span>
@@ -126,7 +177,9 @@ export default function TopperPartsBrowser({
           {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
           {!loading && !error && items.length === 0 && (
             <p className="text-xs text-slate-500">
-              {bn ? "এই শ্রেণির জন্য এখনো পার্ট নেই।" : "No parts for this class yet."}
+              {subject || search
+                ? (bn ? "এই ফিল্টারে কোনো পার্ট মেলেনি।" : "No parts match this filter.")
+                : (bn ? "এই শ্রেণির জন্য এখনো পার্ট নেই।" : "No parts for this class yet.")}
             </p>
           )}
           <div className="space-y-2">
@@ -146,7 +199,7 @@ export default function TopperPartsBrowser({
                   )}
                 </span>
                 <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  {p.book_name || p.subject}
+                  {p.book_name || subjectLabel(String(p.subject || ""))}
                   {p.minutes ? ` · ${fmtNum(lang, p.minutes)} ${bn ? "মিনিট" : "min"}` : ""}
                   {Array.isArray(p.broad_points) && p.broad_points.length
                     ? ` · ${p.broad_points.filter(Boolean).join(", ")}`
@@ -155,6 +208,38 @@ export default function TopperPartsBrowser({
               </button>
             ))}
           </div>
+          {total > PAGE_SIZE && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {bn
+                  ? `${fmtNum(lang, rangeStart)}–${fmtNum(lang, rangeEnd)} / ${fmtNum(lang, total)}`
+                  : `${rangeStart}–${rangeEnd} of ${total}`}
+              </span>
+              <span className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="btn-secondary touch-target"
+                  style={{ fontSize: 12, padding: "6px 12px" }}
+                  disabled={loading || page <= 0}
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                >
+                  {bn ? "আগের" : "Previous"}
+                </button>
+                <span className="text-[11px] font-bold">
+                  {fmtNum(lang, page + 1)}/{fmtNum(lang, pageCount)}
+                </span>
+                <button
+                  type="button"
+                  className="btn-secondary touch-target"
+                  style={{ fontSize: 12, padding: "6px 12px" }}
+                  disabled={loading || page + 1 >= pageCount}
+                  onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+                >
+                  {bn ? "পরের" : "Next"}
+                </button>
+              </span>
+            </div>
+          )}
         </div>
       )}
 

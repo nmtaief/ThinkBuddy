@@ -290,7 +290,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
         if (onNavigateTab) { onNavigateTab("onboarding"); setReplanState("idle"); return; }
         throw new Error("no student");
       }
-      const res = await fetch(`/api/proxy/students/${studentId}/study-loop`, { credentials: "same-origin" });
+      const res = await fetch(`/api/proxy/students/${studentId}/study-loop`,
+        { credentials: "same-origin", signal: AbortSignal.timeout(20000) });
       if (!res.ok) throw new Error(`study-loop ${res.status}`);
       const json = await res.json().catch(() => null);
       if (!json?.routine?.[0]?.tasks?.length) {

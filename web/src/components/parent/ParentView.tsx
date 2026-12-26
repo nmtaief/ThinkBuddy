@@ -15,10 +15,11 @@ export const ParentView: React.FC<{
   onBackToStudent?: () => void;
 }> = ({ lang, studentId, studentName, isDemo, onBackToStudent }) => {
   const bn = lang === "bn";
-  const { loop, loaded } = useProgressData(studentId);
+  const { loop, loaded, error, retry } = useProgressData(studentId);
   const [note, setNote] = useState<any>(null);
   useEffect(() => {
-    fetch(`/api/proxy/daily-notes/today${studentId ? `?student_id=${studentId}` : ""}`)
+    fetch(`/api/proxy/daily-notes/today${studentId ? `?student_id=${studentId}` : ""}`,
+      { credentials: "same-origin", signal: AbortSignal.timeout(20000) })
       .then(r => r.ok ? r.json() : null).then(setNote).catch(() => {});
   }, [studentId]);
   const topics: any[] = loop?.topics || [];
@@ -50,8 +51,14 @@ export const ParentView: React.FC<{
       </header>
 
       {studentId && !loaded && <div style={card} role="status" aria-busy="true">{bn ? "লোড হচ্ছে…" : "Loading…"}</div>}
+      {studentId && loaded && error && !topics.length && (
+        <div style={card} role="alert">
+          <p style={{ margin: "0 0 10px" }}>{bn ? "ড্যাশবোর্ড লোড করা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।" : "The dashboard could not be loaded. Check the connection and try again."}</p>
+          <button type="button" className="btn-secondary touch-target" onClick={retry}>{bn ? "আবার চেষ্টা করুন" : "Retry"}</button>
+        </div>
+      )}
       {!studentId && <div style={card}>{bn ? "কোনো শিক্ষার্থী যুক্ত নেই।" : "No student linked yet."}</div>}
-      {studentId && loaded && !topics.length && (
+      {studentId && loaded && !error && !topics.length && (
         <div style={card}>{bn ? "এখনো রুটিন/কুইজের ডেটা নেই — শিক্ষার্থী সেটআপ ও কুইজ শুরু করলে এখানে অগ্রগতি দেখা যাবে।" : "No routine/quiz data yet — progress appears once the student sets up and takes quizzes."}</div>
       )}
 

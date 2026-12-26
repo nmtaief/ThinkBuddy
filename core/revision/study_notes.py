@@ -176,23 +176,129 @@ def load_shard(class_level: int) -> dict[str, dict[str, Any]]:
     return notes
 
 
-_OCR_GARBAGE_RE = __import__("re").compile(
-    r"(\b[A-Z]{3,}[!.,]?\b.*[\u0980-\u09FF]|[\u0980-\u09FF].*\b[A-Z]{3,}[!.,]?\b|"
-    r"[A-Za-z][\u0980-\u09FF]|[\u0980-\u09FF][A-Za-z]|\b[a-z][A-Z]\b|�)"
+_FRONT_MATTER_RE = __import__("re").compile(
+    r"(copyright|all rights reserved|printed by|published by|preface|"
+    r"contents|table of contents|title page|"
+    r"প্রকাশক|মুদ্রণ|সংস্করণ\s*(রচনা|ও সম্পাদনা)|রচনা ও সম্পাদনা|"
+    r"সূচিপত্র|সূচীপত্র|প্রচ্ছদ|মুখবন্ধ|কৃতজ্ঞতা স্বীকার|"
+    r"জাতীয় শিক্ষাক্রম ও পাঠ্যপুস্তক বোর্ড)",
+    __import__("re").I,
 )
+# Parts that are not teachable note content: chapter-opening intro,
+# exercise/question pages, objectives/word-meanings. A session/daily
+# note that picks one of these reads as front-matter/generic filler.
+_INTRO_PARTS = {"ভূমিকা", "introduction", "intro", "chapter opening", "opening"}
+_EXERCISE_PART_RE = __import__("re").compile(
+    r"(সৃজনশীল প্রশ্ন|বহুনির্বাচনি প্রশ্ন|অনুশীলনী|অনুশীলন|মূল্যায়ন|"
+    r"নমুনা প্রশ্ন|একক কাজ|দলগত কাজ|পাঠের উদ্দেশ্য|শব্দার্থ|"
+    r"exercise|creative question|mcq|evaluation|activity)",
+    __import__("re").I,
+)
+_KNOWN_ACRONYMS = {
+    "NCTB",
+    "DNA",
+    "RNA",
+    "SSC",
+    "HSC",
+    "MCQ",
+    "ICT",
+    "ATP",
+    "PH",
+    "CO2",
+    "H2O",
+    "UNESCO",
+    "WHO",
+    "GDP",
+    "CPU",
+    "RAM",
+    "USB",
+}
+
+
+def note_quality_penalty(summary: dict[str, Any]) -> int:
+    """How much a summary should lose to a real content note.
+
+    Session 1 / Today's Note used to take the first manifest match,
+    which is usually the chapter's ভূমিকা (front/intro) or a thin
+    generic part. Penalise those so the best teachable part of the
+    same chapter wins; a chapter with only intro notes still matches.
+    """
+    part = _norm(summary.get("part"))
+    title = _norm(summary.get("title"))
+    penalty = 0
+    if _FRONT_MATTER_RE.search(part) or _FRONT_MATTER_RE.search(title):
+        penalty += 12
+    if part in _INTRO_PARTS:
+        penalty += 4
+    if _EXERCISE_PART_RE.search(part):
+        penalty += 5
+    if summary.get("generic_part"):
+        penalty += 3
+    if summary.get("thin"):
+        penalty += 2
+    pages = summary.get("source_pages") or []
+    if (
+        pages
+        and max(int(x) for x in pages if str(x).isdigit() or isinstance(x, int)) <= 2
+        and penalty
+    ):
+        penalty += 2  # book front pages, not chapter content
+    return penalty
+
+
+def _is_ocr_noise(text: str) -> bool:
+    """One markdown line that is OCR garbage, not teachable content."""
+    import re
+
+    t = text.strip(" -•*#")
+    if not t:
+        return False
+    if "�" in t or _FRONT_MATTER_RE.search(t):
+        return True
+    if re.fullmatch(r"[0-9০-৯\s\-–—./]+", t):  # page-number fragment
+        return True
+    if re.search(r"(www\.|https?://|\.com\b|\.org\b)", t, re.I):
+        return True
+    tokens = t.split()
+    # Mixed-script token (latin glued to Bangla): "kG-৯পরিফেরা" style.
+    if any(re.search(r"[A-Za-z]", tok) and re.search(r"[\u0980-\u09FF]", tok) for tok in tokens):
+        return True
+    # Random latin caps inside Bangla, but keep real acronyms
+    # (NCTB/DNA/SSC...): the old rule dropped those legit lines.
+    has_bangla = bool(re.search(r"[\u0980-\u09FF]", t))
+    caps = [
+        tok.strip("!.,;:()") for tok in tokens if re.fullmatch(r"[A-Z]{3,}[!.,]?", tok.strip("-•*"))
+    ]
+    if has_bangla and any(c not in _KNOWN_ACRONYMS for c in caps):
+        return True
+    if any(re.fullmatch(r"[A-Z]{3,}!", tok) for tok in tokens):
+        return True  # "ARCHES!" fragment, Bangla or not
+    # Camel gibberish tokens (kG, xYz); pH is real chemistry.
+    camel = [
+        tok
+        for tok in tokens
+        if re.fullmatch(r"[a-z][A-Z][A-Za-z]*", tok.strip("-•*.,")) and tok.strip("-•*.,") != "pH"
+    ]
+    if len(camel) >= 2 or (camel and has_bangla and len(tokens) <= 6):
+        return True
+    if t.endswith("=") and len(tokens) <= 4:
+        return True  # "Fc পথ =" fragment
+    letters = sum(ch.isalpha() for ch in t)
+    if len(t) >= 8 and letters < len(t) * 0.4 and "=" not in t:
+        return True  # symbol soup
+    if len(t) >= 8 and letters == 0:
+        return True
+    return False
 
 
 def clean_note_markdown(markdown: str) -> str:
-    """Drop OCR-garbage lines before serving a note (audit 2026-12-25:
-    "kG -৯পরিফেরা … ARCHES!", "Fc পথ =")."""
+    """Drop OCR-garbage/front-matter lines before serving a note
+    (audit 2026-12-25: "kG -৯পরিফেরা … ARCHES!", "Fc পথ =")."""
     out = []
     for line in (markdown or "").splitlines():
         text = line.strip(" -•*")
-        if text and _OCR_GARBAGE_RE.search(text) and not text.startswith("#"):
-            # Keep legit English headings/formulas: only drop when the
-            # line mixes Bangla with latin garbage or ends in a fragment.
-            if any("\u0980" <= ch <= "\u09ff" for ch in text) or text.endswith("="):
-                continue
+        if text and not text.startswith("#") and _is_ocr_noise(text):
+            continue
         out.append(line)
     return "\n".join(out)
 
@@ -271,6 +377,21 @@ def filter_summaries(
                 else s["chapter"],
             }
         out.append(s)
+    if tokens or chapter_norm:
+        # A search's first hit is what the study session opens, and
+        # manifest order puts the chapter's ভূমিকা/front-matter first.
+        # Rank exact-chapter, teachable parts ahead of intro/generic/
+        # thin/exercise parts; browse (no q/chapter) keeps book order.
+        query = " ".join(tokens) or chapter_norm
+        indexed = list(enumerate(out))
+        indexed.sort(
+            key=lambda pair: (
+                0 if _norm(pair[1].get("chapter")) == query else 1,
+                note_quality_penalty(pair[1]),
+                pair[0],
+            )
+        )
+        out = [row for _idx, row in indexed]
     return out
 
 
@@ -297,24 +418,34 @@ def meta_payload(class_level: int | None) -> dict[str, Any]:
     }
 
 
+_GENERIC_BULLET_RE = __import__("re").compile(
+    r"(মূল পয়েন্টগুলো মনে করো|recall the main points|chapter opening|"
+    r"generic study|not from the textbook)",
+    __import__("re").I,
+)
+
+
 def excerpt_from_markdown(markdown: str, max_chars: int = 600) -> str:
     """First key-concept bullets of a note, as one short excerpt."""
+    markdown = clean_note_markdown(markdown or "")
     bullets: list[str] = []
     in_key = False
-    for line in (markdown or "").splitlines():
+    for line in markdown.splitlines():
         stripped = line.strip()
         if stripped.startswith("## "):
             in_key = "key concept" in stripped.lower()
             continue
         if in_key and stripped.startswith("- "):
-            bullets.append(stripped[2:].strip())
+            bullet = stripped[2:].strip()
+            if bullet and not _GENERIC_BULLET_RE.search(bullet):
+                bullets.append(bullet)
         if len(bullets) >= 4:
             break
     if not bullets:
         bullets = [
             ln.strip()[2:].strip()
-            for ln in (markdown or "").splitlines()
-            if ln.strip().startswith("- ")
+            for ln in markdown.splitlines()
+            if ln.strip().startswith("- ") and not _GENERIC_BULLET_RE.search(ln)
         ][:3]
     text = " • ".join(b for b in bullets if b)
     if len(text) > max_chars:
@@ -366,16 +497,45 @@ def match_note_for_topic(
         # Title match always wins; chapter number alone can point at a
         # different chapter in the note book's numbering.
         if title_score >= 6:  # exact/containment, not 1-token overlap
-            score = title_score + number_score + (0 if s.get("thin") else 1)
+            # Same chapter, better part: intro/front-matter/generic/
+            # thin/exercise parts lose to real content (Session 1 and
+            # Today's Note showed ভূমিকা summaries). Still chosen when
+            # they are the chapter's only notes -- no omission.
+            score = title_score + number_score - note_quality_penalty(s)
             cand = (score, -idx, s)
             if best is None or cand[:2] > best[:2]:
                 best = cand
         elif number_score > 0:
-            cand = (number_score, -idx, s)
+            cand = (number_score - note_quality_penalty(s), -idx, s)
             if best_number_only is None or cand[:2] > best_number_only[:2]:
                 best_number_only = cand
     chosen = best or best_number_only
-    return chosen[2] if chosen and chosen[0] > 0 else None
+    return chosen[2] if chosen else None
+
+
+def _best_note_with_content(
+    topic: dict[str, Any], class_level: int | None, used: set[str]
+) -> tuple[dict[str, Any], dict[str, Any], str] | None:
+    """Best matched summary whose note actually has excerpt content.
+
+    The top match can be an empty/front-matter shell after OCR
+    cleaning; serving it made Today's Note generic. Try the next
+    matches for the same topic before giving up (max 3 candidates).
+    """
+    tried: set[str] = set()
+    fallback: tuple[dict[str, Any], dict[str, Any], str] | None = None
+    for _ in range(3):
+        summary = match_note_for_topic(topic, class_level, used | tried)
+        if summary is None:
+            break
+        tried.add(summary["id"])
+        note = get_note(summary["id"]) or {}
+        excerpt = excerpt_from_markdown(note.get("markdown", ""), 600)
+        if excerpt:
+            return summary, note, excerpt
+        if fallback is None:
+            fallback = (summary, note, excerpt)
+    return fallback
 
 
 def matched_note_excerpts(
@@ -387,11 +547,11 @@ def matched_note_excerpts(
     for topic in topics:
         if len(out) >= limit:
             break
-        summary = match_note_for_topic(topic, class_level, used)
-        if summary is None:
+        found = _best_note_with_content(topic, class_level, used)
+        if found is None:
             continue
+        summary, note, excerpt = found
         used.add(summary["id"])
-        note = get_note(summary["id"]) or {}
         out.append(
             {
                 "note_id": summary["id"],
@@ -403,7 +563,7 @@ def matched_note_excerpts(
                 "class_label": summary.get("class_label"),
                 "thin": bool(summary.get("thin")),
                 "source_pages": summary.get("source_pages") or [],
-                "excerpt": excerpt_from_markdown(note.get("markdown", ""), max_chars),
+                "excerpt": excerpt[:max_chars],
             }
         )
     return out
@@ -418,11 +578,11 @@ def matched_full_notes(
     for topic in topics:
         if len(out) >= limit:
             break
-        summary = match_note_for_topic(topic, class_level, used)
-        if summary is None:
+        found = _best_note_with_content(topic, class_level, used)
+        if found is None:
             continue
+        summary, note, excerpt = found
         used.add(summary["id"])
-        note = get_note(summary["id"]) or {}
         out.append(
             {
                 "note_id": summary["id"],
@@ -435,7 +595,7 @@ def matched_full_notes(
                 "thin": bool(summary.get("thin")),
                 "source_pages": summary.get("source_pages") or [],
                 "markdown": note.get("markdown", ""),
-                "excerpt": excerpt_from_markdown(note.get("markdown", ""), 600),
+                "excerpt": excerpt,
                 "task_title": topic.get("title"),
                 "task_reason": topic.get("reason"),
                 "task_kind": topic.get("kind"),

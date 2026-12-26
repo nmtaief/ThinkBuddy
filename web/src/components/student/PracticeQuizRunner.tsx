@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { QuizAttempt, QuizReviewItem, ClientConfig } from "@/lib/types";
 import { Language, translations, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { apiClient, csrfHeaders } from "@/lib/api-client";
@@ -29,8 +29,18 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
   const [activeTab, setActiveTab] = useState<"practice" | "cq_exam">(initialTab);
   const [attempt, setAttempt] = useState<QuizAttempt | null>(null);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ isCorrect: boolean } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    isCorrect: boolean;
+    correctOptionId?: string | null;
+    correctAnswerText?: string | null;
+    explanation?: string | null;
+  } | null>(null);
   const [pendingNext, setPendingNext] = useState<any>(null);
+  // Last question answered: feedback/explanation stays on screen while
+  // submit+review finalize in the background; "See results" then opens
+  // the (usually already-ready) review instead of a frozen spinner.
+  const [awaitingReview, setAwaitingReview] = useState(false);
+  const finalizeRef = useRef<Promise<any> | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   useEffect(() => {
     if (!attempt?.deadline_at) { setSecondsLeft(null); return; }
@@ -146,12 +156,37 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
       setFeedback(null);
       setSelectedOption(null);
       setReview(null);
+      setAwaitingReview(false);
+      finalizeRef.current = null;
     } catch (e:any) { setQuizError(e?.message || "Quiz start failed. Try again."); } finally {
       setLoading(false);
     }
   };
 
   const handleAnswer = async () => {
+    if (attempt && awaitingReview) {
+      // Feedback/explanation for the last question was readable while
+      // submit+review ran in the background; open the review now.
+      setLoading(true);
+      try {
+        if (!finalizeRef.current) {
+          // Retry after a failed finalize (submit is idempotent).
+          const attemptId = attempt.attempt_id;
+          const attemptToken = attempt.attempt_token;
+          finalizeRef.current = (async () => {
+            await apiClient.submitQuizAttempt(attemptId, attemptToken);
+            return apiClient.getQuizReview(attemptId);
+          })();
+        }
+        const reviewItems = await finalizeRef.current;
+        if (reviewItems) { setReview(reviewItems); setAttempt(null); }
+        setAwaitingReview(false); setFeedback(null); setSelectedOption(null);
+      } catch (e: any) {
+        finalizeRef.current = null; // next tap retries (submit is idempotent)
+        setQuizError(e?.message || (lang === "bn" ? "ফলাফল লোড হয়নি। আবার চেষ্টা করো।" : "Results did not load. Try again."));
+      } finally { setLoading(false); }
+      return;
+    }
     if (attempt && pendingNext) {
       setAttempt({ ...attempt, current_item: pendingNext });
       setPendingNext(null); setFeedback(null); setSelectedOption(null); setQuizError("");
@@ -168,18 +203,28 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
         attempt.attempt_token
       );
 
-      setFeedback({ isCorrect: !!res.is_correct });
+      setFeedback({
+        isCorrect: !!res.is_correct,
+        correctOptionId: res.correct_option_id,
+        correctAnswerText: res.correct_answer_text,
+        explanation: res.explanation,
+      });
       if (res.has_more && res.next_item) {
         // Stay on this question showing feedback; Next advances.
         setPendingNext(res.next_item);
       }
 
       if (!res.has_more) {
-        // Finalize attempt
-        await apiClient.submitQuizAttempt(attempt.attempt_id, attempt.attempt_token);
-        const reviewItems = await apiClient.getQuizReview(attempt.attempt_id);
-        setReview(reviewItems);
-        setAttempt(null);
+        // Last question: keep its feedback/explanation on screen and
+        // finalize (submit -> review) in the background. The old flow
+        // chained answer+submit+review+study-loop before showing
+        // anything, so the last check felt like a long freeze.
+        setAwaitingReview(true);
+        const attemptId = attempt.attempt_id;
+        const attemptToken = attempt.attempt_token;
+        finalizeRef.current = (async () => {
+        await apiClient.submitQuizAttempt(attemptId, attemptToken);
+        const reviewItems = await apiClient.getQuizReview(attemptId);
 
         if (typeof window !== "undefined" && reviewItems.length > 0) {
           try {
@@ -208,12 +253,14 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
               // so Progress/mastery moves instead of silently dropping.
               [...quizTopics].sort((a,b)=>(a.score??45)-(b.score??45))[0];
             if (studentId && topic) {
-              await fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
+              // Fire-and-forget: Progress propagation must not delay
+              // the review the student is waiting to see.
+              csrfHeaders().then((csrf) => fetch(`/api/proxy/students/${studentId}/study-loop/attempts`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
+                headers: { "Content-Type": "application/json", ...csrf },
                 body: JSON.stringify({
                   topic_id: topic.id,
-                  attempt_id: attempt.attempt_id,
+                  attempt_id: attemptId,
                   kind: "quiz",
                   questions: reviewItems.map((r: QuizReviewItem) => ({
                     correct: !!r.is_correct,
@@ -228,10 +275,15 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
                   window.dispatchEvent(new Event("tb_study_loop_updated"));
                   window.dispatchEvent(new Event("tb_performance_updated"));
                 }
-              }).catch(() => {});
+              })).catch(() => {});
             }
           } catch {}
         }
+        return reviewItems;
+        })();
+        // Avoid an unhandled rejection if the student leaves before
+        // tapping "See results"; the tap handler still sees the error.
+        finalizeRef.current.catch(() => {});
       }
     } catch (e: any) {
       // Never strand the student on question 1 with no message.
@@ -239,7 +291,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
       setQuizError(expired
         ? (lang === "bn" ? "সময় শেষ হয়ে গেছে। নতুন করে কুইজ শুরু করো।" : "Time is up. Start a new quiz to continue.")
         : e?.message || (lang === "bn" ? "উত্তর জমা হয়নি। আবার চেষ্টা করো।" : "Answer was not submitted. Try again."));
-      if (expired) { setAttempt(null); setFeedback(null); setPendingNext(null); }
+      if (expired) { setAttempt(null); setFeedback(null); setPendingNext(null); setAwaitingReview(false); }
     } finally {
       setLoading(false);
     }
@@ -400,6 +452,16 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
 
           {/* Questions List */}
           {(() => {
+            // Real chapter number/page only (audit: Chapter 0 / page 0).
+            // Selected topic carries chapter_number; bank item may too.
+            const selectedCqTopic = cqChapterTopics.find((t: any) => t.id === cqChapter);
+            const parseChapterNo = (v: any): number => {
+              const n = Number(v);
+              if (Number.isFinite(n) && n > 0) return n;
+              const text = String(v || "").replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
+              const m = text.match(/(?:chapter|অধ্যায়|অধ্যায়|unit|lesson|পাঠ)\s*[-:]?\s*(\d+)/i);
+              return m ? parseInt(m[1], 10) : 0;
+            };
             const apiQuestions = (apiCq || []).flatMap((q: any) => {
               const parts = Array.isArray(q.parts) && q.parts.length
                 ? q.parts.filter((pt: any) => pt.part === "ক" || pt.part === "খ")
@@ -407,9 +469,13 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
               return parts.map((pt: any, pi: number) => ({
                 id: `api-${q.id}-${pi}`,
                 subject: cqSubjectLabel,
-                chapter_number: 0,
-                subtopic_tag: String(q.chapter || cqSubjectLabel),
-                printed_page: 0,
+                chapter_number:
+                  parseChapterNo(q.chapter_number) ||
+                  parseChapterNo(selectedCqTopic?.chapter_number) ||
+                  parseChapterNo(q.chapter) ||
+                  parseChapterNo(selectedCqTopic?.title),
+                subtopic_tag: String(q.chapter || selectedCqTopic?.title || cqSubjectLabel),
+                printed_page: Number(q.printed_page || q.page || 0) || 0,
                 type: pt.part === "খ" ? "kha_comprehension" as const : "ka_knowledge" as const,
                 type_label_bn: pt.part === "খ" ? "খ (অনুধাবন)" : "ক (জ্ঞান)",
                 marks: pt.marks || (pt.part === "খ" ? 2 : 1),
@@ -459,16 +525,25 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
                         {q.type_label_bn} • {lang === "bn" ? fmtNum(lang, q.marks) : q.marks} {lang === "bn" ? "নম্বর" : "mark"}
                       </span>
                       <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--color-primary)" }}>
-                        {q.subject} ⟶ {lang === "bn" ? "অধ্যায়" : "Chapter"} {lang === "bn" ? fmtNum(lang, q.chapter_number) : q.chapter_number}
+                        {q.subject}
+                        {q.chapter_number > 0
+                          ? <> ⟶ {lang === "bn" ? "অধ্যায়" : "Chapter"} {fmtNum(lang, q.chapter_number)}</>
+                          : q.subtopic_tag && q.subtopic_tag !== q.subject
+                            ? <> ⟶ {q.subtopic_tag}</>
+                            : null}
                       </span>
-                      <span style={{ fontSize: "11px", color: "var(--color-text-secondary)", backgroundColor: "var(--color-surface-hover)", padding: "2px 8px", borderRadius: 4 }}>
-                        {lang === "bn" ? "টপিক:" : "Topic:"} {q.subtopic_tag}
-                      </span>
+                      {q.chapter_number > 0 && q.subtopic_tag && (
+                        <span style={{ fontSize: "11px", color: "var(--color-text-secondary)", backgroundColor: "var(--color-surface-hover)", padding: "2px 8px", borderRadius: 4 }}>
+                          {lang === "bn" ? "টপিক:" : "Topic:"} {q.subtopic_tag}
+                        </span>
+                      )}
                     </div>
 
-                    <span style={{ fontSize: "11px", color: "var(--color-text-muted)" }}>
-                      {lang === "bn" ? "পাঠ্যবই পৃষ্ঠা:" : "Textbook page:"} {lang === "bn" ? fmtNum(lang, q.printed_page) : q.printed_page}
-                    </span>
+                    {q.printed_page > 0 && (
+                      <span style={{ fontSize: "11px", color: "var(--color-text-muted)" }}>
+                        {lang === "bn" ? "পাঠ্যবই পৃষ্ঠা:" : "Textbook page:"} {fmtNum(lang, q.printed_page)}
+                      </span>
+                    )}
                   </div>
 
                   {/* Question Text */}
@@ -592,7 +667,7 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
 
                       {/* Model Answer Drawer */}
                       <div style={{ backgroundColor: "var(--color-surface)", padding: 10, borderRadius: 6, border: "1px solid var(--color-border)", fontSize: "11px", lineHeight: 1.6 }}>
-                        <strong style={{ color: "var(--color-primary)" }}>{L(lang, "পাঠ্যবই আদর্শ উত্তর", "Textbook model answer")} ({L(lang, "পৃষ্ঠা", "Page")} {fmtNum(lang, evalRes.textbook_page)}):</strong>
+                        <strong style={{ color: "var(--color-primary)" }}>{L(lang, "পাঠ্যবই আদর্শ উত্তর", "Textbook model answer")}{evalRes.textbook_page > 0 ? <> ({L(lang, "পৃষ্ঠা", "Page")} {fmtNum(lang, evalRes.textbook_page)})</> : null}:</strong>
                         <div style={{ marginTop: 4, color: "var(--color-text)" }}>{evalRes.model_answer}</div>
                       </div>
                     </div>
@@ -742,25 +817,44 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
               <div role="radiogroup" aria-label={lang === "bn" ? "উত্তরের অপশন" : "Answer options"} style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
                 {attempt.current_item.options.map((opt) => {
                   const isSelected = selectedOption === opt.id;
+                  // After answering, mark the correct option green and
+                  // a wrong pick red right here -- not only in the
+                  // end-of-quiz review 19 questions later.
+                  const isCorrectOpt = !!feedback && !!feedback.correctOptionId && opt.id === feedback.correctOptionId;
+                  const isWrongPick = !!feedback && isSelected && !feedback.isCorrect;
                   return (
                     <button
                       key={opt.id}
                       role="radio"
                       aria-checked={isSelected}
-                      disabled={!!pendingNext}
+                      aria-label={isCorrectOpt ? `${opt.text} (${lang === "bn" ? "সঠিক উত্তর" : "correct answer"})` : opt.text}
+                      disabled={!!pendingNext || !!feedback}
                       onClick={() => setSelectedOption(opt.id)}
                       className="touch-target tb-quiz-option"
                       style={{
                         padding: "var(--space-3) var(--space-4)",
                         borderRadius: "var(--radius-md)",
-                        border: isSelected ? "2px solid var(--color-primary)" : "1px solid var(--color-border)",
-                        backgroundColor: isSelected ? "var(--color-primary-surface)" : "var(--color-surface)",
+                        border: isCorrectOpt
+                          ? "2px solid var(--color-success)"
+                          : isWrongPick
+                            ? "2px solid var(--color-danger)"
+                            : isSelected ? "2px solid var(--color-primary)" : "1px solid var(--color-border)",
+                        backgroundColor: isCorrectOpt
+                          ? "var(--color-success-surface)"
+                          : isWrongPick
+                            ? "var(--color-danger-surface)"
+                            : isSelected ? "var(--color-primary-surface)" : "var(--color-surface)",
                         textAlign: "left",
                         justifyContent: "flex-start",
-                        fontWeight: isSelected ? 600 : 400,
+                        fontWeight: isSelected || isCorrectOpt ? 600 : 400,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
                       }}
                     >
                       <MathRenderer content={opt.text} />
+                      {isCorrectOpt && <Check size={18} aria-hidden style={{ marginLeft: "auto", color: "var(--color-success)", flexShrink: 0 }} />}
+                      {isWrongPick && <X size={18} aria-hidden style={{ marginLeft: "auto", color: "var(--color-danger)", flexShrink: 0 }} />}
                     </button>
                   );
                 })}
@@ -779,12 +873,26 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
                       : "var(--color-danger-surface)",
                     color: feedback.isCorrect ? "var(--color-success)" : "var(--color-danger)",
                     display: "flex",
-                    alignItems: "center",
+                    alignItems: "flex-start",
                     gap: "var(--space-2)",
                   }}
                 >
                   {feedback.isCorrect ? <CheckmarkDraw size={22} /> : <XCircle size={20} />}
-                  <span>{feedback.isCorrect ? L(lang, "সঠিক উত্তর! অভিনন্দন!", "Correct answer! Well done!") : L(lang, "ভুল হয়েছে, সঠিক ব্যাখ্যাটি পর্যালোচনা করো।", "Not quite — review the correct explanation.")}</span>
+                  <div style={{ flex: 1 }}>
+                    <div>{feedback.isCorrect ? L(lang, "সঠিক উত্তর! অভিনন্দন!", "Correct answer! Well done!") : L(lang, "ভুল হয়েছে — সঠিক উত্তরটি সবুজে চিহ্নিত।", "Not quite — the correct option is marked green.")}</div>
+                    {!feedback.isCorrect && feedback.correctAnswerText && (
+                      <div style={{ fontWeight: 700, marginTop: 4 }}>
+                        {lang === "bn" ? "সঠিক উত্তর: " : "Correct answer: "}
+                        <MathRenderer content={feedback.correctAnswerText} />
+                      </div>
+                    )}
+                    {feedback.explanation && (
+                      <div style={{ marginTop: 4, color: "var(--color-text)" }}>
+                        <strong>{lang === "bn" ? "ব্যাখ্যা: " : "Explanation: "}</strong>
+                        <MathRenderer content={feedback.explanation} />
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -793,11 +901,11 @@ export const PracticeQuizRunner: React.FC<PracticeQuizRunnerProps> = ({ lang, st
               <div style={{ display: "flex", justifyContent: "flex-end" }}>
                 <button
                   onClick={handleAnswer}
-                  disabled={(!selectedOption && !pendingNext) || loading}
+                  disabled={(!selectedOption && !pendingNext && !awaitingReview) || loading}
                   className="btn-primary touch-target"
                   style={{ display: "inline-flex", gap: "var(--space-2)" }}
                 >
-                  <span>{loading ? L(lang, "যাচাই হচ্ছে...", "Checking...") : pendingNext ? L(lang, "পরের প্রশ্ন", "Next question") : L(lang, "উত্তর জমা দিন", "Submit Answer")}</span>
+                  <span>{loading ? L(lang, "যাচাই হচ্ছে...", "Checking...") : awaitingReview ? L(lang, "ফলাফল দেখো", "See results") : pendingNext ? L(lang, "পরের প্রশ্ন", "Next question") : L(lang, "উত্তর জমা দিন", "Submit Answer")}</span>
                   <ArrowRight size={18} />
                 </button>
               </div>
