@@ -103,15 +103,17 @@ export function recordRevisionReviewOutcome(id: string, isCorrect: boolean) {
           localStorage.setItem("tb_study_loop_scores", JSON.stringify(topics));
           localStorage.setItem("tb_study_loop_topics", JSON.stringify(topics));
           // Tick today's revision task(s) for this topic on Today:
-          // task ids are loop_<kind>_<topic_id>_<index> in routine[0].
+          // task ids are stable loop_<kind>_<topic_id>[_occurrence].
           try {
             const routine = JSON.parse(localStorage.getItem("tb_study_loop_routine") || "[]");
             const day = new Date();
             const key = `tb_completed_task_ids_${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
             const done = new Set<string>(JSON.parse(localStorage.getItem(key) || "[]"));
-            (routine?.[0]?.tasks || []).forEach((task: any, i: number) => {
+            let occ = 0;
+            (routine?.[0]?.tasks || []).forEach((task: any) => {
               if (task.kind === "revision" && String(task.topic_id) === id) {
-                done.add(`loop_revision_${id}_${i}`);
+                occ += 1;
+                done.add(occ > 1 ? `loop_revision_${id}_${occ}` : `loop_revision_${id}`);
               }
             });
             localStorage.setItem(key, JSON.stringify(Array.from(done)));

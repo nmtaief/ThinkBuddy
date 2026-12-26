@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession, refreshSessionTokens, BACKEND_GATEWAY_URL, CSRF_HEADER_NAME } from "@/lib/session";
 import { normalizeUpstreamResponse, gatewayUnavailableResponse, isJsonResponse } from "@/lib/upstream";
 
+export const maxDuration = 60;
+
 export interface EndpointRule {
   name: string;
   pattern: RegExp;
@@ -275,6 +277,10 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
   // On upstream 401, refresh once (single-flight, rotation-safe) and retry.
   const upstreamFetch = async (): Promise<Response> => {
     const doFetch = () => fetch(targetUrl.toString(), {
+      // No timeout here meant a slow backend hung the UI forever
+      // (wizard Saving, Replan, parent). Fail into the 503 recovery
+      // path instead of spinning indefinitely.
+      signal: AbortSignal.timeout(35000),
       method: req.method,
       headers: currentSession?.accessToken
         ? { ...headers, Authorization: `Bearer ${currentSession.accessToken}` }

@@ -100,6 +100,7 @@ export function storeLoopPayload(json: any): void {
       put("tb_study_loop_nightly", json.nightly ? JSON.stringify(json.nightly) : null);
     }
     if (json.insights) put("tb_study_loop_insights", JSON.stringify(json.insights));
+    if (json.today_completion) put("tb_today_completion", JSON.stringify(json.today_completion));
     const setup = json.setup || json;
     if (Array.isArray(setup?.selected_subject_slugs) && setup.selected_subject_slugs.length) {
       put("tb_selected_subject_slugs", JSON.stringify(setup.selected_subject_slugs));
@@ -147,6 +148,7 @@ export function syllabusFromTopics(topics: any[]): any[] {
       has_remaining_syllabus: false, chapters: [],
     });
     const sub = by.get(slug);
+    if (sub.chapters.some((c: any) => c.topic_id && c.topic_id === String(t.id || ""))) continue;
     const num = Number(t.chapter_number) || undefined;
     const status = t.mark === "done" ? "covered" : t.mark === "shaky" ? "partly" : "left";
     if (status !== "covered") sub.has_remaining_syllabus = true;

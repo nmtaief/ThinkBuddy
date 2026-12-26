@@ -176,8 +176,12 @@ async function withStudyLoopTasks(td:any, sid:string, prefetched?:any){
     }
     if(!json) return td; storeLoopPayload(json); const day=json?.routine?.[0];
     if(!day?.tasks?.length) return td;
-    const tasks=day.tasks.map((t:any,i:number)=>enrichStudyTaskWithCurriculumData({id:`loop_${t.kind}_${t.topic_id}_${i}`,subject:t.subject,title:`${t.subject} — ${t.title}`,task_type:t.kind==="revision"?"revision":t.kind==="quiz"?"quiz":t.kind==="homework"?"homework":"study",estimated_minutes:t.minutes,status:"pending",guidelines:t.reason} as StudyTask));
-    return {...td,tasks,tasks_total_count:tasks.length,tasks_completed_count:0,remaining_minutes:tasks.reduce((a:number,t:any)=>a+(t.estimated_minutes||0),0),exam_countdown: syncedExamCountdown().exam_date ? syncedExamCountdown() : td.exam_countdown};
+    // Stable task id (kind+topic+occurrence), NOT array index: a
+    // replan/reorder must not move a completed checkmark onto a
+    // different slot or lose the completion count (audit P0-3/P1-2).
+    const seenTaskIds=new Map<string,number>();
+    const tasks=day.tasks.map((t:any)=>{const base=`loop_${t.kind}_${t.topic_id}`;const n=(seenTaskIds.get(base)||0)+1;seenTaskIds.set(base,n);return enrichStudyTaskWithCurriculumData({id:n>1?`${base}_${n}`:base,subject:t.subject,title:`${t.subject} — ${t.title}`,task_type:t.kind==="revision"?"revision":t.kind==="quiz"?"quiz":t.kind==="homework"?"homework":"study",estimated_minutes:t.minutes,status:t.status==="completed"?"completed":"pending",guidelines:t.reason} as StudyTask);});
+    return {...td,tasks,tasks_total_count:tasks.length,tasks_completed_count:json?.today_completion?.sessions_done ?? tasks.filter((t:any)=>t.status==="completed").length,remaining_minutes:tasks.reduce((a:number,t:any)=>a+(t.estimated_minutes||0),0),exam_countdown: syncedExamCountdown().exam_date ? syncedExamCountdown() : td.exam_countdown};
   }catch{return td;}
 }
 function HomeSkeleton({ lang }: { lang: string }) {
@@ -637,7 +641,7 @@ export default function Home() {
           headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
           body: JSON.stringify(isRev
             ? { topic_id: topicId, kind: "revision", attempt_id: `rev-task-${topicId}-${new Date().toISOString().slice(0,10)}`, questions: [{ correct: true }] }
-            : { topic_id: topicId }),
+            : { topic_id: topicId, kind, minutes: (todayData?.tasks||[]).find((t:any)=>t.id===taskId)?.estimated_minutes || undefined }),
         });
         if (res.ok) {
           const json = await res.json().catch(() => ({}));

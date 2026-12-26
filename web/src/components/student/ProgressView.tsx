@@ -83,9 +83,12 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
   const [totalTasks, setTotalTasks] = useState(() => loadStoredRoutine()[0]?.tasks?.length || 0);
   const [dailyGoalMin, setDailyGoalMin] = useState<number | null>(() => {
     if (typeof window === "undefined") return null;
+    const routine = loadStoredRoutine()[0];
+    const routineMin = (routine?.tasks || []).reduce((a, t) => a + (t.minutes || 0), 0);
+    if (routineMin > 0) return routineMin;
+    if (routine?.planned_minutes) return routine.planned_minutes;
     const h = parseFloat(localStorage.getItem("tb_daily_hours") || "");
-    if (h > 0) return Math.round(h * 60);
-    return loadStoredRoutine()[0]?.planned_minutes || null;
+    return h > 0 ? Math.round(h * 60) : null;
   });
   const [routineTotalMin, setRoutineTotalMin] = useState(() =>
     (loadStoredRoutine()[0]?.tasks || []).reduce((a, t) => a + (t.minutes || 0), 0));
@@ -124,15 +127,25 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
       if (savedTasks !== null) setTasksCompleted(parseInt(savedTasks, 10) || 0);
       const savedHours = parseFloat(localStorage.getItem("tb_daily_hours") || "");
       const routineToday0 = loadStoredRoutine()[0];
-      if (savedHours > 0) setDailyGoalMin(Math.round(savedHours * 60));
+      const routineMin0 = (routineToday0?.tasks || []).reduce((a: number, t: any) => a + (t.minutes || 0), 0);
+      if (routineMin0 > 0) setDailyGoalMin(routineMin0);
       else if (routineToday0?.planned_minutes) setDailyGoalMin(routineToday0.planned_minutes);
+      else if (savedHours > 0) setDailyGoalMin(Math.round(savedHours * 60));
       setRoutineTotalMin((routineToday0?.tasks || []).reduce((a, t) => a + (t.minutes || 0), 0));
       try {
         const done = JSON.parse(localStorage.getItem(`tb_completed_task_ids_${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`) || "[]");
         const routineToday = loadStoredRoutine()[0];
         if (Array.isArray(done)) { const total = routineToday?.tasks?.length || 0; setTotalTasks(total);
-          const validIds = new Set((routineToday?.tasks || []).map((t: any, i: number) => `loop_${t.kind}_${t.topic_id}_${i}`));
-          const doneToday = done.filter((id: string) => validIds.has(id)).length;
+          const validIds = new Set<string>();
+          const seenIds = new Map<string, number>();
+          (routineToday?.tasks || []).forEach((t: any, i: number) => {
+            const base = `loop_${t.kind}_${t.topic_id}`;
+            const n = (seenIds.get(base) || 0) + 1; seenIds.set(base, n);
+            validIds.add(n > 1 ? `${base}_${n}` : base);
+            validIds.add(`${base}_${i}`); // legacy index id
+          });
+          const doneToday = new Set(done.filter((id: string) => validIds.has(id))
+            .map((id: string) => id.replace(/_\d+$/, ""))).size;
           setTasksCompleted(total ? Math.min(doneToday, total) : 0); }
       } catch {}
       try {
@@ -225,7 +238,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
   }
 
   const weakTopics = masteryItems.filter((i) => i.state === "needs_practice");
-  const gapTopics = masteryItems.filter((i) => i.mark === "not_started" && !(i.answered || 0));
+  const gapTopics = masteryItems.filter((i) => (i.mark === "not_started" || i.mark === "shaky") && !(i.answered || 0));
   const masteredTopics = masteryItems.filter((i) => i.state === "mastered");
   const measured = masteryItems.filter((m) => m.state !== "not_enough_data");
   // Overall must move as soon as any topic is measured: topics with
@@ -243,7 +256,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
   const totalCorrect = masteryItems.reduce((a, m) => a + (m.correct || 0), 0);
   // Same formula as Today (actual studied minutes / today's routine
   // minutes), not task-count %, which disagreed with the home ring.
-  const taskCompletionPct = routineTotalMin > 0
+  const taskCompletionPct = tasksCompleted === 0 ? 0 : routineTotalMin > 0
     ? Math.min(100, Math.round((Math.min(studyMinutesToday, routineTotalMin) / routineTotalMin) * 100))
     : Math.min(100, Math.round((tasksCompleted / Math.max(1, totalTasks)) * 100));
 
@@ -267,9 +280,11 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
       ? lastQuizResult.percentage >= 75
         ? `সর্বশেষ কুইজে ${fmtNum(lang, lastQuizResult.score)}/${fmtNum(lang, lastQuizResult.total)} (${fmtNum(lang, lastQuizResult.percentage)}%) পেয়েছো — চমৎকার! `
         : `সর্বশেষ কুইজে ${fmtNum(lang, lastQuizResult.score)}/${fmtNum(lang, lastQuizResult.total)} হয়েছে — একটু অনুশীলনেই ১০০% হবে! `
-      : overallMastery > 75
-        ? `তোমার সামগ্রিক দক্ষতা ${fmtNum(lang, overallMastery)}% — দারুণ এগোচ্ছো! `
-        : `সামগ্রিক দক্ষতা ${fmtNum(lang, overallMastery)}% — আজই রিভিশন দিয়ে আরও এগিয়ে যাও! `,
+      : !scored.length
+        ? "এখনো দক্ষতার ডেটা নেই — প্রথম কুইজ দিলেই এখানে দেখা যাবে! "
+        : overallMastery > 75
+          ? `তোমার সামগ্রিক দক্ষতা ${fmtNum(lang, overallMastery)}% — দারুণ এগোচ্ছো! `
+          : `সামগ্রিক দক্ষতা ${fmtNum(lang, overallMastery)}% — আজই রিভিশন দিয়ে আরও এগিয়ে যাও! `,
     weakTopics.length > 0
       ? `${weakTopics[0].subject}-এর "${weakTopics[0].chapter}"-এ একটু বেশি মনোযোগ দাও! `
       : "সব অধ্যায়েই দারুণ ভারসাম্য রয়েছে — চালিয়ে যাও! ",
@@ -283,9 +298,11 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
       ? lastQuizResult.percentage >= 75
         ? `Awesome ${lastQuizResult.score}/${lastQuizResult.total} (${lastQuizResult.percentage}%) in your latest quiz! `
         : `Scored ${lastQuizResult.score}/${lastQuizResult.total} last quiz — a quick review will boost it! `
-      : overallMastery > 75
-        ? `Overall mastery is ${overallMastery}% — keep shining! `
-        : `Overall mastery is ${overallMastery}% — start today's revision to level up! `,
+      : !scored.length
+        ? "No mastery data yet — take your first quiz and it will show here! "
+        : overallMastery > 75
+          ? `Overall mastery is ${overallMastery}% — keep shining! `
+          : `Overall mastery is ${overallMastery}% — start today's revision to level up! `,
     weakTopics.length > 0
       ? `Let's practice ${weakTopics[0].subject}: ${weakTopics[0].chapter}! `
       : "Great mastery balance across all chapters! ",
@@ -342,9 +359,11 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
                 ? lang === "bn"
                   ? `সর্বশেষ ফলাফল: ${lastQuizResult.subject} (${fmtNum(lang, lastQuizResult.score)}/${fmtNum(lang, lastQuizResult.total)})`
                   : `Latest Result: ${lastQuizResult.subject} (${lastQuizResult.score}/${lastQuizResult.total})`
-                : lang === "bn"
-                  ? `সামগ্রিক দক্ষতা: ${fmtNum(lang, overallMastery)}% • ${fmtNum(lang, masteredTopics.length)}টি অধ্যায় আয়ত্তে`
-                  : `Overall Mastery: ${overallMastery}% • ${masteredTopics.length} Chapters Mastered`}
+                : !scored.length
+                  ? (lang === "bn" ? "সামগ্রিক দক্ষতা: এখনো ডেটা নেই" : "Overall Mastery: No data yet")
+                  : lang === "bn"
+                    ? `সামগ্রিক দক্ষতা: ${fmtNum(lang, overallMastery)}% • ${fmtNum(lang, masteredTopics.length)}টি অধ্যায় আয়ত্তে`
+                    : `Overall Mastery: ${overallMastery}% • ${masteredTopics.length} Chapters Mastered`}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 max-w-xl">
               {activeBubble}{" "}
@@ -492,8 +511,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, studentId, onN
             {lang === "bn" ? `এখনো শুরু হয়নি (${fmtNum(lang, gapTopics.length)}টি অধ্যায়)` : `Not started yet (${gapTopics.length} chapters)`}
           </h3>
           <p className="text-xs text-sky-800 dark:text-sky-200/90">
-            {gapTopics.slice(0, 6).map((g) => `${g.subject} — ${g.chapter}`).join(" • ")}
-            {gapTopics.length > 6 ? " …" : ""}
+            {Array.from(gapTopics.reduce((m, g) => m.set(g.subject, (m.get(g.subject) || 0) + 1), new Map<string, number>()).entries())
+              .map(([subject, count]) => `${subject}: ${lang === "bn" ? fmtNum(lang, count) : count}`).join(" • ")}
           </p>
         </div>
       )}

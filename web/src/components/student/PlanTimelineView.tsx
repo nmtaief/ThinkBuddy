@@ -20,7 +20,8 @@ import {
 import { Language, toBengaliDigits, fmtNum, L, localizeText } from "@/lib/i18n";
 import { TodayPayload } from "@/lib/types";
 import { DayPlan, DayScheduleItem } from "@/lib/allocation-engine";
-import { loadStoredNightly, loadStoredRoutine, loadStoredSyllabus, routineToSchedule, type LoopNightly } from "@/lib/routine-sync";
+import { loadStoredNightly, loadStoredRoutine, loadStoredSyllabus, routineToSchedule, storeLoopPayload, type LoopNightly } from "@/lib/routine-sync";
+import { csrfHeaders } from "@/lib/api-client";
 import { examTimetableEntry } from "@/lib/exam-target";
 import { storedClassLevel } from "@/lib/qbank-subjects";
 import {
@@ -345,6 +346,19 @@ export default function PlanTimelineView({
       return { ...s, chapters: updatedChapters };
     });
     saveSyllabus(updated);
+    // Persist mark server-side: local-only toggles reverted on reload
+    // when the backend study-loop payload overwrote topics (P1-3).
+    const sid = todayData?.student_id;
+    if (sid && chapterKey.includes("-")) {
+      const mark = newStatus === "covered" ? "done" : newStatus === "partly" ? "shaky" : "not_started";
+      csrfHeaders().then((csrf) => fetch(`/api/proxy/students/${sid}/study-loop/studied`, {
+        method: "POST", credentials: "same-origin", signal: AbortSignal.timeout(30000),
+        headers: { "Content-Type": "application/json", ...csrf },
+        body: JSON.stringify({ topic_id: chapterKey, mark }),
+      })).then(async (res) => {
+        if (res.ok) { const json = await res.json().catch(() => null); if (json) storeLoopPayload(json); }
+      }).catch(() => {});
+    }
   };
 
   const handleHoursChange = (val: number) => {
@@ -1054,6 +1068,7 @@ export default function PlanTimelineView({
                         {(["covered", "partly", "left"] as const).map((st) => (
                           <button
                             key={st}
+                            aria-pressed={ch.status === st}
                             onClick={() => handleUpdateChapterStatus(sub.subject_slug, ch.topic_id || String(ch.number), st)}
                             className={`px-2 py-1 rounded text-[10px] font-bold transition-all cursor-pointer ${
                               ch.status === st

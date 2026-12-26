@@ -291,6 +291,21 @@ def generic_explanation(
     )
     if not weak:
         return str(existing).strip()
+    # Chapter formula hints so the fallback teaches the actual rule,
+    # not only a generic 3-step template (audit P1-4).
+    hint_bn = hint_en = ""
+    chap = str(chapter or "")
+    if any(k in chap for k in ("মুনাফা", "চক্রবৃদ্ধি")) or "interest" in chap.lower():
+        hint_bn = "সূত্র: সরল মুনাফা I = Pnr; মুনাফা-আসল A = P(1+nr); চক্রবৃদ্ধি মূলধন C = P(1+r)^n (P=আসল, n=সময়, r=হার দশমিকে)। দেওয়া P, n, r বসিয়ে হিসাব করো। "
+        hint_en = "Formulas: simple interest I = Pnr; amount A = P(1+nr); compound capital C = P(1+r)^n (P=principal, n=time, r=rate as decimal). Substitute the given P, n, r. "
+    elif "শতকরা" in chap or "percent" in chap.lower():
+        hint_bn = "সূত্র: শতকরা = (অংশ ÷ মোট) × 100। "
+        hint_en = "Formula: percent = (part ÷ whole) × 100. "
+    elif any(k in chap for k in ("গতি", "বল")) or any(
+        k in chap.lower() for k in ("motion", "force")
+    ):
+        hint_bn = "সূত্র মনে করো: v = u + at, s = ut + ½at², F = ma। "
+        hint_en = "Recall: v = u + at, s = ut + ½at², F = ma. "
     where_bn = f"‘{chapter}’ অধ্যায়ের" if chapter else "এই অধ্যায়ের"
     where_en = f"the chapter ‘{chapter}’" if chapter else "this chapter"
     if subject:
@@ -299,7 +314,7 @@ def generic_explanation(
     if (language or "").lower().startswith("en"):
         ans = f"The correct answer is: {correct}. " if correct else ""
         return (
-            f"{ans}How to get it: (1) underline what the question asks and "
+            f"{ans}{hint_en}How to get it: (1) underline what the question asks and "
             f"the given values; (2) recall the rule/formula from {where_en} "
             "and apply it to those values; (3) match your result to the "
             "options and reject each option that breaks the rule or uses a "
@@ -307,7 +322,7 @@ def generic_explanation(
         )
     ans = f"সঠিক উত্তর: {correct}। " if correct else ""
     return (
-        f"{ans}কীভাবে পাবে: (১) প্রশ্নে কী চাওয়া হয়েছে আর দেওয়া মানগুলো "
+        f"{ans}{hint_bn}কীভাবে পাবে: (১) প্রশ্নে কী চাওয়া হয়েছে আর দেওয়া মানগুলো "
         f"দাগ দাও; (২) {where_bn} নিয়ম/সূত্রটি মনে করে সেই মানে বসাও; "
         "(৩) ফলাফল অপশনের সঙ্গে মেলাও, আর যে অপশন নিয়ম ভাঙে বা ভুল "
         "মান/একক ব্যবহার করে তা বাদ দাও। তবু আটকে গেলে Ask AI দিয়ে "

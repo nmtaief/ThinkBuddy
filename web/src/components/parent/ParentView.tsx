@@ -28,7 +28,8 @@ export const ParentView: React.FC<{
   const measuredPct = (t: any) => (t.answered || 0) > 0 ? Math.round(100 * (t.correct || 0) / t.answered) : null;
   const weak = topics.filter(t => (t.answered || 0) >= 5 && (measuredPct(t) ?? 100) < 50);
   const strong = topics.filter(t => (t.answered || 0) >= 5 && (measuredPct(t) ?? 0) >= 75);
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+  const completion = loop?.today_completion || null;
   const today = (loop?.routine || []).find((d: any) => d.date === todayKey)
     || (loop?.routine || []).find((d: any) => !d.date || d.date >= todayKey)
     || loop?.routine?.[0];
@@ -77,6 +78,13 @@ export const ParentView: React.FC<{
           <div style={{ fontSize: 24, fontWeight: 800, color: BLUE }}>{today ? `${fmtNum(lang, (today.tasks || []).length)} ${bn ? "কাজ" : "tasks"}` : "—"}</div>
           <p style={{ fontSize: 12, color: "var(--color-text-muted)", margin: "4px 0 0" }}>
             {today ? `${fmtNum(lang, (today.tasks || []).reduce((a: number, t: any) => a + (t.minutes || 0), 0))} ${bn ? "মিনিট" : "minutes"} · ${(today.tasks || []).map((t: any) => t.subject).filter((v: string, i: number, a: string[]) => a.indexOf(v) === i).join(", ")}` : (bn ? "রুটিন সেটআপ হয়নি" : "Routine not set up")}
+          </p>
+        </section>
+        <section style={card}>
+          <h3 style={{ margin: "0 0 6px", fontSize: 14, display: "flex", gap: 6, alignItems: "center" }}><CalendarCheck size={16} color={BLUE} />{bn ? "আজ সম্পন্ন" : "Completed today"}</h3>
+          <div style={{ fontSize: 24, fontWeight: 800, color: BLUE }}>{completion ? `${fmtNum(lang, completion.sessions_done)}/${fmtNum(lang, completion.sessions_total)}` : "—"}</div>
+          <p style={{ fontSize: 12, color: "var(--color-text-muted)", margin: "4px 0 0" }}>
+            {completion ? `${fmtNum(lang, completion.minutes)} ${bn ? "মিনিট পড়া হয়েছে" : "min studied"} · ${fmtNum(lang, completion.streak_days)} ${bn ? "দিনের স্ট্রিক" : completion.streak_days === 1 ? "day streak" : "days streak"}` : (bn ? "এখনো সম্পন্নের ডেটা নেই" : "No completion data yet")}
           </p>
         </section>
         <section style={card}>

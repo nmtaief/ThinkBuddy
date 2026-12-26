@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any
 
 DEFAULT_CONTROLS: dict[str, Any] = {
@@ -47,7 +48,16 @@ def pack_controls(prompt: str | None, controls: dict[str, Any]) -> str:
     return json.dumps({"prompt": prompt, "controls": merged}, ensure_ascii=False)
 
 
+_CONTROLS_CACHE: dict[str, Any] = {"at": 0.0, "value": None}
+
+
 async def load_controls(db: Any) -> dict[str, Any]:
+    # 10s in-process cache: this ran a Neon query on every chat
+    # session/message (seconds of RTT from Railway EU). Admin toggles
+    # still take effect within 10s.
+    now = time.monotonic()
+    if _CONTROLS_CACHE["value"] is not None and now - _CONTROLS_CACHE["at"] < 10:
+        return dict(_CONTROLS_CACHE["value"])
     try:
         from sqlalchemy import select
 
@@ -61,10 +71,12 @@ async def load_controls(db: Any) -> dict[str, Any]:
             )
         ).first()
         if row is None:
-            return dict(DEFAULT_CONTROLS)
-        _prompt, controls = parse_controls(row[0])
-        if row[1] is False:
-            controls["buddy_enabled"] = False
+            controls = dict(DEFAULT_CONTROLS)
+        else:
+            _prompt, controls = parse_controls(row[0])
+            if row[1] is False:
+                controls["buddy_enabled"] = False
+        _CONTROLS_CACHE.update(at=now, value=dict(controls))
         return controls
     except Exception:
         try:
