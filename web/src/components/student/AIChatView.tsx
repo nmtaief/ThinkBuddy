@@ -310,6 +310,15 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass, isDe
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    // Never spin on "Let me think..." forever: if no stream chunk
+    // arrives for 50s, abort and show a retry error (audit P0-1).
+    let timedOut = false;
+    let inactivity: ReturnType<typeof setTimeout> | undefined;
+    const armInactivity = () => {
+      if (inactivity) clearTimeout(inactivity);
+      inactivity = setTimeout(() => { timedOut = true; controller.abort(); }, 50000);
+    };
+    armInactivity();
 
     try {
       // Subject auto-detected by backend; length default Short, brief/detail
@@ -355,6 +364,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass, isDe
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
+        armInactivity();
 
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split("\n\n");
@@ -452,6 +462,17 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass, isDe
         }
       }
 
+      if (!fullAssistantReply.trim()) {
+        // Stream closed with no answer and no error event: surface a
+        // retry message instead of a blank/thinking bubble.
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === assistantMessageId && !msg.text
+              ? { ...msg, text: lang === "bn" ? "উত্তর আসেনি — আবার চেষ্টা করো" : "No answer came back — please try again.", isError: true }
+              : msg
+          )
+        );
+      }
       if (fullAssistantReply.trim()) {
         setJustCompleted(true);
         setTimeout(() => setJustCompleted(false), 2500);
@@ -460,7 +481,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass, isDe
         }
       }
     } catch (err: unknown) {
-      if ((err as Error)?.name !== "AbortError") {
+      if (timedOut || (err as Error)?.name !== "AbortError") {
         const errorMsg = lang === "bn" ? "একটু সমস্যা হয়েছে, আবার চেষ্টা করো" : "Something went wrong, please try again.";
         setMessages((prev) =>
           prev.map((msg) =>
@@ -475,6 +496,7 @@ export const AIChatView: React.FC<AIChatViewProps> = ({ lang, initialClass, isDe
         );
       }
     } finally {
+      if (inactivity) clearTimeout(inactivity);
       // If "New chat" cleared the conversation mid-stream, do not touch the
       // new conversation's streaming state.
       if (chatEpochRef.current === epochAtSend) {

@@ -538,6 +538,30 @@ def _title_key(value: Any) -> str:
     import re as _re
 
     text = _norm_text(value).translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789"))
+    # "Unit Eight" must match chapter 8 (audit P1-5).
+    for word, digit in {
+        "one": "1",
+        "two": "2",
+        "three": "3",
+        "four": "4",
+        "five": "5",
+        "six": "6",
+        "seven": "7",
+        "eight": "8",
+        "nine": "9",
+        "ten": "10",
+        "eleven": "11",
+        "twelve": "12",
+        "thirteen": "13",
+        "fourteen": "14",
+        "fifteen": "15",
+        "sixteen": "16",
+        "seventeen": "17",
+        "eighteen": "18",
+        "nineteen": "19",
+        "twenty": "20",
+    }.items():
+        text = _re.sub(rf"\b{word}\b", digit, text)
     text = _re.sub(r"^(chapter|ch|অধ্যায়|অধ্যায়|unit|lesson|পাঠ)\s*\d+\s*[:.\-–]?\s*", "", text)
     text = _re.sub(r"[^0-9a-z\u0980-\u09ff]+", " ", text)
     return " ".join(text.split())
@@ -560,8 +584,8 @@ def match_study_topic(state: dict[str, Any] | None, card: dict[str, Any]) -> dic
         return None
     card_titles = {_title_key(card.get("chapter")), _title_key(card.get("topic"))}
     card_titles.discard("")
-    if not card_titles:
-        return None
+    # Empty titles ("Unit Eight" strips to "") still match by chapter
+    # number below, so do not bail here.
 
     def _topic_titles(topic: dict[str, Any]) -> set[str]:
         titles = {_title_key(topic.get("title"))}
@@ -591,6 +615,46 @@ def match_study_topic(state: dict[str, Any] | None, card: dict[str, Any]) -> dic
         return exact[0]
     if len(exact) > 1:
         return None
+
+    # Chapter-number match: card "Unit Eight"/"Chapter 8" -> the unique
+    # compatible-subject topic with that chapter number.
+    import re as _re2
+
+    card_nums = set()
+    for raw in (card.get("chapter"), card.get("topic")):
+        m = _re2.search(
+            r"(?:unit|chapter|ch|lesson)\s*(\d+)", _title_key(raw) + " " + _norm_text(raw)
+        )
+        # _title_key strips the prefix; re-derive from folded raw text.
+        folded = _norm_text(raw)
+        for word, digit in {
+            "eight": "8",
+            "seven": "7",
+            "six": "6",
+            "five": "5",
+            "four": "4",
+            "three": "3",
+            "two": "2",
+            "one": "1",
+            "nine": "9",
+            "ten": "10",
+        }.items():
+            folded = _re2.sub(rf"\b{word}\b", digit, folded)
+        m = _re2.search(r"(?:unit|chapter|ch|lesson)\s*(\d+)", folded)
+        if m:
+            card_nums.add(int(m.group(1)))
+    if len(card_nums) == 1:
+        num = next(iter(card_nums))
+        by_num = []
+        for topic in topics:
+            tnum = topic.get("chapter_number")
+            if tnum is None:
+                m = _re2.search(r"-(\d+)$", str(topic.get("id") or ""))
+                tnum = int(m.group(1)) if m else None
+            if tnum is not None and int(tnum) == num:
+                by_num.append(topic)
+        if len(by_num) == 1:
+            return by_num[0]
 
     # Unique best token overlap (e.g. card topic is a subtopic title).
     scored: list[tuple[int, dict[str, Any]]] = []

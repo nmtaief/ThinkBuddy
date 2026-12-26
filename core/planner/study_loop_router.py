@@ -78,11 +78,16 @@ class AttemptIn(BaseModel):
     topic_id: str
     attempt_id: str | None = None  # idempotency: same quiz never counts twice
     kind: Literal["quiz", "check", "revision"] = "quiz"
+    minutes: int | None = Field(default=None, ge=0, le=600)
     questions: list[QuestionIn] = Field(min_length=1, max_length=50)
 
 
 class StudiedIn(BaseModel):
     topic_id: str
+    # Syllabus Status toggle: set mark directly (allow downgrade).
+    mark: Literal["not_started", "done", "shaky"] | None = None
+    kind: str = "study"
+    minutes: int | None = Field(default=None, ge=0, le=600)
 
 
 async def _guard(user: User, student_id: uuid.UUID, db: AsyncSession) -> None:
@@ -189,6 +194,93 @@ def _part_progress(row: Any) -> dict[str, Any]:
         return {}
 
 
+def _record_completion(
+    state: dict[str, Any], topic: dict[str, Any], kind: str, minutes: int | None, today: date
+) -> dict[str, Any]:
+    """Server completion ledger: parent/today/progress read this, not
+    browser localStorage. Idempotent per date+kind+topic."""
+    entries = list(state.get("completed_tasks") or [])
+    key = (today.isoformat(), kind, str(topic.get("id")))
+    entries = [
+        e
+        for e in entries
+        if (str(e.get("date")), str(e.get("kind")), str(e.get("topic_id"))) != key
+    ]
+    entries.append(
+        {
+            "date": today.isoformat(),
+            "kind": kind,
+            "topic_id": str(topic.get("id")),
+            "subject": topic.get("subject"),
+            "subject_slug": topic.get("subject_slug"),
+            "title": topic.get("title"),
+            "minutes": int(minutes or 0),
+        }
+    )
+    return {**state, "completed_tasks": entries[-200:]}
+
+
+def _today_completion(
+    state: dict[str, Any], routine: list[dict[str, Any]], today: date
+) -> dict[str, Any]:
+    entries = [
+        e for e in state.get("completed_tasks") or [] if str(e.get("date")) == today.isoformat()
+    ]
+    # Streak: consecutive Dhaka days with any completion, ending today/yesterday.
+    days = {str(e.get("date")) for e in state.get("completed_tasks") or []}
+    streak, cursor = 0, today
+    if cursor.isoformat() not in days:
+        cursor -= timedelta(days=1)
+    while cursor.isoformat() in days:
+        streak += 1
+        cursor -= timedelta(days=1)
+    total = len(routine[0].get("tasks") or []) if routine else 0
+    return {
+        "date": today.isoformat(),
+        "minutes": sum(int(e.get("minutes") or 0) for e in entries),
+        "sessions_done": len(entries),
+        "sessions_total": max(total, len(entries)),
+        "streak_days": streak,
+        "completed": entries,
+    }
+
+
+def _routine_with_completion(state: dict[str, Any], today: date) -> list[dict[str, Any]]:
+    routine = loop.build_routine(state, today, days=7)
+    entries = [
+        e for e in state.get("completed_tasks") or [] if str(e.get("date")) == today.isoformat()
+    ]
+    if not entries or not routine:
+        return routine
+    done = {(str(e.get("kind")), str(e.get("topic_id"))): e for e in entries}
+    tasks = []
+    seen = set()
+    for task in routine[0].get("tasks") or []:
+        key = (str(task.get("kind")), str(task.get("topic_id")))
+        if key in done:
+            task = {**task, "status": "completed"}
+            seen.add(key)
+        tasks.append(task)
+    # Completed work must stay visible today even though the rebuilt
+    # routine refilled its slot: prepend it, never lose the checkmark.
+    missing = [
+        {
+            "topic_id": e.get("topic_id"),
+            "subject": e.get("subject"),
+            "subject_slug": e.get("subject_slug"),
+            "title": e.get("title"),
+            "kind": e.get("kind"),
+            "minutes": int(e.get("minutes") or 0),
+            "status": "completed",
+            "reason": "Completed today",
+        }
+        for key, e in done.items()
+        if key not in seen
+    ]
+    routine[0] = {**routine[0], "tasks": missing + tasks}
+    return routine
+
+
 def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> dict[str, Any]:
     # Routine <-> topper notes match: each topic carries its next
     # unfinished part (part_id/note_ids/part_minutes) for its routine.
@@ -292,6 +384,7 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
     }
     from core.planner.calendar_bd import day_info, institution_for
 
+    routine = _routine_with_completion(state, today)
     return {
         "setup": {
             **{
@@ -321,7 +414,8 @@ def _payload(state: dict[str, Any], progress: dict[str, Any] | None = None) -> d
         },
         "topics": topics,
         "insights": insights,
-        "routine": loop.build_routine(state, today, days=7),
+        "routine": routine,
+        "today_completion": _today_completion(state, routine, today),
         "scoring": {
             "formula": "new score = 70% old + 30% latest attempt",
             "bands": {"weak": "<50", "improving": "50-75", "strong": ">75"},
@@ -691,6 +785,8 @@ async def post_attempt(
         subj = next(t["subject"] for t in topics if t["id"] == payload.topic_id)
         state["pending_checks"] = [s for s in state.get("pending_checks") or [] if s != subj]
     topic = next(t for t in topics if t["id"] == payload.topic_id)
+    if payload.kind in ("quiz", "revision"):
+        state = _record_completion(state, topic, payload.kind, payload.minutes, today)
     mistakes = collect_mistakes((row.ai_adjustments or {}).get(MISTAKES_KEY), payload, topic, today)
     await _save(db, row, state, mistakes=mistakes)
     return _payload(state, _part_progress(row))
@@ -733,11 +829,19 @@ async def post_studied(
         raise HTTPException(
             status_code=404, detail={"code": "STUDY_LOOP_NOT_SETUP", "message": "Do setup first."}
         )
-    topics, found = [], False
+    topics, found, done_topic = [], False, None
     for t in state.get("topics") or []:
         if t["id"] == payload.topic_id:
             found = True
-            t = loop.mark_studied(t, today)
+            if payload.mark is not None:
+                # Syllabus Status toggle: persist mark server-side so a
+                # reload/backend fetch cannot revert it (audit P1-3).
+                t = {**t, "mark": payload.mark}
+                if payload.mark == "done":
+                    t = loop.mark_studied(t, today)
+            else:
+                t = loop.mark_studied(t, today)
+                done_topic = t
         topics.append(t)
     if not found:
         raise HTTPException(
@@ -745,5 +849,9 @@ async def post_studied(
             detail={"code": "TOPIC_NOT_FOUND", "message": "Topic not in syllabus setup."},
         )
     state = {**state, "topics": topics}
+    if done_topic is not None:
+        state = _record_completion(
+            state, done_topic, payload.kind or "study", payload.minutes, today
+        )
     await _save(db, row, state)
     return _payload(state, _part_progress(row))

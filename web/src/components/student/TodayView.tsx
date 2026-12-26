@@ -52,6 +52,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
     return new Set();
   });
 
+  // Legacy completed ids carried the array index (loop_kind_topic_3);
+  // stable ids drop it. Match either so old completions still count.
+  const isTaskDone = (id: string) =>
+    completedTaskIds.has(id) ||
+    Array.from(completedTaskIds).some((x) => x.startsWith(`${id}_`) && /^\d+$/.test(x.slice(id.length + 1)));
+
   // Backend completion is authoritative: a task the server already
   // marks completed must show done on home even with empty
   // localStorage (new browser / after logout cleared progress keys).
@@ -291,7 +297,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         throw new Error("no student");
       }
       const res = await fetch(`/api/proxy/students/${studentId}/study-loop`,
-        { credentials: "same-origin", signal: AbortSignal.timeout(20000) });
+        { credentials: "same-origin", signal: AbortSignal.timeout(30000) });
       if (!res.ok) throw new Error(`study-loop ${res.status}`);
       const json = await res.json().catch(() => null);
       if (!json?.routine?.[0]?.tasks?.length) {
@@ -363,8 +369,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const useRoutine = routineTasks.length > 0;
   const completedBlocksCount = Math.min(
     useRoutine
-      ? routineTasks.filter((t) => completedTaskIds.has(t.id)).length
-      : (examPlan?.blocks || []).filter((b) => completedTaskIds.has(b.id)).length,
+      ? routineTasks.filter((t) => isTaskDone(t.id)).length
+      : (examPlan?.blocks || []).filter((b) => isTaskDone(b.id)).length,
     (useRoutine ? routineTasks.length : examPlan?.blocks.length) || 0
   );
   const totalBlocksCount = (useRoutine ? routineTasks.length : examPlan?.blocks.length) || 1;
@@ -372,14 +378,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
   // must not show high % while most minutes remain).
   const _blocks: any[] = useRoutine ? routineTasks : (examPlan?.blocks || []);
   const _totalMins = _blocks.reduce((a, b) => a + (b.estimated_minutes || b.duration_minutes || 0), 0);
-  const _plannedDoneMins = _blocks.filter((b) => completedTaskIds.has(b.id))
+  const _plannedDoneMins = _blocks.filter((b) => isTaskDone(b.id))
     .reduce((a, b) => a + (b.estimated_minutes || b.duration_minutes || 0), 0);
   // Actual studied minutes only: finishing a 45-min task in 14s must
   // not credit 45 minutes (audit). Same source Progress reads.
   const _doneMins = typeof window !== "undefined"
     ? Math.min(_totalMins || 0, parseInt(localStorage.getItem("tb_study_minutes_today") || "0", 10) || 0)
     : 0;
-  const dailyProgressPct = _totalMins > 0 ? Math.round((_doneMins / _totalMins) * 100)
+  const dailyProgressPct = completedBlocksCount === 0 ? 0 : _totalMins > 0 ? Math.round((_doneMins / _totalMins) * 100)
     : Math.round((completedBlocksCount / Math.max(1, totalBlocksCount)) * 100);
   const todayMascotState: MascotState =
     dailyProgressPct >= 75 ? "happy" : completedBlocksCount > 0 ? "idle" : "idle";
@@ -416,7 +422,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   // Curved routine path (approved demo): nodes rise, curve, go left, then
   // right again; Buddy stands on (covers) the current node.
   const pathItems: any[] = _blocks;
-  const currentIdx = pathItems.findIndex((b) => !completedTaskIds.has(b.id));
+  const currentIdx = pathItems.findIndex((b) => !isTaskDone(b.id));
   const buddyIdx = currentIdx === -1 ? pathItems.length - 1 : currentIdx;
   buddyTargetRef.current = buddyIdx;
   const buddyShownIdx = buddyDisplayIdx === null ? buddyIdx
@@ -457,7 +463,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         title: `${lang === "bn" ? item.subject_name_bn : localizeText(lang, item.subject_name_en || item.subject_name_bn)}: ${lang === "bn" ? item.chapter_title_bn : localizeText(lang, item.chapter_title_en || item.chapter_title_bn)}`,
         task_type: item.task_type === "remaining_syllabus" ? "study" : "revision",
         estimated_minutes: item.duration_minutes,
-        status: completedTaskIds.has(item.id) ? "completed" : "pending",
+        status: isTaskDone(item.id) ? "completed" : "pending",
         guidelines: item.why_sheet_reason, chapter_title: item.chapter_title_bn,
         book_title: `${lang === "bn" ? item.subject_name_bn : localizeText(lang, item.subject_name_en || item.subject_name_bn)} (NCTB)`,
         printed_page_start: 1, printed_page_end: 15,
@@ -559,7 +565,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <path d={smooth(pts.slice(0, buddyIdx + 1))} fill="none" stroke="var(--tb-accent)" strokeWidth="4" strokeLinecap="round" strokeDasharray="0.1 11" opacity="0.75" />
             </svg>
             {pathItems.map((item, i) => {
-              const isCompleted = completedTaskIds.has(item.id);
+              const isCompleted = isTaskDone(item.id);
               const isCurrent = i === currentIdx;
               const [x, y] = nodePos(i);
               const title = itemTitle(item);

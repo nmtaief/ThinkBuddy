@@ -303,7 +303,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
   const loopCall = async (path: string, method: string, body?: any) => {
     if (!studentId) return;
     const res = await fetch(`/api/proxy/students/${studentId}/study-loop${path}`, {
-      method, credentials: "same-origin",
+      method, credentials: "same-origin", signal: AbortSignal.timeout(35000),
       headers: { "Content-Type": "application/json", ...(method !== "GET" ? await csrfHeaders() : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
@@ -383,7 +383,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     setErrorMsg(null);
     try {
       const res = await fetch("/api/proxy/planner/ai-review-and-plan", {
-        method: "POST",
+        method: "POST", signal: AbortSignal.timeout(35000),
         headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
         body: JSON.stringify({
           class_level: selectedClass,
@@ -642,7 +642,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
     setErrorMsg(null);
     try {
       await fetch("/api/proxy/students/onboarding", {
-        method: "POST",
+        method: "POST", signal: AbortSignal.timeout(35000),
         headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
         body: JSON.stringify({
           class_level: selectedClass,
@@ -1005,7 +1005,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                               )}
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-slate-800 dark:text-slate-200">{L(lang, "সিলেবাসে অন্তর্ভুক্ত:", "In syllabus:")} {fmtNum(lang, includedCount)}/{fmtNum(lang, sub.total_chapters ?? 0)}</span>
+                              <span className="font-bold text-slate-800 dark:text-slate-200">{L(lang, "সিলেবাসে অন্তর্ভুক্ত:", "In syllabus:")} {fmtNum(lang, includedCount)}/{fmtNum(lang, sub.total_chapters || chapters.length)}</span>
                               <span>•</span>
                               <span className="text-emerald-600 font-bold">{doneCount}{L(lang, "টি পড়া শেষ", " done")}</span>
                               <span>•</span>
@@ -1126,7 +1126,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                         </span>
                                       </div>
                                       <div className="text-[11px] text-slate-400">
-                                        {lang === "bn" ? ch.title_en : ch.title_bn} • {L(lang, "আনুমানিক", "approx.")} {ch.estimated_study_hours} {L(lang, "ঘণ্টা", "hours")}
+                                        {L(lang, "আনুমানিক", "approx.")} {fmtNum(lang, ch.estimated_study_hours || 2)} {L(lang, "ঘণ্টা", "hours")}
                                       </div>
                                       {(() => { const lt = loopTopic(sub.slug, ch.number); return (
                                         <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
@@ -1432,7 +1432,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
 
                   {/* Recommendations */}
                   <div className="space-y-1.5 pt-1 border-t border-indigo-200/60 dark:border-indigo-900/40">
-                    {aiReview.key_recommendations.map((rec, idx) => (
+                    {aiReview.key_recommendations.filter((rec) => lang === "bn" || !/[\u0980-\u09FF]/.test(rec)).map((rec, idx) => (
                       <div key={idx} className="text-[11px] text-indigo-800 dark:text-indigo-300 flex items-start gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0 mt-0.5" />
                         <span>{rec}</span>
@@ -1726,7 +1726,7 @@ export const StudentOnboardingWizard: React.FC<StudentOnboardingWizardProps> = (
                                       ))}
                                       {d.is_weekend && (
                                         <span className="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px]">
-                                          {L(lang, "+ ২ঘণ্টা মেগা রিভিশন", "+ 2h mega revision")}
+                                          {L(lang, "ছুটির দিনের রিভিশন", "Holiday revision")} ({fmtNum(lang, d.daily_revision_minutes)}{L(lang, "মি", " min")})
                                         </span>
                                       )}
                                     </div>

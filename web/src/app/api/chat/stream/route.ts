@@ -198,7 +198,7 @@ export async function POST(req: NextRequest) {
           retry_message_id: retry_message_id || undefined,
           provider: provider || undefined,
         }),
-        signal: req.signal,
+        signal: AbortSignal.any([req.signal, AbortSignal.timeout(55000)]),
       });
 
     let backendRes = await sendMessage();

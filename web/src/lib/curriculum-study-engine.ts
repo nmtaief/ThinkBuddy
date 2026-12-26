@@ -95,10 +95,12 @@ export function getStudyBreakdownForTask(params: {
   const totalParts = params.totalParts || 3;
   const startPage = (part - 1) * 3 + 1;
   const endPage = startPage + 2;
+  const isEnglish = /english/i.test(`${params.subjectSlug} ${params.subjectName}`) ||
+    !/[\u0980-\u09FF]/.test(params.chapterTitle);
 
   return {
     book_title: `${params.subjectName} (NCTB)`,
-    chapter_title: `অধ্যায় ${params.chapterNumber}: ${params.chapterTitle}`,
+    chapter_title: isEnglish ? `Chapter ${params.chapterNumber}: ${params.chapterTitle}` : `অধ্যায় ${params.chapterNumber}: ${params.chapterTitle}`,
     printed_page_start: startPage,
     printed_page_end: endPage,
     chapter_part: part,
@@ -106,21 +108,21 @@ export function getStudyBreakdownForTask(params: {
     pages_breakdown: [
       {
         page: startPage,
-        title: `${params.chapterTitle} — মূল ধারণা`,
-        summary_bn: "অধ্যায়ের মৌলিক ধারণা ও সংজ্ঞাসমূহ।",
-        key_points: ["মূল সংজ্ঞা ও উদাহরণ অনুশীলন করো।"],
+        title: `${params.chapterTitle} — ${isEnglish ? "Core concepts" : "মূল ধারণা"}`,
+        summary_bn: isEnglish ? `Core concepts and definitions of ${params.chapterTitle}: read the textbook section, note each definition with one example.` : "অধ্যায়ের মৌলিক ধারণা ও সংজ্ঞাসমূহ।",
+        key_points: [isEnglish ? "Practise the key definitions with examples." : "মূল সংজ্ঞা ও উদাহরণ অনুশীলন করো।"],
       },
       {
         page: startPage + 1,
-        title: `${params.chapterTitle} — প্রয়োগ`,
-        summary_bn: "পাঠ্যবইয়ের উদাহরণ ও সূত্রের প্রয়োগ।",
-        key_points: ["ধাপে ধাপে সমাধানের নিয়ম অনুসরণ করো।"],
+        title: `${params.chapterTitle} — ${isEnglish ? "Application" : "প্রয়োগ"}`,
+        summary_bn: isEnglish ? "Work through the textbook examples and apply the rules step by step." : "পাঠ্যবইয়ের উদাহরণ ও সূত্রের প্রয়োগ।",
+        key_points: [isEnglish ? "Follow the step-by-step method." : "ধাপে ধাপে সমাধানের নিয়ম অনুসরণ করো।"],
       },
       {
         page: endPage,
-        title: `${params.chapterTitle} — অনুশীলন`,
-        summary_bn: "অনুশীলনীর প্রশ্ন ও সৃজনশীল প্রস্তুতি।",
-        key_points: ["মূল পয়েন্টগুলো খাতায় নোট করো।"],
+        title: `${params.chapterTitle} — ${isEnglish ? "Practice" : "অনুশীলন"}`,
+        summary_bn: isEnglish ? "Exercise questions and creative-question preparation." : "অনুশীলনীর প্রশ্ন ও সৃজনশীল প্রস্তুতি।",
+        key_points: [isEnglish ? "Note the key points in your notebook." : "মূল পয়েন্টগুলো খাতায় নোট করো।"],
       },
     ],
     homework_tasks: [
